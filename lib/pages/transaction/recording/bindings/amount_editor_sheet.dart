@@ -1498,7 +1498,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   fontSize: narrow ? 11 : 12,
                   icon: account == null
                       ? null
-                      : AccountTypeIcon(type: account.type, size: 18))
+                      : AccountTypeIcon.forAccount(account, size: 18))
               : null,
           time: noteExpanded
               ? Padding(

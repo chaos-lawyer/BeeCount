@@ -386,7 +386,7 @@ class _TransactionDetailControlsState
         value: account == null
             ? value(l.accountNone)
             : Row(mainAxisSize: MainAxisSize.min, children: [
-                AccountTypeIcon(type: account.type, size: 20),
+                AccountTypeIcon.forAccount(account, size: 20),
                 const SizedBox(width: 6),
                 Flexible(child: value(account.name)),
               ]),

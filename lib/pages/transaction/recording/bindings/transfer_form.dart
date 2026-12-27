@@ -212,7 +212,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
                 currency: item.currency,
                 balance: balanceText,
                 detail: detail,
-                icon: AccountTypeIcon(type: item.type, size: 24),
+                icon: AccountTypeIcon.forAccount(item, size: 24),
                 groupId: group.name,
                 groupTitle: groupTitle,
                 groupColor: groupColor,
@@ -294,10 +294,10 @@ class TransferFormState extends ConsumerState<TransferForm> {
                           : to?.currency,
                       fromIcon: from == null
                           ? null
-                          : AccountTypeIcon(type: from.type, size: 24),
+                          : AccountTypeIcon.forAccount(from, size: 24),
                       toIcon: to == null
                           ? null
-                          : AccountTypeIcon(type: to.type, size: 24),
+                          : AccountTypeIcon.forAccount(to, size: 24),
                       swapLabel: l.transferSwapAccounts,
                       onSwap: canSwap && !_saving
                           ? () => setState(() {
