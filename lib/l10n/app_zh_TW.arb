@@ -5218,5 +5218,13 @@
     "recordingDiscount": "優惠",
     "recordingFeeDeducted": "從轉帳金額中扣除",
     "recordingClearAdjustment": "清除",
-    "recordingInvalidAdjustment": "請檢查金額、手續費與優惠"
+    "recordingInvalidAdjustment": "請檢查金額、手續費與優惠",
+  "transactionGesturesTitle": "帳目手勢",
+  "transactionGesturesSubtitle": "設定點按、左滑和右滑帳目的操作",
+  "transactionGestureTap": "點按",
+  "transactionGestureSwipeLeft": "左滑",
+  "transactionGestureSwipeRight": "右滑",
+  "transactionGestureDefault": "頁面預設",
+  "transactionGestureNone": "無操作",
+  "transactionGesturesHelp": "滑動後點按顯示的按鈕執行操作。支援刪除的清單會在刪除前詢問確認。"
 }

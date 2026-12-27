@@ -6910,5 +6910,13 @@
   "recordingDiscount": "Discount",
   "recordingFeeDeducted": "Deduct from transfer amount",
   "recordingClearAdjustment": "Clear",
-  "recordingInvalidAdjustment": "Check the amount, fee and discount"
+  "recordingInvalidAdjustment": "Check the amount, fee and discount",
+  "transactionGesturesTitle": "Transaction gestures",
+  "transactionGesturesSubtitle": "Set what happens when you tap or swipe a transaction.",
+  "transactionGestureTap": "Tap",
+  "transactionGestureSwipeLeft": "Swipe left",
+  "transactionGestureSwipeRight": "Swipe right",
+  "transactionGestureDefault": "Page default",
+  "transactionGestureNone": "No action",
+  "transactionGesturesHelp": "Swipe to reveal an action, then tap it. Delete is available on lists that support it and always asks you to confirm."
 }

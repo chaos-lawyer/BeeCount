@@ -12,6 +12,10 @@ import '../../../providers/database_providers.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../utils/format_money.dart';
 import 'bindings/transaction_row_labels.dart';
+import 'bindings/transaction_gesture_labels.dart';
+import '../../../providers/transaction_gesture_preferences.dart';
+import '../../../utils/transaction_edit_utils.dart';
+import '../../transaction/transaction_detail_page.dart';
 
 class TransactionListItem extends ConsumerWidget {
   final IconData icon;
@@ -34,6 +38,9 @@ class TransactionListItem extends ConsumerWidget {
   final int? transferDirection;
   final bool? hide; // 改为可选,null时使用全局状态
   final VoidCallback? onTap;
+  final db.Transaction? gestureTransaction;
+  final VoidCallback? beforeGestureAction, afterGestureAction;
+  final bool gestureAllLedgers;
   final GestureLongPressStartCallback? onLongPressStart;
   final VoidCallback? onCategoryTap; // 点击分类图标/名称的回调
   final String? categoryName; // 分类名称，用于显示
@@ -75,6 +82,10 @@ class TransactionListItem extends ConsumerWidget {
     this.transferDirection,
     this.hide,
     this.onTap,
+    this.gestureTransaction,
+    this.beforeGestureAction,
+    this.afterGestureAction,
+    this.gestureAllLedgers = false,
     this.onLongPressStart,
     this.onCategoryTap,
     this.categoryName,
@@ -129,6 +140,73 @@ class TransactionListItem extends ConsumerWidget {
         '${formatMoneyCompact(value.abs(), trimZeros: false)}';
     final hasConversion =
         foreign && nativeAmount != null && nativeAmount != amount;
+    final transaction = gestureTransaction;
+    final preferences = transaction == null || isSelectionMode
+        ? null
+        : ref.watch(transactionGesturePreferencesProvider).valueOrNull;
+    final tap = preferences?[TransactionGesture.tap] ??
+        TransactionGestureAction.pageDefault;
+
+    Future<void> open(TransactionGestureAction action) async {
+      if (transaction == null) return;
+      beforeGestureAction?.call();
+      switch (action) {
+        case TransactionGestureAction.details:
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => TransactionDetailPage(
+                  transactionId: transaction.id,
+                  ledgerId: transaction.ledgerId,
+                  allLedgers: gestureAllLedgers)));
+        case TransactionGestureAction.edit:
+          await TransactionEditUtils.editTransaction(
+              context, ref, transaction, category);
+        case TransactionGestureAction.copy:
+          await TransactionEditUtils.copyTransaction(context, ref, transaction);
+        default:
+          return;
+      }
+      if (context.mounted) afterGestureAction?.call();
+    }
+
+    final delete = onDelete == null || isSelectionMode
+        ? null
+        : () async {
+            final confirmed = await AppDialog.confirm<bool>(context,
+                title: l10n.deleteConfirmTitle,
+                message: l10n.deleteConfirmMessage);
+            if (confirmed == true) await onDelete!();
+          };
+
+    final legacyDirection = Directionality.of(context) == TextDirection.ltr
+        ? TransactionGesture.swipeLeft
+        : TransactionGesture.swipeRight;
+    BeeTransactionSwipeAction? swipe(TransactionGesture gesture) {
+      final choice =
+          preferences?[gesture] ?? TransactionGestureAction.pageDefault;
+      final action = choice == TransactionGestureAction.pageDefault
+          ? (gesture == legacyDirection
+              ? TransactionGestureAction.delete
+              : TransactionGestureAction.none)
+          : choice;
+      if (action == TransactionGestureAction.none ||
+          (action == TransactionGestureAction.delete && delete == null)) {
+        return null;
+      }
+      return (
+        label: action.label(l10n),
+        icon: action.icon,
+        destructive: action == TransactionGestureAction.delete,
+        onPressed: action == TransactionGestureAction.delete
+            ? delete!
+            : () => open(action),
+      );
+    }
+
+    final tapAction = switch (tap) {
+      TransactionGestureAction.none || TransactionGestureAction.delete => null,
+      TransactionGestureAction.pageDefault => onTap,
+      _ => () => open(tap),
+    };
     final row = BeeTransactionRow(
       horizontalInset: horizontalInset,
       title: composed.primary,
@@ -197,17 +275,10 @@ class TransactionListItem extends ConsumerWidget {
         if (excludeFromStats) l10n.txFlagExcludedTag,
         if (excludeFromBudget) l10n.txFlagBudgetExcludedTag
       ],
-      onTap: onTap ?? () {},
-      onCategoryTap: onCategoryTap ?? onTap ?? () {},
-      deleteLabel: l10n.commonDelete,
-      onDeleteRequested: onDelete == null || isSelectionMode
-          ? null
-          : () async {
-              final confirmed = await AppDialog.confirm<bool>(context,
-                  title: l10n.deleteConfirmTitle,
-                  message: l10n.deleteConfirmMessage);
-              if (confirmed == true) await onDelete!();
-            },
+      onTap: tapAction,
+      onCategoryTap: onCategoryTap ?? tapAction,
+      swipeLeft: isSelectionMode ? null : swipe(TransactionGesture.swipeLeft),
+      swipeRight: isSelectionMode ? null : swipe(TransactionGesture.swipeRight),
     );
     return GestureDetector(
       // Consume a held press without turning its release into a selection tap.

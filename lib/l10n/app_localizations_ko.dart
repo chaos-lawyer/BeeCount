@@ -12309,4 +12309,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => 'Check the amount, fee and discount';
+
+  @override
+  String get transactionGesturesTitle => 'Transaction gestures';
+
+  @override
+  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+
+  @override
+  String get transactionGestureTap => 'Tap';
+
+  @override
+  String get transactionGestureSwipeLeft => 'Swipe left';
+
+  @override
+  String get transactionGestureSwipeRight => 'Swipe right';
+
+  @override
+  String get transactionGestureDefault => 'Page default';
+
+  @override
+  String get transactionGestureNone => 'No action';
+
+  @override
+  String get transactionGesturesHelp => 'Swipe to reveal an action, then tap it. Delete is available on lists that support it and always asks you to confirm.';
 }

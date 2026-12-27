@@ -22697,6 +22697,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the amount, fee and discount'**
   String get recordingInvalidAdjustment;
+
+  /// No description provided for @transactionGesturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction gestures'**
+  String get transactionGesturesTitle;
+
+  /// No description provided for @transactionGesturesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set what happens when you tap or swipe a transaction.'**
+  String get transactionGesturesSubtitle;
+
+  /// No description provided for @transactionGestureTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap'**
+  String get transactionGestureTap;
+
+  /// No description provided for @transactionGestureSwipeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get transactionGestureSwipeLeft;
+
+  /// No description provided for @transactionGestureSwipeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get transactionGestureSwipeRight;
+
+  /// No description provided for @transactionGestureDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Page default'**
+  String get transactionGestureDefault;
+
+  /// No description provided for @transactionGestureNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No action'**
+  String get transactionGestureNone;
+
+  /// No description provided for @transactionGesturesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe to reveal an action, then tap it. Delete is available on lists that support it and always asks you to confirm.'**
+  String get transactionGesturesHelp;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -643,6 +643,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
                           _getAttachmentCountForTransaction(it.t.id);
 
                       return TransactionListItem(
+                        gestureTransaction: it.t,
+                        beforeGestureAction: switchToStreamMode,
                         // Flat lists inherit the frame's 15px gutter. Standalone
                         // cards start at 17px, so add 4px to match the 21px header.
                         horizontalInset: widget.flatSurface ? 0 : 4,

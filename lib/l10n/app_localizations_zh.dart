@@ -12229,6 +12229,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => '请检查金额、手续费与优惠';
+
+  @override
+  String get transactionGesturesTitle => '账目手势';
+
+  @override
+  String get transactionGesturesSubtitle => '设置点击、左滑和右滑账目的操作';
+
+  @override
+  String get transactionGestureTap => '点击';
+
+  @override
+  String get transactionGestureSwipeLeft => '左滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右滑';
+
+  @override
+  String get transactionGestureDefault => '页面默认';
+
+  @override
+  String get transactionGestureNone => '无操作';
+
+  @override
+  String get transactionGesturesHelp => '滑动后点按露出的按钮执行操作。支持删除的列表会在删除前询问确认。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -24456,4 +24480,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingInvalidAdjustment => '請檢查金額、手續費與優惠';
+
+  @override
+  String get transactionGesturesTitle => '帳目手勢';
+
+  @override
+  String get transactionGesturesSubtitle => '設定點按、左滑和右滑帳目的操作';
+
+  @override
+  String get transactionGestureTap => '點按';
+
+  @override
+  String get transactionGestureSwipeLeft => '左滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右滑';
+
+  @override
+  String get transactionGestureDefault => '頁面預設';
+
+  @override
+  String get transactionGestureNone => '無操作';
+
+  @override
+  String get transactionGesturesHelp => '滑動後點按顯示的按鈕執行操作。支援刪除的清單會在刪除前詢問確認。';
 }

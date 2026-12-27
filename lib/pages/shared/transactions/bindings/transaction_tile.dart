@@ -63,6 +63,9 @@ class TransactionTileBinding extends ConsumerWidget {
         transactionId: t.id, ledgerId: t.ledgerId, allLedgers: allLedgers));
 
     return TransactionListItem(
+        gestureTransaction: openDetailsOnTap ? null : t,
+        gestureAllLedgers: allLedgers,
+        afterGestureAction: onReturned,
         horizontalInset: 0,
         icon: getCategoryIconData(category: row.category, categoryName: name),
         category: row.category,

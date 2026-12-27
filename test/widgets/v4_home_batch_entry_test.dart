@@ -14,6 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:beecount/pages/settings/transaction_gesture_settings.dart';
+import 'package:beecount/pages/transaction/transaction_detail_page.dart';
+import 'package:beecount/providers/transaction_gesture_preferences.dart';
+
 void main() {
   late BeeDatabase db;
   late LocalRepository repo;
@@ -88,6 +92,66 @@ void main() {
     final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
     expect(find.text(l.deleteConfirmTitle), findsOneWidget);
   }
+
+  testWidgets('设置分别控制点击和两侧滑动，重启后仍生效', (tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            theme: beeTheme(),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+                builder: (context) => Scaffold(
+                    body: TextButton(
+                        onPressed: () =>
+                            showTransactionGestureSettings(context),
+                        child: const Text('打开手势设置')))))));
+    await tester.tap(find.text('打开手势设置'));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+
+    Future<void> configure(String gesture, String action) async {
+      await tester.tap(find.text(gesture));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action).hitTestable().last);
+      await tester.pumpAndSettle();
+    }
+
+    await configure(l.transactionGestureTap, l.transactionGestureNone);
+    await configure(l.transactionGestureSwipeLeft, l.transactionGestureNone);
+    await configure(l.transactionGestureSwipeRight, l.v4TransactionDetailTitle);
+    final restarted = ProviderContainer();
+    addTearDown(restarted.dispose);
+    expect(await restarted.read(transactionGesturePreferencesProvider.future), {
+      TransactionGesture.tap: TransactionGestureAction.none,
+      TransactionGesture.swipeLeft: TransactionGestureAction.none,
+      TransactionGesture.swipeRight: TransactionGestureAction.details,
+    });
+    Navigator.of(tester.element(find.text(l.transactionGesturesHelp))).pop();
+    await tester.pumpAndSettle();
+
+    await open(tester,
+        batch: false,
+        initialFilter: const TransactionSearchFilter(kind: 'expense'));
+    final row = find.byType(TransactionListItem).first;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchPage), findsOneWidget);
+    await tester.drag(row, const Offset(-140, 0));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('transaction-swipe-delete')), findsNothing);
+    final details = find.byKey(const ValueKey('transaction-swipe-FileText'));
+    expect(details.hitTestable(), findsNothing);
+    await tester.drag(row, const Offset(140, 0));
+    await tester.pumpAndSettle();
+    expect(details.hitTestable(), findsOneWidget);
+    await tester.tap(details.hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionDetailPage), findsOneWidget);
+    expect((await db.select(db.transactions).get()).length, 3);
+  });
 
   testWidgets('标签筛选结果左滑删除只移除确认的记录，并保留筛选条件', (tester) async {
     final tag = await repo.createTag(name: '待报销', color: '#219c9c');
