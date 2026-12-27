@@ -252,12 +252,13 @@ class HomeHeaderBinding extends ConsumerWidget {
                       : translateLedgerName(context, ledger.name),
                   onLedger,
                   const ValueKey('home-compact-ledger')))),
-      Flexible(
+      Expanded(
           flex: 2,
-          child: choice(
-              '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}',
-              jumping ? null : onMonth,
-              const ValueKey('home-compact-month'))),
+          child: Align(
+              child: choice(
+                  '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}',
+                  jumping ? null : onMonth,
+                  const ValueKey('home-compact-month')))),
       ...actions,
     ]);
   }
