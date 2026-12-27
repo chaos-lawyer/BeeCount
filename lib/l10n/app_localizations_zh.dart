@@ -2719,7 +2719,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceShowTransactionTime => '显示交易时间';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '在账单列表显示时分，编辑时可选择时间';
+  String get appearanceShowTransactionTimeDesc => '在账单列表显示已有的交易时间';
 
   @override
   String get appearanceNoteDisplay => '备注显示方式';
@@ -7032,6 +7032,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get calendarTitle => '日历';
+
+  @override
+  String get recordingDayBeforeYesterday => '前天';
+
+  @override
+  String get recordingAddTime => '添加时间';
+
+  @override
+  String get recordingDateOnly => '仅保留日期';
+
+  @override
+  String get recordingLedgerAmountReset => '账本币种已变更，请重新填写金额。';
+
+  @override
+  String get recordingLedgerCheckFields => '部分分类、账户或标签在此账本不可用，请检查并重新选择。';
+
+  @override
+  String get recordingLedgerSwitchFailed => '无法切换账本，输入已保留。';
 
   @override
   String get calendarToday => '今天';
@@ -14925,7 +14943,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get appearanceShowTransactionTime => '顯示交易時間';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '在帳單列表顯示時分，編輯時可選擇時間';
+  String get appearanceShowTransactionTimeDesc => '在帳單列表顯示既有的交易時間';
 
   @override
   String get appearanceNoteDisplay => '備註顯示方式';
@@ -19238,6 +19256,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get calendarTitle => '日曆';
+
+  @override
+  String get recordingDayBeforeYesterday => '前天';
+
+  @override
+  String get recordingAddTime => '新增時間';
+
+  @override
+  String get recordingDateOnly => '僅保留日期';
+
+  @override
+  String get recordingLedgerAmountReset => '帳本幣別已變更，請重新輸入金額。';
+
+  @override
+  String get recordingLedgerCheckFields => '部分分類、帳戶或標籤在此帳本無法使用，請檢查並重新選擇。';
+
+  @override
+  String get recordingLedgerSwitchFailed => '無法切換帳本，已保留輸入。';
 
   @override
   String get calendarToday => '今天';

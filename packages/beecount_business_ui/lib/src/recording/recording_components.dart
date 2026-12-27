@@ -250,12 +250,13 @@ class RecordingDetailsCard extends StatelessWidget {
       required this.tags,
       required this.attachment,
       this.account,
+      this.time,
       this.noteToggle,
       this.categoryAction,
       this.tagsOnSeparateRow = false,
       this.noteExpanded = true});
   final Widget note, date, tags, attachment;
-  final Widget? account, noteToggle;
+  final Widget? account, noteToggle, time;
   final Widget? categoryAction;
   final bool noteExpanded;
   final bool tagsOnSeparateRow;
@@ -271,6 +272,7 @@ class RecordingDetailsCard extends StatelessWidget {
               height: 44,
               child: Row(children: [
                 Expanded(child: note),
+                if (time != null) time!,
                 if (noteToggle != null) noteToggle!,
                 attachment,
               ])),
@@ -292,11 +294,12 @@ class RecordingDetailsCard extends StatelessWidget {
                 if (noteExpanded || account == null || categoryAction != null)
                   Expanded(child: tags)
                 else
-                  tags,
+                  Flexible(child: tags),
               if (!noteExpanded) attachment,
               if (categoryAction != null) categoryAction!,
             ])),
-        if (tagsOnSeparateRow) Align(alignment: Alignment.centerRight, child: tags),
+        if (tagsOnSeparateRow)
+          Align(alignment: Alignment.centerRight, child: tags),
       ]));
 }
 

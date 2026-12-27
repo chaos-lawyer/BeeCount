@@ -397,6 +397,10 @@ class _TransactionDetailControlsState
     Widget receiptAmount(int minor) => hidden
         ? value('•••')
         : value(formatMoneyCompact(minor / 100, trimZeros: false));
+    final happenedAt = tx.happenedAt.toLocal();
+    final hasTime = happenedAt.hour != 0 ||
+        happenedAt.minute != 0 ||
+        happenedAt.second != 0;
     final items = <BeeDetailItem>[
       if (tx.type == 'expense' && (financial.reimbursable || received > 0)) ...[
         BeeDetailItem(
@@ -479,8 +483,9 @@ class _TransactionDetailControlsState
           label: l.transactionReceiptLedger, value: value(data.ledger.name)),
       BeeDetailItem(
           label: l.importFieldDate,
-          value: value(DateFormat('yyyy.MM.dd HH:mm:ss')
-              .format(tx.happenedAt.toLocal()))),
+          value: value(
+              DateFormat(hasTime ? 'yyyy.MM.dd HH:mm:ss' : 'yyyy.MM.dd')
+                  .format(happenedAt))),
     ];
     final directory = data.attachments.isEmpty
         ? null

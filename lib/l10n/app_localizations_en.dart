@@ -2719,7 +2719,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceShowTransactionTime => 'Show Transaction Time';
 
   @override
-  String get appearanceShowTransactionTimeDesc => 'Display time in transaction list, allow time selection when editing';
+  String get appearanceShowTransactionTimeDesc => 'Display the time in the transaction list when available';
 
   @override
   String get appearanceNoteDisplay => 'Note display';
@@ -7050,6 +7050,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarTitle => 'Calendar';
+
+  @override
+  String get recordingDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get recordingAddTime => 'Add time';
+
+  @override
+  String get recordingDateOnly => 'Date only';
+
+  @override
+  String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
+
+  @override
+  String get recordingLedgerCheckFields => 'Some selections are unavailable in this ledger. Review the category, account, and tags.';
+
+  @override
+  String get recordingLedgerSwitchFailed => 'Could not switch ledgers. Your entries were kept.';
 
   @override
   String get calendarToday => 'Today';

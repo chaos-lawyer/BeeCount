@@ -7052,6 +7052,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get calendarTitle => '캘린더';
 
   @override
+  String get recordingDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get recordingAddTime => 'Add time';
+
+  @override
+  String get recordingDateOnly => 'Date only';
+
+  @override
+  String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
+
+  @override
+  String get recordingLedgerCheckFields => 'Some selections are unavailable in this ledger. Review the category, account, and tags.';
+
+  @override
+  String get recordingLedgerSwitchFailed => 'Could not switch ledgers. Your entries were kept.';
+
+  @override
   String get calendarToday => '오늘';
 
   @override

@@ -5109,7 +5109,7 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceShowTransactionTimeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Display time in transaction list, allow time selection when editing'**
+  /// **'Display the time in the transaction list when available'**
   String get appearanceShowTransactionTimeDesc;
 
   /// No description provided for @appearanceNoteDisplay.
@@ -13331,6 +13331,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calendar'**
   String get calendarTitle;
+
+  /// No description provided for @recordingDayBeforeYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Two days ago'**
+  String get recordingDayBeforeYesterday;
+
+  /// No description provided for @recordingAddTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Add time'**
+  String get recordingAddTime;
+
+  /// No description provided for @recordingDateOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Date only'**
+  String get recordingDateOnly;
+
+  /// No description provided for @recordingLedgerAmountReset.
+  ///
+  /// In en, this message translates to:
+  /// **'The ledger currency changed. Enter the amount again.'**
+  String get recordingLedgerAmountReset;
+
+  /// No description provided for @recordingLedgerCheckFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Some selections are unavailable in this ledger. Review the category, account, and tags.'**
+  String get recordingLedgerCheckFields;
+
+  /// No description provided for @recordingLedgerSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not switch ledgers. Your entries were kept.'**
+  String get recordingLedgerSwitchFailed;
 
   /// No description provided for @calendarToday.
   ///

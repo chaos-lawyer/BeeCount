@@ -17,6 +17,7 @@ import 'recording/bindings/amount_editor_sheet.dart';
 import 'recording/bindings/transfer_form.dart';
 import 'recording/bindings/recording_category_section.dart';
 import 'recording/bindings/recording_save.dart';
+import 'recording/bindings/transfer_inline_accounts.dart';
 
 /// 交易编辑器页面
 /// 支持创建/编辑收入、支出和转账记录
@@ -143,7 +144,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   @override
   void initState() {
     super.initState();
-    _cardInitialDate = widget.initialDate ?? DateTime.now();
+    _cardInitialDate = widget.initialDate ?? DateUtils.dateOnly(DateTime.now());
     _selectedType = widget.initialKind == 'income'
         ? 1
         : widget.initialKind == 'transfer'
@@ -271,26 +272,27 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                   _showLatestAfterRecording();
                                   Navigator.pop(context);
                                 },
-                                onTransferSaved: widget.onTransactionSaved == null
-                                    ? null
-                                    : (txId, amount, fromAccountId, note,
-                                            ledgerId) =>
-                                        widget.onTransactionSaved!(
-                                          txId,
-                                          kind: 'transfer',
-                                          amount: amount,
-                                          categoryName: l10n.transferTitle,
-                                          accountId: fromAccountId,
-                                          note: note,
-                                          ledgerId: ledgerId,
-                                        ),
+                                onTransferSaved:
+                                    widget.onTransactionSaved == null
+                                        ? null
+                                        : (txId, amount, fromAccountId, note,
+                                                ledgerId) =>
+                                            widget.onTransactionSaved!(
+                                              txId,
+                                              kind: 'transfer',
+                                              amount: amount,
+                                              categoryName: l10n.transferTitle,
+                                              accountId: fromAccountId,
+                                              note: note,
+                                              ledgerId: ledgerId,
+                                            ),
                                 initialFromAccountId: widget.initialAccountId,
                                 initialToAccountId: widget.initialToAccountId,
                                 editingTransactionId:
                                     widget.editingTransactionId,
                                 initialAmount: widget.initialAmount,
                                 initialNote: widget.initialNote,
-                                initialDate: widget.initialDate,
+                                initialDate: _cardInitialDate,
                                 initialTagIds: widget.initialTagIds,
                                 initialPendingAttachments:
                                     widget.initialAttachments,
@@ -300,7 +302,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     widget.initialExcludeFromBudget,
                                 initialCurrencyCode: widget.initialCurrencyCode,
                                 initialNativeAmount: widget.initialNativeAmount,
-                                initialFinancialDetailsJson: widget.initialFinancialDetailsJson,
+                                initialFinancialDetailsJson:
+                                    widget.initialFinancialDetailsJson,
                               )
                             : AmountEditorSheet(
                                 key: _cardEditorKey,
@@ -329,7 +332,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 canSubmit: _cardCategory != null,
                                 onLedgerChanged:
                                     widget.editingTransactionId == null &&
-                                            !widget.isCopy
+                                            !widget.isCopy &&
+                                            _retryTransactionId == null
                                         ? _changeCardLedger
                                         : null,
                                 externalDraftChanged: _cardDirty,
@@ -356,7 +360,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 initialCurrencyCode: _cardReset
                                     ? null
                                     : widget.initialCurrencyCode,
-                                initialFinancialDetailsJson: _cardReset ? null : widget.initialFinancialDetailsJson,
+                                initialFinancialDetailsJson: _cardReset
+                                    ? null
+                                    : widget.initialFinancialDetailsJson,
                                 initialNativeAmount: _cardReset
                                     ? null
                                     : widget.initialNativeAmount,
@@ -384,21 +390,70 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   }
 
   Future<void> _changeCardLedger(int ledgerId) async {
+    final editor = _cardEditorKey.currentState;
+    if (editor == null || _cardSaving || _retryTransactionId != null) return;
     final kind = _selectedType == 1 ? 'income' : 'expense';
-    final accountId = await defaultRecordingAccount(ref, kind, ledgerId);
-    if (!mounted) return;
-    ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
-    _moreCategoriesFallback.value = null;
-    setState(() {
-      _cardLedgerId = ledgerId;
-      _cardInitialAccountId = accountId;
-      _cardCategory = null;
-      _cardDirty = false;
-      _cardReset = true;
-      _cardInitialDate = DateTime.now();
-      _retryTransactionId = null;
-      _cardEditorKey = GlobalKey<AmountEditorSheetState>();
-    });
+    final l10n = AppLocalizations.of(context);
+    final hasInput = _cardCategory != null || editor.hasContentToDiscard;
+    setState(() => _cardSaving = true);
+    try {
+      final (ledger, categories, accounts, tags, defaultAccountId) = await (
+        ref.read(ledgerByIdProvider(ledgerId).future),
+        ref.read(recordingCategoriesProvider((ledgerId: ledgerId, kind: kind))
+            .future),
+        ref.read(transferInlineAccountsProvider(
+            (ledgerId: ledgerId, fromPin: null, toPin: null)).future),
+        ref.read(tagsForLedgerProvider(ledgerId).future),
+        hasInput
+            ? Future<int?>.value()
+            : defaultRecordingAccount(ref, kind, ledgerId),
+      ).wait;
+      if (!mounted) return;
+      if (ledger == null || (ledger.isShared && ledger.myRole == 'viewer')) {
+        showBeeToast(context, l10n.recordingLedgerSwitchFailed,
+            tone: BeeTone.warning);
+        return;
+      }
+
+      final category =
+          categories.where((item) => item.id == _cardCategory?.id).firstOrNull;
+      final categoryRemoved = _cardCategory != null && category == null;
+      final changes = editor.applyLedgerScope(
+          currency: ledger.currency.toUpperCase(),
+          accounts: accounts,
+          tags: tags,
+          defaultAccountId: defaultAccountId,
+          hasInput: hasInput);
+      ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
+      _moreCategoriesFallback.value = null;
+      setState(() {
+        _cardLedgerId = ledgerId;
+        if (!hasInput) {
+          _cardInitialAccountId =
+              accounts.any((account) => account.id == defaultAccountId)
+                  ? defaultAccountId
+                  : null;
+        }
+        _cardCategory = category;
+        _cardDirty = hasInput;
+      });
+
+      final notice = [
+        if (changes.clearedAmount) l10n.recordingLedgerAmountReset,
+        if (changes.clearedLinks || categoryRemoved)
+          l10n.recordingLedgerCheckFields,
+      ].join(' ');
+      if (notice.isNotEmpty) {
+        showBeeToast(context, notice, tone: BeeTone.warning);
+      }
+    } catch (_) {
+      if (mounted) {
+        showBeeToast(context, l10n.recordingLedgerSwitchFailed,
+            tone: BeeTone.warning);
+      }
+    } finally {
+      if (mounted) setState(() => _cardSaving = false);
+    }
   }
 
   Future<void> _changeType(int index) async {
@@ -484,9 +539,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
         result: res,
         editingId: widget.editingTransactionId ?? _retryTransactionId,
         onCreated: (id) {
-          _retryTransactionId = id;
-          createdTxId = id;
-        });
+      _retryTransactionId = id;
+      createdTxId = id;
+    });
     final savedTxId =
         widget.editingTransactionId ?? createdTxId ?? _retryTransactionId;
     if (savedTxId != null && widget.onTransactionSaved != null) {
@@ -513,7 +568,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
         _cardCategory = null;
         _cardDirty = false;
         _retryTransactionId = null;
-        _cardInitialDate = DateTime.now();
+        _cardInitialDate = DateUtils.dateOnly(res.date);
       });
     }
     if (!res.continueAdding && mounted && Navigator.of(context).canPop()) {

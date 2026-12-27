@@ -1061,37 +1061,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  recordingTest('账本切换取消保留草稿，确认后切换本位币并重置后按新账本保存', (tester) async {
+  recordingTest('切换同币种账本保留草稿，跨币种只清空金额', (tester) async {
     await db.customStatement(
-        "INSERT INTO ledgers (id,name,currency) VALUES(2,'美元旅行','USD')");
+        "INSERT INTO ledgers (id,name,currency) VALUES(2,'美元旅行','USD'),(3,'家庭账本','CNY')");
     await open(tester);
     await category(tester, foodId);
     await category(tester, lunchId);
     await key(tester, '7');
-    await tester.tap(find.text('日常生活'));
+    final note = find.byKey(const ValueKey('recording-note'));
+    await tester.enterText(note, '补录午餐');
+    await press(tester, 'recording-date');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('美元旅行'));
+    await tester.tap(find.text('昨天'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(find.text('7'), findsWidgets);
-    expect(find.text('日常生活'), findsOneWidget);
+    final yesterday = DateUtils.addDaysToDate(DateTime.now(), -1);
+
+    Future<void> switchLedger(String from, String to) async {
+      await tester.tap(find.text(from));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(to));
+      await tester.pumpAndSettle();
+    }
+
+    String? amount() => tester
+        .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+        .data;
+    await switchLedger('日常生活', '家庭账本');
+    expect(amount(), '7.00');
+    expect(tester.widget<TextField>(note).controller!.text, '补录午餐');
+    expect(find.text('昨天'), findsOneWidget);
     expect(await db.select(db.transactions).get(), isEmpty);
-    await tester.tap(find.text('日常生活'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('美元旅行'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('确定'));
-    await tester.pumpAndSettle();
-    expect(find.text('美元旅行'), findsOneWidget);
+
+    await switchLedger('家庭账本', '美元旅行');
     expect(find.text('USD'), findsOneWidget);
-    expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
-            .data,
-        '0.00');
-    await category(tester, foodId);
-    await category(tester, lunchId);
+    expect(amount(), '0.00');
+    expect(tester.widget<TextField>(note).controller!.text, '补录午餐');
+    expect(find.text('昨天'), findsOneWidget);
     await key(tester, '9');
     await press(tester, 'recording-save');
     await tester.pumpAndSettle();
@@ -1101,6 +1106,62 @@ void main() {
     expect(saved.amount, 9);
     expect(saved.nativeAmount, 9);
     expect(saved.categoryId, lunchId);
+    expect(saved.note, '补录午餐');
+    expect(saved.happenedAt, yesterday);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('从日期快捷入口补录，再记一笔沿用日期并清除单笔时间', (tester) async {
+    await open(tester);
+    await press(tester, 'recording-date');
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarDatePicker), findsOneWidget);
+    await capture(tester, 'date-presets');
+    await tester.tap(find.text('昨天'));
+    await tester.pumpAndSettle();
+    final yesterday = DateUtils.addDaysToDate(DateTime.now(), -1);
+
+    await press(tester, 'recording-time');
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeTimeWheels), findsOneWidget);
+    expect(find.text('仅保留日期'), findsOneWidget);
+    final wheels = find.descendant(
+        of: find.byType(BeeTimeWheels),
+        matching: find.byType(ListWheelScrollView));
+    final hours = tester.widget<ListWheelScrollView>(wheels.first).controller!
+        as FixedExtentScrollController;
+    final minutes = tester.widget<ListWheelScrollView>(wheels.last).controller!
+        as FixedExtentScrollController;
+    hours.jumpToItem(18);
+    await tester.pumpAndSettle();
+    minutes.jumpToItem(35);
+    await tester.pumpAndSettle();
+    await capture(tester, 'optional-time');
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    final timeControl = find.byKey(const ValueKey('recording-time'));
+    expect(find.descendant(of: timeControl, matching: find.text('添加时间')),
+        findsNothing);
+
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    await key(tester, '7');
+    await press(tester, 'recording-save-next');
+    await tester.pumpAndSettle();
+    expect(find.text('昨天'), findsOneWidget);
+    expect(find.descendant(of: timeControl, matching: find.text('添加时间')),
+        findsOneWidget);
+
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    await key(tester, '8');
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    final saved = await db.select(db.transactions).get();
+    expect(saved, hasLength(2));
+    expect(saved[0].happenedAt,
+        DateTime(yesterday.year, yesterday.month, yesterday.day, 18, 35));
+    expect(saved[1].happenedAt, yesterday);
     expect(tester.takeException(), isNull);
   });
 
@@ -2217,7 +2278,7 @@ void main() {
           'short-${size.width.toInt()}x${size.height.toInt()}-${profile.scale}-metadata');
       await tester.tap(date);
       await tester.pumpAndSettle();
-      expect(find.byType(ListWheelScrollView), findsWidgets);
+      expect(find.byType(CalendarDatePicker), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -2252,7 +2313,7 @@ void main() {
     (name: 'dark', size: const Size(390, 844), brightness: Brightness.dark),
     (name: 'compact', size: const Size(320, 568), brightness: Brightness.light),
   ]) {
-    recordingTest('布局与滚轮日期 ${config.name}', (tester) async {
+    recordingTest('布局与日期面板 ${config.name}', (tester) async {
       await open(tester, size: config.size, brightness: config.brightness);
       await key(tester, '3');
       await key(tester, '2');
@@ -2268,7 +2329,7 @@ void main() {
       await tester.ensureVisible(date);
       await tester.tap(date);
       await tester.pumpAndSettle();
-      expect(find.byType(ListWheelScrollView), findsWidgets);
+      expect(find.byType(CalendarDatePicker), findsOneWidget);
       await capture(tester, '${config.name}-date');
       expect(tester.takeException(), isNull);
     });
