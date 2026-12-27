@@ -59,6 +59,7 @@ class TransactionList extends ConsumerStatefulWidget {
   /// 列表控制器（可选，用于精准跳转）
   final FlutterListViewController? controller;
   final bool flatSurface;
+  final Widget? leading;
 
   /// Whether the incoming collection is full. An explicit preview needs full
   /// day totals; its row count must never be used as a ledger/day aggregate.
@@ -79,6 +80,7 @@ class TransactionList extends ConsumerStatefulWidget {
     this.emptyWidget,
     this.controller,
     this.flatSurface = false,
+    this.leading,
     this.sourceReady = true,
     this.ledgerId,
     this.previewDayTotals,
@@ -94,6 +96,7 @@ class TransactionList extends ConsumerStatefulWidget {
 
 class TransactionListState extends ConsumerState<TransactionList> {
   late FlutterListViewController _controller;
+  int get _leadingCount => widget.leading == null ? 0 : 1;
   List<dynamic> _flatItems = []; // 扁平化的项目列表
   final Map<String, int> _dateIndexMap = {}; // 日期到列表索引的映射
 
@@ -391,7 +394,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
           int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
       if (!d.isBefore(range.start) && d.isBefore(range.end)) {
         try {
-          _controller.sliverController.jumpToIndex(entry.value);
+          _controller.sliverController.jumpToIndex(entry.value + _leadingCount);
           return true;
         } catch (e) {
           // 跳转失败，返回false
@@ -473,39 +476,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
     _buildFlatItems();
 
-    if (_flatItems.isEmpty &&
-        (_detailsError != null || widget.sourceError != null)) {
-      final l = AppLocalizations.of(context);
-      return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(l.commonError),
-        TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
-      ]));
-    }
-    if (_flatItems.isEmpty && (_loadingDetails || !widget.sourceReady)) {
-      return const Center(
-          child: SizedBox.square(
-              dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)));
-    }
-    // 无数据时展示空状态
-    if (_flatItems.isEmpty) {
-      return widget.emptyWidget ??
-          BeeEmptyState(
-            title: AppLocalizations.of(context).commonEmpty,
-            message: AppLocalizations.of(context).homeNoRecords,
-            icon: DecoratedBox(
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: .08)),
-                child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: BeeIcon(
-                        size: 52,
-                        color: Theme.of(context).colorScheme.primary))),
-          );
+    if (_flatItems.isEmpty && widget.leading == null) {
+      return _emptyContent(context);
     }
 
     // 使用FlutterListView渲染列表
@@ -514,16 +486,27 @@ class TransactionListState extends ConsumerState<TransactionList> {
       physics: const BouncingScrollPhysics(),
       delegate: FlutterListViewDelegate(
         (BuildContext context, int index) {
-          final item = _flatItems[index];
+          if (_leadingCount > 0 && index == 0) return widget.leading!;
+          if (_flatItems.isEmpty) {
+            return Column(children: [
+              _homeRow(
+                  context,
+                  Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: _emptyContent(context)),
+                  last: true),
+              _bottomSpacer(context),
+            ]);
+          }
+          final itemIndex = index - _leadingCount;
+          final item = _flatItems[itemIndex];
           final type = item.$1 as String;
 
-          if (type == 'loadStatus') return _buildLoadStatus(context);
-
-          if (type == 'bottomSpacer') {
-            // The host supplies the actual navigation/safe-area obstruction.
-            // In a detail route this also avoids a phantom tab-sized gap.
-            return SizedBox(height: MediaQuery.paddingOf(context).bottom + 16);
+          if (type == 'loadStatus') {
+            return _homeRow(context, _buildLoadStatus(context), last: true);
           }
+
+          if (type == 'bottomSpacer') return _bottomSpacer(context);
 
           if (type == 'header') {
             // 渲染日期头部
@@ -550,7 +533,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
               dayIncome = complete.income;
               dayExpense = complete.expense;
             }
-            final isFirst = index == 0;
+            final isFirst = itemIndex == 0;
 
             Widget header = Column(
               children: [
@@ -579,7 +562,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
               );
             }
 
-            return header;
+            return _homeRow(context, header);
           } else {
             // 渲染交易项
             final it = item.$2 as ({
@@ -621,8 +604,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
               if (isTransfer) toAccountName = it.toAccount?.name;
             }
 
-            return Container(
-              key: Key('tx-${it.t.id}-$index'),
+            final row = Container(
+              key: Key('tx-${it.t.id}-$itemIndex'),
               margin: widget.flatSurface
                   ? EdgeInsets.zero
                   : const EdgeInsets.symmetric(horizontal: 17),
@@ -759,15 +742,22 @@ class TransactionListState extends ConsumerState<TransactionList> {
                 ],
               ),
             );
+            return _homeRow(context, row);
           }
         },
-        childCount: _flatItems.length,
+        childCount:
+            _leadingCount + (_flatItems.isEmpty ? 1 : _flatItems.length),
+        // An offscreen cached home item can otherwise retain an active loading
+        // animation or subscriptions from the overview and reminders.
+        disableCacheItems: widget.leading != null,
         keepPosition: true,
         // Keep the reading position while browsing. At the top, a newly
         // published day should become visible even after the scroll has settled.
         keepPositionOffset: 1,
         onItemKey: (index) {
-          final item = _flatItems[index];
+          if (_leadingCount > 0 && index == 0) return 'home-overview';
+          if (_flatItems.isEmpty) return 'empty-${widget.ledgerId}';
+          final item = _flatItems[index - _leadingCount];
           return item.$1 == 'transaction'
               ? 'transaction-${(item.$2 as TransactionRowData).t.id}'
               : '${item.$1}-${widget.ledgerId}-${item.$2}';
@@ -775,6 +765,55 @@ class TransactionListState extends ConsumerState<TransactionList> {
       ),
     );
     return list;
+  }
+
+  Widget _bottomSpacer(BuildContext context) =>
+      SizedBox(height: MediaQuery.paddingOf(context).bottom + 16);
+
+  Widget _homeRow(BuildContext context, Widget child, {bool last = false}) {
+    if (widget.leading == null) return child;
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 17),
+        child: Material(
+            color: BeeCardTheme.of(context).surface,
+            borderRadius: last
+                ? const BorderRadius.vertical(bottom: Radius.circular(22))
+                : null,
+            child: Padding(
+                padding: EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
+                child: child)));
+  }
+
+  Widget _emptyContent(BuildContext context) {
+    if (_detailsError != null || widget.sourceError != null) {
+      final l = AppLocalizations.of(context);
+      return Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(l.commonError),
+        TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
+      ]));
+    }
+    if (_loadingDetails || !widget.sourceReady) {
+      return const Center(
+          child: SizedBox.square(
+              dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)));
+    }
+    return widget.emptyWidget ??
+        BeeEmptyState(
+          title: AppLocalizations.of(context).commonEmpty,
+          message: AppLocalizations.of(context).homeNoRecords,
+          icon: DecoratedBox(
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: .08)),
+              child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: BeeIcon(
+                      size: 52, color: Theme.of(context).colorScheme.primary))),
+        );
   }
 
   void _retry() {
@@ -801,6 +840,11 @@ class TransactionListState extends ConsumerState<TransactionList> {
         _publishedIsPreview ||
         !widget.sourceReady ||
         widget.sourceLoading) {
+      // The home preview already shows useful entries while the complete
+      // snapshot is loading. Short ledgers can have the tail on screen.
+      if (widget.leading != null && _publishedIsPreview) {
+        return const SizedBox.shrink();
+      }
       return const Padding(
           key: ValueKey('transaction-feed-loading'),
           padding: EdgeInsets.all(16),

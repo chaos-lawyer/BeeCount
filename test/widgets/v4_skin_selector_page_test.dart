@@ -197,9 +197,9 @@ void main() {
     final regions = <Rect>[];
     final labels = [
       bar.l10n.tabHome,
-      bar.l10n.tabInsights,
-      bar.l10n.tabRecord,
       bar.l10n.tabAssets,
+      bar.l10n.tabRecord,
+      bar.l10n.tabInsights,
       bar.l10n.tabMine
     ];
     for (var i = 0; i < 5; i++) {
@@ -508,7 +508,10 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await t.tap(targets.at(i));
     }
-    expect(taps, [0, 1, -1, 2, 3]);
+    final l10n = t.widget<LedgerTabBar>(dock).l10n;
+    expect(t.getCenter(find.text(l10n.tabAssets)).dx,
+        lessThan(t.getCenter(find.text(l10n.tabInsights)).dx));
+    expect(taps, [0, 2, -1, 1, 3]);
     expect(t.takeException(), isNull);
   });
 
