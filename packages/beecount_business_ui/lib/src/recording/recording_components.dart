@@ -252,11 +252,13 @@ class RecordingDetailsCard extends StatelessWidget {
       this.account,
       this.noteToggle,
       this.categoryAction,
+      this.tagsOnSeparateRow = false,
       this.noteExpanded = true});
   final Widget note, date, tags, attachment;
   final Widget? account, noteToggle;
   final Widget? categoryAction;
   final bool noteExpanded;
+  final bool tagsOnSeparateRow;
 
   @override
   Widget build(BuildContext context) => BeeSurface(
@@ -286,13 +288,15 @@ class RecordingDetailsCard extends StatelessWidget {
                 const SizedBox(width: 4),
               if (categoryAction == null) date else Flexible(child: date),
               const SizedBox(width: 4),
-              if (noteExpanded || account == null || categoryAction != null)
-                Expanded(child: tags)
-              else
-                tags,
+              if (!tagsOnSeparateRow)
+                if (noteExpanded || account == null || categoryAction != null)
+                  Expanded(child: tags)
+                else
+                  tags,
               if (!noteExpanded) attachment,
               if (categoryAction != null) categoryAction!,
             ])),
+        if (tagsOnSeparateRow) Align(alignment: Alignment.centerRight, child: tags),
       ]));
 }
 

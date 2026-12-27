@@ -11,6 +11,11 @@ import 'package:intl/intl.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../models/financial_amounts.dart';
+import '../../../../providers/recording_preferences.dart';
+import '../../../../services/billing/post_processor.dart';
+import '../../../../utils/shared_ledger_picker_filter.dart';
+import '../../../shared/selectors/account_selector.dart';
 import '../../../account/account_detail_page.dart';
 import '../../../attachment/attachment_preview_page.dart';
 import '../../../tag/tag_detail_page.dart';
@@ -64,6 +69,139 @@ class _TransactionDetailControlsState
     }
   }
 
+  String? _debtLabel(AppLocalizations l, String? kind) => switch (kind) {
+        'borrow' => l.recordingDebtBorrow,
+        'lend' => l.recordingDebtLend,
+        'repay' => l.recordingDebtRepay,
+        'collect' => l.recordingDebtCollect,
+        _ => null,
+      };
+
+  Future<void> _recordSettlement(
+      LocalRepository repo, TransactionDetailData data, String kind) async {
+    final l = AppLocalizations.of(context);
+    final tx = data.row.t;
+    final syncId = tx.syncId;
+    if (syncId == null) return;
+    final debtPayment = kind == 'repay' || kind == 'collect';
+    final debtAccount = kind == 'repay' ? data.row.account : data.row.toAccount;
+    if (debtPayment && debtAccount == null) throw StateError(l.accountNone);
+    final principalRemaining = (tx.amount * 100).round() -
+        data.debtPayments
+            .fold<int>(0, (sum, row) => sum + (row.amount * 100).round());
+    var input = '';
+    int? accountId = debtPayment
+        ? (kind == 'repay' ? data.row.toAccount : data.row.account)?.id
+        : null;
+    var date = DateTime.now();
+    final draft =
+        await showDialog<({int amount, int accountId, DateTime date})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final amount = RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(input)
+              ? (((double.tryParse(input.replaceAll(',', '.')) ?? 0) * 100)
+                      .clamp(0, 999999999999))
+                  .round()
+              : 0;
+          return AlertDialog(
+            title: Text(_debtLabel(l, kind) ??
+                (kind == 'refund'
+                    ? l.recordingRefund
+                    : l.recordingReimbursementReceipt)),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                  autofocus: true,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                      labelText: l.importFieldAmount,
+                      suffixText: data.currency),
+                  onChanged: (value) =>
+                      setDialogState(() => input = value.trim()),
+                ),
+                const SizedBox(height: 12),
+                AccountSelector(
+                  selectedAccountId: accountId,
+                  ledgerId: tx.ledgerId,
+                  filterCurrency: data.currency,
+                  onAccountSelected: (id) =>
+                      setDialogState(() => accountId = id),
+                ),
+                TextButton(
+                  child: Text(DateFormat.yMd().format(date)),
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: date,
+                      firstDate: DateTime(1900),
+                      lastDate: DateTime(2200),
+                    );
+                    if (picked != null && context.mounted) {
+                      setDialogState(() => date = picked);
+                    }
+                  },
+                ),
+              ]),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(l.commonCancel)),
+              FilledButton(
+                onPressed: amount == 0 ||
+                        accountId == null ||
+                        (debtPayment &&
+                            (amount > principalRemaining ||
+                                accountId == debtAccount?.id))
+                    ? null
+                    : () => Navigator.pop(dialogContext,
+                        (amount: amount, accountId: accountId!, date: date)),
+                child: Text(l.commonConfirm),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (draft == null || !mounted) return;
+    final id = draft.accountId;
+    final shared = id < 0 && data.ledger.syncId != null
+        ? await repo.db
+            .findAccountBySyntheticId(id, ledgerSyncId: data.ledger.syncId)
+        : null;
+    if (!mounted) return;
+    if (id < 0 && shared?.syncId == null) throw StateError(l.accountNone);
+    final cash = (local: id > 0 ? id : null, override: shared?.syncId);
+    final debt = (
+      local: debtAccount != null && debtAccount.id > 0 ? debtAccount.id : null,
+      override:
+          debtAccount != null && debtAccount.id < 0 ? debtAccount.syncId : null,
+    );
+    final from = kind == 'collect' ? debt : cash;
+    final to = kind == 'repay' ? debt : cash;
+    await repo.addTransaction(
+      ledgerId: tx.ledgerId,
+      type: debtPayment ? 'transfer' : 'income',
+      amount: draft.amount / 100,
+      accountId: from.local,
+      accountSyncIdOverride: from.override,
+      toAccountId: debtPayment ? to.local : null,
+      toAccountSyncIdOverride: debtPayment ? to.override : null,
+      currencyCode: data.currency,
+      happenedAt: draft.date,
+      excludeFromStats: !debtPayment,
+      excludeFromBudget: !debtPayment,
+      financialDetailsJson: (debtPayment
+              ? FinancialDetails(debtKind: kind, debtOriginId: syncId)
+              : FinancialDetails(
+                  settlementKind: kind, originalTransactionId: syncId))
+          .toStorage(),
+    );
+    if (mounted) await PostProcessor.run(ref, ledgerId: tx.ledgerId);
+  }
+
   Future<void> _action(String action) async {
     if (_busy) return;
     final l = AppLocalizations.of(context);
@@ -95,6 +233,24 @@ class _TransactionDetailControlsState
           if (mounted && target != null) _movedLedgerId = target;
         case 'receipt':
           await TransactionReceiptDialog.open(context, ref, data.row.t);
+        case 'refund':
+        case 'reimbursement_receipt':
+        case 'repay':
+        case 'collect':
+          final repo = ref.read(repositoryProvider);
+          if (repo is LocalRepository) {
+            await _recordSettlement(repo, data, action);
+          }
+        case 'close_reimbursement':
+        case 'reopen_reimbursement':
+          final repo = ref.read(repositoryProvider);
+          if (repo is LocalRepository) {
+            await repo.setReimbursementClosed(
+                data.row.t.id, action == 'close_reimbursement');
+            if (mounted) {
+              await PostProcessor.run(ref, ledgerId: data.ledger.id);
+            }
+          }
       }
     } catch (error) {
       if (mounted) {
@@ -163,19 +319,35 @@ class _TransactionDetailControlsState
         category = data.row.category;
     final accountsEnabled =
         ref.watch(accountFeatureEnabledProvider).valueOrNull ?? true;
+    final financial = FinancialDetails.fromStorage(tx.financialDetailsJson);
+    final canSettle = data.canWrite &&
+        !widget.previewOnly &&
+        ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ==
+            true &&
+        tx.type == 'expense' &&
+        tx.amount > 0 &&
+        tx.syncId != null;
+    final received = data.settlementReceipts
+        .fold<int>(0, (sum, receipt) => sum + (receipt.amount * 100).round());
+    final settlement = settleAmount((tx.amount.abs() * 100).round(), received);
     final isTransfer = tx.type == 'transfer';
     final kind = tx.type == 'income'
         ? BeeTransactionKind.income
         : tx.type == 'expense'
             ? BeeTransactionKind.expense
             : BeeTransactionKind.transfer;
-    final kindLabel = tx.type == 'income'
-        ? l.exportTypeIncome
-        : tx.type == 'expense'
-            ? l.exportTypeExpense
-            : tx.type == 'transfer'
-                ? l.exportTypeTransfer
-                : tx.type;
+    final kindLabel = _debtLabel(l, financial.debtKind) ??
+        (financial.settlementKind == 'refund'
+            ? l.recordingRefund
+            : financial.settlementKind == 'reimbursement_receipt'
+                ? l.recordingReimbursementReceipt
+                : tx.type == 'income'
+                    ? l.exportTypeIncome
+                    : tx.type == 'expense'
+                        ? l.exportTypeExpense
+                        : tx.type == 'transfer'
+                            ? l.exportTypeTransfer
+                            : tx.type);
     final categoryName = category == null
         ? l.v4DetailMissingCategory
         : CategoryUtils.getDisplayName(category.name, context, kind: tx.type);
@@ -222,7 +394,75 @@ class _TransactionDetailControlsState
             !widget.previewOnly && account != null && account.id > 0 && !_busy
                 ? () => _open(AccountDetailPage(account: account))
                 : null);
+    Widget receiptAmount(int minor) => hidden
+        ? value('•••')
+        : value(formatMoneyCompact(minor / 100, trimZeros: false));
     final items = <BeeDetailItem>[
+      if (tx.type == 'expense' && (financial.reimbursable || received > 0)) ...[
+        BeeDetailItem(
+            label: l.recordingTotalReceived, value: receiptAmount(received)),
+        BeeDetailItem(
+            label: l.recordingUnsettled,
+            value: receiptAmount(settlement.remaining)),
+        if (settlement.excess > 0)
+          BeeDetailItem(
+              label: l.recordingExcessReceived,
+              value: receiptAmount(settlement.excess)),
+        for (final receipt in data.settlementReceipts)
+          BeeDetailItem(
+              label: DateFormat.yMd().format(receipt.happenedAt.toLocal()),
+              value: receiptAmount((receipt.amount * 100).round()),
+              onTap: _busy || widget.previewOnly
+                  ? null
+                  : () => _open(TransactionDetailControls(
+                      transactionId: receipt.id, ledgerId: tx.ledgerId))),
+      ],
+      if (financial.debtKind == 'borrow' || financial.debtKind == 'lend') ...[
+        BeeDetailItem(
+          label: l.recordingDebtRemaining,
+          value: receiptAmount((tx.amount * 100).round() -
+              data.debtPayments.fold<int>(
+                  0, (sum, row) => sum + (row.amount * 100).round())),
+        ),
+        if (data.canWrite &&
+            !widget.previewOnly &&
+            ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ==
+                true)
+          BeeDetailItem(
+            label: financial.debtKind == 'borrow'
+                ? l.recordingDebtRepay
+                : l.recordingDebtCollect,
+            value: const Icon(Icons.chevron_right),
+            onTap: _busy
+                ? null
+                : () => _action(
+                    financial.debtKind == 'borrow' ? 'repay' : 'collect'),
+          ),
+      ],
+      if (canSettle)
+        BeeDetailItem(
+          label: l.recordingRefund,
+          value: const Icon(Icons.chevron_right),
+          onTap: _busy ? null : () => _action('refund'),
+        ),
+      if (canSettle && financial.reimbursable) ...[
+        BeeDetailItem(
+          label: l.recordingReimbursementReceipt,
+          value: const Icon(Icons.chevron_right),
+          onTap: _busy ? null : () => _action('reimbursement_receipt'),
+        ),
+        BeeDetailItem(
+          label: financial.reimbursementClosed
+              ? l.recordingReimbursementReopen
+              : l.recordingReimbursementClose,
+          value: const Icon(Icons.chevron_right),
+          onTap: _busy
+              ? null
+              : () => _action(financial.reimbursementClosed
+                  ? 'reopen_reimbursement'
+                  : 'close_reimbursement'),
+        ),
+      ],
       if (!isTransfer)
         BeeDetailItem(
             label: l.importFieldCategory,
@@ -316,6 +556,7 @@ class _TransactionDetailControlsState
       onAttachment: (index) => _open(AttachmentPreviewPage.fromTransaction(
           transactionId: tx.id, initialIndex: index, allowDelete: false)),
       statusLabels: [
+        if (financial.reimbursable) l.recordingReimbursement,
         if (tx.excludeFromStats) l.txFlagExcludeFromStats,
         if (tx.excludeFromBudget) l.txFlagExcludeFromBudget
       ],
@@ -325,6 +566,7 @@ class _TransactionDetailControlsState
       busy: _busy,
       onCopy: !widget.previewOnly &&
               data.canWrite &&
+              financial.settlementKind == null &&
               ref.watch(currentLedgerIdProvider) == tx.ledgerId
           ? () => _action('copy')
           : null,
@@ -333,6 +575,10 @@ class _TransactionDetailControlsState
       onReceipt: widget.previewOnly ? null : () => _action('receipt'),
       moveLabel: !widget.previewOnly &&
               data.canWrite &&
+              financial.settlementKind == null &&
+              financial.debtOriginId == null &&
+              data.debtPayments.isEmpty &&
+              data.settlementReceipts.isEmpty &&
               isPrivateTransactionMoveLedger(data.ledger) &&
               ref.watch(transactionMoveAvailableProvider).valueOrNull == true
           ? l.transactionMoveAction

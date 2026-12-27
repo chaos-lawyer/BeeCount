@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
+import '../../../../data/repositories/local/local_repository.dart';
+import '../../../../models/financial_amounts.dart';
 import '../../../../providers.dart';
 import '../../../../providers/shared_ledger_providers.dart';
 import '../../../../services/attachment_service.dart';
@@ -29,11 +31,14 @@ class TransactionDetailData {
       required this.ledger,
       required this.tags,
       required this.attachments,
-      this.parentCategory});
+      this.parentCategory,
+      this.settlementReceipts = const [],
+      this.debtPayments = const []});
   final SearchTransaction row;
   final Ledger ledger;
   final Category? parentCategory;
   final List<Tag> tags;
+  final List<Transaction> settlementReceipts, debtPayments;
   final List<TransactionAttachment> attachments;
   static String? _code(String? value) =>
       value == null || value.trim().isEmpty ? null : value.trim().toUpperCase();
@@ -82,6 +87,8 @@ Future<TransactionDetailData?> loadTransactionDetail(
       : categories.where((c) => c.id == category!.parentId).firstOrNull;
   final tags = await repo.getTagsForTransaction(tx.id);
   final attachments = await repo.getAttachmentsByTransaction(tx.id);
+  final debtKind =
+      FinancialDetails.fromStorage(tx.financialDetailsJson).debtKind;
   return TransactionDetailData(
       row: (
         t: row.t,
@@ -92,7 +99,14 @@ Future<TransactionDetailData?> loadTransactionDetail(
       ledger: ledger,
       parentCategory: parent,
       tags: tags,
-      attachments: attachments);
+      attachments: attachments,
+      settlementReceipts: tx.type == 'expense' && repo is LocalRepository
+          ? await repo.getSettlementReceipts(tx)
+          : const [],
+      debtPayments: repo is LocalRepository &&
+              (debtKind == 'borrow' || debtKind == 'lend')
+          ? await repo.getDebtPayments(tx)
+          : const []);
 }
 
 final transactionDetailDataProvider = FutureProvider.autoDispose
@@ -105,7 +119,5 @@ final transactionDetailDataProvider = FutureProvider.autoDispose
   return loadTransactionDetail(ref.watch(repositoryProvider), request);
 });
 
-final transactionDetailDirectoryProvider = FutureProvider<String>(
-    (ref) async =>
-        (await ref.watch(attachmentServiceProvider).getAttachmentDirectory())
-            .path);
+final transactionDetailDirectoryProvider = FutureProvider<String>((ref) async =>
+    (await ref.watch(attachmentServiceProvider).getAttachmentDirectory()).path);

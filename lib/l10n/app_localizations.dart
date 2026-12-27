@@ -22403,6 +22403,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select Adjustment Category'**
   String get accountReconcileSelectCategory;
+
+  /// No description provided for @recordingHideTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide tags in recording'**
+  String get recordingHideTags;
+
+  /// No description provided for @recordingRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get recordingRefund;
+
+  /// No description provided for @recordingReimbursementReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursement payment'**
+  String get recordingReimbursementReceipt;
+
+  /// No description provided for @recordingReimbursementClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close reimbursement'**
+  String get recordingReimbursementClose;
+
+  /// No description provided for @recordingReimbursementReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen reimbursement'**
+  String get recordingReimbursementReopen;
+
+  /// No description provided for @recordingUnsettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsettled'**
+  String get recordingUnsettled;
+
+  /// No description provided for @recordingTotalReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Total received'**
+  String get recordingTotalReceived;
+
+  /// No description provided for @recordingExcessReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Excess received'**
+  String get recordingExcessReceived;
+
+  /// No description provided for @recordingDebtType.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer purpose'**
+  String get recordingDebtType;
+
+  /// No description provided for @recordingDebtBorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Borrow'**
+  String get recordingDebtBorrow;
+
+  /// No description provided for @recordingDebtLend.
+  ///
+  /// In en, this message translates to:
+  /// **'Lend'**
+  String get recordingDebtLend;
+
+  /// No description provided for @recordingDebtRepay.
+  ///
+  /// In en, this message translates to:
+  /// **'Repay principal'**
+  String get recordingDebtRepay;
+
+  /// No description provided for @recordingDebtCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect principal'**
+  String get recordingDebtCollect;
+
+  /// No description provided for @recordingDebtRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding principal'**
+  String get recordingDebtRemaining;
+
+  /// No description provided for @recordingReimbursement.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursement'**
+  String get recordingReimbursement;
+
+  /// No description provided for @recordingTransferFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer fee'**
+  String get recordingTransferFee;
+
+  /// No description provided for @recordingDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get recordingDiscount;
+
+  /// No description provided for @recordingFeeDeducted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deduct from transfer amount'**
+  String get recordingFeeDeducted;
+
+  /// No description provided for @recordingClearAdjustment.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get recordingClearAdjustment;
+
+  /// No description provided for @recordingInvalidAdjustment.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the amount, fee and discount'**
+  String get recordingInvalidAdjustment;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

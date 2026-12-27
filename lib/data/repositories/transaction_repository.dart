@@ -230,6 +230,7 @@ abstract class TransactionRepository {
     // nativeAmount 外币先按有效汇率折算,取不到才 =amount,详设计 02 §六)。
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
   });
 
   /// 批量新增交易，单事务内插入，返回插入条数。
@@ -287,6 +288,8 @@ abstract class TransactionRepository {
     // 做折算兜底。
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
+    bool writeFinancialDetails = false,
   });
 
   /// 删除交易

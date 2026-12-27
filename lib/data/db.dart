@@ -159,6 +159,7 @@ class Transactions extends Table {
   /// 单币种/未折算 == amount(隐含汇率 1.0)。账本维度统计读本列(?? amount),
   /// 账户维度(余额等)仍读 amount。
   RealColumn get nativeAmount => real().nullable()();
+  TextColumn get financialDetailsJson => text().nullable()();
 }
 
 class RecurringTransactions extends Table {
@@ -633,7 +634,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 40;
+  int get schemaVersion => 41;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1447,6 +1448,13 @@ class BeeDatabase extends _$BeeDatabase {
             await _reconcileLegacyValuationAccountsOnV40Upgrade();
             logger.info('DBMigration', 'v40 迁移完成');
           }
+          if (from < 41) {
+            await _addColumnIfMissing(
+              'transactions',
+              'financial_details_json',
+              'ALTER TABLE transactions ADD COLUMN financial_details_json TEXT',
+            );
+          }
         },
         onCreate: (m) async {
           await m.createAll();
@@ -1486,6 +1494,8 @@ class BeeDatabase extends _$BeeDatabase {
           'ON transactions(ledger_id, happened_at DESC)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_type '
           'ON transactions(ledger_id, type)',
+      r"""CREATE INDEX IF NOT EXISTS idx_transactions_settlement_origin
+          ON transactions(ledger_id, json_extract(financial_details_json, '$.original_transaction_id'))""",
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_id '
           'ON transactions(category_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_account_id '

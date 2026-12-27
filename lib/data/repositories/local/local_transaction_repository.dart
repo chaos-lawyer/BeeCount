@@ -519,6 +519,7 @@ class LocalTransactionRepository implements TransactionRepository {
     int? recurringId,
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
   }) async {
     // v30:子仓收「已定值」直写;带折算的兜底(查账户/汇率)在聚合
     // LocalRepository 包装层(子仓拿不到汇率)。
@@ -540,6 +541,7 @@ class LocalTransactionRepository implements TransactionRepository {
           excludeFromBudget: d.Value(excludeFromBudget),
           currencyCode: d.Value(currencyCode),
           nativeAmount: d.Value(nativeAmount),
+          financialDetailsJson: d.Value(financialDetailsJson),
         ));
   }
 
@@ -658,6 +660,8 @@ class LocalTransactionRepository implements TransactionRepository {
     bool? excludeFromBudget,
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
+    bool writeFinancialDetails = false,
   }) async {
     // 处理 accountId 参数
     final d.Value<int?> accountIdValue;
@@ -678,6 +682,9 @@ class LocalTransactionRepository implements TransactionRepository {
         happenedAt:
             happenedAt != null ? d.Value(happenedAt) : const d.Value.absent(),
         accountId: accountIdValue,
+        financialDetailsJson: writeFinancialDetails
+            ? d.Value(financialDetailsJson)
+            : const d.Value.absent(),
         categorySyncIdOverride: d.Value(categorySyncIdOverride),
         accountSyncIdOverride: d.Value(accountSyncIdOverride),
         toAccountSyncIdOverride: d.Value(toAccountSyncIdOverride),

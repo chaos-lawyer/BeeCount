@@ -682,6 +682,7 @@ void main() {
             accountId: 1,
             tagIds: const <int>[],
             pendingAttachments: const [],
+            financialDetailsJson: null,
             excludeFromStats: false,
             excludeFromBudget: false,
             currencyCode: 'CNY',

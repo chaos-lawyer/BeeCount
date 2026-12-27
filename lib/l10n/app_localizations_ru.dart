@@ -12608,4 +12608,64 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => 'Select Adjustment Category';
+
+  @override
+  String get recordingHideTags => 'Hide tags in recording';
+
+  @override
+  String get recordingRefund => 'Refund';
+
+  @override
+  String get recordingReimbursementReceipt => 'Reimbursement payment';
+
+  @override
+  String get recordingReimbursementClose => 'Close reimbursement';
+
+  @override
+  String get recordingReimbursementReopen => 'Reopen reimbursement';
+
+  @override
+  String get recordingUnsettled => 'Unsettled';
+
+  @override
+  String get recordingTotalReceived => 'Total received';
+
+  @override
+  String get recordingExcessReceived => 'Excess received';
+
+  @override
+  String get recordingDebtType => 'Transfer purpose';
+
+  @override
+  String get recordingDebtBorrow => 'Borrow';
+
+  @override
+  String get recordingDebtLend => 'Lend';
+
+  @override
+  String get recordingDebtRepay => 'Repay principal';
+
+  @override
+  String get recordingDebtCollect => 'Collect principal';
+
+  @override
+  String get recordingDebtRemaining => 'Outstanding principal';
+
+  @override
+  String get recordingReimbursement => 'Reimbursement';
+
+  @override
+  String get recordingTransferFee => 'Transfer fee';
+
+  @override
+  String get recordingDiscount => 'Discount';
+
+  @override
+  String get recordingFeeDeducted => 'Deduct from transfer amount';
+
+  @override
+  String get recordingClearAdjustment => 'Clear';
+
+  @override
+  String get recordingInvalidAdjustment => 'Check the amount, fee and discount';
 }

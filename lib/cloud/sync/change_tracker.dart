@@ -121,6 +121,7 @@ class ChangeTracker {
       'note',
       'currencyCode',
       'nativeAmount',
+      'financialDetails',
       'excludeFromStats',
       'excludeFromBudget'
     ]) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/recording_preferences.dart';
 import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
 import 'appearance/skin_editor.dart';
@@ -198,6 +199,11 @@ class _AppearanceSettingsPageState
                   value: ref.watch(showTransactionTimeProvider),
                   onChanged: (v) =>
                       ref.read(showTransactionTimeProvider.notifier).state = v),
+              BeeToggleRow(
+                  title: l.recordingHideTags,
+                  leading: const BeeLineIcon('Tag'),
+                  value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
+                  onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
               entry(
                   'PencilLine',
                   l.appearanceNoteDisplay,

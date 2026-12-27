@@ -49,6 +49,9 @@ class EntitySerializer {
       // 语义等价;省略保持 payload 干净。
       if (tx.currencyCode != null) 'currencyCode': tx.currencyCode,
       if (tx.nativeAmount != null) 'nativeAmount': tx.nativeAmount,
+      'financialDetails': tx.financialDetailsJson == null
+          ? null
+          : jsonDecode(tx.financialDetailsJson!),
       if (ledgerSyncId != null && ledgerSyncId.isNotEmpty)
         'ledgerSyncId': ledgerSyncId,
       'categoryName': categoryName,

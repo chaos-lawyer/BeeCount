@@ -12074,6 +12074,66 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => '选择平账分类';
+
+  @override
+  String get recordingHideTags => '隐藏记账标签入口';
+
+  @override
+  String get recordingRefund => '退款';
+
+  @override
+  String get recordingReimbursementReceipt => '报销到账';
+
+  @override
+  String get recordingReimbursementClose => '结清报销';
+
+  @override
+  String get recordingReimbursementReopen => '重新打开报销';
+
+  @override
+  String get recordingUnsettled => '剩余待结算';
+
+  @override
+  String get recordingTotalReceived => '累计到账';
+
+  @override
+  String get recordingExcessReceived => '超额到账';
+
+  @override
+  String get recordingDebtType => '转账用途';
+
+  @override
+  String get recordingDebtBorrow => '借入';
+
+  @override
+  String get recordingDebtLend => '借出';
+
+  @override
+  String get recordingDebtRepay => '偿还本金';
+
+  @override
+  String get recordingDebtCollect => '收回本金';
+
+  @override
+  String get recordingDebtRemaining => '剩余本金';
+
+  @override
+  String get recordingReimbursement => '报销';
+
+  @override
+  String get recordingTransferFee => '手续费';
+
+  @override
+  String get recordingDiscount => '优惠';
+
+  @override
+  String get recordingFeeDeducted => '从转账金额中扣除';
+
+  @override
+  String get recordingClearAdjustment => '清除';
+
+  @override
+  String get recordingInvalidAdjustment => '请检查金额、手续费与优惠';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -24146,4 +24206,64 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountReconcileSelectCategory => '選擇平帳分類';
+
+  @override
+  String get recordingHideTags => '隱藏記帳標籤入口';
+
+  @override
+  String get recordingRefund => '退款';
+
+  @override
+  String get recordingReimbursementReceipt => '報銷入帳';
+
+  @override
+  String get recordingReimbursementClose => '結清報銷';
+
+  @override
+  String get recordingReimbursementReopen => '重新開啟報銷';
+
+  @override
+  String get recordingUnsettled => '剩餘待結算';
+
+  @override
+  String get recordingTotalReceived => '累計入帳';
+
+  @override
+  String get recordingExcessReceived => '超額入帳';
+
+  @override
+  String get recordingDebtType => '轉帳用途';
+
+  @override
+  String get recordingDebtBorrow => '借入';
+
+  @override
+  String get recordingDebtLend => '借出';
+
+  @override
+  String get recordingDebtRepay => '償還本金';
+
+  @override
+  String get recordingDebtCollect => '收回本金';
+
+  @override
+  String get recordingDebtRemaining => '剩餘本金';
+
+  @override
+  String get recordingReimbursement => '報銷';
+
+  @override
+  String get recordingTransferFee => '手續費';
+
+  @override
+  String get recordingDiscount => '優惠';
+
+  @override
+  String get recordingFeeDeducted => '從轉帳金額中扣除';
+
+  @override
+  String get recordingClearAdjustment => '清除';
+
+  @override
+  String get recordingInvalidAdjustment => '請檢查金額、手續費與優惠';
 }

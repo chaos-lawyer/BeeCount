@@ -5,6 +5,10 @@ import '../../../utils/month_range.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../statistics_repository.dart';
+import 'financial_reporting_sql.dart';
+
+const _recognizedPosting = d.CustomExpression<bool>('($recognizedPostingSql)');
+const _reportingAmount = d.CustomExpression<double>('($reportingAmountSql)');
 
 /// 本地统计Repository实现
 /// 基于 Drift 数据库实现
@@ -24,18 +28,19 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false) &
+              _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
         .join([
       d.leftOuterJoin(db.categories,
           db.categories.id.equalsExp(db.transactions.categoryId)),
-    ]);
+    ])..addColumns([_reportingAmount]);
     final rows = await q.get();
     final shared = await _loadSharedCategoriesForLedger(ledgerId);
     final map = <int?, double>{};
     final names = <int?, String>{};
     final icons = <int?, String?>{};
     for (final r in rows) {
+      final amount = r.read(_reportingAmount) ?? 0;
       final t = r.readTable(db.transactions);
       final c = r.readTableOrNull(db.categories);
       int? id = c?.id;
@@ -53,8 +58,8 @@ class LocalStatisticsRepository implements StatisticsRepository {
       }
       names[id] = name;
       icons[id] = icon;
-      map.update(id, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(id, (v) => v + amount,
+          ifAbsent: () => amount);
     }
     final list = map.entries
         .map((e) => (id: e.key, name: names[e.key] ?? resolveAppLocalizations(null).commonUncategorized, icon: icons[e.key], total: e.value))
@@ -119,12 +124,12 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false) &
+              _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
         .join([
       d.leftOuterJoin(db.categories,
           db.categories.id.equalsExp(db.transactions.categoryId)),
-    ]);
+    ])..addColumns([_reportingAmount]);
 
     final rows = await q.get();
     final shared = await _loadSharedCategoriesForLedger(ledgerId);
@@ -132,6 +137,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final categoryInfo = <int?, ({String name, String? icon, int? parentId, int level})>{};
 
     for (final r in rows) {
+      final amount = r.read(_reportingAmount) ?? 0;
       final t = r.readTable(db.transactions);
       final c = r.readTableOrNull(db.categories);
       int? id = c?.id;
@@ -172,8 +178,8 @@ class LocalStatisticsRepository implements StatisticsRepository {
         );
       }
 
-      map.update(id, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(id, (v) => v + amount,
+          ifAbsent: () => amount);
     }
 
     final list = map.entries.map((e) {
@@ -203,15 +209,19 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false) &
+              _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
+        .join([])
+        .withReportingAmount()
         .get();
     final map = <DateTime, double>{};
-    for (final t in rows) {
+    for (final row in rows) {
+      final t = row.readTable(db.transactions);
+      final amount = row.read(_reportingAmount) ?? 0;
       final dt = t.happenedAt.toLocal();
       final day = DateTime(dt.year, dt.month, dt.day);
-      map.update(day, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(day, (v) => v + amount,
+          ifAbsent: () => amount);
     }
     // ensure full range continuity
     final result = <({DateTime day, double total})>[];
@@ -235,16 +245,20 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false) &
+              _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(yr.start) &
               t.happenedAt.isSmallerThanValue(yr.end)))
+        .join([])
+        .withReportingAmount()
         .get();
     final map = <int, double>{};
-    for (final t in rows) {
+    for (final row in rows) {
+      final t = row.readTable(db.transactions);
+      final amount = row.read(_reportingAmount) ?? 0;
       // 年范围 [当年1月周期起点, 次年1月周期起点) 内的标签必属 year,直接取 month
       final label = labelForDate(t.happenedAt.toLocal(), sd);
-      map.update(label.month, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(label.month, (v) => v + amount,
+          ifAbsent: () => amount);
     }
     final result = <({DateTime month, double total})>[];
     for (int m = 1; m <= 12; m++) {
@@ -262,18 +276,22 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false)))
+              _recognizedPosting))
+        .join([])
+        .withReportingAmount()
         .get();
     if (rows.isEmpty) return const [];
     final sd = await _monthStartDayOf(ledgerId);
     final map = <int, double>{};
     int minYear = 9999, maxYear = 0;
-    for (final t in rows) {
+    for (final row in rows) {
+      final t = row.readTable(db.transactions);
+      final amount = row.read(_reportingAmount) ?? 0;
       final y = labelForDate(t.happenedAt.toLocal(), sd).year;
       if (y < minYear) minYear = y;
       if (y > maxYear) maxYear = y;
-      map.update(y, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(y, (v) => v + amount,
+          ifAbsent: () => amount);
     }
     final out = <({int year, double total})>[];
     for (int y = minYear; y <= maxYear; y++) {
@@ -294,16 +312,20 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false) &
+              _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) &
               t.happenedAt.isSmallerThanValue(end)))
+        .join([])
+        .withReportingAmount()
         .get();
     final map = <DateTime, double>{};
-    for (final t in rows) {
+    for (final row in rows) {
+      final t = row.readTable(db.transactions);
+      final amount = row.read(_reportingAmount) ?? 0;
       final dt = t.happenedAt.toLocal();
       final key = DateTime(dt.year, dt.month, 1);
-      map.update(key, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(key, (v) => v + amount,
+          ifAbsent: () => amount);
     }
     final lastInclusive = end.subtract(const Duration(microseconds: 1));
     final firstMonth = DateTime(start.year, start.month, 1);
@@ -329,15 +351,19 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
               t.type.equals(type) &
-              t.excludeFromStats.equals(false) &
+              _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) &
               t.happenedAt.isSmallerThanValue(end)))
+        .join([])
+        .withReportingAmount()
         .get();
     final map = <int, double>{};
-    for (final t in rows) {
+    for (final row in rows) {
+      final t = row.readTable(db.transactions);
+      final amount = row.read(_reportingAmount) ?? 0;
       final y = t.happenedAt.toLocal().year;
-      map.update(y, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      map.update(y, (v) => v + amount,
+          ifAbsent: () => amount);
     }
     final lastInclusive = end.subtract(const Duration(microseconds: 1));
     final out = <({int year, double total})>[];
@@ -357,11 +383,17 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final result = await db.customSelect(
       '''
       SELECT
-        COALESCE(SUM(CASE WHEN type = 'income' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
+        COALESCE(SUM(CASE
+          WHEN type = 'income' AND $receiptOriginSql IS NOT NULL THEN $settlementExcessSql
+          WHEN type = 'income' AND exclude_from_stats = 0 THEN COALESCE(native_amount, amount)
+          ELSE 0 END), 0) AS income,
+        COALESCE(SUM(CASE
+          WHEN exclude_from_stats = 1 THEN 0
+          WHEN type = 'expense' AND $recognizedExpenseSql THEN $netExpenseSql
+          WHEN type = 'transfer' THEN $feeInLedgerCurrencySql
+          ELSE 0 END), 0) AS expense
       FROM transactions
       WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
-        AND exclude_from_stats = 0
       ''',
       variables: [
         d.Variable<int>(ledgerId),
@@ -396,30 +428,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }) async {
     final sd = await _monthStartDayOf(ledgerId);
     final range = periodForLabel(month.year, month.month, sd);
-    final start = range.start;
-    final end = range.end;
-
-    // 使用 SQL 聚合查询，比查出全部数据再累加快得多
-    final result = await db.customSelect(
-      '''
-      SELECT
-        COALESCE(SUM(CASE WHEN type = 'income' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
-      FROM transactions
-      WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
-        AND exclude_from_stats = 0
-      ''',
-      variables: [
-        d.Variable<int>(ledgerId),
-        d.Variable<DateTime>(start),
-        d.Variable<DateTime>(end),
-      ],
-      readsFrom: {db.transactions},
-    ).getSingle();
-
-    final income = (result.data['income'] as num?)?.toDouble() ?? 0.0;
-    final expense = (result.data['expense'] as num?)?.toDouble() ?? 0.0;
-    return (income, expense);
+    return totalsInRange(ledgerId: ledgerId, start: range.start, end: range.end);
   }
 
   @override
@@ -429,29 +438,11 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }) async {
     final sd = await _monthStartDayOf(ledgerId);
     final range = yearRangeFor(year, sd);
-    final start = range.start;
-    final end = range.end;
-
-    // 使用 SQL 聚合查询，比查出全部数据再累加快得多
-    final result = await db.customSelect(
-      '''
-      SELECT
-        COALESCE(SUM(CASE WHEN type = 'income' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
-      FROM transactions
-      WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
-        AND exclude_from_stats = 0
-      ''',
-      variables: [
-        d.Variable<int>(ledgerId),
-        d.Variable<DateTime>(start),
-        d.Variable<DateTime>(end),
-      ],
-      readsFrom: {db.transactions},
-    ).getSingle();
-
-    final income = (result.data['income'] as num?)?.toDouble() ?? 0.0;
-    final expense = (result.data['expense'] as num?)?.toDouble() ?? 0.0;
-    return (income, expense);
+    return totalsInRange(ledgerId: ledgerId, start: range.start, end: range.end);
   }
+}
+
+
+extension on d.JoinedSelectStatement {
+  d.JoinedSelectStatement withReportingAmount() => this..addColumns([_reportingAmount]);
 }

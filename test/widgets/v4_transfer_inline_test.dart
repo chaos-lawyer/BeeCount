@@ -603,6 +603,7 @@ void main() {
           accountId: null,
           tagIds: [],
           pendingAttachments: [],
+          financialDetailsJson: null,
           excludeFromStats: false,
           excludeFromBudget: false,
           currencyCode: currency,

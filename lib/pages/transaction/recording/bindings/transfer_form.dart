@@ -20,6 +20,7 @@ import '../../../../utils/currencies.dart';
 class TransferForm extends ConsumerStatefulWidget {
   final bool initialExcludeFromStats, initialExcludeFromBudget;
   final String? initialCurrencyCode;
+  final String? initialFinancialDetailsJson;
   final double? initialNativeAmount;
   final VoidCallback onTransferComplete;
   final Future<void> Function(
@@ -38,6 +39,7 @@ class TransferForm extends ConsumerStatefulWidget {
       this.initialExcludeFromStats = false,
       this.initialExcludeFromBudget = false,
       this.initialCurrencyCode,
+      this.initialFinancialDetailsJson,
       this.initialNativeAmount,
       required this.onTransferComplete,
       this.onTransferSaved,
@@ -304,6 +306,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
           initialExcludeFromBudget: widget.initialExcludeFromBudget,
           initialCurrencyCode: _reset ? null : widget.initialCurrencyCode,
           initialNativeAmount: _reset ? null : widget.initialNativeAmount,
+          initialFinancialDetailsJson: _reset ? null : widget.initialFinancialDetailsJson,
           fixedCurrencyCode: currency,
           onSubmit: (result) async {
             if (_saving || !validPair) return;

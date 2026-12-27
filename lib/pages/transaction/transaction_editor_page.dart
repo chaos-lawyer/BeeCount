@@ -38,6 +38,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
   final bool initialExcludeFromBudget; // 不计入预算，编辑模式回显
   // v30 多币种编辑回显(推隐含汇率用)
   final String? initialCurrencyCode;
+  final String? initialFinancialDetailsJson;
   final double? initialNativeAmount;
 
   /// 新建交易时预填的待保存附件（如 AI 任务中心暂存的原图凭证）。
@@ -73,6 +74,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
     this.initialExcludeFromStats = false,
     this.initialExcludeFromBudget = false,
     this.initialCurrencyCode,
+    this.initialFinancialDetailsJson,
     this.initialNativeAmount,
     this.initialAttachments,
     this.topBanner,
@@ -106,6 +108,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
         initialExcludeFromBudget: source.excludeFromBudget,
         initialCurrencyCode: source.currencyCode,
         initialNativeAmount: source.nativeAmount,
+        initialFinancialDetailsJson: source.financialDetailsJson,
       );
 
   @override
@@ -297,6 +300,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     widget.initialExcludeFromBudget,
                                 initialCurrencyCode: widget.initialCurrencyCode,
                                 initialNativeAmount: widget.initialNativeAmount,
+                                initialFinancialDetailsJson: widget.initialFinancialDetailsJson,
                               )
                             : AmountEditorSheet(
                                 key: _cardEditorKey,
@@ -352,6 +356,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 initialCurrencyCode: _cardReset
                                     ? null
                                     : widget.initialCurrencyCode,
+                                initialFinancialDetailsJson: _cardReset ? null : widget.initialFinancialDetailsJson,
                                 initialNativeAmount: _cardReset
                                     ? null
                                     : widget.initialNativeAmount,
