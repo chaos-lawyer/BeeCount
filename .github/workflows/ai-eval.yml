@@ -2,53 +2,6 @@ name: AI Eval
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/ai-eval.yml'
-      - 'packages/agentcore/**'
-      - 'packages/flutter_agent_ui/**'
-      - 'packages/flutter_ai_kit*/**'
-      - 'lib/agent/**'
-      - 'lib/ai/**'
-      - 'lib/services/ai/**'
-      - 'lib/models/assistant_*.dart'
-      - 'lib/pages/ai/**'
-      - 'lib/providers/ai_chat_providers.dart'
-      - 'lib/l10n/**'
-      - 'lib/data/**'
-      - 'lib/utils/**'
-      - 'test/ai_eval/**'
-      - 'test/agent/**'
-      - 'test/ai/providers/**'
-      - 'test/services/ai/**'
-      - 'test/pages/ai/**'
-      - 'test/widgets/ai/**'
-      - 'tool/ai_eval.dart'
-      - 'pubspec.*'
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/ai-eval.yml'
-      - 'packages/agentcore/**'
-      - 'packages/flutter_agent_ui/**'
-      - 'packages/flutter_ai_kit*/**'
-      - 'lib/agent/**'
-      - 'lib/ai/**'
-      - 'lib/services/ai/**'
-      - 'lib/models/assistant_*.dart'
-      - 'lib/pages/ai/**'
-      - 'lib/providers/ai_chat_providers.dart'
-      - 'lib/l10n/**'
-      - 'lib/data/**'
-      - 'lib/utils/**'
-      - 'test/ai_eval/**'
-      - 'test/agent/**'
-      - 'test/ai/providers/**'
-      - 'test/services/ai/**'
-      - 'test/pages/ai/**'
-      - 'test/widgets/ai/**'
-      - 'tool/ai_eval.dart'
-      - 'pubspec.*'
 
 permissions:
   contents: read
