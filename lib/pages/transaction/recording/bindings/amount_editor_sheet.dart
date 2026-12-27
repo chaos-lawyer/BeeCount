@@ -1562,9 +1562,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       widget.onLedgerChanged == null ? null : _pickCardLedger),
               amount: amount,
               recordedAmountHint: recordedAmountHint,
-              hint: !_calc.hasOperator || !total.isFinite
-                  ? l10n.v4RecordingCalculationHint
-                  : '= ${total.abs().toStringAsFixed(2)}',
+              hint: _calc.hasOperator && total.isFinite
+                  ? '= ${total.abs().toStringAsFixed(2)}'
+                  : null,
               conversion: isForeign
                   ? _buildCurrencySection(context,
                       compactInline: compactConversion)

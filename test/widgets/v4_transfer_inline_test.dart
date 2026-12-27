@@ -577,7 +577,11 @@ void main() {
       final content = find.byKey(const ValueKey('recording-content'));
       final amount = find.byType(RecordingAmountCard);
       final details = find.byType(RecordingDetailsCard);
-      expect(tester.getRect(content).top - tester.getRect(amount).bottom,
+      expect(tester.getRect(amount).top - tester.getRect(details).bottom,
+          closeTo(8, .1));
+      expect(
+          tester.getRect(find.byType(RecordingKeypad)).top -
+              tester.getRect(amount).bottom,
           closeTo(8, .1));
       expect(tester.getRect(details).top - tester.getRect(content).bottom,
           closeTo(8, .1));

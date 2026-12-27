@@ -335,7 +335,7 @@ void main() {
   for (final entry in frozenDesign['cases'] as List<dynamic>) {
     final id = entry['id'] as String;
     final boxes = entry['geometry'] as Map<String, dynamic>;
-    recordingTest('对齐 R8 HTML 已冻结尺寸：$id', (tester) async {
+    recordingTest('金额卡移到键盘上方时键盘和保存仍对齐：$id', (tester) async {
       final size = Size((boxes['phone']['w'] as num).toDouble(),
           (boxes['phone']['h'] as num).toDouble());
       final compact = size.height < 720;
@@ -351,10 +351,31 @@ void main() {
               initialAmount: id.startsWith('usd') ? 12 : 32,
               initialCurrencyCode: id.startsWith('usd') ? 'USD' : 'CNY',
               initialNativeAmount: id.startsWith('usd') ? 85.2 : 32));
+      final amount = tester.getRect(find.byType(RecordingAmountCard));
+      final categories =
+          tester.getRect(find.byKey(const ValueKey('recording-content')));
+      final details =
+          tester.getRect(find.byKey(const ValueKey('recording-details')));
+      final keypad = tester.getRect(find.byType(RecordingKeypad));
+      expect(categories.top,
+          closeTo((boxes['amount']['y'] as num).toDouble(), .1));
+      expect(
+          categories.height,
+          greaterThanOrEqualTo(
+              (boxes['category']['h'] as num).toDouble() - .1));
+      expect(categories.bottom, lessThan(details.top));
+      expect(details.bottom, lessThan(amount.top));
+      expect(
+          keypad.top - amount.bottom,
+          closeTo(
+              (boxes['category']['y'] as num).toDouble() -
+                  (boxes['amount']['y'] as num).toDouble() -
+                  (boxes['amount']['h'] as num).toDouble(),
+              .1));
+      final l = AppLocalizations.of(
+          tester.element(find.byType(TransactionEditorPage)));
+      expect(find.text(l.v4RecordingCalculationHint), findsNothing);
       final finders = {
-        'amount': find.byType(RecordingAmountCard),
-        'category': find.byKey(const ValueKey('recording-content')),
-        'metadata': find.byKey(const ValueKey('recording-details')),
         'keypad': find.byType(RecordingKeypad),
         'save': find.byKey(const ValueKey('recording-save')),
       };
@@ -512,8 +533,9 @@ void main() {
         greaterThan(tester.getCenter(note).dx));
     final form = find.byKey(const ValueKey('recording-details'));
     final key7 = find.byKey(const ValueKey('recording-key-7'));
-    expect(
-        tester.getRect(key7).top - tester.getRect(form).bottom, closeTo(8, .1));
+    final amountCard = tester.getRect(find.byType(RecordingAmountCard));
+    expect(amountCard.top - tester.getRect(form).bottom, closeTo(8, .1));
+    expect(tester.getRect(key7).top - amountCard.bottom, closeTo(8, .1));
     expect(find.text('清空金额'), findsNothing);
     await tester.tap(find.byTooltip('更多选项'));
     await tester.pumpAndSettle();
@@ -544,10 +566,9 @@ void main() {
     expect(find.text('放弃本次记账？'), findsNothing);
     expect(
         find.byKey(const ValueKey('transfer-empty-accounts')), findsOneWidget);
-    final header = find.byType(RecordingHeader);
-    final amount = find.byKey(const ValueKey('recording-amount'));
-    expect(tester.getRect(amount).top - tester.getRect(header).bottom,
-        greaterThanOrEqualTo(8));
+    final amountCard = tester.getRect(find.byType(RecordingAmountCard));
+    final keys = tester.getRect(find.byType(RecordingKeypad));
+    expect(keys.top - amountCard.bottom, closeTo(8, .1));
     await tester.tap(find.text('支出'));
     await tester.pumpAndSettle();
     expect(find.text('放弃本次记账？'), findsNothing);
@@ -2285,8 +2306,9 @@ void main() {
       await tester.drag(area, const Offset(0, -140));
       await tester.pumpAndSettle();
       expect(tester.getRect(amount), amountRect);
-      expect(amountRect.top, greaterThanOrEqualTo(64));
-      expect(amountRect.bottom, lessThan(tester.getRect(area).top));
+      expect(amountRect.top, greaterThan(tester.getRect(area).bottom));
+      expect(amountRect.bottom,
+          lessThan(tester.getRect(find.byType(RecordingKeypad)).top));
       await capture(tester,
           'short-${size.width.toInt()}x${size.height.toInt()}-${profile.scale}-initial');
       final save = find.byKey(const ValueKey('recording-save'));
@@ -2305,7 +2327,7 @@ void main() {
   }
 
   for (final size in [const Size(398, 844), const Size(320, 568)]) {
-    recordingTest('暗黑模式三种记账类型与金额区分离 $size', (tester) async {
+    recordingTest('暗黑模式三种记账类型的金额均位于键盘上方 $size', (tester) async {
       await open(tester,
           size: size, brightness: Brightness.dark, accountsEnabled: true);
       final header = find.byType(RecordingHeader);
@@ -2314,10 +2336,15 @@ void main() {
         await tester
             .tap(find.descendant(of: header, matching: find.text(label)));
         await tester.pumpAndSettle();
-        final amount = find.byKey(const ValueKey('recording-amount'));
-        expect(tester.getTopLeft(amount).dy - tester.getBottomLeft(header).dy,
-            greaterThanOrEqualTo(8),
-            reason: '$label 顶部必须保留独立间距');
+        final amount = tester.getRect(find.byType(RecordingAmountCard));
+        final keypad = tester.getRect(find.byType(RecordingKeypad));
+        expect(keypad.top - amount.bottom, inInclusiveRange(6, 8),
+            reason: '$label 金额紧邻键盘');
+        expect(
+            amount.top,
+            greaterThan(tester
+                .getRect(find.byKey(const ValueKey('recording-details')))
+                .bottom));
         expect(
             tester
                 .getBottomRight(find.byKey(const ValueKey('recording-save')))
