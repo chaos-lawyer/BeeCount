@@ -5777,6 +5777,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transferIconSettingsDesc => '이체 기록에 표시할 아이콘을 사용자 지정합니다';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => '출금 계정';
 
   @override

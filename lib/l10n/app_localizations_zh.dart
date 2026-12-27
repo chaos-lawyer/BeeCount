@@ -5765,6 +5765,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transferIconSettingsDesc => '自定义转账记录的显示图标';
 
   @override
+  String get transferSwapAccounts => '互换转出和转入账户';
+
+  @override
   String get transferFromAccount => '转出账户';
 
   @override
@@ -17987,6 +17990,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get transferIconSettingsDesc => '自訂轉帳記錄的顯示圖示';
+
+  @override
+  String get transferSwapAccounts => '互換轉出和轉入帳戶';
 
   @override
   String get transferFromAccount => '轉出帳戶';

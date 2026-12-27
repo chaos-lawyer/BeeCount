@@ -10914,6 +10914,12 @@ abstract class AppLocalizations {
   /// **'Customize the display icon for transfer records'**
   String get transferIconSettingsDesc;
 
+  /// No description provided for @transferSwapAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap transfer accounts'**
+  String get transferSwapAccounts;
+
   /// No description provided for @transferFromAccount.
   ///
   /// In en, this message translates to:

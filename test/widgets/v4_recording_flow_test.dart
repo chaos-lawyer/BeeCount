@@ -13,6 +13,7 @@ import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/recording_category_sort_provider.dart';
+import 'package:beecount/providers/recording_preferences.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
 import 'package:beecount/pages/shared/selectors/account_selector.dart';
@@ -112,6 +113,8 @@ void main() {
     Brightness brightness = Brightness.light,
     String skin = 'none',
     Locale locale = const Locale('zh'),
+    TargetPlatform? platform,
+    bool? financialDetailsEnabled,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -152,6 +155,9 @@ void main() {
           beecountCloudProviderInstance.overrideWith((ref) async => null),
           accountFeatureEnabledProvider
               .overrideWith((ref) async => accountsEnabled),
+          if (financialDetailsEnabled != null)
+            recordingFinancialDetailsAvailableProvider
+                .overrideWith((ref) async => financialDetailsEnabled),
           currencyPickerRatesProvider
               .overrideWith((ref, base) => Stream.value({'USD': 7.2})),
         ],
@@ -161,6 +167,7 @@ void main() {
               debugShowCheckedModeBanner: false,
               theme: ThemeData(
                   brightness: brightness,
+                  platform: platform,
                   fontFamily: captureUi ? 'Preview' : null,
                   colorScheme: ColorScheme.fromSeed(
                           seedColor: const Color(0xfff8cc15),
@@ -514,7 +521,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  recordingTest('空白和零金额切换转账无提示，已有草稿可取消并保留', (tester) async {
+  recordingTest('安卓报销和优惠按钮引用可加载的图标资源', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android, financialDetailsEnabled: true);
+    for (final action in ['recording-reimburse', 'recording-discount']) {
+      final tool = find.byKey(ValueKey(action));
+      final icon = tester.widget<BeeLineIcon>(
+          find.descendant(of: tool, matching: find.byType(BeeLineIcon)));
+      final svg = await tester.runAsync(() => rootBundle
+          .loadString('packages/beecount_ui/assets/icons/${icon.name}.svg'));
+      expect(svg, contains('<svg'));
+    }
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'android-financial-icons');
+  });
+
+  recordingTest('空白、零金额和已有金额切换转账均无弹窗', (tester) async {
     await open(tester);
     await key(tester, '0');
     await tester.tap(find.text('转账'));
@@ -532,9 +554,9 @@ void main() {
     await key(tester, '8');
     await tester.tap(find.text('转账'));
     await tester.pumpAndSettle();
-    expect(find.text('放弃本次记账？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
+    expect(find.text('放弃本次记账？'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('transfer-empty-accounts')), findsOneWidget);
     expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('recording-amount')))
@@ -543,19 +565,24 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
-  recordingTest('预填备注与金额尚未编辑，切换转账仍保护内容', (tester) async {
+  recordingTest('安卓左右滑动切换类型，保留预填备注和金额', (tester) async {
     await open(tester,
+        platform: TargetPlatform.android,
         page: const TransactionEditorPage(
             initialKind: 'expense',
             quickAdd: true,
             initialNote: '预填的备注',
             initialAmount: 12));
-    await tester.tap(find.text('转账'));
-    await tester.pumpAndSettle();
-    expect(find.text('放弃本次记账？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(find.text('预填的备注'), findsOneWidget);
+    final amount = find.byKey(const ValueKey('recording-amount'));
+    final header = find.byType(RecordingHeader);
+    for (final step in [(1, -160.0), (2, -160.0), (1, 160.0), (0, 160.0)]) {
+      await tester.drag(amount, Offset(step.$2, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<RecordingHeader>(header).selectedIndex, step.$1);
+      expect(find.text('放弃本次记账？'), findsNothing);
+      expect(find.text('预填的备注'), findsOneWidget);
+      expect(tester.widget<Text>(amount).data, '12.00');
+    }
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
@@ -969,37 +996,31 @@ void main() {
     });
   }
 
-  recordingTest('分类末行及更多入口随高度重新排布，所有显示的格子完整可点', (tester) async {
-    for (var i = 0; i < 16; i++) {
+  recordingTest('五列分类区可滚动超过二十五项，键盘和保存固定', (tester) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(RecordingCategoryColumns.preferenceKey, 5);
+    for (var i = 0; i < 34; i++) {
       await repo.createCategory(
           name: '补充分类$i', kind: 'expense', sortOrder: 30 + i);
     }
     await open(tester, size: const Size(398, 844), textScale: 1.4);
-    final area = find.byKey(const ValueKey('recording-content'));
     final more = find.byKey(const ValueKey('recording-more-categories'));
-    final tiles =
-        find.descendant(of: area, matching: find.byType(RecordingCategoryTile));
-
-    void expectCompleteRows() {
-      expect(more.hitTestable(), findsOneWidget);
-      final viewport = tester.getRect(area);
-      for (final element in tiles.evaluate()) {
-        final rect = tester.getRect(find.byWidget(element.widget));
-        expect(rect.top, greaterThanOrEqualTo(viewport.top - .01));
-        expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .01));
-      }
-    }
-
-    expectCompleteRows();
-    final tallCount = tiles.evaluate().length;
-    tester.view.physicalSize = const Size(398, 780);
+    final dock = find.byKey(const ValueKey('recording-dock'));
+    final viewport = find.descendant(
+        of: find.byKey(const ValueKey('recording-categories-scroll')),
+        matching: find.byType(Scrollable));
+    expect(more.hitTestable(), findsOneWidget);
+    final dockPosition = tester.getRect(dock);
+    final last = find.widgetWithText(RecordingCategoryTile, '补充分类33');
+    await tester.scrollUntilVisible(last, 140, scrollable: viewport);
+    await tester.tap(last);
     await tester.pumpAndSettle();
-    expectCompleteRows();
-    expect(tiles.evaluate().length, lessThan(tallCount));
+    expect(tester.widget<RecordingCategoryTile>(last).selected, isTrue);
+    expect(tester.getRect(dock), dockPosition);
+    await capture(tester, 'category-grid-scrolled');
 
     tester.view.physicalSize = const Size(320, 445);
     await tester.pumpAndSettle();
-    expectCompleteRows();
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('recording-details')),

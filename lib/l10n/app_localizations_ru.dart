@@ -5961,6 +5961,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transferIconSettingsDesc => 'Настройте значок транзакций перевода';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => 'Со счёта';
 
   @override

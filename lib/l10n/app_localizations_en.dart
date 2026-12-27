@@ -5777,6 +5777,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transferIconSettingsDesc => 'Customize the display icon for transfer records';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => 'From Account';
 
   @override

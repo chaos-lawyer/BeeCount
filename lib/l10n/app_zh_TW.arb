@@ -2262,6 +2262,7 @@
     "todayIncome": "今日收入",
     "transferCreateSuccess": "轉帳記錄建立成功",
     "transferDifferentCurrencyError": "轉帳只支援相同幣別的帳戶",
+    "transferSwapAccounts": "互換轉出和轉入帳戶",
     "transferFromAccount": "轉出帳戶",
     "transferFromPrefix": "轉出",
     "transferSelectAccount": "選擇帳戶",

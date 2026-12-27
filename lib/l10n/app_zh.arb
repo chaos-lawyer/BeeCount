@@ -2468,6 +2468,7 @@
   "transferTitle": "转账",
   "transferIconSettings": "转账图标设置",
   "transferIconSettingsDesc": "自定义转账记录的显示图标",
+  "transferSwapAccounts": "互换转出和转入账户",
   "transferFromAccount": "转出账户",
   "transferToAccount": "转入账户",
   "transferSelectAccount": "选择账户",
