@@ -53,4 +53,5 @@ jobs:
         with:
           name: cloud-sync-${{ matrix.database }}
           path: results/${{ matrix.database }}
+          retention-days: 1
           if-no-files-found: error

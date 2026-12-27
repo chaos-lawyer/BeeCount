@@ -104,4 +104,5 @@ jobs:
         with:
           name: ai-eval-offline
           path: build/ai-eval/offline.*
+          retention-days: 1
           if-no-files-found: warn
