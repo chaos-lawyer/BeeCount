@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db.dart' as db;
 import '../../../l10n/app_localizations.dart';
-import '../dialogs/app_dialogs.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../resources/bindings/recording_category_icon.dart';
@@ -14,6 +12,7 @@ import '../../../utils/format_money.dart';
 import 'bindings/transaction_row_labels.dart';
 import 'bindings/transaction_gesture_labels.dart';
 import '../../../providers/transaction_gesture_preferences.dart';
+import '../../../providers/transaction_swipe_deletion.dart';
 import '../../../utils/transaction_edit_utils.dart';
 import '../../transaction/transaction_detail_page.dart';
 
@@ -45,7 +44,7 @@ class TransactionListItem extends ConsumerWidget {
   final VoidCallback? onCategoryTap; // 点击分类图标/名称的回调
   final String? categoryName; // 分类名称，用于显示
   final String? ledgerName; // 账本名称（仅"全部账本"模式下显示标签）
-  final FutureOr<void> Function()? onDelete; // 删除回调
+  final bool canDelete;
   final String? accountName; // 账户名称，用于显示
   final DateTime? happenedAt; // 交易时间，用于显示时分
 
@@ -90,7 +89,7 @@ class TransactionListItem extends ConsumerWidget {
     this.onCategoryTap,
     this.categoryName,
     this.ledgerName,
-    this.onDelete,
+    this.canDelete = false,
     this.accountName,
     this.happenedAt,
     this.isSelectionMode = false,
@@ -168,14 +167,20 @@ class TransactionListItem extends ConsumerWidget {
       if (context.mounted) afterGestureAction?.call();
     }
 
-    final delete = onDelete == null || isSelectionMode
+    final deletion = transaction == null
         ? null
-        : () async {
-            final confirmed = await AppDialog.confirm<bool>(context,
-                title: l10n.deleteConfirmTitle,
-                message: l10n.deleteConfirmMessage);
-            if (confirmed == true) await onDelete!();
-          };
+        : ref.watch(transactionSwipeDeletionProvider
+            .select((pending) => pending[transaction.id]));
+
+    Future<void> delete() async {
+      if (transaction == null || !canDelete) return;
+      ref.read(transactionSwipeDeletionProvider.notifier).schedule(transaction,
+          onFailure: () {
+        if (context.mounted) {
+          showBeeToast(context, l10n.ledgersDeleteFailed, tone: BeeTone.error);
+        }
+      });
+    }
 
     final legacyDirection = Directionality.of(context) == TextDirection.ltr
         ? TransactionGesture.swipeLeft
@@ -189,7 +194,8 @@ class TransactionListItem extends ConsumerWidget {
               : TransactionGestureAction.none)
           : choice;
       if (action == TransactionGestureAction.none ||
-          (action == TransactionGestureAction.delete && delete == null)) {
+          (action == TransactionGestureAction.delete &&
+              (!canDelete || transaction == null))) {
         return null;
       }
       return (
@@ -197,7 +203,7 @@ class TransactionListItem extends ConsumerWidget {
         icon: action.icon,
         destructive: action == TransactionGestureAction.delete,
         onPressed: action == TransactionGestureAction.delete
-            ? delete!
+            ? delete
             : () => open(action),
       );
     }
@@ -280,6 +286,38 @@ class TransactionListItem extends ConsumerWidget {
       swipeLeft: isSelectionMode ? null : swipe(TransactionGesture.swipeLeft),
       swipeRight: isSelectionMode ? null : swipe(TransactionGesture.swipeRight),
     );
+    if (deletion != null && transaction != null) {
+      return Stack(
+        children: [
+          Visibility(
+            visible: false,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: row,
+          ),
+          Positioned.fill(
+              child: Material(
+                  color: BeeCardTheme.of(context).soft,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(children: [
+                        Expanded(child: Text(l10n.commonDeleted)),
+                        TextButton(
+                            key: ValueKey('undo-transaction-${transaction.id}'),
+                            onPressed: deletion ==
+                                    TransactionSwipeDeletionPhase.undoable
+                                ? () => ref
+                                    .read(transactionSwipeDeletionProvider
+                                        .notifier)
+                                    .undo(transaction.id)
+                                : null,
+                            child: Text(l10n.billCardUndo)),
+                      ])))),
+        ],
+      );
+    }
     return GestureDetector(
       // Consume a held press without turning its release into a selection tap.
       excludeFromSemantics: isSelectionMode,

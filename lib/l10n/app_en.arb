@@ -6918,5 +6918,5 @@
   "transactionGestureSwipeRight": "Swipe right",
   "transactionGestureDefault": "Page default",
   "transactionGestureNone": "No action",
-  "transactionGesturesHelp": "Swipe to reveal an action, then tap it. Delete is available on lists that support it and always asks you to confirm."
+  "transactionGesturesHelp": "Swipe farther and release to run the action. After deleting, you have five seconds to undo it in the same spot."
 }

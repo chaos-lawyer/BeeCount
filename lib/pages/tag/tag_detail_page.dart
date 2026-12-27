@@ -7,8 +7,6 @@ import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'detail/bindings/tag_detail.dart';
 import 'detail/widgets/tag_detail_sections.dart';
 import '../../providers.dart';
-import '../../providers/budget_providers.dart';
-import '../../services/billing/post_processor.dart';
 import '../../utils/category_utils.dart';
 import '../../utils/month_range.dart';
 import '../shared/pickers/wheel_date_picker.dart';
@@ -81,28 +79,6 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _deleting = false);
-        showBeeToast(context, '${l.commonError}: $e', tone: BeeTone.error);
-      }
-    }
-  }
-
-  Future<void> _deleteTransaction(int id, int sourceLedgerId) async {
-    final l = AppLocalizations.of(context);
-    try {
-      final repo = ref.read(repositoryProvider),
-          transaction =
-              await ref.read(repositoryProvider).getTransactionById(id);
-      if (transaction == null || transaction.ledgerId != sourceLedgerId) {
-        throw StateError('Transaction scope changed');
-      }
-      await repo.deleteTransaction(id);
-      await PostProcessor.sync(ref, ledgerId: sourceLedgerId);
-      ref.invalidate(countsForLedgerProvider(sourceLedgerId));
-      ref.read(statsRefreshProvider.notifier).state++;
-      ref.read(budgetRefreshProvider.notifier).state++;
-      ref.read(tagListRefreshProvider.notifier).state++;
-    } catch (e) {
-      if (mounted) {
         showBeeToast(context, '${l.commonError}: $e', tone: BeeTone.error);
       }
     }
@@ -207,7 +183,6 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
                           endDate: range?.end)),
                       onRecord: () => _open(TransactionEditorPage(
                           initialKind: 'expense', initialTagIds: [value.id])),
-                      onDelete: _deleteTransaction,
                       onReturned: _refresh))),
     ]));
   }

@@ -28,7 +28,6 @@ class CategoryDetailSections extends ConsumerWidget {
       required this.onBackToFamily,
       required this.onSort,
       required this.onRecord,
-      required this.onDelete,
       this.periodLabel});
   final CategoryDetailController data;
   final bool allLedgers, showAll;
@@ -36,7 +35,6 @@ class CategoryDetailSections extends ConsumerWidget {
   final VoidCallback onShowAll, onRecord, onDirectOnly, onBackToFamily;
   final ValueChanged<Category> onChild;
   final ValueChanged<CategoryDetailSort> onSort;
-  final Future<void> Function(int transactionId, int ledgerId) onDelete;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = data, l = AppLocalizations.of(context), category = c.category!;
@@ -286,7 +284,7 @@ class CategoryDetailSections extends ConsumerWidget {
                     ledgerName:
                         allLedgers ? c.ledgers[row.t.ledgerId]?.name : null,
                     baseCurrency: c.ledgers[row.t.ledgerId]?.currency,
-                    onDelete: () => onDelete(row.t.id, row.t.ledgerId),
+                    canDelete: true,
                     onReturned: () => unawaited(c.refreshResources())),
                 if (i < rows.length - 1) const Divider(height: 1, indent: 46),
               ]));

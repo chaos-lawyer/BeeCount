@@ -22743,7 +22743,7 @@ abstract class AppLocalizations {
   /// No description provided for @transactionGesturesHelp.
   ///
   /// In en, this message translates to:
-  /// **'Swipe to reveal an action, then tap it. Delete is available on lists that support it and always asks you to confirm.'**
+  /// **'Swipe farther and release to run the action. After deleting, you have five seconds to undo it in the same spot.'**
   String get transactionGesturesHelp;
 }
 

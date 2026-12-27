@@ -12332,5 +12332,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionGestureNone => 'No action';
 
   @override
-  String get transactionGesturesHelp => 'Swipe to reveal an action, then tap it. Delete is available on lists that support it and always asks you to confirm.';
+  String get transactionGesturesHelp => 'Swipe farther and release to run the action. After deleting, you have five seconds to undo it in the same spot.';
 }

@@ -5226,5 +5226,5 @@
   "transactionGestureSwipeRight": "右滑",
   "transactionGestureDefault": "頁面預設",
   "transactionGestureNone": "無操作",
-  "transactionGesturesHelp": "滑動後點按顯示的按鈕執行操作。支援刪除的清單會在刪除前詢問確認。"
+  "transactionGesturesHelp": "滑過觸發距離後放開即可執行。刪除後可在原位撤銷，撤銷時間為 5 秒。"
 }

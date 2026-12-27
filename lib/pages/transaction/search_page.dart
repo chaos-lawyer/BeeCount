@@ -380,7 +380,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       child: SearchResults(
                           data: c,
                           writing: _writing,
-                          onDelete: (id) => _deleteTransactions(c, [id]),
                           onScope: _filters,
                           onQuery: (query) {
                             _text.text = query;

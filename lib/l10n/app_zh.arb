@@ -5745,5 +5745,5 @@
   "transactionGestureSwipeRight": "右滑",
   "transactionGestureDefault": "页面默认",
   "transactionGestureNone": "无操作",
-  "transactionGesturesHelp": "滑动后点按露出的按钮执行操作。支持删除的列表会在删除前询问确认。"
+  "transactionGesturesHelp": "滑过触发距离后松手执行。删除后可在原位撤销，撤销时间为 5 秒。"
 }

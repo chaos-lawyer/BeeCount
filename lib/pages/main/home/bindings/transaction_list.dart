@@ -7,13 +7,11 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../providers.dart';
-import '../../../../providers/budget_providers.dart';
 import '../../../../services/system/logger_service.dart';
 import 'package:beecount_ui/beecount_ui.dart' hide BeeDivider;
 import '../../../shared/transactions/transaction_list_item.dart';
 import '../widgets/day_section_header.dart';
 import '../../../../styles/tokens.dart';
-import '../../../../services/billing/post_processor.dart';
 import '../../../../utils/transaction_edit_utils.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../shared/resources/category_icon_adapter.dart';
@@ -648,23 +646,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         // Flat lists inherit the frame's 15px gutter. Standalone
                         // cards start at 17px, so add 4px to match the 21px header.
                         horizontalInset: widget.flatSurface ? 0 : 4,
-                        onDelete: () async {
-                          final repo = ref.read(repositoryProvider);
-                          await repo.deleteTransaction(it.t.id);
-
-                          if (!context.mounted) return;
-                          final curLedger = ref.read(currentLedgerIdProvider);
-                          ref.invalidate(countsForLedgerProvider(curLedger));
-                          ref.read(statsRefreshProvider.notifier).state++;
-                          ref.read(budgetRefreshProvider.notifier).state++;
-                          PostProcessor.sync(ref, ledgerId: curLedger);
-
-                          if (context.mounted) {
-                            showBeeToast(context,
-                                AppLocalizations.of(context).ledgersDeleted,
-                                tone: BeeTone.success);
-                          }
-                        },
+                        canDelete: true,
                         icon: getCategoryIconData(
                             category: it.category, categoryName: categoryName),
                         category: it.category,

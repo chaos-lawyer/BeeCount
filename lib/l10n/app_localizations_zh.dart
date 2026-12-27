@@ -12252,7 +12252,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transactionGestureNone => '无操作';
 
   @override
-  String get transactionGesturesHelp => '滑动后点按露出的按钮执行操作。支持删除的列表会在删除前询问确认。';
+  String get transactionGesturesHelp => '滑过触发距离后松手执行。删除后可在原位撤销，撤销时间为 5 秒。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -24503,5 +24503,5 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transactionGestureNone => '無操作';
 
   @override
-  String get transactionGesturesHelp => '滑動後點按顯示的按鈕執行操作。支援刪除的清單會在刪除前詢問確認。';
+  String get transactionGesturesHelp => '滑過觸發距離後放開即可執行。刪除後可在原位撤銷，撤銷時間為 5 秒。';
 }

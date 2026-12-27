@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/pages/settings/transaction_gesture_settings.dart';
 import 'package:beecount/pages/transaction/transaction_detail_page.dart';
 import 'package:beecount/providers/transaction_gesture_preferences.dart';
+import 'package:beecount/providers/transaction_swipe_deletion.dart';
 
 void main() {
   late BeeDatabase db;
@@ -82,15 +83,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder undo(int id) => find.byKey(ValueKey('undo-transaction-$id'));
+
   Future<void> swipeDelete(WidgetTester tester) async {
     await tester.drag(
-        find.byType(TransactionListItem).first, const Offset(-140, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(
-        find.byKey(const ValueKey('transaction-swipe-delete')).hitTestable());
+        find.byType(TransactionListItem).first, const Offset(-200, 0));
     await tester.pumpAndSettle();
     final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
-    expect(find.text(l.deleteConfirmTitle), findsOneWidget);
+    expect(find.text(l.deleteConfirmTitle), findsNothing);
+    expect(find.text(l.billCardUndo), findsOneWidget);
   }
 
   testWidgets('设置分别控制点击和两侧滑动，重启后仍生效', (tester) async {
@@ -142,105 +143,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey('transaction-swipe-delete')), findsNothing);
-    final details = find.byKey(const ValueKey('transaction-swipe-FileText'));
-    expect(details.hitTestable(), findsNothing);
-    await tester.drag(row, const Offset(140, 0));
+    await tester.drag(row, const Offset(55, 0));
     await tester.pumpAndSettle();
-    expect(details.hitTestable(), findsOneWidget);
-    await tester.tap(details.hitTestable());
+    expect(find.byType(TransactionDetailPage), findsNothing);
+    await tester.drag(row, const Offset(200, 0));
     await tester.pumpAndSettle();
     expect(find.byType(TransactionDetailPage), findsOneWidget);
     expect((await db.select(db.transactions).get()).length, 3);
   });
 
-  testWidgets('标签筛选结果左滑删除只移除确认的记录，并保留筛选条件', (tester) async {
+  testWidgets('长滑删除在原位撤销，逾时只删除该账目并保留筛选', (tester) async {
     final tag = await repo.createTag(name: '待报销', color: '#219c9c');
     await repo.addTagToTransaction(transactionId: 1, tagId: tag);
     await open(tester,
         batch: false, initialFilter: TransactionSearchFilter(tagId: tag));
-    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
     final row = find.byType(TransactionListItem);
-    expect(row, findsOneWidget);
+    final original = tester.getRect(row);
 
     await swipeDelete(tester);
-    await tester.tap(find.text(l.commonCancel));
-    await tester.pumpAndSettle();
+    expect(tester.getRect(row), original);
     expect(await repo.getTransactionById(1), isNotNull);
-    await swipeDelete(tester);
-    await tester.tap(find.text(l.commonConfirm));
+    await tester.tap(undo(1));
+    await tester.pump(transactionUndoDuration);
     await tester.pumpAndSettle();
-    expect(find.text(l.ledgersDeleted), findsOneWidget);
+    expect(undo(1), findsNothing);
+    expect(tester.getRect(row), original);
+    expect(await repo.getTransactionById(1), isNotNull);
+    expect(await repo.getTagsForTransaction(1), hasLength(1));
+
+    await swipeDelete(tester);
+    await tester.pump(transactionUndoDuration);
+    await tester.pumpAndSettle();
     expect(await repo.getTransactionById(1), isNull);
     expect(await repo.getTransactionById(2), isNotNull);
     expect(await repo.getTransactionById(3), isNotNull);
     expect(row, findsNothing);
     expect(find.textContaining('待报销'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
   });
 
-  testWidgets('左滑后修改关键词，替换到同一位置的交易不保留删除按钮', (tester) async {
-    await repo.addTransaction(
-        ledgerId: 1,
-        type: 'expense',
-        amount: 15,
-        happenedAt: DateTime(2026, 10, 25),
-        note: '午餐');
+  testWidgets('短滑后收回，不提交删除', (tester) async {
     await open(tester,
         batch: false,
         initialFilter: const TransactionSearchFilter(kind: 'expense'));
-    final rows = find.byType(TransactionListItem);
-    final delete =
-        find.byKey(const ValueKey('transaction-swipe-delete')).hitTestable();
-    expect(tester.widget<TransactionListItem>(rows.first).title, '午餐');
-    await tester.drag(rows.first, const Offset(-140, 0));
+    await tester.drag(
+        find.byType(TransactionListItem).first, const Offset(-60, 0));
+    await tester.pump(transactionUndoDuration);
     await tester.pumpAndSettle();
-    expect(delete, findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), '账本1');
-    await tester.pumpAndSettle();
-    expect(tester.widget<TransactionListItem>(rows.first).title, '账本1的记录');
-    expect(delete, findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
+    expect(find.text('撤销'), findsNothing);
+    expect(await repo.getTransactionsByLedger(1), hasLength(2));
   });
 
-  testWidgets('左滑确认前记录已被移除，提示选择已变更并保留其他记录', (tester) async {
+  testWidgets('撤销期间账目已被移除，逾时不会影响其他记录', (tester) async {
     final tag = await repo.createTag(name: '待报销', color: '#219c9c');
     await repo.addTagToTransaction(transactionId: 1, tagId: tag);
     await open(tester,
         batch: false, initialFilter: TransactionSearchFilter(tagId: tag));
-    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
     await swipeDelete(tester);
     await repo.deleteTransaction(1);
+    await tester.pump(transactionUndoDuration);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l.commonConfirm));
-    await tester.pumpAndSettle();
-    expect(find.text(l.transactionMoveChanged), findsOneWidget);
     expect(find.byType(TransactionListItem), findsNothing);
     expect(await repo.getTransactionById(2), isNotNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
   });
 
-  testWidgets('左滑删除弹窗期间切换账本，确认也不删除原记录', (tester) async {
+  testWidgets('离开列表后待删除继续提交，账目被移到账本后会保留', (tester) async {
+    await db.customStatement("UPDATE ledgers SET currency = 'CNY' WHERE id = 2");
+    final tag = await repo.createTag(name: '待报销', color: '#219c9c');
+    await repo.addTagToTransaction(transactionId: 1, tagId: tag);
+    await open(tester,
+        batch: false, initialFilter: TransactionSearchFilter(tagId: tag));
+    await swipeDelete(tester);
+    Navigator.of(tester.element(find.byType(SearchPage))).pop();
+    await tester.pumpAndSettle();
+    await repo.moveTransactionsLocally(
+        sourceLedgerId: 1, targetLedgerId: 2, transactionIds: {1});
+    await tester.pump(transactionUndoDuration);
+    await tester.pumpAndSettle();
+    expect((await repo.getTransactionById(1))?.ledgerId, 2);
+
+    container.read(currentLedgerIdProvider.notifier).state = 2;
     await open(tester,
         batch: false,
         initialFilter: const TransactionSearchFilter(kind: 'expense'));
-    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    final target = tester
+        .widget<TransactionListItem>(find.byType(TransactionListItem).first)
+        .gestureTransaction!;
     await swipeDelete(tester);
-    container.read(currentLedgerIdProvider.notifier).state = 2;
+    Navigator.of(tester.element(find.byType(SearchPage))).pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l.commonConfirm));
+    await tester.pump(transactionUndoDuration);
     await tester.pumpAndSettle();
-    expect(await repo.getTransactionsByLedger(1), hasLength(2));
-    expect(await repo.getTransactionsByLedger(2), hasLength(1));
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
+    expect(await repo.getTransactionById(target.id), isNull);
+    expect(await repo.getTransactionById(2), isNotNull);
   });
 
   testWidgets('首页直接批量入口不要求关键词，展示当前账本并可退出，实时新增同步刷新', (tester) async {

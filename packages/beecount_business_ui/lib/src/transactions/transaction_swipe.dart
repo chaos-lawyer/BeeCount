@@ -1,5 +1,6 @@
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 typedef BeeTransactionSwipeAction = ({
   String label,
@@ -8,7 +9,7 @@ typedef BeeTransactionSwipeAction = ({
   Future<void> Function() onPressed,
 });
 
-/// Reveal one button on either side. Sliding alone only reveals the button.
+/// A short swipe previews the action. Release after a long swipe to run it.
 class TransactionSwipeAction extends StatefulWidget {
   const TransactionSwipeAction({
     super.key,
@@ -26,7 +27,6 @@ class TransactionSwipeAction extends StatefulWidget {
 
 class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     with SingleTickerProviderStateMixin {
-  static const extent = 78.0;
   late final _reveal = AnimationController(
       vsync: this,
       lowerBound: -1,
@@ -67,7 +67,8 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     }
   }
 
-  Widget _button(BuildContext context, BeeTransactionSwipeAction action) {
+  Widget _preview(
+      BuildContext context, BeeTransactionSwipeAction action, double distance) {
     final theme = Theme.of(context);
     final background = action.destructive
         ? (theme.brightness == Brightness.dark
@@ -78,15 +79,14 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
         ? const Color(0xfffff8f4)
         : theme.colorScheme.onPrimaryContainer;
     return SizedBox(
-        width: extent,
+        width: distance,
         height: double.infinity,
         child: Material(
             color: background,
-            child: InkWell(
+            child: Center(
                 key: ValueKey(action.destructive
                     ? 'transaction-swipe-delete'
                     : 'transaction-swipe-${action.icon}'),
-                onTap: _busy ? null : () => _request(action),
                 child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -102,75 +102,89 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
                     ]))));
   }
 
-  void _settle(DragEndDetails details) {
-    if (_pointerCancelled) {
+  void _settle(DragEndDetails _) {
+    final offset = _reveal.value;
+    final action = offset < 0 ? widget.left : widget.right;
+    if (!_pointerCancelled && offset.abs() >= 1 && action != null) {
+      _request(action);
+    } else {
       _reveal.animateTo(0);
-      return;
     }
-    final velocity = details.velocity.pixelsPerSecond.dx;
-    final target = velocity.abs() > 250
-        ? velocity.sign
-        : (_reveal.value.abs() > .45 ? _reveal.value.sign : 0.0);
-    final available = target < 0 ? widget.left != null : widget.right != null;
-    _reveal.animateTo(available ? target : 0);
   }
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedBuilder(
-          animation: _reveal,
-          builder: (context, _) {
-            final offset = _reveal.value;
-            Widget strip(BeeTransactionSwipeAction action, Alignment edge,
-                    double fraction) =>
-                Positioned.fill(
-                    child: ExcludeSemantics(
-                        excluding: fraction == 0,
-                        child: IgnorePointer(
-                            ignoring: fraction == 0,
-                            child: Align(
-                                alignment: edge,
-                                child: ClipRect(
-                                    child: Align(
-                                        alignment: edge,
-                                        widthFactor: fraction,
-                                        child: _button(context, action)))))));
-            return Listener(
-                onPointerDown: (_) => _pointerCancelled = false,
-                onPointerCancel: (_) {
-                  _pointerCancelled = true;
-                  _reveal.animateTo(0);
-                },
-                child: GestureDetector(
-                    key: const ValueKey('transaction-swipe'),
-                    onTap:
-                        offset.abs() > .01 ? () => _reveal.animateTo(0) : null,
-                    onHorizontalDragStart: _busy ? null : (_) => _reveal.stop(),
-                    onHorizontalDragUpdate: _busy
-                        ? null
-                        : (d) => _reveal.value =
-                            (_reveal.value + d.delta.dx / extent).clamp(
-                                widget.left == null ? 0.0 : -1.0,
-                                widget.right == null ? 0.0 : 1.0),
-                    onHorizontalDragCancel: () => _reveal.animateTo(0),
-                    onHorizontalDragEnd: _busy ? null : _settle,
-                    child: Stack(children: [
-                      if (widget.left != null)
-                        strip(widget.left!, Alignment.centerRight,
-                            offset < 0 ? -offset : 0),
-                      if (widget.right != null)
-                        strip(widget.right!, Alignment.centerLeft,
-                            offset > 0 ? offset : 0),
-                      Transform.translate(
-                          offset: Offset(extent * offset, 0),
-                          child: AbsorbPointer(
-                              absorbing: offset.abs() > .01,
-                              child: ColoredBox(
-                                  color: BeeCardTheme.of(context).surface.a < 1
-                                      ? Colors.transparent
-                                      : BeeCardTheme.of(context).surface,
-                                  child: widget.child))),
-                    ])));
-          }));
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, bounds) {
+        final distance = (bounds.maxWidth * .34).clamp(84.0, 132.0);
+        final semantics = <CustomSemanticsAction, VoidCallback>{
+          for (final action in [widget.left, widget.right]
+              .whereType<BeeTransactionSwipeAction>())
+            CustomSemanticsAction(label: action.label): () => _request(action),
+        };
+        return Semantics(
+            customSemanticsActions: semantics,
+            child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AnimatedBuilder(
+                    animation: _reveal,
+                    builder: (context, _) {
+                      final offset = _reveal.value;
+                      Widget strip(BeeTransactionSwipeAction action,
+                              Alignment edge, double fraction) =>
+                          Positioned.fill(
+                              child: ExcludeSemantics(
+                                  excluding: fraction == 0,
+                                  child: IgnorePointer(
+                                      ignoring: true,
+                                      child: Align(
+                                          alignment: edge,
+                                          child: ClipRect(
+                                              child: Align(
+                                                  alignment: edge,
+                                                  widthFactor: fraction,
+                                                  child: _preview(context,
+                                                      action, distance)))))));
+                      return Listener(
+                          onPointerDown: (_) => _pointerCancelled = false,
+                          onPointerCancel: (_) {
+                            _pointerCancelled = true;
+                            _reveal.animateTo(0);
+                          },
+                          child: GestureDetector(
+                              key: const ValueKey('transaction-swipe'),
+                              onHorizontalDragStart:
+                                  _busy ? null : (_) => _reveal.stop(),
+                              onHorizontalDragUpdate: _busy
+                                  ? null
+                                  : (d) => _reveal.value =
+                                      (_reveal.value + d.delta.dx / distance)
+                                          .clamp(
+                                              widget.left == null ? 0.0 : -1.0,
+                                              widget.right == null ? 0.0 : 1.0),
+                              onHorizontalDragCancel: () =>
+                                  _reveal.animateTo(0),
+                              onHorizontalDragEnd: _busy ? null : _settle,
+                              child: Stack(children: [
+                                if (widget.left != null)
+                                  strip(widget.left!, Alignment.centerRight,
+                                      offset < 0 ? -offset : 0),
+                                if (widget.right != null)
+                                  strip(widget.right!, Alignment.centerLeft,
+                                      offset > 0 ? offset : 0),
+                                Transform.translate(
+                                    offset: Offset(distance * offset, 0),
+                                    child: AbsorbPointer(
+                                        absorbing: offset.abs() > .01,
+                                        child: ColoredBox(
+                                            color: BeeCardTheme.of(context)
+                                                        .surface
+                                                        .a <
+                                                    1
+                                                ? Colors.transparent
+                                                : BeeCardTheme.of(context)
+                                                    .surface,
+                                            child: widget.child))),
+                              ])));
+                    })));
+      });
 }
