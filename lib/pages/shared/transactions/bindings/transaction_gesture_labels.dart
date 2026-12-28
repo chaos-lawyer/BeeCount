@@ -8,6 +8,7 @@ extension TransactionGesturePresentation on TransactionGestureAction {
         TransactionGestureAction.details => l.v4TransactionDetailTitle,
         TransactionGestureAction.edit => l.commonEdit,
         TransactionGestureAction.copy => l.transactionCopyAction,
+        TransactionGestureAction.refund => l.recordingRefund,
         TransactionGestureAction.delete => l.commonDelete,
       };
 
@@ -17,6 +18,7 @@ extension TransactionGesturePresentation on TransactionGestureAction {
         TransactionGestureAction.details => 'FileText',
         TransactionGestureAction.edit => 'PencilLine',
         TransactionGestureAction.copy => 'Copy',
+        TransactionGestureAction.refund => 'Undo2',
         TransactionGestureAction.delete => 'Trash2',
       };
 }

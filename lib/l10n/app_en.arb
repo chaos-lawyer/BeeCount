@@ -6914,9 +6914,12 @@
   "transactionGesturesTitle": "Transaction gestures",
   "transactionGesturesSubtitle": "Set what happens when you tap or swipe a transaction.",
   "transactionGestureTap": "Tap",
-  "transactionGestureSwipeLeft": "Swipe left",
-  "transactionGestureSwipeRight": "Swipe right",
+  "transactionGestureSwipeLeft": "Long swipe left",
+  "transactionGestureSwipeRight": "Long swipe right",
   "transactionGestureDefault": "Page default",
   "transactionGestureNone": "No action",
-  "transactionGesturesHelp": "Swipe farther and release to run the action. After deleting, you have five seconds to undo it in the same spot."
+  "transactionGestureShortSwipeLeft": "Short swipe left",
+  "transactionGestureShortSwipeRight": "Short swipe right",
+  "transactionGestureExpenseOnly": "Expenses only",
+  "transactionGesturesHelp": "Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot."
 }

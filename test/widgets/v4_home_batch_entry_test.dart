@@ -18,6 +18,9 @@ import 'package:beecount/pages/settings/transaction_gesture_settings.dart';
 import 'package:beecount/pages/transaction/transaction_detail_page.dart';
 import 'package:beecount/providers/transaction_gesture_preferences.dart';
 import 'package:beecount/providers/transaction_swipe_deletion.dart';
+import 'package:beecount/providers/recording_preferences.dart';
+import 'package:beecount/pages/shared/selectors/account_selector.dart';
+import 'package:beecount/models/financial_amounts.dart';
 
 void main() {
   late BeeDatabase db;
@@ -44,6 +47,8 @@ void main() {
       currentLedgerProvider.overrideWith((ref) => repo.watchLedger(1)),
       syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
       accountFeatureEnabledProvider.overrideWith((ref) async => true),
+      recordingFinancialDetailsAvailableProvider
+          .overrideWith((ref) async => true),
     ]);
   });
   tearDown(() async {
@@ -94,7 +99,7 @@ void main() {
     expect(find.text(l.billCardUndo), findsOneWidget);
   }
 
-  testWidgets('设置分别控制点击和两侧滑动，重启后仍生效', (tester) async {
+  testWidgets('设置分别控制点击、短滑和长滑，重启后仍生效', (tester) async {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
@@ -121,13 +126,17 @@ void main() {
 
     await configure(l.transactionGestureTap, l.transactionGestureNone);
     await configure(l.transactionGestureSwipeLeft, l.transactionGestureNone);
-    await configure(l.transactionGestureSwipeRight, l.v4TransactionDetailTitle);
+    await configure(
+        l.transactionGestureShortSwipeRight, l.v4TransactionDetailTitle);
+    await configure(l.transactionGestureSwipeRight, l.recordingRefund);
     final restarted = ProviderContainer();
     addTearDown(restarted.dispose);
     expect(await restarted.read(transactionGesturePreferencesProvider.future), {
       TransactionGesture.tap: TransactionGestureAction.none,
+      TransactionGesture.shortSwipeLeft: TransactionGestureAction.pageDefault,
       TransactionGesture.swipeLeft: TransactionGestureAction.none,
-      TransactionGesture.swipeRight: TransactionGestureAction.details,
+      TransactionGesture.shortSwipeRight: TransactionGestureAction.details,
+      TransactionGesture.swipeRight: TransactionGestureAction.refund,
     });
     Navigator.of(tester.element(find.text(l.transactionGesturesHelp))).pop();
     await tester.pumpAndSettle();
@@ -146,10 +155,84 @@ void main() {
     await tester.drag(row, const Offset(55, 0));
     await tester.pumpAndSettle();
     expect(find.byType(TransactionDetailPage), findsNothing);
-    await tester.drag(row, const Offset(200, 0));
+    await tester.drag(row, const Offset(100, 0));
     await tester.pumpAndSettle();
     expect(find.byType(TransactionDetailPage), findsOneWidget);
-    expect((await db.select(db.transactions).get()).length, 3);
+    Navigator.of(tester.element(find.byType(TransactionDetailPage))).pop();
+    await tester.pumpAndSettle();
+
+    final account =
+        await repo.createAccount(ledgerId: 1, name: '退款账户', currency: 'CNY');
+    final original =
+        tester.widget<TransactionListItem>(row).gestureTransaction!;
+    await tester.drag(row, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    final dialog = find.widgetWithText(AlertDialog, l.recordingRefund);
+    expect(dialog, findsOneWidget);
+    await tester.enterText(
+        find.descendant(of: dialog, matching: find.byType(TextField)), '3.5');
+    tester
+        .widget<AccountSelector>(find.byType(AccountSelector))
+        .onAccountSelected(account);
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.descendant(of: dialog, matching: find.text(l.commonConfirm)));
+    await tester.pumpAndSettle();
+
+    final receipt = (await repo.getSettlementReceipts(original)).single;
+    expect(receipt.type, 'income');
+    expect(receipt.amount, 3.5);
+    expect(receipt.accountId, account);
+    expect(
+        FinancialDetails.fromStorage(receipt.financialDetailsJson)
+            .settlementKind,
+        'refund');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('退款手势仅匹配支出，旧左右滑动偏好继续作为长滑', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('transactionGesture.swipeLeft', 'details');
+    final preferences =
+        await container.read(transactionGesturePreferencesProvider.future);
+    expect(preferences[TransactionGesture.swipeLeft],
+        TransactionGestureAction.details);
+    expect(preferences[TransactionGesture.shortSwipeLeft],
+        TransactionGestureAction.pageDefault);
+    final actions =
+        container.read(transactionGesturePreferencesProvider.notifier);
+    for (final gesture in TransactionGesture.values) {
+      await actions.setAction(gesture, TransactionGestureAction.refund);
+    }
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 5,
+        note: '普通收入',
+        happenedAt: DateTime(2026, 10, 26));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'transfer',
+        amount: 8,
+        note: '普通转账',
+        happenedAt: DateTime(2026, 10, 25));
+    await open(tester, batch: false);
+    await tester.enterText(find.byType(TextField), '普通');
+    await tester.pumpAndSettle();
+    final rows = find.byType(TransactionListItem);
+    expect(rows, findsNWidgets(2));
+    for (final row in [rows.first, rows.last]) {
+      await tester.tap(row, warnIfMissed: false);
+      await tester.drag(row, const Offset(-100, 0));
+      await tester.drag(row, const Offset(200, 0));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('transaction-swipe')), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SearchPage), findsOneWidget);
+    expect((await db.select(db.transactions).get()).length, 5);
   });
 
   testWidgets('长滑删除在原位撤销，逾时只删除该账目并保留筛选', (tester) async {
@@ -207,7 +290,8 @@ void main() {
   });
 
   testWidgets('离开列表后待删除继续提交，账目被移到账本后会保留', (tester) async {
-    await db.customStatement("UPDATE ledgers SET currency = 'CNY' WHERE id = 2");
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'CNY' WHERE id = 2");
     final tag = await repo.createTag(name: '待报销', color: '#219c9c');
     await repo.addTagToTransaction(transactionId: 1, tagId: tag);
     await open(tester,

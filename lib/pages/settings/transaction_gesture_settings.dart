@@ -20,7 +20,9 @@ class _TransactionGestureSettings extends ConsumerWidget {
     final preferences = ref.watch(transactionGesturePreferencesProvider);
     final labels = {
       TransactionGesture.tap: l.transactionGestureTap,
+      TransactionGesture.shortSwipeLeft: l.transactionGestureShortSwipeLeft,
       TransactionGesture.swipeLeft: l.transactionGestureSwipeLeft,
+      TransactionGesture.shortSwipeRight: l.transactionGestureShortSwipeRight,
       TransactionGesture.swipeRight: l.transactionGestureSwipeRight,
     };
 
@@ -37,7 +39,9 @@ class _TransactionGestureSettings extends ConsumerWidget {
               (
                 value: option,
                 title: option.label(l),
-                subtitle: null,
+                subtitle: option == TransactionGestureAction.refund
+                    ? l.transactionGestureExpenseOnly
+                    : null,
                 icon: option.icon
               ),
         ],

@@ -12320,10 +12320,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionGestureTap => 'Tap';
 
   @override
-  String get transactionGestureSwipeLeft => 'Swipe left';
+  String get transactionGestureSwipeLeft => 'Long swipe left';
 
   @override
-  String get transactionGestureSwipeRight => 'Swipe right';
+  String get transactionGestureSwipeRight => 'Long swipe right';
 
   @override
   String get transactionGestureDefault => 'Page default';
@@ -12332,5 +12332,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionGestureNone => 'No action';
 
   @override
-  String get transactionGesturesHelp => 'Swipe farther and release to run the action. After deleting, you have five seconds to undo it in the same spot.';
+  String get transactionGestureShortSwipeLeft => 'Short swipe left';
+
+  @override
+  String get transactionGestureShortSwipeRight => 'Short swipe right';
+
+  @override
+  String get transactionGestureExpenseOnly => 'Expenses only';
+
+  @override
+  String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
 }

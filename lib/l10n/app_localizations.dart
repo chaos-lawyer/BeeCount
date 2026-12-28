@@ -22719,13 +22719,13 @@ abstract class AppLocalizations {
   /// No description provided for @transactionGestureSwipeLeft.
   ///
   /// In en, this message translates to:
-  /// **'Swipe left'**
+  /// **'Long swipe left'**
   String get transactionGestureSwipeLeft;
 
   /// No description provided for @transactionGestureSwipeRight.
   ///
   /// In en, this message translates to:
-  /// **'Swipe right'**
+  /// **'Long swipe right'**
   String get transactionGestureSwipeRight;
 
   /// No description provided for @transactionGestureDefault.
@@ -22740,10 +22740,28 @@ abstract class AppLocalizations {
   /// **'No action'**
   String get transactionGestureNone;
 
+  /// No description provided for @transactionGestureShortSwipeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Short swipe left'**
+  String get transactionGestureShortSwipeLeft;
+
+  /// No description provided for @transactionGestureShortSwipeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Short swipe right'**
+  String get transactionGestureShortSwipeRight;
+
+  /// No description provided for @transactionGestureExpenseOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses only'**
+  String get transactionGestureExpenseOnly;
+
   /// No description provided for @transactionGesturesHelp.
   ///
   /// In en, this message translates to:
-  /// **'Swipe farther and release to run the action. After deleting, you have five seconds to undo it in the same spot.'**
+  /// **'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.'**
   String get transactionGesturesHelp;
 }
 

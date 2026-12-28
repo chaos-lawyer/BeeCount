@@ -38,7 +38,9 @@ class BeeTransactionRow extends StatelessWidget {
       this.tags = const [],
       this.onMenu,
       this.onDeleteRequested,
+      this.shortSwipeLeft,
       this.swipeLeft,
+      this.shortSwipeRight,
       this.swipeRight,
       this.deleteLabel,
       this.selected,
@@ -74,7 +76,10 @@ class BeeTransactionRow extends StatelessWidget {
   final VoidCallback? onCategoryTap, onTap;
   final VoidCallback? onMenu;
   final Future<void> Function()? onDeleteRequested;
-  final BeeTransactionSwipeAction? swipeLeft, swipeRight;
+  final BeeTransactionSwipeAction? shortSwipeLeft,
+      swipeLeft,
+      shortSwipeRight,
+      swipeRight;
   final bool? selected;
   final ValueChanged<bool>? onSelected;
   final bool hidden, hasAttachment, readOnly;
@@ -520,10 +525,17 @@ class BeeTransactionRow extends StatelessWidget {
     final ltr = Directionality.of(context) == TextDirection.ltr;
     final left = swipeLeft ?? (ltr ? legacyDelete : null);
     final right = swipeRight ?? (ltr ? null : legacyDelete);
-    if (left == null && right == null) return row;
+    if (left == null &&
+        right == null &&
+        shortSwipeLeft == null &&
+        shortSwipeRight == null) {
+      return row;
+    }
     return TransactionSwipeAction(
         key: ValueKey('swipe-${key ?? title}'),
+        shortLeft: shortSwipeLeft,
         left: left,
+        shortRight: shortSwipeRight,
         right: right,
         child: row);
   }

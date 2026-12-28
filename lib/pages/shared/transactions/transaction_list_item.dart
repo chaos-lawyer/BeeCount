@@ -15,6 +15,8 @@ import '../../../providers/transaction_gesture_preferences.dart';
 import '../../../providers/transaction_swipe_deletion.dart';
 import '../../../utils/transaction_edit_utils.dart';
 import '../../transaction/transaction_detail_page.dart';
+import '../../transaction/detail/bindings/transaction_settlement.dart';
+import '../../../providers/recording_preferences.dart';
 
 class TransactionListItem extends ConsumerWidget {
   final IconData icon;
@@ -146,6 +148,12 @@ class TransactionListItem extends ConsumerWidget {
     final tap = preferences?[TransactionGesture.tap] ??
         TransactionGestureAction.pageDefault;
 
+    final refundEnabled = supportsExpenseSettlement(transaction) &&
+        (preferences?.containsValue(TransactionGestureAction.refund) ??
+            false) &&
+        ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ==
+            true;
+
     Future<void> open(TransactionGestureAction action) async {
       if (transaction == null) return;
       beforeGestureAction?.call();
@@ -161,6 +169,14 @@ class TransactionListItem extends ConsumerWidget {
               context, ref, transaction, category);
         case TransactionGestureAction.copy:
           await TransactionEditUtils.copyTransaction(context, ref, transaction);
+        case TransactionGestureAction.refund:
+          try {
+            await showTransactionRefund(context, ref, transaction);
+          } catch (_) {
+            if (context.mounted) {
+              showBeeToast(context, l10n.commonError, tone: BeeTone.error);
+            }
+          }
         default:
           return;
       }
@@ -194,6 +210,7 @@ class TransactionListItem extends ConsumerWidget {
               : TransactionGestureAction.none)
           : choice;
       if (action == TransactionGestureAction.none ||
+          (action == TransactionGestureAction.refund && !refundEnabled) ||
           (action == TransactionGestureAction.delete &&
               (!canDelete || transaction == null))) {
         return null;
@@ -211,6 +228,7 @@ class TransactionListItem extends ConsumerWidget {
     final tapAction = switch (tap) {
       TransactionGestureAction.none || TransactionGestureAction.delete => null,
       TransactionGestureAction.pageDefault => onTap,
+      TransactionGestureAction.refund when !refundEnabled => null,
       _ => () => open(tap),
     };
     final row = BeeTransactionRow(
@@ -283,6 +301,10 @@ class TransactionListItem extends ConsumerWidget {
       ],
       onTap: tapAction,
       onCategoryTap: onCategoryTap ?? tapAction,
+      shortSwipeLeft:
+          isSelectionMode ? null : swipe(TransactionGesture.shortSwipeLeft),
+      shortSwipeRight:
+          isSelectionMode ? null : swipe(TransactionGesture.shortSwipeRight),
       swipeLeft: isSelectionMode ? null : swipe(TransactionGesture.swipeLeft),
       swipeRight: isSelectionMode ? null : swipe(TransactionGesture.swipeRight),
     );

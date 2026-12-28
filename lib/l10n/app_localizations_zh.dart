@@ -12240,10 +12240,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transactionGestureTap => '点击';
 
   @override
-  String get transactionGestureSwipeLeft => '左滑';
+  String get transactionGestureSwipeLeft => '左长滑';
 
   @override
-  String get transactionGestureSwipeRight => '右滑';
+  String get transactionGestureSwipeRight => '右长滑';
 
   @override
   String get transactionGestureDefault => '页面默认';
@@ -12252,7 +12252,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transactionGestureNone => '无操作';
 
   @override
-  String get transactionGesturesHelp => '滑过触发距离后松手执行。删除后可在原位撤销，撤销时间为 5 秒。';
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '仅对支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -24491,10 +24500,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transactionGestureTap => '點按';
 
   @override
-  String get transactionGestureSwipeLeft => '左滑';
+  String get transactionGestureSwipeLeft => '左長滑';
 
   @override
-  String get transactionGestureSwipeRight => '右滑';
+  String get transactionGestureSwipeRight => '右長滑';
 
   @override
   String get transactionGestureDefault => '頁面預設';
@@ -24503,5 +24512,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transactionGestureNone => '無操作';
 
   @override
-  String get transactionGesturesHelp => '滑過觸發距離後放開即可執行。刪除後可在原位撤銷，撤銷時間為 5 秒。';
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '僅對支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。';
 }

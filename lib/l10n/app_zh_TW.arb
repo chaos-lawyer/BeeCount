@@ -5222,9 +5222,12 @@
   "transactionGesturesTitle": "帳目手勢",
   "transactionGesturesSubtitle": "設定點按、左滑和右滑帳目的操作",
   "transactionGestureTap": "點按",
-  "transactionGestureSwipeLeft": "左滑",
-  "transactionGestureSwipeRight": "右滑",
+  "transactionGestureSwipeLeft": "左長滑",
+  "transactionGestureSwipeRight": "右長滑",
   "transactionGestureDefault": "頁面預設",
   "transactionGestureNone": "無操作",
-  "transactionGesturesHelp": "滑過觸發距離後放開即可執行。刪除後可在原位撤銷，撤銷時間為 5 秒。"
+  "transactionGestureShortSwipeLeft": "左短滑",
+  "transactionGestureShortSwipeRight": "右短滑",
+  "transactionGestureExpenseOnly": "僅對支出生效",
+  "transactionGesturesHelp": "短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。"
 }

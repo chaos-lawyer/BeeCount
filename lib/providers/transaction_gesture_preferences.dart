@@ -1,9 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum TransactionGesture { tap, swipeLeft, swipeRight }
+enum TransactionGesture {
+  tap,
+  shortSwipeLeft,
+  swipeLeft, // Existing preference key for a long left swipe.
+  shortSwipeRight,
+  swipeRight, // Existing preference key for a long right swipe.
+}
 
-enum TransactionGestureAction { pageDefault, none, details, edit, copy, delete }
+enum TransactionGestureAction {
+  pageDefault,
+  none,
+  details,
+  edit,
+  copy,
+  refund,
+  delete
+}
 
 final transactionGesturePreferencesProvider = AsyncNotifierProvider<
     TransactionGesturePreferences,
