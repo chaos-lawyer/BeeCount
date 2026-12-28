@@ -1496,6 +1496,11 @@ class BeeDatabase extends _$BeeDatabase {
           'ON transactions(ledger_id, type)',
       r"""CREATE INDEX IF NOT EXISTS idx_transactions_settlement_origin
           ON transactions(ledger_id, json_extract(financial_details_json, '$.original_transaction_id'))""",
+      r"""CREATE INDEX IF NOT EXISTS idx_transactions_reimbursement_activity
+          ON transactions(ledger_id, happened_at DESC)
+          WHERE ((type = 'expense' AND json_extract(financial_details_json, '$.reimbursable') = 1)
+            OR (type = 'income' AND json_extract(financial_details_json, '$.settlement_kind')
+              IN ('refund', 'reimbursement_receipt')))""",
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_id '
           'ON transactions(category_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_account_id '

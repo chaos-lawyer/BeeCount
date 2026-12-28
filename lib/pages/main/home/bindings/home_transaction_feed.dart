@@ -193,6 +193,7 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
             (preview?.totalCount == 0 ? const <TransactionRowData>[] : null),
         transactionsWithDetails: preview?.rows ?? const [],
         previewDayTotals: preview?.dayTotals,
+        previewReimbursementTotals: preview?.reimbursementDayTotals,
         sourceReady: _fullRows != null || preview?.totalCount == 0,
         sourceLoading: _sourceLoading,
         sourceError: _error,

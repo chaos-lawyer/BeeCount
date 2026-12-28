@@ -12216,6 +12216,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingReimbursement => '报销';
 
   @override
+  String get reimbursementPending => '待报销';
+
+  @override
+  String get reimbursementUnpaid => '未报销';
+
+  @override
+  String get reimbursementPartial => '部分到账';
+
+  @override
+  String get reimbursementClosed => '已结清';
+
+  @override
+  String get reimbursementReceipts => '到账记录';
+
+  @override
+  String get reimbursementAdvance => '垫付';
+
+  @override
+  String get reimbursementOutstanding => '待收';
+
+  @override
+  String get reimbursementMonthReceived => '本月到账';
+
+  @override
+  String get reimbursementOrigin => '原垫付账单';
+
+  @override
+  String get reimbursementNoResults => '没有符合条件的报销记录';
+
+  @override
   String get recordingTransferFee => '手续费';
 
   @override
@@ -24474,6 +24504,36 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingReimbursement => '報銷';
+
+  @override
+  String get reimbursementPending => '待報銷';
+
+  @override
+  String get reimbursementUnpaid => '未報銷';
+
+  @override
+  String get reimbursementPartial => '部分到帳';
+
+  @override
+  String get reimbursementClosed => '已結清';
+
+  @override
+  String get reimbursementReceipts => '到帳紀錄';
+
+  @override
+  String get reimbursementAdvance => '墊付';
+
+  @override
+  String get reimbursementOutstanding => '待收';
+
+  @override
+  String get reimbursementMonthReceived => '本月到帳';
+
+  @override
+  String get reimbursementOrigin => '原墊付帳單';
+
+  @override
+  String get reimbursementNoResults => '沒有符合條件的報銷紀錄';
 
   @override
   String get recordingTransferFee => '手續費';

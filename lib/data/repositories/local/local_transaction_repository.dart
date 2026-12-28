@@ -10,6 +10,7 @@ import '../../db.dart';
 import '../../../utils/month_range.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../models/note_history.dart';
+import '../../../models/home_transaction_preview.dart';
 import '../transaction_repository.dart';
 import '../../../services/system/logger_service.dart';
 
@@ -123,6 +124,23 @@ class LocalTransactionRepository implements TransactionRepository {
               ));
       watch.attach(listener);
     }, isBroadcast: true);
+  }
+
+  Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) {
+    final query = db.select(db.transactions).join(_txJoins())
+      ..where(db.transactions.ledgerId.equals(ledgerId) &
+          const d.CustomExpression<bool>(r'''
+            ((transactions.type = 'expense'
+              AND json_extract(transactions.financial_details_json, '$.reimbursable') = 1)
+             OR (transactions.type = 'income'
+              AND json_extract(transactions.financial_details_json, '$.settlement_kind')
+                IN ('refund', 'reimbursement_receipt')))
+          '''))
+      ..orderBy([
+        d.OrderingTerm.desc(db.transactions.happenedAt),
+        d.OrderingTerm.desc(db.transactions.id),
+      ]);
+    return _watchTxJoinWithSharedHydration(query);
   }
 
   /// Read the transactions and all referenced resources in one SQLite snapshot.

@@ -20,6 +20,7 @@ typedef TransactionDisplayItem = ({
 });
 
 typedef TransactionDayTotals = ({double income, double expense});
+typedef ReimbursementDayTotals = ({double advances, double receipts});
 
 /// Limited rows, but complete ledger count and complete totals for their days.
 /// This is explicitly a preview, never a replacement for the full collection.
@@ -29,10 +30,12 @@ class HomeTransactionPreview {
     required this.rows,
     required this.dayTotals,
     required this.totalCount,
+    this.reimbursementDayTotals = const {},
   });
 
   final int ledgerId;
   final List<TransactionDisplayItem> rows;
   final Map<String, TransactionDayTotals> dayTotals;
+  final Map<String, ReimbursementDayTotals> reimbursementDayTotals;
   final int totalCount;
 }

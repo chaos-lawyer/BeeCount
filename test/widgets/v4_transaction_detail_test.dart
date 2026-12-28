@@ -335,6 +335,40 @@ void main() {
     expect(find.text('QA Food / QA Coffee'), findsNothing);
   });
 
+  scenario('报销到账弹窗加载横向账户列表后仍可输入金额并选择账户', (t) async {
+    await seed();
+    await db.customStatement(
+        'UPDATE transactions SET financial_details_json = ? WHERE id = 1',
+        ['{"reimbursable":true}']);
+    await open(t);
+    final action = find.text(l.recordingReimbursementReceipt);
+    await t.ensureVisible(action);
+    await t.tap(action);
+    final account = find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('QA USD cash'));
+    for (var i = 0; i < 50; i++) {
+      await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await t.pump(const Duration(milliseconds: 40));
+      if (account.evaluate().isNotEmpty) break;
+    }
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.enterText(find.byType(TextField), '50');
+    await t.ensureVisible(account);
+    await t.pumpAndSettle();
+    await t.tap(account);
+    await t.pumpAndSettle();
+    expect(
+        t
+            .widget<FilledButton>(
+                find.widgetWithText(FilledButton, l.commonConfirm))
+            .onPressed,
+        isNotNull);
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+  });
+
   scenario('退款与零额符号沿用原列表，历史值与源交易不变', (t) async {
     size(t);
     final cases = [

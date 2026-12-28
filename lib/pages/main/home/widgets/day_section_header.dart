@@ -10,6 +10,7 @@ class DaySectionHeader extends ConsumerWidget {
   final double income;
   final double expense;
   final bool flatSurface;
+  final double advances, receipts;
   final bool? hide; // 改为可选,null时使用全局状态
   const DaySectionHeader(
       {super.key,
@@ -17,6 +18,8 @@ class DaySectionHeader extends ConsumerWidget {
       required this.income,
       required this.expense,
       this.hide,
+      this.advances = 0,
+      this.receipts = 0,
       this.flatSurface = false});
 
   @override
@@ -50,7 +53,8 @@ class DaySectionHeader extends ConsumerWidget {
 
     // 优先使用传入的hide,否则使用全局状态
     final shouldHide = hide ?? ref.watch(hideAmountsProvider);
-    String fmt(double v) => v == 0 ? '' : formatMoneyCompact(v, maxDecimals: 2);
+    String fmt(double v) =>
+        v.abs() < 0.005 ? '' : formatMoneyCompact(v, maxDecimals: 2);
     final week = getWeekday(dateText);
     final l10n = AppLocalizations.of(context);
     return Padding(
@@ -60,6 +64,10 @@ class DaySectionHeader extends ConsumerWidget {
             '${l10n.homeExpense} ${fmt(expense)}',
           if (shouldHide == false && fmt(income).isNotEmpty)
             '${l10n.homeIncome} ${fmt(income)}',
+          if (shouldHide == false && fmt(advances).isNotEmpty)
+            '${l10n.reimbursementAdvance} ${fmt(advances)}',
+          if (shouldHide == false && fmt(receipts).isNotEmpty)
+            '${l10n.recordingReimbursementReceipt} ${fmt(receipts)}',
         ]));
   }
 }

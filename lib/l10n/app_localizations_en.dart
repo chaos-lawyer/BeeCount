@@ -12296,6 +12296,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingReimbursement => 'Reimbursement';
 
   @override
+  String get reimbursementPending => 'Pending';
+
+  @override
+  String get reimbursementUnpaid => 'Unreimbursed';
+
+  @override
+  String get reimbursementPartial => 'Partially received';
+
+  @override
+  String get reimbursementClosed => 'Settled';
+
+  @override
+  String get reimbursementReceipts => 'Receipts';
+
+  @override
+  String get reimbursementAdvance => 'Advanced';
+
+  @override
+  String get reimbursementOutstanding => 'Outstanding';
+
+  @override
+  String get reimbursementMonthReceived => 'Received this month';
+
+  @override
+  String get reimbursementOrigin => 'Original expense';
+
+  @override
+  String get reimbursementNoResults => 'No matching reimbursement records';
+
+  @override
   String get recordingTransferFee => 'Transfer fee';
 
   @override

@@ -223,7 +223,9 @@ class _TransactionDetailControlsState
         ? tx.note!
         : isTransfer
             ? l.transferTitle
-            : categoryName;
+            : financial.settlementKind == 'reimbursement_receipt'
+                ? kindLabel
+                : categoryName;
     // Same sign convention as TransactionListItem, including negative refunds.
     final signedValue = tx.type == 'expense' ? -tx.amount : tx.amount;
     final sign = isTransfer || signedValue == 0
@@ -265,7 +267,17 @@ class _TransactionDetailControlsState
     final hasTime = happenedAt.hour != 0 ||
         happenedAt.minute != 0 ||
         happenedAt.second != 0;
+    final original = data.reimbursementOrigin;
     final items = <BeeDetailItem>[
+      if (original != null)
+        BeeDetailItem(
+          label: l.reimbursementOrigin,
+          value: receiptAmount((original.amount * 100).round()),
+          onTap: _busy || widget.previewOnly
+              ? null
+              : () => _open(TransactionDetailControls(
+                  transactionId: original.id, ledgerId: original.ledgerId)),
+        ),
       if (tx.type == 'expense' && (financial.reimbursable || received > 0)) ...[
         BeeDetailItem(
             label: l.recordingTotalReceived, value: receiptAmount(received)),

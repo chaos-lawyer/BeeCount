@@ -22668,6 +22668,66 @@ abstract class AppLocalizations {
   /// **'Reimbursement'**
   String get recordingReimbursement;
 
+  /// No description provided for @reimbursementPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get reimbursementPending;
+
+  /// No description provided for @reimbursementUnpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreimbursed'**
+  String get reimbursementUnpaid;
+
+  /// No description provided for @reimbursementPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially received'**
+  String get reimbursementPartial;
+
+  /// No description provided for @reimbursementClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get reimbursementClosed;
+
+  /// No description provided for @reimbursementReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts'**
+  String get reimbursementReceipts;
+
+  /// No description provided for @reimbursementAdvance.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get reimbursementAdvance;
+
+  /// No description provided for @reimbursementOutstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding'**
+  String get reimbursementOutstanding;
+
+  /// No description provided for @reimbursementMonthReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received this month'**
+  String get reimbursementMonthReceived;
+
+  /// No description provided for @reimbursementOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Original expense'**
+  String get reimbursementOrigin;
+
+  /// No description provided for @reimbursementNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching reimbursement records'**
+  String get reimbursementNoResults;
+
   /// No description provided for @recordingTransferFee.
   ///
   /// In en, this message translates to:

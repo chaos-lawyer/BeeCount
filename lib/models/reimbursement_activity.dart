@@ -1,0 +1,84 @@
+import 'financial_amounts.dart';
+import 'home_transaction_preview.dart';
+
+typedef ReimbursementBalance = ({
+  int received,
+  int remaining,
+  bool closed,
+});
+
+class ReimbursementActivity {
+  ReimbursementActivity(List<TransactionRowData> rows) {
+    final receivedByOrigin = <String, int>{};
+    final reimbursedByOrigin = <String, int>{};
+    for (final row in rows) {
+      final details = FinancialDetails.fromStorage(row.t.financialDetailsJson);
+      if (details.settlementKind == 'reimbursement_receipt') {
+        receipts.add(row);
+      }
+      final origin = details.originalTransactionId;
+      if (origin != null && details.settlementKind == 'reimbursement_receipt') {
+        reimbursedByOrigin.update(origin, (value) => value + _minor(row),
+            ifAbsent: () => _minor(row));
+      }
+      if (origin != null && details.settlementKind != null) {
+        receivedByOrigin.update(origin, (value) => value + _minor(row),
+            ifAbsent: () => _minor(row));
+      }
+      if (row.t.type == 'expense' && details.reimbursable) {
+        advances.add(row);
+      }
+    }
+    for (final row in advances) {
+      final details = FinancialDetails.fromStorage(row.t.financialDetailsJson);
+      final received = receivedByOrigin[row.t.syncId] ?? 0;
+      final remaining = settleAmount(_minor(row), received).remaining;
+      balances[row.t.id] = (
+        received: reimbursedByOrigin[row.t.syncId] ?? 0,
+        remaining: remaining,
+        closed: details.reimbursementClosed || remaining == 0,
+      );
+    }
+  }
+
+  final advances = <TransactionRowData>[];
+  final receipts = <TransactionRowData>[];
+  final balances = <int, ReimbursementBalance>{};
+  static int _minor(TransactionRowData row) =>
+      (row.t.amount.abs() * 100).round();
+
+  static void _add(Map<String, double> totals, TransactionRowData row,
+      double originalAmount, String ledgerCurrency) {
+    final transaction = row.t;
+    final currency = transaction.currencyCode ?? ledgerCurrency;
+    final conversion = transaction.nativeAmount;
+    final usesNative = conversion != null && transaction.amount != 0;
+    final key = usesNative ? ledgerCurrency : currency;
+    final amount = usesNative
+        ? originalAmount * (conversion / transaction.amount).abs()
+        : originalAmount;
+    totals.update(key, (value) => value + amount, ifAbsent: () => amount);
+  }
+
+  Map<String, double> outstanding(String ledgerCurrency) {
+    final totals = <String, double>{};
+    for (final row in advances) {
+      final balance = balances[row.t.id]!;
+      if (!balance.closed) {
+        _add(totals, row, balance.remaining / 100, ledgerCurrency);
+      }
+    }
+    return totals;
+  }
+
+  Map<String, double> receivedBetween(
+      DateTime start, DateTime end, String ledgerCurrency) {
+    final totals = <String, double>{};
+    for (final row in receipts) {
+      if (!row.t.happenedAt.isBefore(start) && row.t.happenedAt.isBefore(end)) {
+        _add(totals, row, row.t.amount, ledgerCurrency);
+      }
+    }
+    return totals;
+  }
+}

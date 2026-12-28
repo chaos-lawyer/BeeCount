@@ -1,3 +1,4 @@
+import '../../../../models/financial_amounts.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +65,7 @@ class TransactionList extends ConsumerStatefulWidget {
   final bool sourceReady;
   final int? ledgerId;
   final Map<String, TransactionDayTotals>? previewDayTotals;
+  final Map<String, ReimbursementDayTotals>? previewReimbursementTotals;
   final Object? sourceError;
   final bool sourceLoading;
   final VoidCallback? onRetrySource;
@@ -82,6 +84,7 @@ class TransactionList extends ConsumerStatefulWidget {
     this.sourceReady = true,
     this.ledgerId,
     this.previewDayTotals,
+    this.previewReimbursementTotals,
     this.sourceError,
     this.sourceLoading = false,
     this.onRetrySource,
@@ -125,6 +128,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
   Object? _detailsError;
   bool _publishedIsPreview = false;
   Map<String, TransactionDayTotals> _publishedDayTotals = const {};
+  Map<String, ReimbursementDayTotals> _publishedReimbursementTotals = const {};
   ({DateTime month, int startDay})? _pendingMonth;
 
   /// The published phase, distinct from whether raw full-source rows arrived.
@@ -252,6 +256,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sourceReady != widget.sourceReady ||
         oldWidget.previewDayTotals != widget.previewDayTotals ||
+        oldWidget.previewReimbursementTotals != widget.previewReimbursementTotals ||
         oldWidget.ledgerId != widget.ledgerId ||
         oldWidget.transactionsWithDetails != widget.transactionsWithDetails ||
         !_sameRows(oldWidget.transactions, widget.transactions)) {
@@ -284,6 +289,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
       _cachedTagsMap = {};
       _cachedAttachmentCounts = {};
       _publishedDayTotals = const {};
+      _publishedReimbursementTotals = const {};
       _publishedIsPreview = false;
       _pendingMonth = null;
     }
@@ -327,6 +333,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
         _publishedIsPreview = !widget.sourceReady;
         _publishedDayTotals =
             _publishedIsPreview ? Map.of(widget.previewDayTotals!) : const {};
+        _publishedReimbursementTotals = _publishedIsPreview
+            ? Map.of(widget.previewReimbursementTotals ?? const {})
+            : const {};
       });
       if (!_publishedIsPreview && _pendingMonth != null) {
         final pending = _pendingMonth!;
@@ -516,20 +525,30 @@ class TransactionListState extends ConsumerState<TransactionList> {
                   Account? account,
                   Account? toAccount
                 })>;
-            double dayIncome = 0, dayExpense = 0;
-            for (final it in list) {
-              // 转账不计入收支统计
-              if (it.t.type == 'income') {
-                dayIncome += it.t.nativeAmount ?? it.t.amount;
-              }
-              if (it.t.type == 'expense') {
-                dayExpense += it.t.nativeAmount ?? it.t.amount;
-              }
-            }
+            double dayIncome = 0, dayExpense = 0, advances = 0, receipts = 0;
             if (_publishedIsPreview) {
               final complete = _publishedDayTotals[dateKey]!;
+              final reimbursement = _publishedReimbursementTotals[dateKey];
               dayIncome = complete.income;
               dayExpense = complete.expense;
+              advances = reimbursement?.advances ?? 0;
+              receipts = reimbursement?.receipts ?? 0;
+            } else {
+              for (final it in list) {
+                final amount = it.t.nativeAmount ?? it.t.amount;
+                final financial =
+                    FinancialDetails.fromStorage(it.t.financialDetailsJson);
+                if (it.t.type == 'income') {
+                  dayIncome += amount;
+                  if (financial.settlementKind == 'reimbursement_receipt') {
+                    receipts += amount;
+                  }
+                }
+                if (it.t.type == 'expense') {
+                  dayExpense += amount;
+                  if (financial.reimbursable) advances += amount;
+                }
+              }
             }
             final isFirst = itemIndex == 0;
 
@@ -538,8 +557,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
                 if (!isFirst) const SizedBox(height: 4),
                 DaySectionHeader(
                   dateText: dateKey,
-                  income: dayIncome,
-                  expense: dayExpense,
+                  income: dayIncome - receipts,
+                  expense: dayExpense - advances,
+                  advances: advances,
+                  receipts: receipts,
                   hide: widget.hideAmounts,
                   flatSurface: widget.flatSurface,
                 ),
@@ -696,12 +717,24 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         },
                         onTap: () async {
                           switchToStreamMode(); // 用户交互，切换到 Stream 模式
-                          await TransactionEditUtils.editTransaction(
-                            context,
-                            ref,
-                            it.t,
-                            it.category,
-                          );
+                          final financial = FinancialDetails.fromStorage(
+                              it.t.financialDetailsJson);
+                          if (financial.reimbursable ||
+                              financial.settlementKind == 'reimbursement_receipt') {
+                            await Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => TransactionDetailPage(
+                                transactionId: it.t.id,
+                                ledgerId: it.t.ledgerId,
+                              ),
+                            ));
+                          } else {
+                            await TransactionEditUtils.editTransaction(
+                              context,
+                              ref,
+                              it.t,
+                              it.category,
+                            );
+                          }
                         },
                         onLongPressStart: (_) =>
                             _showTransactionActions(it.t, context),

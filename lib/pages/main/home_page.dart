@@ -1,3 +1,4 @@
+import '../transaction/reimbursement/reimbursement_page.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import '../../dev/component_gallery/component_gallery_page.dart';
@@ -334,6 +335,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onLedgerTap: openLedger,
                   onMonthTap: _handleDateSelection,
                   actions: const [])),
+          HomeReimbursementEntry(ledgerId: ledgerId),
           HomeReminders(
               onMonthly: (month) =>
                   SharePosterService.showPosterCarouselPreview(context,

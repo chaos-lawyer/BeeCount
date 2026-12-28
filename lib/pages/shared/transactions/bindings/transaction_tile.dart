@@ -1,3 +1,4 @@
+import '../../../../models/financial_amounts.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,6 +52,9 @@ class TransactionTileBinding extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = row.t, transfer = row.t.type == 'transfer';
     final l = AppLocalizations.of(context);
+    final financial = FinancialDetails.fromStorage(t.financialDetailsJson);
+    final isReimbursement = financial.reimbursable ||
+        financial.settlementKind == 'reimbursement_receipt';
     final name =
         CategoryUtils.getDisplayName(row.category?.name, context, kind: t.type);
     Future<void> open(Widget page) async {
@@ -63,6 +67,7 @@ class TransactionTileBinding extends ConsumerWidget {
         transactionId: t.id, ledgerId: t.ledgerId, allLedgers: allLedgers));
 
     return TransactionListItem(
+        reimbursementTransaction: t,
         gestureTransaction: openDetailsOnTap ? null : t,
         gestureAllLedgers: allLedgers,
         afterGestureAction: onReturned,
@@ -107,7 +112,7 @@ class TransactionTileBinding extends ConsumerWidget {
         onSelectionChanged: onSelect,
         onTap: batch
             ? null
-            : openDetailsOnTap
+            : openDetailsOnTap || isReimbursement
                 ? openDetails
                 : () async {
                     await TransactionEditUtils.editTransaction(

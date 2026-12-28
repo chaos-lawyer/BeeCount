@@ -1,3 +1,6 @@
+import '../../../models/financial_amounts.dart';
+import '../../../providers/reimbursement_provider.dart';
+import '../../../styles/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db.dart' as db;
@@ -39,7 +42,7 @@ class TransactionListItem extends ConsumerWidget {
   final int? transferDirection;
   final bool? hide; // 改为可选,null时使用全局状态
   final VoidCallback? onTap;
-  final db.Transaction? gestureTransaction;
+  final db.Transaction? gestureTransaction, reimbursementTransaction;
   final VoidCallback? beforeGestureAction, afterGestureAction;
   final bool gestureAllLedgers;
   final GestureLongPressStartCallback? onLongPressStart;
@@ -84,6 +87,7 @@ class TransactionListItem extends ConsumerWidget {
     this.hide,
     this.onTap,
     this.gestureTransaction,
+    this.reimbursementTransaction,
     this.beforeGestureAction,
     this.afterGestureAction,
     this.gestureAllLedgers = false,
@@ -115,6 +119,26 @@ class TransactionListItem extends ConsumerWidget {
         : Color(parsed);
   }
 
+  Widget _transactionIcon(BuildContext context, {required bool receipt}) {
+    final color = BeeTokens.textSecondary(context);
+    if (receipt) return Icon(Icons.call_received, size: 19, color: color);
+    final source = category;
+    if (source == null) return Icon(icon, size: 19, color: color);
+    final glyph = RecordingCategoryIcon(category: source, size: 19, color: color);
+    if (source.iconType != 'custom') return glyph;
+
+    // Preserve shading and transparency in custom artwork, only in this list.
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix([
+        .2126, .7152, .0722, 0, 0,
+        .2126, .7152, .0722, 0, 0,
+        .2126, .7152, .0722, 0, 0,
+        0, 0, 0, 1, 0,
+      ]),
+      child: glyph,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -126,6 +150,38 @@ class TransactionListItem extends ConsumerWidget {
     final foreign = currencyCode != null &&
         currencyCode!.isNotEmpty &&
         currencyCode!.toUpperCase() != base.toUpperCase();
+    final financialTransaction = reimbursementTransaction ?? gestureTransaction;
+    final financial = FinancialDetails.fromStorage(financialTransaction?.financialDetailsJson);
+    final advance = financialTransaction?.type == 'expense' && financial.reimbursable;
+    final receipt = financialTransaction?.type == 'income' &&
+        financial.settlementKind == 'reimbursement_receipt';
+    final balance = advance
+        ? ref.watch(reimbursementActivityProvider(financialTransaction!.ledgerId)
+            .select((activity) => activity.valueOrNull?.balances[financialTransaction.id]))
+        : null;
+    final closed = balance?.closed ?? financial.reimbursementClosed;
+    final reimbursementColor = receipt
+        ? (Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xffd6bdff)
+            : const Color(0xff6443a0))
+        : advance
+            ? (closed ? BeeTokens.textSecondary(context) : BeeTokens.info(context))
+            : null;
+    final outstanding = balance == null || closed || hidden
+        ? null
+        : '${l10n.reimbursementOutstanding} ${formatMoneyCompact(balance.remaining / 100, trimZeros: false)}';
+    final reimbursementStatuses = <String, Color>{};
+    if (advance && reimbursementColor != null) {
+      final status = closed
+          ? l10n.reimbursementClosed
+          : (balance?.received ?? 0) > 0
+              ? l10n.reimbursementPartial
+              : l10n.reimbursementUnpaid;
+      reimbursementStatuses[status] = reimbursementColor;
+      if (outstanding != null) {
+        reimbursementStatuses[outstanding] = reimbursementColor;
+      }
+    }
     final composed = composeTransactionRowTitle(
         mode: ref.watch(noteDisplayModeProvider),
         categoryName: categoryName,
@@ -133,9 +189,11 @@ class TransactionListItem extends ConsumerWidget {
     final value = isTransfer
         ? (transferDirection == -1 ? -amount : amount)
         : (isExpense ? -amount : amount);
-    final sign = value < 0
-        ? '−'
-        : (value == 0 || (isTransfer && transferDirection != 1) ? '' : '+');
+    final sign = advance
+        ? ''
+        : value < 0
+            ? '−'
+            : (value == 0 || (isTransfer && transferDirection != 1) ? '' : '+');
     final money = '$sign'
         '${foreign || alwaysShowCurrency ? getDistinctCurrencySymbol(currencyCode?.isNotEmpty == true ? currencyCode! : base) : ''}'
         '${formatMoneyCompact(value.abs(), trimZeros: false)}';
@@ -233,9 +291,10 @@ class TransactionListItem extends ConsumerWidget {
     };
     final row = BeeTransactionRow(
       horizontalInset: horizontalInset,
-      title: composed.primary,
+      title: receipt ? l10n.recordingReimbursementReceipt : composed.primary,
       note: composed.parenNote,
       detailsNote: title.isEmpty ? null : title,
+      amountColor: reimbursementColor,
       labels: transactionRowLabels(context),
       amount: money,
       hidden: hidden,
@@ -249,21 +308,14 @@ class TransactionListItem extends ConsumerWidget {
           decoration: BoxDecoration(
               color: BeeCardTheme.of(context).soft,
               borderRadius: BorderRadius.circular(12)),
-          child: Center(
-              child: category == null
-                  ? Icon(icon,
-                      size: 19, color: Theme.of(context).colorScheme.onSurface)
-                  : RecordingCategoryIcon(
-                      category: category!,
-                      size: 19,
-                      color: Theme.of(context).colorScheme.onSurface))),
+          child: Center(child: _transactionIcon(context, receipt: receipt))),
       kind: isTransfer
           ? BeeTransactionKind.transfer
           : isExpense
               ? BeeTransactionKind.expense
               : BeeTransactionKind.income,
       accountName: accountName,
-      categoryLabel: categoryName,
+      categoryLabel: receipt ? null : categoryName,
       categoryActionLabel: categoryName,
       ledgerName: ledgerName,
       happenedAt: happenedAt,
@@ -295,9 +347,11 @@ class TransactionListItem extends ConsumerWidget {
                   .toList())),
       attachmentCount: attachmentCount,
       onAttachmentTap: onAttachmentTap,
+      statusColors: reimbursementStatuses,
       statusLabels: [
-        if (excludeFromStats) l10n.txFlagExcludedTag,
-        if (excludeFromBudget) l10n.txFlagBudgetExcludedTag
+        ...reimbursementStatuses.keys,
+        if (!receipt && excludeFromStats) l10n.txFlagExcludedTag,
+        if (!receipt && excludeFromBudget) l10n.txFlagBudgetExcludedTag,
       ],
       onTap: tapAction,
       onCategoryTap: onCategoryTap ?? tapAction,
