@@ -6910,5 +6910,16 @@
   "recordingDiscount": "Discount",
   "recordingFeeDeducted": "Deduct from transfer amount",
   "recordingClearAdjustment": "Clear",
-  "recordingInvalidAdjustment": "Check the amount, fee and discount"
+  "recordingInvalidAdjustment": "Check the amount, fee and discount",
+  "transactionGesturesTitle": "Transaction gestures",
+  "transactionGesturesSubtitle": "Set what happens when you tap or swipe a transaction.",
+  "transactionGestureTap": "Tap",
+  "transactionGestureSwipeLeft": "Long swipe left",
+  "transactionGestureSwipeRight": "Long swipe right",
+  "transactionGestureDefault": "Page default",
+  "transactionGestureNone": "No action",
+  "transactionGestureShortSwipeLeft": "Short swipe left",
+  "transactionGestureShortSwipeRight": "Short swipe right",
+  "transactionGestureExpenseOnly": "Expenses only",
+  "transactionGesturesHelp": "Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot."
 }
