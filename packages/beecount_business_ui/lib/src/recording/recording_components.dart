@@ -226,11 +226,18 @@ class RecordingCompactBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => BeeSurface(
+  Widget build(BuildContext context) => Material(
         key: const ValueKey('recording-details'),
-        borderRadius: BorderRadius.circular(18),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        type: MaterialType.transparency,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Divider(
+              key: const ValueKey('recording-input-divider'),
+              height: 1,
+              thickness: .6,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: .14)),
           SizedBox(height: 44, child: LayoutBuilder(builder: _input)),
           if (hint != null || conversion != null)
             SizedBox(
@@ -254,10 +261,6 @@ class RecordingCompactBar extends StatelessWidget {
                   )),
               ]),
             ),
-          Divider(
-              height: 1,
-              thickness: .6,
-              color: Theme.of(context).dividerColor.withValues(alpha: .2)),
           SizedBox(
               height: 44,
               child: Row(children: [

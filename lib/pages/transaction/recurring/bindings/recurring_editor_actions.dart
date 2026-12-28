@@ -382,54 +382,19 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
     final currentSelectedId =
         isFromAccount ? _selectedAccountId : _selectedToAccountId;
 
-    final byGroup = <AccountGroup, List<Account>>{
-      for (final g in AccountGroup.values) g: <Account>[],
-    };
-    for (final a in accounts) {
-      byGroup[getAccountGroup(a.type)]!.add(a);
-    }
-
-    final choices = <BeeAccountChoice>[];
-    for (final group in AccountGroup.values) {
-      final groupAccounts = byGroup[group]!;
-      if (groupAccounts.isEmpty) continue;
-      final groupTitle = getAccountGroupLabel(context, group);
-      final groupColor = getAccountGroupColor(group);
-      for (final a in groupAccounts) {
-        final isSharedSynthetic = a.id < 0;
-        final bal = balances[a.id];
-        final balanceText = isSharedSynthetic
-            ? ''
-            : hideAmounts
-                ? '••••'
-                : bal == null
-                    ? ''
-                    : '${bal < 0 ? '-' : ''}${getCurrencySymbol(a.currency)}${bal.abs().toStringAsFixed(2)}';
-        final detailParts = <String>[
-          getAccountTypeLabel(context, a.type),
-          if (a.excludeFromTotal) l.accountExcludedTag,
-          if (isSharedSynthetic) l.accountSharedBalanceHidden,
-        ];
-        choices.add(BeeAccountChoice(
-          id: '${a.id}',
-          name: a.name,
-          currency: a.currency,
-          balance: balanceText,
-          detail: detailParts.join(' · '),
-          icon: AccountTypeIcon.forAccount(a, size: 24),
-          groupId: group.name,
-          groupTitle: groupTitle,
-          groupColor: groupColor,
-          groupInitiallyExpanded: true,
-        ));
-      }
-    }
+    final choices = recordingAccountChoices(
+      context,
+      accounts,
+      balances: balances,
+      hideAmounts: hideAmounts,
+    );
 
     const unsetSentinel = '__unset__';
     final selectedStr = await showBeeSheet<String?>(
       context,
       title: title,
       child: BeeAccountPicker(
+        grid: useRecordingAccountGrid(context),
         accounts: choices,
         currency: currency,
         filterByCurrency: false,

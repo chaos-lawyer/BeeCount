@@ -7,6 +7,7 @@ import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_save.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/account_type_utils.dart';
 import 'package:beecount/services/currency/exchange_rate_service.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -137,6 +138,7 @@ void main() {
           of: find.byType(BeeTransferAccountPair),
           matching: find.byType(BeeMenuRow))
       .at(from ? 0 : 1);
+  Finder gridItem(int id) => find.byKey(ValueKey('account-grid-item-$id'));
   Future<void> select(WidgetTester tester, bool from, String name) async {
     await tester.ensureVisible(pairRow(from));
     await tester.tap(pairRow(from));
@@ -283,7 +285,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  inlineTransferTest('iOS 转账保留原账本只读布局', (tester) async {
+  inlineTransferTest('iOS 转账保留原账本只读布局和可折叠的账户列表', (tester) async {
     await open(tester, platform: TargetPlatform.iOS);
     expect(tester.widget<RecordingHeader>(find.byType(RecordingHeader)).onMore,
         isNull);
@@ -298,6 +300,130 @@ void main() {
         find.descendant(
             of: find.byType(RecordingActions),
             matching: find.byKey(const ValueKey('recording-save'))),
+        findsOneWidget);
+    for (final from in [true, false]) {
+      await tester.tap(pairRow(from));
+      await tester.pumpAndSettle();
+      final picker =
+          tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+      expect(picker.grid, isFalse);
+      expect(picker.allowUnset, isFalse);
+      expect((picker.accounts.first.icon! as AccountTypeIcon).size, 24);
+      expect(find.byKey(const ValueKey('account-picker-group-daily')),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('account-grid-group-daily')), findsNothing);
+      await tester.tap(find.text(from ? 'QA 人民币现金' : 'QA 人民币银行').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeAccountPicker), findsNothing);
+    }
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .canSubmit,
+        isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('安卓转出转入账户分组平铺，按类型搜索并保留不计入标识和选中项', (tester) async {
+    await db.customStatement(
+        "UPDATE accounts SET type='credit_card', exclude_from_total=1 WHERE id=?",
+        [cnyTo]);
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer', initialAccountId: cnyFrom));
+    await tester.tap(pairRow(true));
+    await tester.pumpAndSettle();
+    final selector = find.byType(BeeAccountPicker);
+    final from = tester.widget<BeeAccountPicker>(selector);
+    expect(from.grid, isTrue);
+    expect(from.allowUnset, isFalse);
+    expect(from.selected, '$cnyFrom');
+    expect(
+        from.accounts
+            .every((item) => (item.icon! as AccountTypeIcon).size == 30),
+        isTrue);
+    expect(from.accounts.singleWhere((item) => item.id == '$cnyFrom').status,
+        isNull);
+    final excluded = from.accounts.singleWhere((item) => item.id == '$cnyTo');
+    expect(excluded.status, '不计入');
+    expect(excluded.detail, '信用卡 · 不计入');
+    for (final group in ['daily', 'liability']) {
+      expect(find.byKey(ValueKey('account-grid-group-$group')), findsOneWidget);
+      expect(find.byKey(ValueKey('account-picker-group-$group')), findsNothing);
+    }
+    expect(gridItem(cnyFrom), findsOneWidget);
+    expect(gridItem(cnyTo), findsOneWidget);
+    expect(gridItem(hidden), findsNothing);
+    expect(find.byKey(const ValueKey('account-grid-unset')), findsNothing);
+    expect(
+        find.descendant(
+            of: gridItem(cnyFrom), matching: find.byIcon(Icons.check_rounded)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: gridItem(cnyTo), matching: find.byIcon(Icons.check_rounded)),
+        findsNothing);
+    expect(tester.getSemantics(gridItem(cnyTo)).label, contains('信用卡'));
+    expect(
+        find.descendant(of: gridItem(cnyTo), matching: find.text('CNY · 不计入')),
+        findsOneWidget);
+    final search =
+        find.descendant(of: selector, matching: find.byType(TextField));
+    await tester.enterText(search, '信用卡');
+    await tester.pumpAndSettle();
+    expect(gridItem(cnyFrom), findsNothing);
+    await tester.tap(gridItem(cnyTo));
+    await tester.pumpAndSettle();
+    expect(selector, findsNothing);
+    await tester.tap(pairRow(false));
+    await tester.pumpAndSettle();
+    final to = tester.widget<BeeAccountPicker>(selector);
+    expect(to.grid, isTrue);
+    expect(to.allowUnset, isFalse);
+    expect(to.accounts.map((item) => item.id), ['$cnyFrom']);
+    expect(find.descendant(of: gridItem(cnyFrom), matching: find.text('CNY')),
+        findsNothing);
+    await tester.tap(gridItem(cnyFrom));
+    await tester.pumpAndSettle();
+    expect(selector, findsNothing);
+    expect(find.descendant(of: pairRow(true), matching: find.text('QA 人民币银行')),
+        findsOneWidget);
+    expect(find.descendant(of: pairRow(false), matching: find.text('QA 人民币现金')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('安卓转账在小屏大字下隐藏余额，搜索外币账户后仍能选择', (tester) async {
+    await open(tester,
+        size: const Size(320, 568), scale: 1.4, brightness: Brightness.dark);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(AmountEditorSheet)));
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    await tester.tap(pairRow(true));
+    await tester.pumpAndSettle();
+    final selector = find.byType(BeeAccountPicker);
+    final picker = tester.widget<BeeAccountPicker>(selector);
+    expect(picker.accounts.every((item) => item.balance == '••••'), isTrue);
+    expect(tester.getSemantics(gridItem(cnyFrom)).label, contains('••••'));
+    expect(
+        tester.getSemantics(gridItem(cnyFrom)).label, isNot(contains('1000')));
+    expect(find.descendant(of: selector, matching: find.textContaining('1000')),
+        findsNothing);
+    final search =
+        find.descendant(of: selector, matching: find.byType(TextField));
+    await tester.enterText(search, 'usd');
+    await tester.pumpAndSettle();
+    expect(gridItem(cnyFrom), findsNothing);
+    expect(gridItem(usdFrom), findsOneWidget);
+    expect(gridItem(usdTo), findsOneWidget);
+    expect(find.descendant(of: gridItem(usdFrom), matching: find.text('USD')),
+        findsOneWidget);
+    await tester.tap(gridItem(usdFrom));
+    await tester.pumpAndSettle();
+    expect(selector, findsNothing);
+    expect(find.descendant(of: pairRow(true), matching: find.text('QA 美元现金')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -398,7 +524,18 @@ void main() {
             .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
             .canSubmit,
         isFalse);
-    await select(tester, true, '共享现金');
+    await tester.tap(pairRow(true));
+    await tester.pumpAndSettle();
+    final picker =
+        tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+    expect(picker.grid, isTrue);
+    expect(picker.accounts, hasLength(2));
+    expect(
+        picker.accounts
+            .every((item) => item.balance.isEmpty && item.status == '共享可用'),
+        isTrue);
+    await tester.tap(find.text('共享现金'));
+    await tester.pumpAndSettle();
     await select(tester, false, '共享银行');
     await tester.tap(find.byKey(const ValueKey('recording-save')));
     await tester.pumpAndSettle();

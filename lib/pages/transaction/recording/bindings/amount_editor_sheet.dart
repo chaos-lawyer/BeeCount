@@ -1382,7 +1382,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       context,
       title: AppLocalizations.of(context).accountSelectTitle,
       child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .55,
+          height:
+              _androidCompact ? null : MediaQuery.sizeOf(context).height * .55,
           child: AccountSelector(
               expandedPicker: true,
               selectedAccountId: _selectedAccountId,

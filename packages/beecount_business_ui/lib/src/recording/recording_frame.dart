@@ -39,6 +39,7 @@ class RecordingFrame extends StatelessWidget {
         : compact && narrow
             ? 6.0
             : 8.0;
+    const gutter = 16.0;
     return LayoutBuilder(builder: (context, constraints) {
       // Keep the Column structure stable so inline note fields never lose focus
       // when the IME opens; compress only non-essential vertical spacing when
@@ -84,16 +85,25 @@ class RecordingFrame extends StatelessWidget {
       return Column(children: [
         SizedBox(key: const ValueKey('recording-header-gap'), height: gap),
         Expanded(
-            child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ClipRRect(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: gutter),
+            // The inline editor shares the page background. Keep a local ink
+            // layer for the category and transfer controls over page skins.
+            child: amount == null
+                ? Material(
+                    type: MaterialType.transparency,
+                    clipBehavior: Clip.hardEdge,
+                    child: categoryContent)
+                : ClipRRect(
                     borderRadius: BorderRadius.circular(22),
                     child: ColoredBox(
                         color: BeeCardTheme.of(context).surface,
-                        child: categoryContent)))),
+                        child: categoryContent)),
+          ),
+        ),
         SizedBox(height: gap),
         Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: gutter),
             child: details),
         Material(
             color: transparentDock
@@ -102,7 +112,7 @@ class RecordingFrame extends StatelessWidget {
             child: Padding(
                 key: const ValueKey('recording-dock'),
                 padding: EdgeInsets.fromLTRB(
-                    16, dockTopPadding, 16, dockBottomPadding),
+                    gutter, dockTopPadding, gutter, dockBottomPadding),
                 child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

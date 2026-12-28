@@ -242,6 +242,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  void expectFlatEditor(WidgetTester tester, {bool transfer = false}) {
+    final keypad = tester.getRect(find.byType(RecordingKeypad));
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    expect(keypad.left, closeTo(16, .1));
+    expect(keypad.right, closeTo(width - 16, .1));
+    Rect box(String id) =>
+        tester.getRect(find.byKey(ValueKey('recording-$id')));
+    for (final id in ['content', 'details', 'input-divider', 'toolbar']) {
+      expect(box(id).left, closeTo(keypad.left, .1), reason: id);
+      expect(box(id).right, closeTo(keypad.right, .1), reason: id);
+    }
+    expect(box('note').left, closeTo(keypad.left, .1));
+    expect(box('amount').right, closeTo(keypad.right, .1));
+    expect(box('input-divider').top, closeTo(box('details').top, .1));
+    final details = find.byKey(const ValueKey('recording-details'));
+    final content = find.byKey(const ValueKey('recording-content'));
+    expect(tester.widget<Material>(details).type, MaterialType.transparency);
+    final frame = find.ancestor(of: content, matching: find.byType(Material));
+    expect(
+        tester.widget<Material>(frame.first).type, MaterialType.transparency);
+    if (!transfer) {
+      expect(find.descendant(of: content, matching: find.byType(BeeSurface)),
+          findsNothing);
+    }
+    expect(find.descendant(of: details, matching: find.byType(Divider)),
+        findsOneWidget);
+  }
+
   Future<void> capture(WidgetTester tester, String name) async {
     if (!captureUi) return;
     await tester.pumpAndSettle();
@@ -474,6 +502,7 @@ void main() {
     await open(tester,
         platform: TargetPlatform.android,
         page: const TransactionEditorPage(initialKind: 'income'));
+    expectFlatEditor(tester);
     await key(tester, '1');
     final save = find.byKey(const ValueKey('recording-save'));
     expect(tester.widget<FilledButton>(save).onPressed, isNull);
@@ -482,6 +511,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(editor));
     container.read(syncGenerationProvider.notifier).state++;
     await tester.pumpAndSettle();
+    expectFlatEditor(tester);
     expect(tester.widget<AmountEditorSheet>(editor).categoryId, id);
     expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
   });
@@ -754,14 +784,32 @@ void main() {
     });
   }
 
+  recordingTest('iOS 保留分类卡片、独立金额卡与原有表单边距', (tester) async {
+    await open(tester, platform: TargetPlatform.iOS);
+    expect(find.byType(RecordingAmountCard), findsOneWidget);
+    expect(find.byType(RecordingCompactBar), findsNothing);
+    expect(find.byKey(const ValueKey('recording-input-divider')), findsNothing);
+    final details = find.byKey(const ValueKey('recording-details'));
+    expect(tester.widget<BeeSurface>(details).padding,
+        const EdgeInsets.symmetric(horizontal: 12));
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('recording-content')),
+            matching: find.byType(BeeSurface)),
+        findsOneWidget);
+  });
+
   recordingTest('安卓两行表单：备注与金额同行、附件位于工具栏、更多选项可达', (tester) async {
     await open(tester, accountsEnabled: true);
+    expectFlatEditor(tester);
     final amount =
         tester.widget<Text>(find.byKey(const ValueKey('recording-amount')));
     expect(amount.data, '0.00');
     expect(amount.style!.fontSize, 27);
     final account = find.byKey(const ValueKey('recording-account'));
     final date = find.byKey(const ValueKey('recording-date'));
+    expect(tester.getRect(account).left,
+        closeTo(tester.getRect(find.byType(RecordingKeypad)).left, .1));
     final tags = find.byKey(const ValueKey('recording-tags'));
     expect(tester.getCenter(account).dy, tester.getCenter(date).dy);
     expect(tester.getCenter(tags).dy, tester.getCenter(date).dy);
@@ -2838,6 +2886,7 @@ void main() {
   for (final skin in ['none', 'anniversary', 'anniv_cake']) {
     recordingTest('整页皮肤 $skin 可以透过键盘间隙，固定保存区仍可操作', (tester) async {
       await open(tester, skin: skin);
+      expectFlatEditor(tester);
       final dock = find.byKey(const ValueKey('recording-dock'));
       final material = tester.widget<Material>(
           find.ancestor(of: dock, matching: find.byType(Material)).first);
@@ -2904,6 +2953,7 @@ void main() {
           safeTop: 20,
           accountsEnabled: true,
           textScale: profile.scale);
+      expectFlatEditor(tester);
       await key(tester, '3');
       await key(tester, '2');
       await category(tester, foodId);
@@ -2954,6 +3004,7 @@ void main() {
             tester.getRect(find.byKey(const ValueKey('recording-amount')));
         final keypad = tester.getRect(find.byType(RecordingKeypad));
         final bar = tester.getRect(find.byType(RecordingCompactBar));
+        expectFlatEditor(tester, transfer: label == '转账');
         expect(keypad.top - bar.bottom, closeTo(8, .1),
             reason: '$label 输入区紧邻键盘');
         expect(bar.contains(amount.center), isTrue);

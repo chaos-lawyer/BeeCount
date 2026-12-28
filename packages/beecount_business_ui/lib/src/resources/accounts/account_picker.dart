@@ -8,6 +8,7 @@ class BeeAccountChoice {
       required this.currency,
       this.balance = '',
       this.detail,
+      this.status,
       this.icon,
       this.groupId,
       this.groupTitle,
@@ -16,6 +17,9 @@ class BeeAccountChoice {
       this.groupCollapsedHint});
   final String id, name, currency, balance;
   final String? detail;
+
+  /// Important flags to keep visible when the grid omits the full detail.
+  final String? status;
   final Widget? icon;
   final String? groupId;
   final String? groupTitle;
@@ -36,9 +40,13 @@ class BeeAccountPicker extends StatefulWidget {
       required this.unsetLabel,
       required this.onSelected,
       this.filterByCurrency = true,
+      this.grid = false,
       this.allowUnset = true});
   final List<BeeAccountChoice> accounts;
   final bool filterByCurrency, allowUnset;
+
+  /// Show all groups as tiles, including groups collapsed in the list layout.
+  final bool grid;
   final String currency, searchLabel, emptyLabel, unsetLabel;
   final String? selected;
   final ValueChanged<String?> onSelected;
@@ -66,13 +74,21 @@ class _AccountPickerGroup {
 
 class _BeeAccountPickerState extends State<BeeAccountPicker> {
   String _query = '';
+  double? _searchHeight;
+
+  void _search(String value) {
+    // Keep the search field in place while the filtered grid changes height.
+    if (widget.grid && _query.isEmpty) _searchHeight = context.size?.height;
+    setState(() => _query = value);
+  }
+
   final Map<String, bool> _expanded = {};
 
   bool get _hasGroups => widget.accounts.any((a) => a.groupId != null);
 
   @override
   Widget build(BuildContext context) {
-    if (!_hasGroups) {
+    if (!widget.grid && !_hasGroups) {
       return BeeChoicePicker<String?>(
           items: [
             if (widget.allowUnset)
@@ -132,36 +148,98 @@ class _BeeAccountPickerState extends State<BeeAccountPicker> {
         (!isSearching || widget.unsetLabel.toLowerCase().contains(trimmed));
     final isEmpty = groups.isEmpty && !showUnset;
 
-    return Column(
+    final picker = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         BeeSearchField(
           hint: widget.searchLabel,
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: _search,
         ),
         const SizedBox(height: 8),
         Flexible(
           child: isEmpty
               ? BeeEmptyState(title: widget.emptyLabel)
-              : ListView(
-                  primary: false,
-                  shrinkWrap: true,
-                  children: [
-                    if (showUnset)
-                      BeeMenuRow(
-                        title: widget.unsetLabel,
-                        selected: widget.selected == null,
-                        onTap: () => widget.onSelected(null),
-                        divider: true,
-                      ),
-                    for (final group in groups) ..._buildGroupSection(
-                        context, group,
-                        isSearching: isSearching),
-                  ],
-                ),
+              : widget.grid
+                  ? _buildGrid(context, groups, showUnset)
+                  : ListView(
+                      primary: false,
+                      shrinkWrap: true,
+                      children: [
+                        if (showUnset)
+                          BeeMenuRow(
+                            title: widget.unsetLabel,
+                            selected: widget.selected == null,
+                            onTap: () => widget.onSelected(null),
+                            divider: true,
+                          ),
+                        for (final group in groups)
+                          ..._buildGroupSection(context, group,
+                              isSearching: isSearching),
+                      ],
+                    ),
         ),
       ],
     );
+    if (!widget.grid) return picker;
+    return SizedBox(height: isSearching ? _searchHeight : null, child: picker);
+  }
+
+  Widget _buildGrid(
+      BuildContext context, List<_AccountPickerGroup> groups, bool showUnset) {
+    final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+    final divider = BeeCardTheme.of(context).soft;
+    final mixedCurrencies = !widget.filterByCurrency &&
+        widget.accounts.map((a) => a.currency).toSet().length > 1;
+    return LayoutBuilder(builder: (context, constraints) {
+      // Five columns at 360 dp, with room for five Chinese characters per name.
+      final width = constraints.maxWidth;
+      final columns = (width / (64 * scale)).floor().clamp(1, 5);
+      final tileWidth = width / columns;
+      return ListView.separated(
+        primary: false,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        itemCount: groups.length + (showUnset ? 1 : 0),
+        separatorBuilder: (_, __) => ColoredBox(
+          color: divider,
+          child: const SizedBox(height: 4),
+        ),
+        itemBuilder: (context, index) {
+          if (showUnset && index == 0) {
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SizedBox(
+                width: tileWidth,
+                child: _AccountTile(
+                  key: const ValueKey('account-grid-unset'),
+                  name: widget.unsetLabel,
+                  selected: widget.selected == null,
+                  onTap: () => widget.onSelected(null),
+                ),
+              ),
+            );
+          }
+          final group = groups[index - (showUnset ? 1 : 0)];
+          return Wrap(
+            key: ValueKey('account-grid-group-${group.id}'),
+            children: [
+              for (final account in group.items)
+                SizedBox(
+                  width: tileWidth,
+                  child: _AccountTile(
+                    key: ValueKey('account-grid-item-${account.id}'),
+                    account: account,
+                    showCurrency: mixedCurrencies,
+                    name: account.name,
+                    selected: account.id == widget.selected,
+                    onTap: () => widget.onSelected(account.id),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+    });
   }
 
   List<Widget> _buildGroupSection(
@@ -234,6 +312,121 @@ class _BeeAccountPickerState extends State<BeeAccountPicker> {
               ],
             ),
       onTap: () => widget.onSelected(a.id),
+    );
+  }
+}
+
+class _AccountTile extends StatelessWidget {
+  const _AccountTile({
+    required super.key,
+    required this.name,
+    required this.selected,
+    required this.onTap,
+    this.account,
+    this.showCurrency = false,
+  });
+
+  final String name;
+  final BeeAccountChoice? account;
+  final bool showCurrency;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final balance = account?.balance ?? '';
+    final status = [
+      if (showCurrency && account != null) account!.currency,
+      if (account?.status != null) account!.status!,
+    ].join(' · ');
+    final label = [
+      name,
+      if (account != null) account!.currency,
+      if (balance.isNotEmpty) balance,
+      if (account?.detail != null) account!.detail!,
+    ].join(' · ');
+    final secondary = TextStyle(
+      fontSize: 11,
+      color: scheme.onSurface.withValues(alpha: .62),
+      fontWeight: FontWeight.w400,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    account?.icon ??
+                        CircleAvatar(
+                          radius: 15,
+                          backgroundColor: scheme.outline,
+                          foregroundColor: scheme.surface,
+                          child: const Icon(
+                              Icons.account_balance_wallet_rounded,
+                              size: 18),
+                        ),
+                    if (selected)
+                      PositionedDirectional(
+                        end: -5,
+                        bottom: -2,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: scheme.primary,
+                            border:
+                                Border.all(color: scheme.surface, width: 1.5),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Icon(Icons.check_rounded,
+                                size: 12, color: scheme.onPrimary),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  name,
+                  maxLines: account == null ? 2 : 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+                ),
+                if (balance.isNotEmpty)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(balance, maxLines: 1, style: secondary),
+                  ),
+                if (status.isNotEmpty)
+                  Text(
+                    status,
+                    textAlign: TextAlign.center,
+                    style: secondary,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

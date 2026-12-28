@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -310,6 +311,18 @@ class _RecordingCategorySectionState
     }
   }
 
+  Widget _categorySurface({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(16),
+  }) {
+    if (!widget.showAll &&
+        !kIsWeb &&
+        Theme.of(context).platform == TargetPlatform.android) {
+      return Padding(padding: padding, child: child);
+    }
+    return BeeSurface(padding: padding, child: child);
+  }
+
   Widget _categoryGrid(
     BuildContext context,
     BoxConstraints box,
@@ -554,7 +567,7 @@ class _RecordingCategorySectionState
     final padding = EdgeInsets.symmetric(
         horizontal: horizontalPadding, vertical: verticalPadding);
     if (bound) {
-      return BeeSurface(
+      return _categorySurface(
         padding: EdgeInsets.zero,
         child: Scrollbar(
           controller: _categoryScroll,
@@ -568,7 +581,7 @@ class _RecordingCategorySectionState
         ),
       );
     }
-    return BeeSurface(
+    return _categorySurface(
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -598,11 +611,11 @@ class _RecordingCategorySectionState
       skipLoadingOnReload: true,
       loading: () {
         _placeMoreInDetails(false);
-        return const BeeSurface(child: RecordingDelayedProgress());
+        return _categorySurface(child: const RecordingDelayedProgress());
       },
       error: (_, __) {
         _placeMoreInDetails(false);
-        return BeeSurface(
+        return _categorySurface(
           child: SingleChildScrollView(
             child: Column(children: [
               Text(l10n.v4RecordingCategoriesFailed),
@@ -619,7 +632,7 @@ class _RecordingCategorySectionState
         final parents = all.where((category) => category.level == 1).toList();
         if (parents.isEmpty) {
           _placeMoreInDetails(false);
-          return BeeSurface(
+          return _categorySurface(
             child: SingleChildScrollView(
               child: Column(children: [
                 Text(l10n.categoryEmpty),
