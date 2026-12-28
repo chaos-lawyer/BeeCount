@@ -58,7 +58,12 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
             statusBarColor: Colors.transparent,
             systemStatusBarContrastEnforced: false,
             statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-            statusBarBrightness: dark ? Brightness.dark : Brightness.light),
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
+            systemNavigationBarIconBrightness:
+                dark ? Brightness.light : Brightness.dark,
+            systemNavigationBarContrastEnforced: false),
         child: PageSkinBackdropScope(
             topInset: top,
             child: BeeSceneScope(

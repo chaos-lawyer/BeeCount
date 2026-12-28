@@ -37,6 +37,8 @@
         android:label="${appName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
         android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"
@@ -78,8 +80,7 @@
         <!-- Image cropper activity -->
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
+            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"/>
 
         <!-- FileProvider for sharing APK files on Android 7.0+ -->
         <provider

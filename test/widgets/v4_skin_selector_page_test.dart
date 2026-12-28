@@ -192,7 +192,7 @@ void main() {
     expect(
         t.widget<ClipRRect>(capsule).borderRadius, BorderRadius.circular(28));
     final targets =
-        find.descendant(of: dock, matching: find.byType(GestureDetector));
+        find.descendant(of: dock, matching: find.byType(InkWell));
     expect(targets, findsNWidgets(5));
     final regions = <Rect>[];
     final labels = [
@@ -504,7 +504,7 @@ void main() {
     expect(t.getSize(art),
         t.getSize(find.descendant(of: dock, matching: find.byType(ClipRRect))));
     final targets =
-        find.descendant(of: dock, matching: find.byType(GestureDetector));
+        find.descendant(of: dock, matching: find.byType(InkWell));
     for (var i = 0; i < 5; i++) {
       await t.tap(targets.at(i));
     }

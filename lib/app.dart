@@ -57,9 +57,6 @@ class _BeeAppState extends ConsumerState<BeeApp>
   DateTime? _lastTapTime;
   int? _lastTappedIndex;
 
-  // 双击返回退出：记录最后一次返回键按下时间
-  DateTime? _lastBackPressTime;
-
   // AppLink 监听订阅
   ProviderSubscription<AppLinkAction?>? _appLinkSubscription;
   StreamSubscription<AiTaskToastEvent>? _aiTaskToastSub;
@@ -776,6 +773,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
 
     if (newHoveredIndex != _hoveredIndex) {
+      if (newHoveredIndex != null) {
+        HapticFeedback.selectionClick();
+      }
       setState(() {
         _hoveredIndex = newHoveredIndex;
       });
@@ -863,18 +863,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
 
     return PopScope(
-      canPop: false,
+      // Android 14+ 预测性返回：在首页 Tab 时放行给系统以展示原生缩回桌面动画；
+      // 在其他 Tab 时先返回首页 Tab。
+      canPop: idx == 0,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (didPop) return;
-
-        final now = DateTime.now();
-
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          showBeeToast(context, l10n.commonPressAgainToExit);
-        } else {
-          SystemNavigator.pop();
+        if (idx != 0) {
+          ref.read(bottomTabIndexProvider.notifier).state = 0;
         }
       },
       child: Scaffold(

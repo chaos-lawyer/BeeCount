@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -131,10 +132,17 @@ class LedgerTabBar extends ConsumerWidget {
     final iconColor = isActive ? primaryColor : inactiveColor;
 
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTabTap == null ? null : () => onTabTap!(index),
-        child: Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTabTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTabTap!(index);
+                },
+          child: Center(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: _tabPadding,
@@ -177,38 +185,55 @@ class LedgerTabBar extends ConsumerWidget {
           ),
         ),
       ),
+      ),
     );
   }
 
   Widget _buildCenterTabItem(Color inactiveColor) {
     return Expanded(
-      child: GestureDetector(
-        key: centerButtonKey,
-        behavior: HitTestBehavior.opaque,
-        onTap: onCenterTap,
-        onLongPressStart: onCenterLongPressStart,
-        onLongPressMoveUpdate: onCenterLongPressMoveUpdate,
-        onLongPressEnd: onCenterLongPressEnd,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_circle_outline, color: inactiveColor, size: 22),
-              const SizedBox(height: 1),
-              Text(
-                l10n.tabRecord,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: inactiveColor,
-                  fontWeight: FontWeight.w400,
-                ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onCenterTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onCenterTap!();
+                },
+          child: GestureDetector(
+            key: centerButtonKey,
+            behavior: HitTestBehavior.opaque,
+            onLongPressStart: onCenterLongPressStart == null
+                ? null
+                : (details) {
+                    HapticFeedback.mediumImpact();
+                    onCenterLongPressStart!(details);
+                  },
+            onLongPressMoveUpdate: onCenterLongPressMoveUpdate,
+            onLongPressEnd: onCenterLongPressEnd,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_circle_outline, color: inactiveColor, size: 22),
+                  const SizedBox(height: 1),
+                  Text(
+                    l10n.tabRecord,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: inactiveColor,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -240,10 +265,17 @@ class LedgerTabBar extends ConsumerWidget {
     }
 
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTabTap == null ? null : () => onTabTap!(index),
-        child: Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTabTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTabTap!(index);
+                },
+          child: Center(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: _tabPadding,
@@ -281,6 +313,7 @@ class LedgerTabBar extends ConsumerWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

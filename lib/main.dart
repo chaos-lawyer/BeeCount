@@ -11,6 +11,7 @@ import 'skins/premium_skin_canvas.dart';
 import 'skins/premium_skins.dart';
 import 'pages/auth/bindings/login_2fa_challenge_view.dart';
 import 'theme.dart';
+import 'styles/android_theme_polish.dart';
 import 'providers.dart';
 import 'providers/font_scale_provider.dart';
 import 'utils/app_localizations_resolver.dart';
@@ -524,7 +525,7 @@ class MainApp extends ConsumerWidget {
     final customScale = ref.watch(effectiveFontScaleProvider);
     final clamped = media.textScaler.clamp(
       minScaleFactor: 0.85,
-      maxScaleFactor: 1.15,
+      maxScaleFactor: 1.35,
     );
     final combinedScale = clamped.scale(customScale); // returns double
     final newScaler = TextScaler.linear(combinedScale);
@@ -533,16 +534,16 @@ class MainApp extends ConsumerWidget {
       child: MaterialApp(
         navigatorKey: globalNavigatorKey,
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-        scrollBehavior: const NoGlowScrollBehavior(),
+        scrollBehavior: const AndroidStretchScrollBehavior(),
         debugShowCheckedModeBanner: false,
-        theme: applyBeeCardTheme(theme),
-        darkTheme:
+        theme: applyAndroidMaterialPolish(applyBeeCardTheme(theme)),
+        darkTheme: applyAndroidMaterialPolish(
             applyBeeCardTheme(BeeTheme.darkTheme(platform: platform).copyWith(
           colorScheme: BeeTheme.darkTheme(platform: platform)
               .colorScheme
               .copyWith(primary: primary),
           primaryColor: primary,
-        )), // ⭐ 暗黑主题（使用动态主题色）
+        ))), // ⭐ 暗黑主题（使用动态主题色）
         themeMode: ref.watch(themeModeProvider), // ⭐ 使用 provider 支持手动切换
         localizationsDelegates: const [
           AppLocalizations.delegate,
