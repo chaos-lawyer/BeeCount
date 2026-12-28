@@ -108,6 +108,26 @@ class TransactionListItem extends ConsumerWidget {
         : Color(parsed);
   }
 
+  Widget _transactionIcon(BuildContext context, {required bool receipt}) {
+    final color = BeeTokens.textSecondary(context);
+    if (receipt) return Icon(Icons.call_received, size: 19, color: color);
+    final source = category;
+    if (source == null) return Icon(icon, size: 19, color: color);
+    final glyph = RecordingCategoryIcon(category: source, size: 19, color: color);
+    if (source.iconType != 'custom') return glyph;
+
+    // Preserve shading and transparency in custom artwork, only in this list.
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix([
+        .2126, .7152, .0722, 0, 0,
+        .2126, .7152, .0722, 0, 0,
+        .2126, .7152, .0722, 0, 0,
+        0, 0, 0, 1, 0,
+      ]),
+      child: glyph,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -139,6 +159,18 @@ class TransactionListItem extends ConsumerWidget {
     final outstanding = balance == null || closed || hidden
         ? null
         : '${l10n.reimbursementOutstanding} ${formatMoneyCompact(balance.remaining / 100, trimZeros: false)}';
+    final reimbursementStatuses = <String, Color>{};
+    if (advance && reimbursementColor != null) {
+      final status = closed
+          ? l10n.reimbursementClosed
+          : (balance?.received ?? 0) > 0
+              ? l10n.reimbursementPartial
+              : l10n.reimbursementUnpaid;
+      reimbursementStatuses[status] = reimbursementColor;
+      if (outstanding != null) {
+        reimbursementStatuses[outstanding] = reimbursementColor;
+      }
+    }
     final composed = composeTransactionRowTitle(
         mode: ref.watch(noteDisplayModeProvider),
         categoryName: categoryName,
@@ -175,17 +207,7 @@ class TransactionListItem extends ConsumerWidget {
           decoration: BoxDecoration(
               color: BeeCardTheme.of(context).soft,
               borderRadius: BorderRadius.circular(12)),
-          child: Center(
-              child: reimbursementColor != null
-                  ? Icon(receipt ? Icons.call_received : Icons.receipt_long_outlined,
-                      size: 19, color: reimbursementColor)
-                  : category == null
-                  ? Icon(icon,
-                      size: 19, color: Theme.of(context).colorScheme.onSurface)
-                  : RecordingCategoryIcon(
-                      category: category!,
-                      size: 19,
-                      color: Theme.of(context).colorScheme.onSurface))),
+          child: Center(child: _transactionIcon(context, receipt: receipt))),
       kind: isTransfer
           ? BeeTransactionKind.transfer
           : isExpense
@@ -224,15 +246,9 @@ class TransactionListItem extends ConsumerWidget {
                   .toList())),
       attachmentCount: attachmentCount,
       onAttachmentTap: onAttachmentTap,
+      statusColors: reimbursementStatuses,
       statusLabels: [
-        if (advance) ...[
-          closed
-              ? l10n.reimbursementClosed
-              : (balance?.received ?? 0) > 0
-                  ? l10n.reimbursementPartial
-                  : l10n.reimbursementUnpaid,
-          if (outstanding != null) outstanding,
-        ],
+        ...reimbursementStatuses.keys,
         if (!receipt && excludeFromStats) l10n.txFlagExcludedTag,
         if (!receipt && excludeFromBudget) l10n.txFlagBudgetExcludedTag,
       ],

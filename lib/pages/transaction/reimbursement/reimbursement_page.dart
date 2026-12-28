@@ -9,6 +9,7 @@ import '../../../providers/database_providers.dart';
 import '../../../providers/reimbursement_provider.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../providers/ui_state_providers.dart';
+import '../../../styles/tokens.dart';
 import '../../../utils/category_utils.dart';
 import '../../../utils/currencies.dart';
 import '../../../utils/format_money.dart';
@@ -59,6 +60,7 @@ class HomeReimbursementEntry extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           key: const ValueKey('home-reimbursement-entry'),
+          iconColor: BeeTokens.textSecondary(context),
           leading: const Icon(Icons.receipt_long_outlined),
           title: Text(l.recordingReimbursement),
           subtitle: outstanding == null || received == null

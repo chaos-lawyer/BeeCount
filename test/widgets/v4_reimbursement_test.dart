@@ -7,6 +7,7 @@ import 'package:beecount/pages/main/home_page.dart';
 import 'package:beecount/pages/transaction/reimbursement/reimbursement_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/home_startup_preview_provider.dart';
+import 'package:beecount/styles/tokens.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:drift/native.dart';
@@ -43,9 +44,14 @@ void main() {
     repo = LocalRepository(db);
     await db.customStatement(
         "INSERT INTO ledgers(id,name,currency,month_start_day) VALUES(1,'日常生活','CNY',15)");
+    final train =
+        await repo.createCategory(name: '火车', kind: 'expense', icon: 'train');
+    final delivery = await repo.createCategory(
+        name: '快递', kind: 'expense', icon: 'local_shipping');
     await repo.addTransaction(
       ledgerId: 1,
       type: 'expense',
+      categoryId: train,
       amount: 100,
       happenedAt: originDate,
       syncId: 'advance',
@@ -55,6 +61,7 @@ void main() {
     await repo.addTransaction(
       ledgerId: 1,
       type: 'expense',
+      categoryId: delivery,
       amount: 60,
       happenedAt: receiptDate,
       syncId: 'closed',
@@ -160,18 +167,59 @@ void main() {
                 .widgetWithText(BeeTransactionRow, '报销到账', skipOffstage: false))
             .amount,
         '+30.00');
+    final gray = BeeTokens.textSecondary(tester.element(entry));
+    final blue = BeeTokens.info(tester.element(entry));
+    void expectCategory(String name) {
+      final glyph = find.byWidgetPredicate(
+          (w) => w is BeeLineIcon && w.name == name,
+          skipOffstage: false);
+      expect(tester.widget<BeeLineIcon>(glyph.first).color, gray);
+    }
+
+    void expectReceipt() {
+      final row =
+          find.widgetWithText(BeeTransactionRow, '报销到账', skipOffstage: false);
+      expect(tester.widget<BeeTransactionRow>(row.first).amountColor,
+          const Color(0xff6443a0));
+      final arrow = find.descendant(
+          of: row,
+          matching: find.byIcon(Icons.call_received, skipOffstage: false),
+          skipOffstage: false);
+      expect(tester.widget<Icon>(arrow.first).color, gray);
+    }
+
+    expectCategory('Truck');
+    expectReceipt();
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.byType(ReimbursementPage), findsOneWidget);
     expect(find.textContaining('跨月车票'), findsOneWidget);
-    expect(find.text('部分到账'), findsOneWidget);
+    expectCategory('TrainFront');
+    expect(tester.widget<Text>(find.text('部分到账')).style!.color, blue);
+    expect(tester.widget<Text>(find.text('待收 50.00')).style!.color, blue);
+    expect(
+        tester
+            .widget<BeeTransactionRow>(find.byType(BeeTransactionRow))
+            .amountColor,
+        blue);
 
     await tester.tap(find.widgetWithText(ChoiceChip, '已结清'));
     await tester.pumpAndSettle();
     expect(find.textContaining('已付快递'), findsOneWidget);
+    expectCategory('Truck');
+    final closedRow = find.byType(BeeTransactionRow);
+    expect(tester.widget<BeeTransactionRow>(closedRow).amountColor, gray);
+    expect(
+        tester
+            .widget<Text>(
+                find.descendant(of: closedRow, matching: find.text('已结清')))
+            .style!
+            .color,
+        gray);
     await tester.tap(find.widgetWithText(ChoiceChip, '到账记录'));
     await tester.pumpAndSettle();
     expect(find.text('报销到账'), findsOneWidget);
+    expectReceipt();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 20));
     await tester.pump(const Duration(milliseconds: 20));

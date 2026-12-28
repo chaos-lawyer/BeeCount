@@ -45,6 +45,7 @@ class BeeTransactionRow extends StatelessWidget {
       this.kind = BeeTransactionKind.expense,
       this.readOnly = false,
       this.statusLabels = const [],
+      this.statusColors = const {},
       this.attachmentCount = 0,
       this.labels = const BeeTransactionRowLabels(),
       this.onMoreFieldsTap});
@@ -76,6 +77,7 @@ class BeeTransactionRow extends StatelessWidget {
   final bool hidden, hasAttachment, readOnly;
   final BeeTransactionKind kind;
   final List<String> statusLabels;
+  final Map<String, Color> statusColors;
   final int attachmentCount;
   final BeeTransactionRowLabels labels;
 
@@ -321,6 +323,15 @@ class BeeTransactionRow extends StatelessWidget {
         ]);
       }
 
+      Widget status(String id) {
+        final label = statusLabels[int.parse(id.substring(7))];
+        return Text(label,
+            key: ValueKey('transaction-$id'),
+            maxLines: 1,
+            softWrap: false,
+            style: smallStyle.copyWith(color: statusColors[label]));
+      }
+
       Widget token(String id) {
         final width = plan.widths[id];
         return switch (id) {
@@ -401,11 +412,7 @@ class BeeTransactionRow extends StatelessWidget {
                       decorationColor: theme.hintColor.withValues(alpha: .4))),
               () => _showFields(context),
               tooltip: labels.fieldsTitle),
-          _ => Text(statusLabels[int.parse(id.substring(7))],
-              key: ValueKey('transaction-$id'),
-              maxLines: 1,
-              softWrap: false,
-              style: smallStyle),
+          _ => status(id),
         };
       }
 
