@@ -292,7 +292,7 @@ class RecordingDetailsCard extends StatelessWidget {
                 if (noteExpanded || account == null || categoryAction != null)
                   Expanded(child: tags)
                 else
-                  tags,
+                  Flexible(child: tags),
               if (!noteExpanded) attachment,
               if (categoryAction != null) categoryAction!,
             ])),

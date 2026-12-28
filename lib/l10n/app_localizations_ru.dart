@@ -551,6 +551,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get commonYesterday => 'Вчера';
 
   @override
+  String get commonDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get commonDayAfterTomorrow => 'In two days';
+
+  @override
   String get commonSearch => 'Поиск';
 
   @override

@@ -527,6 +527,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get commonYesterday => '어제';
 
   @override
+  String get commonDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get commonDayAfterTomorrow => 'In two days';
+
+  @override
   String get commonSearch => '검색';
 
   @override

@@ -6,6 +6,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/home_transaction_preview.dart';
 import 'package:beecount/pages/main/home/bindings/home_transaction_feed.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/services/system/logger_service.dart';
 import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
 import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
@@ -155,6 +156,100 @@ void main() {
       .toList();
   TransactionList list(WidgetTester tester) =>
       tester.widget<TransactionList>(find.byType(TransactionList));
+
+  testWidgets('日期栏按本地自然日跨年显示相对日期，远期保留星期', (tester) async {
+    for (final sample in [
+      (const Locale('zh'), ['前天', '昨天', '今天', '明天', '后天', '星期日']),
+      (const Locale('zh', 'TW'), ['前天', '昨天', '今天', '明天', '後天', '星期日']),
+      (
+        const Locale('en'),
+        [
+          'Two days ago',
+          'Yesterday',
+          'Today',
+          'Tomorrow',
+          'In two days',
+          'Sunday'
+        ]
+      ),
+    ]) {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          homeTodayProvider.overrideWith((_) => DateTime(2026, 12, 31))
+        ],
+        child: MaterialApp(
+          locale: sample.$1,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+              body: Column(children: [
+            for (final date in [
+              '2026-12-29',
+              '2026-12-30',
+              '2026-12-31',
+              '2027-01-01',
+              '2027-01-02',
+              '2027-01-03'
+            ])
+              DaySectionHeader(
+                  dateText: date, income: 8, expense: 2, hide: true),
+          ])),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final headers = tester.widgetList<BeeTransactionDayHeader>(
+          find.byType(BeeTransactionDayHeader));
+      expect(headers.map((h) => h.title), sample.$2);
+      expect(headers.every((h) => h.totals.isEmpty), isTrue);
+    }
+  });
+
+  testWidgets('点击日期或合计可补记到该日，取消不写账，保存不强制返回顶部', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await open(tester);
+    final header = find.byKey(const ValueKey('add-transaction-2026-10-26'),
+        skipOffstage: false);
+    final initialScrollSignal = container.read(homeScrollToTopProvider);
+    final before = await db.select(db.transactions).get();
+    for (final left in [true, false]) {
+      final box = tester.getRect(header);
+      await tester
+          .tapAt(Offset(left ? box.left + 10 : box.right - 10, box.center.dy));
+      await flush(tester, 30);
+      final editor = tester
+          .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
+      expect(editor.initialDate, DateUtils.dateOnly(day));
+      expect(editor.editingTransactionId, isNull);
+      if (left) {
+        Navigator.pop(tester.element(find.byType(TransactionEditorPage)));
+        await flush(tester, 30);
+        expect(await db.select(db.transactions).get(), before);
+      }
+    }
+    for (final key in [
+      'recording-category-1',
+      'recording-key-8',
+      'recording-save'
+    ]) {
+      final control = find.byKey(ValueKey(key)).first;
+      await tester.ensureVisible(control);
+      await tester.tap(control);
+      await flush(tester);
+    }
+    await flush(tester, 30);
+    expect(find.byType(TransactionEditorPage), findsNothing);
+    final after = await db.select(db.transactions).get();
+    expect(after, hasLength(before.length + 1));
+    final added = after.singleWhere((row) => row.amount == 8);
+    expect(added.ledgerId, 1);
+    expect(DateUtils.isSameDay(added.happenedAt.toLocal(), day), isTrue);
+    expect(container.read(homeScrollToTopProvider), initialScrollSignal);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
       'first 20 are complete and actionable before full rows or metadata; full handoff keeps day totals and position',
