@@ -159,7 +159,7 @@ class _AccountOrderSheetState extends ConsumerState<AccountOrderSheet> {
       // Real groups can be positioned before their first account is assigned.
       // Never expose a fallback section that only contains hidden accounts.
       ..removeWhere(
-          (g) => g.id == 'ungrouped' && g.accounts.every((a) => a.hidden));
+          (g) => g.id == ungroupedId && g.accounts.every((a) => a.hidden));
     if (groups.isEmpty) return BeeStatus(label: l.widgetNoAccounts);
     final populated = groups.where((g) => g.accounts.any((a) => !a.hidden));
     return Column(

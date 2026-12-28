@@ -239,9 +239,15 @@ void main() {
     expect(current().accountOrder, before.accountOrder);
     expect(current().defaultIcons, before.defaultIcons);
     final views = accountGroupViews(current(), byType);
-    expect(views.map((g) => g.id), ['groupA', 'ungrouped']);
+    expect(views.map((g) => g.id), ['groupA', '@ungrouped']);
     expect(views.first.accounts.map((a) => a.id), [2, 1, 4, 5, 6]);
     expect(views.last.accounts.single.id, 7);
+    final legacy = current()
+        .copyWith(groups: [current().groups.single.copyWith(id: 'ungrouped')]);
+    final separate = accountGroupViews(legacy, byType);
+    expect(separate.map((g) => g.id), ['ungrouped', '@ungrouped']);
+    expect(separate.first.accounts, views.first.accounts);
+    expect(separate.last.accounts, views.last.accounts);
     await tap(key('restore-defaults'));
     await tap(key('restore-default-daily'));
     expect(current().removedDefaults, hasLength(3));

@@ -29,6 +29,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('legacy profiles can still edit groups without dropping sort edits', () {
+    const oldCloud = {'account_groups_v1'};
+    final legacy = travel.toProfileJson(oldCloud);
+    expect(
+        legacy.keys, unorderedEquals(['version', 'groups', 'default_icons']));
+    final removed = travel.copyWith(removedDefaults: ['daily']);
+    expect(removed.toProfileJson(oldCloud), removed.toJson());
+    expect(travel.toProfileJson({...oldCloud, 'asset_group_order_v1'}),
+        travel.toJson());
+  });
+
   test('legacy layouts load without manual order and edits survive restart',
       () async {
     final legacy = AccountGroupLayout.fromJson({
@@ -38,7 +49,7 @@ void main() {
     });
     expect(legacy.sameContent(travel), isTrue);
     final sorted = legacy.copyWith(
-      groupOrder: ['ungrouped', 'trip'],
+      groupOrder: ['@ungrouped', 'trip'],
       accountOrder: ['b', 'offline', 'a'],
       removedDefaults: ['daily'],
     );

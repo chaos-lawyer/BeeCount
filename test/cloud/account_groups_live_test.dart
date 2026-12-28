@@ -159,7 +159,7 @@ void main() {
 
     expect(await webIcon(), image);
     final layout = AccountGroupLayout(groupOrder: const [
-      'ungrouped',
+      '@ungrouped',
       'travel'
     ], accountOrder: [
       cardKey,

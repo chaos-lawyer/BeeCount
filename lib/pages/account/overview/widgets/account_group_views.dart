@@ -26,6 +26,9 @@ Widget accountGroupIcon(String? icon, AccountGroup? group, {double size = 22}) {
   );
 }
 
+// The @ prefix cannot occur in a custom group ID (including legacy "ungrouped").
+const ungroupedId = '@ungrouped';
+
 /// A group only changes presentation. If neither a custom group nor a
 /// built-in group applies, its accounts share the virtual ungrouped section.
 class AccountGroupView {
@@ -35,7 +38,7 @@ class AccountGroupView {
   final String? icon;
   final accounts = <db.Account>[];
   String get id =>
-      custom?.id ?? (builtIn == null ? 'ungrouped' : defaultGroupKey(builtIn!));
+      custom?.id ?? (builtIn == null ? ungroupedId : defaultGroupKey(builtIn!));
 
   // Keep the original widget keys (fixedReceivable) separate from sync IDs.
   String get widgetId => builtIn?.name ?? id;

@@ -807,7 +807,7 @@ void main() {
     }
     await container.read(accountGroupsProvider.future);
     const layout = AccountGroupLayout(
-        removedDefaults: ['daily'], groupOrder: ['ungrouped', 'investment']);
+        removedDefaults: ['daily'], groupOrder: ['@ungrouped', 'investment']);
     final notifier = container.read(accountGroupsProvider.notifier);
     await notifier.save(layout);
     await open(tester, size: const Size(390, 1100));
@@ -824,18 +824,20 @@ void main() {
     final chart =
         tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
     expect(
-        chart.items.where((v) => v.groupKey == 'ungrouped').map((v) => v.value),
+        chart.items
+            .where((v) => v.groupKey == '@ungrouped')
+            .map((v) => v.value),
         [100.0, 100.0]);
     expect(chart.items.any((v) => v.groupKey == 'daily'), isFalse);
     await openOrder(tester);
-    await reorder(tester, 'group-ungrouped');
+    await reorder(tester, 'group-@ungrouped');
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
     expect(
         container.read(accountGroupsProvider).requireValue.sameContent(layout),
         isTrue);
     await openOrder(tester);
-    await reorder(tester, 'group-ungrouped');
+    await reorder(tester, 'group-@ungrouped');
     final concurrentEdit = layout.copyWith(removedDefaults: []);
     await notifier.save(concurrentEdit);
     await tester.pumpAndSettle();

@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/system/logger_service.dart';
-import 'sync_providers.dart' show activeCloudRuntimeProvider;
+import 'sync_providers.dart'
+    show activeCloudRuntimeProvider, loadPersistedCloudCapabilities;
 
 const _keepIcon = Object();
 
@@ -111,6 +112,22 @@ class AccountGroupLayout {
         'removed_defaults': removedDefaults,
       };
 
+  // Older servers reject unknown fields. Never strip an actual layout edit,
+  // or omit an explicit reset on a server that understands sorting.
+  Map<String, dynamic> toProfileJson(Set<String> capabilities) {
+    final data = toJson();
+    if (capabilities.contains('account_groups_v1') &&
+        !capabilities.contains('asset_group_order_v1') &&
+        groupOrder.isEmpty &&
+        accountOrder.isEmpty &&
+        removedDefaults.isEmpty) {
+      data.remove('group_order');
+      data.remove('account_order');
+      data.remove('removed_defaults');
+    }
+    return data;
+  }
+
   bool sameContent(AccountGroupLayout other) =>
       mapEquals(defaultIcons, other.defaultIcons) &&
       listEquals(groupOrder, other.groupOrder) &&
@@ -159,8 +176,10 @@ final accountGroupSessionProvider = Provider<AccountGroupSession?>((ref) {
   final key =
       sha256.convert(utf8.encode('${runtime.identity}:$uid')).toString();
   return AccountGroupSession(key, (layout) async {
+    final capabilities = await loadPersistedCloudCapabilities(cloud);
     if (auth.currentUserId != uid) throw StateError('Account changed');
-    final updated = await cloud.updateMyProfileAccountGroups(layout.toJson());
+    final updated = await cloud
+        .updateMyProfileAccountGroups(layout.toProfileJson(capabilities));
     final remote = _fromProfile(updated.appearance);
     if (updated.userId != uid ||
         auth.currentUserId != uid ||
