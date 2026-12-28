@@ -1,3 +1,4 @@
+import '../transaction/reimbursement/reimbursement_page.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import '../../dev/component_gallery/component_gallery_page.dart';
@@ -308,7 +309,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 showLedgerPicker(context);
               }
             }),
-        reminders: HomeReminders(
+        reminders: Column(children: [
+          HomeReimbursementEntry(ledgerId: ledgerId),
+          HomeReminders(
             onMonthly: (month) => SharePosterService.showPosterCarouselPreview(
                 context,
                 year: month.year,
@@ -327,6 +330,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             onAiTasks: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const AiTaskCenterPage())),
             onUpdate: _openAppUpdate),
+        ]),
         journal: HomeJournalFrame(
             key: _journalFrameKey,
             initialPreview: initialPreview?.preview,

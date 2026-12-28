@@ -992,17 +992,24 @@ class LocalRepository extends BaseRepository {
         days[day.toIso8601String().substring(0, 10)] = day;
       }
       final totals = <String, TransactionDayTotals>{};
+      final reimbursements = <String, ReimbursementDayTotals>{};
       for (final entry in days.entries) {
         final start = entry.value;
         final end = DateTime(start.year, start.month, start.day + 1);
         // Match the existing journal day header: exclude flags do not filter
         // these totals, transfers do not contribute, refunds keep their sign.
-        final total = await db.customSelect('''
+        final total = await db.customSelect(r'''
           SELECT
             COALESCE(SUM(CASE WHEN type = 'income'
               THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
             COALESCE(SUM(CASE WHEN type = 'expense'
-              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
+              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense,
+            COALESCE(SUM(CASE WHEN type = 'expense'
+              AND json_extract(financial_details_json, '$.reimbursable') = 1
+              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS advances,
+            COALESCE(SUM(CASE WHEN type = 'income'
+              AND json_extract(financial_details_json, '$.settlement_kind') = 'reimbursement_receipt'
+              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS receipts
           FROM transactions
           WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
           ''', variables: [
@@ -1016,11 +1023,16 @@ class LocalRepository extends BaseRepository {
           income: total.read<double>('income'),
           expense: total.read<double>('expense'),
         );
+        reimbursements[entry.key] = (
+          advances: total.read<double>('advances'),
+          receipts: total.read<double>('receipts'),
+        );
       }
       return HomeTransactionPreview(
           ledgerId: ledgerId,
           totalCount: count.read<int>('count'),
           dayTotals: Map.unmodifiable(totals),
+          reimbursementDayTotals: Map.unmodifiable(reimbursements),
           rows: List.unmodifiable(recent.map((row) => (
                 t: row.t,
                 category: row.category,
@@ -1174,6 +1186,9 @@ class LocalRepository extends BaseRepository {
     ).get();
     return rows.map((row) => db.transactions.map(row.data)).toList();
   }
+
+  Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>
+      _transactionRepo.watchReimbursementTransactions(ledgerId);
 
   Future<List<Transaction>> getSettlementReceipts(Transaction original) async {
     final syncId = original.syncId;
