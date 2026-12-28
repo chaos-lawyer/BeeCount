@@ -109,41 +109,44 @@ class _TransactionDetailControlsState
                 (kind == 'refund'
                     ? l.recordingRefund
                     : l.recordingReimbursementReceipt)),
-            content: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(
-                  autofocus: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                      labelText: l.importFieldAmount,
-                      suffixText: data.currency),
-                  onChanged: (value) =>
-                      setDialogState(() => input = value.trim()),
-                ),
-                const SizedBox(height: 12),
-                AccountSelector(
-                  selectedAccountId: accountId,
-                  ledgerId: tx.ledgerId,
-                  filterCurrency: data.currency,
-                  onAccountSelected: (id) =>
-                      setDialogState(() => accountId = id),
-                ),
-                TextButton(
-                  child: Text(DateFormat.yMd().format(date)),
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: date,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime(2200),
-                    );
-                    if (picked != null && context.mounted) {
-                      setDialogState(() => date = picked);
-                    }
-                  },
-                ),
-              ]),
+            content: SizedBox(
+              width: 360,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                    autofocus: true,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                        labelText: l.importFieldAmount,
+                        suffixText: data.currency),
+                    onChanged: (value) =>
+                        setDialogState(() => input = value.trim()),
+                  ),
+                  const SizedBox(height: 12),
+                  AccountSelector(
+                    selectedAccountId: accountId,
+                    ledgerId: tx.ledgerId,
+                    filterCurrency: data.currency,
+                    onAccountSelected: (id) =>
+                        setDialogState(() => accountId = id),
+                  ),
+                  TextButton(
+                    child: Text(DateFormat.yMd().format(date)),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: date,
+                        firstDate: DateTime(1900),
+                        lastDate: DateTime(2200),
+                      );
+                      if (picked != null && context.mounted) {
+                        setDialogState(() => date = picked);
+                      }
+                    },
+                  ),
+                ]),
+              ),
             ),
             actions: [
               TextButton(
