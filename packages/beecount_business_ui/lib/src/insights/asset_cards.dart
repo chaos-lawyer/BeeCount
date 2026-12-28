@@ -285,16 +285,7 @@ class BeeCompactAccountRow extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                   child: LayoutBuilder(
                       builder: (context, constraints) => Row(children: [
-                            ExcludeSemantics(
-                                child: Container(
-                                    width: 35,
-                                    height: 35,
-                                    decoration: BoxDecoration(
-                                        color: colors.soft,
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                    alignment: Alignment.center,
-                                    child: icon)),
+                            ExcludeSemantics(child: icon),
                             const SizedBox(width: 10),
                             Expanded(
                                 flex: 5,

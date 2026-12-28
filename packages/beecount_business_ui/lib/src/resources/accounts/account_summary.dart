@@ -40,14 +40,7 @@ class BeeAccountSummaryCard extends StatelessWidget {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                    color: BeeCardTheme.of(context).soft,
-                    borderRadius: BorderRadius.circular(13)),
-                alignment: Alignment.center,
-                child: icon),
+            icon,
             const SizedBox(width: 11),
             Expanded(
                 child: Column(

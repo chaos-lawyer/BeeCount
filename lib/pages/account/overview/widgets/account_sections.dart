@@ -359,8 +359,6 @@ class _AccountGroupSectionState
                   account: widget.accounts[i],
                   compact: true,
                   primaryColor: widget.primaryColor,
-                  typeColor: getColorForAccountType(
-                      widget.accounts[i].type, widget.primaryColor),
                   stats: widget.allStats?[widget.accounts[i].id],
                   statement: widget.allStatements?[widget.accounts[i].id],
                   display: display,
@@ -416,8 +414,6 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
 
   @override
   Widget build(BuildContext context) {
-    final typeColor = getColorForAccountType(widget.type, widget.primaryColor);
-
     if (widget.compact) {
       return BeeAssetTypeGroup(
           title: getAccountTypeLabel(context, widget.type),
@@ -431,7 +427,6 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
                   account: account,
                   compact: true,
                   primaryColor: widget.primaryColor,
-                  typeColor: typeColor,
                   stats: widget.allStats?[account.id],
                   statement: widget.allStatements?[account.id],
                   display: widget.display,
@@ -463,7 +458,6 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
               key: ValueKey(account.id),
               account: account,
               primaryColor: widget.primaryColor,
-              typeColor: typeColor,
               stats: widget.allStats?[account.id],
               display: widget.display,
               onTap: () => widget.onTap(account),
@@ -479,7 +473,7 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
 /// 之后,默认折叠;分区头显示「已隐藏(N)· 合计 ¥x」(小计口径同净资产卡:
 /// 多币种折算跳过缺汇率币种,复用 [convertAmountsToBase],与资产/负债分组
 /// 小计同一函数,保证与净资产汇总卡的差额天然对上账)。隐藏卡复用
-/// [AccountCardBinding],传入中性灰 typeColor 弱化视觉权重 + onRestore 回调。
+/// [AccountCardBinding]，通过 onRestore 提供恢复操作。
 class HiddenAccountsSectionBinding extends ConsumerStatefulWidget {
   final List<db.Account> accounts;
   final Map<int, ({double balance, double expense, double income})>? allStats;
@@ -521,11 +515,6 @@ class _HiddenAccountsSectionState
     if (widget.accounts.isEmpty) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);
-    final isDark = BeeTokens.isDark(context);
-    // 中性灰(暗黑/明亮各一档),弱化隐藏卡视觉权重,不用账户类型主题色
-    // (0xFF48484A 沿用 tokens.dart 里同款暗黑中性灰,见 surfaceCategoryIcon)。
-    final mutedColor = isDark ? const Color(0xFF48484A) : Colors.grey.shade400;
-
     // 按币种分组计算小计,跳过不计入总资产账户(#651),保证与净资产汇总卡口径一致。
     final Map<String, double> subtotalByCurrency = {};
     var excludedHiddenCount = 0;
@@ -577,7 +566,6 @@ class _HiddenAccountsSectionState
                       compact: true,
                       account: account,
                       primaryColor: widget.primaryColor,
-                      typeColor: mutedColor,
                       stats: widget.allStats?[account.id],
                       statement: widget.allStatements?[account.id],
                       display: display,
@@ -604,7 +592,6 @@ class _HiddenAccountsSectionState
                 key: ValueKey('hidden_${account.id}'),
                 account: account,
                 primaryColor: widget.primaryColor,
-                typeColor: mutedColor,
                 stats: widget.allStats?[account.id],
                 display: display,
                 onTap: () => widget.onTap(account),
@@ -643,7 +630,6 @@ class AccountCardBinding extends ConsumerWidget {
   final db.Account account;
   final bool compact;
   final Color primaryColor;
-  final Color typeColor;
   final ({double balance, double expense, double income})? stats;
   final CreditCardStatement? statement;
   final AccountCardDisplayData? display;
@@ -660,7 +646,6 @@ class AccountCardBinding extends ConsumerWidget {
     this.compact = false,
     required this.account,
     required this.primaryColor,
-    required this.typeColor,
     this.stats,
     this.statement,
     this.display,
@@ -691,14 +676,7 @@ class AccountCardBinding extends ConsumerWidget {
                   ? '—'
                   : formatBalanceFull(stats!.balance, account.currency),
               kind: getAccountTypeLabel(context, account.type),
-              icon: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                      color: typeColor.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(13)),
-                  child: Center(
-                      child: AccountTypeIcon.forAccount(account, size: 23))),
+              icon: AccountTypeIcon.forAccount(account, size: 38),
               onTap: onTap,
               menuLabel: l10n.commonMore,
               hidden: hidden,
@@ -864,7 +842,7 @@ class AccountCardBinding extends ConsumerWidget {
         subtitle: metadata,
         amount: balance == null ? '—' : amount(balance),
         hidden: hidden,
-        icon: AccountTypeIcon.forAccount(account, size: 19),
+        icon: AccountTypeIcon.forAccount(account, size: 35),
         onTap: onTap,
         onEdit: onEdit,
         badge: badge,
