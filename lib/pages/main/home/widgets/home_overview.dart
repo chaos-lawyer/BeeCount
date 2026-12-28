@@ -27,6 +27,32 @@ Future<void> setHomeBrandVisible(WidgetRef ref, bool value) async {
   await prefs.setBool('v4_home_show_brand', value);
 }
 
+class HomeIdentityBinding extends ConsumerWidget {
+  const HomeIdentityBinding(
+      {super.key, required this.onLedgerTap, required this.actions});
+  final VoidCallback onLedgerTap;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    ref.watch(homeBrandPreferenceInitProvider);
+    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    return V4HomeSkinHeader(
+        child: BeeHomeIdentity(
+            name: l.homeAppTitle,
+            pageTitle: l.tabHome,
+            ledger: ledger == null
+                ? l.ledgersNew
+                : translateLedgerName(context, ledger.name),
+            logo:
+                BeeIcon(size: 28, color: Theme.of(context).colorScheme.primary),
+            onLedgerTap: onLedgerTap,
+            actions: actions,
+            showBrand: ref.watch(homeBrandVisibleProvider)));
+  }
+}
+
 /// Real monthly totals and cached reload values remain in the App adapter.
 class HomeOverview extends ConsumerWidget {
   const HomeOverview(
@@ -34,14 +60,14 @@ class HomeOverview extends ConsumerWidget {
       required this.onLedgerTap,
       required this.onMonthTap,
       required this.actions,
-      this.jumping = false});
+      this.jumping = false,
+      this.showIdentity = true});
   final VoidCallback onLedgerTap, onMonthTap;
   final List<Widget> actions;
-  final bool jumping;
+  final bool jumping, showIdentity;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    ref.watch(homeBrandPreferenceInitProvider);
     ref.watch(homeSummaryPreferenceInitProvider);
     final style = ref.watch(homeSummaryStyleProvider);
     final fullSummary = style == BeeHomeSummaryStyle.full;
@@ -64,21 +90,13 @@ class HomeOverview extends ConsumerWidget {
             signed: false)
         : formatMoneyCompact(value, trimZeros: false);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      V4HomeSkinHeader(
-          child: SizedBox(
-              height: 64,
-              child: BeeHomeIdentity(
-                  name: l10n.homeAppTitle,
-                  pageTitle: l10n.tabHome,
-                  ledger: ledger == null
-                      ? l10n.ledgersNew
-                      : translateLedgerName(context, ledger.name),
-                  logo: BeeIcon(
-                      size: 28, color: Theme.of(context).colorScheme.primary),
-                  onLedgerTap: onLedgerTap,
-                  actions: actions,
-                  showBrand: ref.watch(homeBrandVisibleProvider)))),
-      const SizedBox(height: 5),
+      if (showIdentity) ...[
+        SizedBox(
+            height: 64,
+            child: HomeIdentityBinding(
+                onLedgerTap: onLedgerTap, actions: actions)),
+        const SizedBox(height: 5),
+      ],
       BeeSummaryCard(
         style: style,
         budgetIndicator:

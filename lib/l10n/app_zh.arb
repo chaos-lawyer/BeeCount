@@ -5737,5 +5737,16 @@
   "recordingDiscount": "优惠",
   "recordingFeeDeducted": "从转账金额中扣除",
   "recordingClearAdjustment": "清除",
-  "recordingInvalidAdjustment": "请检查金额、手续费与优惠"
+  "recordingInvalidAdjustment": "请检查金额、手续费与优惠",
+  "transactionGesturesTitle": "账目手势",
+  "transactionGesturesSubtitle": "设置点击、左滑和右滑账目的操作",
+  "transactionGestureTap": "点击",
+  "transactionGestureSwipeLeft": "左长滑",
+  "transactionGestureSwipeRight": "右长滑",
+  "transactionGestureDefault": "页面默认",
+  "transactionGestureNone": "无操作",
+  "transactionGestureShortSwipeLeft": "左短滑",
+  "transactionGestureShortSwipeRight": "右短滑",
+  "transactionGestureExpenseOnly": "仅对支出生效",
+  "transactionGesturesHelp": "短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。"
 }

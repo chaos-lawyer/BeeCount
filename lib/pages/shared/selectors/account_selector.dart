@@ -301,7 +301,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
           currency: a.currency,
           balance: _formatBalance(a, hideAmounts: hideAmounts),
           detail: _formatDetail(context, a),
-          icon: AccountTypeIcon(type: a.type, size: 24),
+          icon: AccountTypeIcon.forAccount(a, size: 24),
           groupId: group.name,
           groupTitle: groupTitle,
           groupColor: groupColor,
@@ -426,7 +426,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
               id: '${a.id}',
               label: a.name,
               hidden: a.hidden,
-              icon: AccountTypeIcon(type: a.type, size: 18)))
+              icon: AccountTypeIcon.forAccount(a, size: 18)))
           .toList(),
       selected: widget.selectedAccountId?.toString(),
       unsetLabel: l10n.accountNone,

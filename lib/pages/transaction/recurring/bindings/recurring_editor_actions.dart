@@ -416,7 +416,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
           currency: a.currency,
           balance: balanceText,
           detail: detailParts.join(' · '),
-          icon: AccountTypeIcon(type: a.type, size: 24),
+          icon: AccountTypeIcon.forAccount(a, size: 24),
           groupId: group.name,
           groupTitle: groupTitle,
           groupColor: groupColor,

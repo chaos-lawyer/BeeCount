@@ -24,6 +24,7 @@ class HomeTransactionFeed extends ConsumerStatefulWidget {
     this.emptyWidget,
     this.onPreviewReady,
     this.startupPreview,
+    this.leading,
   });
 
   final int ledgerId;
@@ -31,7 +32,7 @@ class HomeTransactionFeed extends ConsumerStatefulWidget {
   final GlobalKey<TransactionListState> listKey;
   final FlutterListViewController controller;
   final void Function(String, bool)? onDateVisibilityChanged;
-  final Widget? emptyWidget;
+  final Widget? emptyWidget, leading;
   final ValueChanged<HomeTransactionPreview>? onPreviewReady;
   final HomeStartupPreview? startupPreview;
 
@@ -172,7 +173,7 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
       _bind(repository, widget.ledgerId);
     }
     final preview = _preview;
-    if (preview == null) {
+    if (preview == null && widget.leading == null) {
       if (_error != null) {
         final l = AppLocalizations.of(context);
         return Center(
@@ -189,10 +190,10 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
         key: widget.listKey,
         ledgerId: widget.ledgerId,
         transactions: _fullRows ??
-            (preview.totalCount == 0 ? const <TransactionRowData>[] : null),
-        transactionsWithDetails: preview.rows,
-        previewDayTotals: preview.dayTotals,
-        sourceReady: _fullRows != null || preview.totalCount == 0,
+            (preview?.totalCount == 0 ? const <TransactionRowData>[] : null),
+        transactionsWithDetails: preview?.rows ?? const [],
+        previewDayTotals: preview?.dayTotals,
+        sourceReady: _fullRows != null || preview?.totalCount == 0,
         sourceLoading: _sourceLoading,
         sourceError: _error,
         onRetrySource: _retry,
@@ -201,6 +202,7 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
         enableVisibilityTracking: true,
         onDateVisibilityChanged: widget.onDateVisibilityChanged,
         controller: widget.controller,
-        emptyWidget: widget.emptyWidget);
+        emptyWidget: widget.emptyWidget,
+        leading: widget.leading);
   }
 }

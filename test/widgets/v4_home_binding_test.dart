@@ -148,15 +148,27 @@ void main() {
   testWidgets('金额简写偏好切换立即更新首页汇总', (tester) async {
     await open(tester);
     await tester.pumpAndSettle();
-    expect(tester.widget<BeeSummaryCard>(find.byType(BeeSummaryCard)).income,
+    expect(
+        tester
+            .widget<BeeSummaryCard>(
+                find.byType(BeeSummaryCard, skipOffstage: false))
+            .income,
         '12,000.00');
     container.read(compactAmountProvider.notifier).state = true;
     await tester.pump();
-    expect(tester.widget<BeeSummaryCard>(find.byType(BeeSummaryCard)).income,
+    expect(
+        tester
+            .widget<BeeSummaryCard>(
+                find.byType(BeeSummaryCard, skipOffstage: false))
+            .income,
         '1.2万');
     container.read(compactAmountProvider.notifier).state = false;
     await tester.pump();
-    expect(tester.widget<BeeSummaryCard>(find.byType(BeeSummaryCard)).income,
+    expect(
+        tester
+            .widget<BeeSummaryCard>(
+                find.byType(BeeSummaryCard, skipOffstage: false))
+            .income,
         '12,000.00');
   });
 
@@ -200,7 +212,9 @@ void main() {
           find.byType(BeeTransactionDayHeader, skipOffstage: false).first;
       final title = tester.widget<BeeTransactionDayHeader>(header).title;
       final titleBox = tester.getRect(find.descendant(
-          of: header, matching: find.text(title, skipOffstage: false)));
+          skipOffstage: false,
+          of: header,
+          matching: find.text(title, skipOffstage: false)));
       final row = tester.widget<BeeTransactionRow>(
           find.byType(BeeTransactionRow, skipOffstage: false).first);
       final icon = tester.getRect(find.byWidget(row.icon, skipOffstage: false));
@@ -310,8 +324,10 @@ void main() {
   testWidgets('首页真实汇总与 HTML 区域对齐，默认显示品牌且入口独立', (tester) async {
     await open(tester);
     final identity = tester.getRect(find.byType(BeeHomeIdentity));
-    final summary = tester.getRect(find.byType(BeeSummaryCard));
-    final header = tester.getRect(find.byType(BeeTransactionStreamHeader));
+    final summary =
+        tester.getRect(find.byType(BeeSummaryCard, skipOffstage: false));
+    final header = tester
+        .getRect(find.byType(BeeTransactionStreamHeader, skipOffstage: false));
     final expected = contract['boxes'] as Map<String, dynamic>;
     expect(identity.top, closeTo(expected['topbar']['y'] as num, 1));
     expect(identity.height, 64);
@@ -322,14 +338,15 @@ void main() {
     expect(header.top, closeTo(expected['streamHeader']['y'] as num, 1.5));
     expect(find.byType(BeeIcon), findsOneWidget);
     expect(find.text('蜜蜂记账'), findsOneWidget);
-    expect(find.text('2笔'), findsOneWidget);
-    expect(find.text('12,000.00'), findsOneWidget);
-    expect(find.textContaining('5,000.00'), findsOneWidget);
+    expect(find.text('2笔', skipOffstage: false), findsOneWidget);
+    expect(find.text('12,000.00', skipOffstage: false), findsOneWidget);
+    expect(
+        find.textContaining('5,000.00', skipOffstage: false), findsOneWidget);
     await tester.tap(find.text('日常生活'));
-    await tester.tap(find.text('2026年 10月'));
+    await tester.tap(find.text('2026年 10月', skipOffstage: false));
     await tester.tap(find.bySemanticsLabel('日历'));
     await tester.tap(find.bySemanticsLabel('筛选'));
-    await tester.tap(find.text('批量'));
+    await tester.tap(find.text('批量', skipOffstage: false));
     expect(events, ['ledger', 'month', 'calendar', 'filter', 'batch']);
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -365,7 +382,7 @@ void main() {
         expect(artwork.dark, dark);
         expect(tester.getSize(find.byType(HeaderSkinPageArtwork)),
             const Size(320, 568));
-        final summary = find.byType(BeeSummaryCard);
+        final summary = find.byType(BeeSummaryCard, skipOffstage: false);
         expect(tester.widget<BeeSummaryCard>(summary).background, isNull,
             reason: '首卡不再有独立渐变遮罩，统一消费页面材质');
         expect(BeeCardTheme.of(tester.element(summary)).surface.a,
@@ -383,12 +400,12 @@ void main() {
 
   testWidgets('首页隐私同时隐藏月汇总与预算金额，保留笔数', (tester) async {
     await open(tester);
-    await tester.tap(find.byTooltip('隐藏金额'));
+    await tester.tap(find.byTooltip('隐藏金额', skipOffstage: false));
     await tester.pumpAndSettle();
     expect(find.textContaining('3,286.5', findRichText: true), findsNothing);
     expect(find.textContaining('1,713.5'), findsNothing);
     expect(find.textContaining('5,000'), findsNothing);
-    expect(find.text('2笔'), findsOneWidget);
+    expect(find.text('2笔', skipOffstage: false), findsOneWidget);
     expect(container.read(hideAmountsProvider), isTrue);
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -397,7 +414,8 @@ void main() {
   for (final scale in [1.0, 1.4]) {
     testWidgets('首页小屏与大字体布局无溢出 $scale', (tester) async {
       await open(tester, size: const Size(320, 568), scale: scale);
-      expect(find.byType(BeeTransactionStreamHeader), findsOneWidget);
+      expect(find.byType(BeeTransactionStreamHeader, skipOffstage: false),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
       await close(tester);
     });
@@ -496,7 +514,7 @@ void main() {
     }
     expect(find.byType(TransactionListItem, skipOffstage: false), findsNothing);
     final l10n = AppLocalizations.of(tester.element(find.byType(HomePage)));
-    expect(find.text(l10n.homeNoRecords), findsOneWidget);
+    expect(find.text(l10n.homeNoRecords, skipOffstage: false), findsOneWidget);
     // 启动缓存有意保留为旧值，验证真实空流的优先级而非清缓存掩盖问题。
     expect(container.read(cachedTransactionsProvider), hasLength(2));
     expect((await repo.getCountsForLedger(ledgerId: 1)).txCount, 0);
@@ -603,19 +621,15 @@ void main() {
         await tester.pumpAndSettle();
         final journal = find.byType(FlutterListView);
         final list = tester.widget<FlutterListView>(journal).controller!;
-        final page = tester
-            .widget<BeeHomeLayout>(find.byType(BeeHomeLayout))
-            .controller!;
-        if (compact) {
-          expect(page.hasClients, isTrue);
-          page.jumpTo(page.position.maxScrollExtent);
-          await tester.pumpAndSettle();
-        }
         await tester.drag(journal, const Offset(0, -450));
         await tester.pumpAndSettle();
         expect(list.offset, greaterThan(0));
         final oldOffset = list.offset;
-        final oldPageOffset = compact ? page.offset : 0.0;
+        final compactToolbar =
+            find.byKey(const ValueKey('home-compact-toolbar'));
+        expect(compactToolbar, findsOneWidget);
+        expect(
+            find.byKey(const ValueKey('home-compact-month')), findsOneWidget);
 
         Future<void> begin() async {
           await tester.tap(find.text('记账'));
@@ -632,7 +646,6 @@ void main() {
         await begin();
         await back();
         expect(list.offset, closeTo(oldOffset, .01));
-        if (compact) expect(page.offset, closeTo(oldPageOffset, .01));
         expect((await db.select(db.transactions).get()).length, 32);
 
         await begin();
@@ -658,7 +671,7 @@ void main() {
         expect(latest, findsNothing);
         expect(container.read(homeScrollToTopProvider), 1);
         expect(list.offset, closeTo(0, .01), reason: '保存返回时应先回顶，即使新流水尚未发布');
-        if (compact) expect(page.offset, closeTo(0, .01));
+        expect(compactToolbar, findsNothing);
         releaseNewRow.complete();
         await tester.pumpAndSettle();
         expect(
@@ -670,7 +683,19 @@ void main() {
         expect(latest, findsOneWidget);
         expect(
             tester.getRect(latest).overlaps(tester.getRect(journal)), isTrue);
-        if (compact) expect(page.offset, closeTo(0, .01));
+        expect(compactToolbar, findsNothing);
+
+        final transactions =
+            tester.state<TransactionListState>(find.byType(TransactionList));
+        expect(transactions.jumpToMonth(DateTime(2020, 1)), isTrue);
+        await tester.pumpAndSettle();
+        final target =
+            find.byKey(const Key('header-2020-01-31'), skipOffstage: false);
+        expect(target, findsOneWidget);
+        expect(tester.getRect(target).top,
+            closeTo(tester.getRect(journal).top, 1));
+        expect(compactToolbar, findsOneWidget);
+        expect(find.text('记账').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       } finally {
         if (!releaseNewRow.isCompleted) releaseNewRow.complete();
@@ -745,15 +770,15 @@ void main() {
                 .getBool('v4_home_show_brand'),
             isTrue);
         if (small) {
-          final layout =
-              tester.widget<BeeHomeLayout>(find.byType(BeeHomeLayout));
-          expect(layout.controller!.hasClients, isTrue);
-          await tester.drag(find.byType(BeeHomeLayout), const Offset(0, -350));
+          final journal = find.byType(FlutterListView);
+          final controller =
+              tester.widget<FlutterListView>(journal).controller!;
+          await tester.drag(journal, const Offset(0, -350));
           await tester.pumpAndSettle();
-          expect(layout.controller!.offset, greaterThan(0));
+          expect(controller.offset, greaterThan(0));
           container.read(homeScrollToTopProvider.notifier).state++;
           await tester.pumpAndSettle();
-          expect(layout.controller!.offset, 0);
+          expect(controller.offset, 0);
         }
         expect((await repo.getCountsForLedger(ledgerId: 1)).txCount, 2);
         expect(tester.takeException(), isNull);
@@ -834,7 +859,7 @@ void main() {
             home: const HomePage())));
     await tester.pumpAndSettle();
     final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
-    final card = find.byType(BeeSummaryCard);
+    final card = find.byType(BeeSummaryCard, skipOffstage: false);
     expect(tester.widget<BeeSummaryCard>(card).style, BeeHomeSummaryStyle.full);
     final feed =
         tester.state<TransactionListState>(find.byType(TransactionList));
@@ -878,7 +903,8 @@ void main() {
     expect(summary.budget, isNull);
     expect(
         tester
-            .widget<BeeHomeBudgetIndicator>(find.byType(BeeHomeBudgetIndicator))
+            .widget<BeeHomeBudgetIndicator>(
+                find.byType(BeeHomeBudgetIndicator, skipOffstage: false))
             .value,
         '34%');
     expect(
@@ -893,12 +919,14 @@ void main() {
     expect(
         tester.widget<BeeSummaryCard>(card).style, BeeHomeSummaryStyle.sliding);
     expect(tester.getSize(card).height, lessThan(compactHeight));
-    expect(find.byType(PageView), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel(l.v4AmountsHide).first);
+    expect(find.byType(PageView, skipOffstage: false), findsOneWidget);
+    await tester
+        .tap(find.bySemanticsLabel(l.v4AmountsHide, skipOffstage: false).first);
     await tester.pumpAndSettle();
     expect(
         tester
-            .widget<BeeHomeBudgetIndicator>(find.byType(BeeHomeBudgetIndicator))
+            .widget<BeeHomeBudgetIndicator>(
+                find.byType(BeeHomeBudgetIndicator, skipOffstage: false))
             .value,
         '••');
     expect(

@@ -20,6 +20,7 @@ import 'header_skin_page.dart';
 import 'language_settings_page.dart';
 import 'personalize_page.dart';
 import 'widget_management_page.dart';
+import 'transaction_gesture_settings.dart';
 
 /// Original preference providers and routes; only presentation is replaced.
 class AppearanceSettingsPage extends ConsumerStatefulWidget {
@@ -204,6 +205,11 @@ class _AppearanceSettingsPageState
                   leading: const BeeLineIcon('Tag'),
                   value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
                   onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
+              entry(
+                  'Hand',
+                  l.transactionGesturesTitle,
+                  l.transactionGesturesSubtitle,
+                  () => showTransactionGestureSettings(context)),
               entry(
                   'PencilLine',
                   l.appearanceNoteDisplay,

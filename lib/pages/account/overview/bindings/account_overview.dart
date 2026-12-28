@@ -911,7 +911,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                             name: a.name,
                             currency: a.currency,
                             detail: getAccountTypeLabel(context, a.type),
-                            icon: AccountTypeIcon(type: a.type, size: 22))
+                            icon: AccountTypeIcon.forAccount(a, size: 22))
                     ],
                     currency: ref.read(baseCurrencyProvider),
                     filterByCurrency: false,
