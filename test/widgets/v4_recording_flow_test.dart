@@ -205,8 +205,14 @@ void main() {
   }
 
   Future<void> key(WidgetTester tester, String digit) async {
-    await tester.ensureVisible(find.byKey(ValueKey('recording-key-$digit')));
-    await tester.tap(find.byKey(ValueKey('recording-key-$digit')));
+    final hold = const {'×': '+', '÷': '-'}[digit];
+    final button = find.byKey(ValueKey('recording-key-${hold ?? digit}'));
+    await tester.ensureVisible(button);
+    if (hold != null) {
+      await tester.longPress(button);
+    } else {
+      await tester.tap(button);
+    }
     await tester.pump();
   }
 
@@ -214,6 +220,19 @@ void main() {
     final button = find.byKey(ValueKey(name));
     await tester.ensureVisible(button);
     await tester.tap(button);
+  }
+
+  Future<void> openLedgerPicker(WidgetTester tester, String current) async {
+    final ledger = find.byKey(const ValueKey('recording-ledger'));
+    expect(ledger, findsNothing);
+    await tester.tap(find.byTooltip('更多选项'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: ledger, matching: find.text(current)),
+        findsOneWidget);
+    await tester.tap(ledger);
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeDialog), findsNothing);
+    expect(find.byType(BeeLedgerPicker), findsOneWidget);
   }
 
   Future<void> category(WidgetTester tester, int id) async {
@@ -432,8 +451,7 @@ void main() {
         .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
         .categoryId;
     expect(selected(), shopping.id);
-    await tester.tap(find.text('日常生活'));
-    await tester.pumpAndSettle();
+    await openLedgerPicker(tester, '日常生活');
     await tester.tap(find.text('家庭账本'));
     await tester.pumpAndSettle();
     expect(selected(), foodId);
@@ -573,7 +591,7 @@ void main() {
   for (final entry in frozenDesign['cases'] as List<dynamic>) {
     final id = entry['id'] as String;
     final boxes = entry['geometry'] as Map<String, dynamic>;
-    recordingTest('金额卡移到键盘上方时键盘和保存仍对齐：$id', (tester) async {
+    recordingTest('安卓合并金额与备注后分类区不缩小，键盘和保存仍对齐：$id', (tester) async {
       final size = Size((boxes['phone']['w'] as num).toDouble(),
           (boxes['phone']['h'] as num).toDouble());
       final compact = size.height < 720;
@@ -589,7 +607,8 @@ void main() {
               initialAmount: id.startsWith('usd') ? 12 : 32,
               initialCurrencyCode: id.startsWith('usd') ? 'USD' : 'CNY',
               initialNativeAmount: id.startsWith('usd') ? 85.2 : 32));
-      final amount = tester.getRect(find.byType(RecordingAmountCard));
+      final amount =
+          tester.getRect(find.byKey(const ValueKey('recording-amount')));
       final categories =
           tester.getRect(find.byKey(const ValueKey('recording-content')));
       final details =
@@ -602,29 +621,25 @@ void main() {
           greaterThanOrEqualTo(
               (boxes['category']['h'] as num).toDouble() - .1));
       expect(categories.bottom, lessThan(details.top));
-      expect(details.bottom, lessThan(amount.top));
-      expect(
-          keypad.top - amount.bottom,
-          closeTo(
-              (boxes['category']['y'] as num).toDouble() -
-                  (boxes['amount']['y'] as num).toDouble() -
-                  (boxes['amount']['h'] as num).toDouble(),
-              .1));
+      expect(details.contains(amount.center), isTrue);
+      expect(keypad.top - details.bottom, closeTo(8, .1));
+      expect(find.byType(RecordingAmountCard), findsNothing);
+      expect(find.byType(RecordingCurrencyControl), findsNothing);
+      expect(find.byType(RecordingLedgerControl), findsNothing);
+      expect(find.byKey(const ValueKey('recording-time')), findsNothing);
       final l = AppLocalizations.of(
           tester.element(find.byType(TransactionEditorPage)));
       expect(find.text(l.v4RecordingCalculationHint), findsNothing);
-      final finders = {
-        'keypad': find.byType(RecordingKeypad),
-        'save': find.byKey(const ValueKey('recording-save')),
-      };
-      for (final part in finders.entries) {
-        final actual = tester.getRect(part.value);
-        final expected = boxes[part.key] as Map<String, dynamic>;
-        expect(actual.top, closeTo((expected['y'] as num).toDouble(), .1),
-            reason: '$id ${part.key} top');
-        expect(actual.height, closeTo((expected['h'] as num).toDouble(), .1),
-            reason: '$id ${part.key} height');
-      }
+      final save = tester.getRect(find.byKey(const ValueKey('recording-save')));
+      final previous = boxes['save'] as Map<String, dynamic>;
+      final oldBottom = (previous['y'] as num) + (previous['h'] as num);
+      expect(keypad.bottom, closeTo(oldBottom, .1));
+      expect(save.bottom, closeTo(keypad.bottom, .1));
+      expect(
+          keypad.height, closeTo((boxes['keypad']['h'] as num).toDouble(), .1));
+      expect(save.height, closeTo(compact ? 44 : 46, .1));
+      expect(
+          categories.height, greaterThan((boxes['category']['h'] as num) + 45));
       await capture(tester, 'design-contract-$id');
       expect(tester.takeException(), isNull);
     });
@@ -722,11 +737,7 @@ void main() {
       await open(tester,
           size: compactNote ? const Size(320, 568) : const Size(390, 844));
       tester.testTextInput.log.clear();
-      if (compactNote) {
-        await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
-      } else {
-        await tester.tap(find.byKey(const ValueKey('recording-note')));
-      }
+      await tester.tap(find.byKey(const ValueKey('recording-note')));
       await tester.pumpAndSettle();
       final note = find.byKey(const ValueKey('recording-note'));
       final field = tester.widget<TextField>(note);
@@ -743,12 +754,12 @@ void main() {
     });
   }
 
-  recordingTest('两行表单：备注直接编辑、附件右上角、间距和顶部标记入口', (tester) async {
+  recordingTest('安卓两行表单：备注与金额同行、附件位于工具栏、更多选项可达', (tester) async {
     await open(tester, accountsEnabled: true);
     final amount =
         tester.widget<Text>(find.byKey(const ValueKey('recording-amount')));
     expect(amount.data, '0.00');
-    expect(amount.style!.fontSize, 33);
+    expect(amount.style!.fontSize, 27);
     final account = find.byKey(const ValueKey('recording-account'));
     final date = find.byKey(const ValueKey('recording-date'));
     final tags = find.byKey(const ValueKey('recording-tags'));
@@ -758,26 +769,113 @@ void main() {
     final equals = find.byKey(const ValueKey('recording-equals'));
     final save = find.byKey(const ValueKey('recording-save'));
     expect(tester.getCenter(next).dy, tester.getCenter(save).dy);
-    expect(tester.getCenter(equals).dy, tester.getCenter(save).dy);
-    expect(tester.getSize(save).width, greaterThan(tester.getSize(next).width));
+    expect(equals, findsNothing);
+    expect(tester.getSize(save).width, closeTo(tester.getSize(next).width, .1));
     final note = find.byKey(const ValueKey('recording-note'));
     await tester.enterText(note, '直接编辑备注');
     expect(find.byType(Dialog), findsNothing);
     expect(tester.widget<TextField>(note).controller!.text, '直接编辑备注');
     final attachment = find.byKey(const ValueKey('recording-attachments'));
-    expect(
-        tester.getCenter(attachment).dy, closeTo(tester.getCenter(note).dy, 1));
+    expect(tester.getCenter(attachment).dy, tester.getCenter(date).dy);
+    final value = find.byKey(const ValueKey('recording-amount'));
+    expect(tester.getCenter(value).dy, closeTo(tester.getCenter(note).dy, 1));
+    expect(tester.getRect(value).left, greaterThan(tester.getRect(note).right));
     expect(tester.getCenter(attachment).dx,
         greaterThan(tester.getCenter(note).dx));
     final form = find.byKey(const ValueKey('recording-details'));
-    final key7 = find.byKey(const ValueKey('recording-key-7'));
-    final amountCard = tester.getRect(find.byType(RecordingAmountCard));
-    expect(amountCard.top - tester.getRect(form).bottom, closeTo(8, .1));
-    expect(tester.getRect(key7).top - amountCard.bottom, closeTo(8, .1));
+    final firstKey = find.byKey(const ValueKey('recording-key-1'));
+    expect(tester.getSize(form).height, 89);
+    expect(tester.getRect(firstKey).top - tester.getRect(form).bottom,
+        closeTo(8, .1));
     expect(find.text('清空金额'), findsNothing);
     await tester.tap(find.byTooltip('更多选项'));
     await tester.pumpAndSettle();
     expect(find.text('账单标记'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('安卓四行键盘：长按加减仅执行乘除，等号结算不写入', (tester) async {
+    await open(tester, platform: TargetPlatform.android);
+    Finder button(String id) => find.byKey(ValueKey('recording-$id'));
+    const keys = [
+      ['key-1', 'key-2', 'key-3', 'key-⌫'],
+      ['key-4', 'key-5', 'key-6', 'key--'],
+      ['key-7', 'key-8', 'key-9', 'key-+'],
+      ['save-next', 'key-0', 'key-.', 'save'],
+    ];
+    final pad = tester.getRect(find.byType(RecordingKeypad));
+    for (final (r, row) in keys.indexed) {
+      for (final (c, id) in row.indexed) {
+        final rect = tester.getRect(button(id));
+        expect(rect.top, closeTo(pad.top + r * 51, .1));
+        expect(rect.left, closeTo(pad.left + c * (pad.width + 5) / 4, .1));
+        expect(rect.height, 46);
+      }
+    }
+    expect(button('key-×'), findsNothing);
+    expect(button('key-÷'), findsNothing);
+    await key(tester, '9');
+    await key(tester, '×');
+    expect(find.text('9.00 ×'), findsOneWidget);
+    expect(button('save-next'), findsNothing);
+    await key(tester, '2');
+    await key(tester, '÷');
+    expect(find.text('18.00 ÷'), findsOneWidget);
+    await key(tester, '6');
+    expect(tester.getRect(find.text('= 3.00')).right,
+        closeTo(tester.getRect(button('amount')).right, .1));
+    await tester.tap(button('equals'));
+    await tester.pumpAndSettle();
+    expect(find.text('3.00'), findsOneWidget);
+    expect(button('save-next'), findsOneWidget);
+    expect(tester.getRect(find.byType(RecordingKeypad)), pad);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  recordingTest('安卓工具紧邻日期，小屏横滑工具栏不切换交易类型', (tester) async {
+    await open(tester,
+        size: const Size(320, 568),
+        textScale: 1.4,
+        accountsEnabled: true,
+        financialDetailsEnabled: true,
+        page: TransactionEditorPage(
+            initialKind: 'expense', initialDate: DateTime(2026, 3, 12, 16, 4)));
+    final toolbar = find.byKey(const ValueKey('recording-toolbar'));
+    final date = find.byKey(const ValueKey('recording-date'));
+    final tag = find.byKey(const ValueKey('recording-tags'));
+    final images = find.byKey(const ValueKey('recording-attachments'));
+    expect(
+        tester.getRect(tag).left - tester.getRect(date).right, closeTo(4, .1));
+    expect(tester.getSize(tag).width, greaterThanOrEqualTo(40));
+    await tester.drag(toolbar, const Offset(-260, 0));
+    await tester.pumpAndSettle();
+    expect(images.hitTestable(), findsOneWidget);
+    expect(
+        tester
+            .widget<RecordingHeader>(find.byType(RecordingHeader))
+            .selectedIndex,
+        0);
+    await tester.drag(toolbar, const Offset(260, 0));
+    await tester.pumpAndSettle();
+    expect(date.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('切换时过滤只读账本，保存前本机权限改变不写入', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,is_shared,my_role) VALUES(2,'只读账本','CNY',1,'viewer')");
+    await open(tester);
+    await openLedgerPicker(tester, '日常生活');
+    expect(find.text('只读账本'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await key(tester, '8');
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1, my_role='viewer' WHERE id=1");
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    expect(await db.select(db.transactions).get(), isEmpty);
+    expect(find.text('8.00'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -804,7 +902,7 @@ void main() {
     expect(find.text('放弃本次记账？'), findsNothing);
     expect(
         find.byKey(const ValueKey('transfer-empty-accounts')), findsOneWidget);
-    final amountCard = tester.getRect(find.byType(RecordingAmountCard));
+    final amountCard = tester.getRect(find.byType(RecordingCompactBar));
     final keys = tester.getRect(find.byType(RecordingKeypad));
     expect(keys.top - amountCard.bottom, closeTo(8, .1));
     await tester.tap(find.text('支出'));
@@ -1325,13 +1423,16 @@ void main() {
     final dockPosition = tester.getRect(dock);
     final last = find.widgetWithText(RecordingCategoryTile, '补充分类33');
     await tester.scrollUntilVisible(last, 140, scrollable: viewport);
+    await tester.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
     await tester.tap(last);
     await tester.pumpAndSettle();
     expect(tester.widget<RecordingCategoryTile>(last).selected, isTrue);
     expect(tester.getRect(dock), dockPosition);
     await capture(tester, 'category-grid-scrolled');
 
-    tester.view.physicalSize = const Size(320, 445);
+    // The integrated bottom row frees another 49 dp before the fallback is needed.
+    tester.view.physicalSize = const Size(320, 396);
     await tester.pumpAndSettle();
     expect(
         find.descendant(
@@ -1487,11 +1588,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('昨天'));
     await tester.pumpAndSettle();
+    await press(tester, 'recording-datetime-confirm');
+    await tester.pumpAndSettle();
     final yesterday = DateUtils.addDaysToDate(DateTime.now(), -1);
 
     Future<void> switchLedger(String from, String to) async {
-      await tester.tap(find.text(from));
-      await tester.pumpAndSettle();
+      await openLedgerPicker(tester, from);
       await tester.tap(find.text(to));
       await tester.pumpAndSettle();
     }
@@ -1506,7 +1608,18 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
 
     await switchLedger('家庭账本', '美元旅行');
-    expect(find.text('USD'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(amount(), '7.00');
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .ledgerId,
+        3);
+    await switchLedger('家庭账本', '美元旅行');
+    await press(tester, 'recording-ledger-confirm');
+    await tester.pumpAndSettle();
+    expect(find.text(r'US$'), findsOneWidget);
     expect(amount(), '0.00');
     expect(tester.widget<TextField>(note).controller!.text, '补录午餐');
     expect(find.text('昨天'), findsOneWidget);
@@ -1525,17 +1638,25 @@ void main() {
   });
 
   recordingTest('从日期快捷入口补录，再记一笔沿用日期并清除单笔时间', (tester) async {
-    await open(tester);
+    await open(tester, platform: TargetPlatform.android);
+    expect(find.byKey(const ValueKey('recording-time')), findsNothing);
     await press(tester, 'recording-date');
     await tester.pumpAndSettle();
+    final sheet = tester.element(find.byType(BottomSheet));
     expect(find.byType(CalendarDatePicker), findsOneWidget);
     await capture(tester, 'date-presets');
     await tester.tap(find.text('昨天'));
     await tester.pumpAndSettle();
     final yesterday = DateUtils.addDaysToDate(DateTime.now(), -1);
+    expect(
+        tester
+            .widget<CalendarDatePicker>(find.byType(CalendarDatePicker))
+            .initialDate,
+        yesterday);
 
-    await press(tester, 'recording-time');
+    await tester.tap(find.text('添加时间'));
     await tester.pumpAndSettle();
+    expect(tester.element(find.byType(BottomSheet)), same(sheet));
     expect(find.byType(BeeTimeWheels), findsOneWidget);
     expect(find.text('仅保留日期'), findsOneWidget);
     final wheels = find.descendant(
@@ -1550,11 +1671,26 @@ void main() {
     minutes.jumpToItem(35);
     await tester.pumpAndSettle();
     await capture(tester, 'optional-time');
+    final tabs = find.descendant(
+        of: find.byKey(const ValueKey('recording-datetime-tabs')),
+        matching: find.byType(Text));
+    await tester.tap(tabs.first);
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<CalendarDatePicker>(find.byType(CalendarDatePicker))
+            .initialDate,
+        yesterday);
+    await tester.tap(tabs.last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeTimeWheels>(find.byType(BeeTimeWheels)).value,
+        const TimeOfDay(hour: 18, minute: 35));
+    expect(tester.element(find.byType(BottomSheet)), same(sheet));
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
-    final timeControl = find.byKey(const ValueKey('recording-time'));
-    expect(find.descendant(of: timeControl, matching: find.text('添加时间')),
-        findsNothing);
+    final date = find.byKey(const ValueKey('recording-date'));
+    expect(find.descendant(of: date, matching: find.textContaining('18:35')),
+        findsOneWidget);
 
     await category(tester, foodId);
     await category(tester, lunchId);
@@ -1562,8 +1698,8 @@ void main() {
     await press(tester, 'recording-save-next');
     await tester.pumpAndSettle();
     expect(find.text('昨天'), findsOneWidget);
-    expect(find.descendant(of: timeControl, matching: find.text('添加时间')),
-        findsOneWidget);
+    expect(find.descendant(of: date, matching: find.textContaining('18:35')),
+        findsNothing);
 
     await category(tester, foodId);
     await category(tester, lunchId);
@@ -1576,6 +1712,100 @@ void main() {
         DateTime(yesterday.year, yesterday.month, yesterday.day, 18, 35));
     expect(saved[1].happenedAt, yesterday);
     expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('安卓合并日期时间：预填秒数保留，取消不生效，仅日期需确认', (tester) async {
+    final original = DateTime(2023, 3, 18, 12, 36, 19, 321);
+    await open(tester,
+        platform: TargetPlatform.android,
+        page: TransactionEditorPage(
+            initialKind: 'expense', initialDate: original));
+    DateTime draft() => tester
+        .state<AmountEditorSheetState>(find.byType(AmountEditorSheet))
+        .modeDraft
+        .date;
+    Future<void> action(String key) async {
+      await press(tester, key);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choose(String text) async {
+      await tester.tap(find.descendant(
+          of: find.byType(BottomSheet), matching: find.text(text)));
+      await tester.pumpAndSettle();
+    }
+
+    await action('recording-date');
+    await action('recording-datetime-confirm');
+    expect(draft(), original);
+    await action('recording-date');
+    await choose('昨天');
+    await choose('12:36');
+    await choose('仅保留日期');
+    expect(draft(), original);
+    await action('recording-datetime-cancel');
+    expect(draft(), original);
+    await action('recording-date');
+    await choose('昨天');
+    await action('recording-datetime-confirm');
+    final yesterday = DateUtils.addDaysToDate(DateTime.now(), -1);
+    final withTime =
+        yesterday.copyWith(hour: 12, minute: 36, second: 19, millisecond: 321);
+    expect(draft(), withTime);
+    await action('recording-date');
+    await choose('12:36');
+    await choose('仅保留日期');
+    expect(draft(), withTime);
+    await action('recording-datetime-confirm');
+    expect(draft(), yesterday);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  recordingTest('安卓合并日期时间：减动小屏大字可设置时间，返回不改日期', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await open(tester,
+        platform: TargetPlatform.android,
+        size: const Size(320, 568),
+        safeTop: 20,
+        safeBottom: 34,
+        textScale: 1.4,
+        brightness: Brightness.dark);
+    await press(tester, 'recording-date');
+    await tester.pumpAndSettle();
+    final button = find.byKey(const ValueKey('recording-datetime-confirm'));
+    final before = tester.getRect(button);
+    expect(button.hitTestable(), findsOneWidget);
+    await tester.tap(find.text('昨天'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加时间'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(button), before);
+    expect(find.byType(BeeTimeWheels), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(
+        tester
+            .state<AmountEditorSheetState>(find.byType(AmountEditorSheet))
+            .modeDraft
+            .date,
+        DateUtils.dateOnly(DateTime.now()));
+  });
+
+  recordingTest('非安卓记账保留原日期快捷键和独立时钟', (tester) async {
+    await open(tester, platform: TargetPlatform.iOS);
+    await press(tester, 'recording-date');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('昨天'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('昨天'), findsOneWidget);
+    await press(tester, 'recording-time');
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeTimeWheels), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-datetime-tabs')), findsNothing);
   });
 
   recordingTest('外币编辑保留原汇率快照；取消返回保留草稿', (tester) async {
@@ -1600,6 +1830,13 @@ void main() {
             initialNativeAmount: 86.4,
             initialDate: DateTime(2026, 10, 20)));
     expect(find.textContaining('≈ ¥86.40'), findsOneWidget);
+    expect(find.text('USD'), findsOneWidget);
+    expect(find.byType(RecordingCurrencyControl), findsNothing);
+    await tester.tap(find.byTooltip('更多选项'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recording-ledger')), findsNothing);
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('recording-note')));
     await tester.enterText(find.byKey(const ValueKey('recording-note')), '新备注');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1681,6 +1918,8 @@ void main() {
   });
 
   recordingTest('币种弹窗联动账户，横排标签多选与折算真实保存', (tester) async {
+    await (await SharedPreferences.getInstance())
+        .setBool('recordingMultiCurrencyEnabled', true);
     final cnyAccount =
         await repo.createAccount(ledgerId: 1, name: '人民币现金', currency: 'CNY');
     final usdAccount =
@@ -1923,7 +2162,7 @@ void main() {
       await key(tester, token);
     }
     expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
-    expect(find.text('≈ ¥50.40').hitTestable(), findsOneWidget);
+    expect(find.text('≈ 50.40 CNY').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1949,7 +2188,7 @@ void main() {
       for (final token in '-12'.split('')) {
         await key(tester, token);
       }
-      await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+      await tester.tap(find.byKey(const ValueKey('recording-note')));
       await tester.pumpAndSettle();
       tester.view.viewInsets = FakeViewPadding(bottom: scenario.insets);
       addTearDown(tester.view.resetViewInsets);
@@ -1997,7 +2236,7 @@ void main() {
     for (final token in '-12'.split('')) {
       await key(tester, token);
     }
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
@@ -2029,7 +2268,7 @@ void main() {
     for (final token in '-12'.split('')) {
       await key(tester, token);
     }
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
@@ -2068,7 +2307,7 @@ void main() {
     for (final token in '-12'.split('')) {
       await key(tester, token);
     }
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
@@ -2097,7 +2336,7 @@ void main() {
     for (final digit in '9007199254740993'.split('')) {
       await key(tester, digit);
     }
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
@@ -2133,7 +2372,7 @@ void main() {
             initialCurrencyCode: 'USD',
             initialAmount: 0,
             initialNativeAmount: 0));
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -2159,7 +2398,7 @@ void main() {
         textScale: 1.4,
         page: TransactionEditorPage(
             initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -2200,7 +2439,7 @@ void main() {
         textScale: 1.4,
         page: TransactionEditorPage(
             initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
-    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.tap(find.byKey(const ValueKey('recording-note')));
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -2630,8 +2869,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getBottomRight(save).dy, bottom);
       expect(tester.getCenter(keypad).dy, keypadY);
-      final note = find.byKey(ValueKey(
-          size.height < 720 ? 'recording-note-compact' : 'recording-note'));
+      final note = find.byKey(const ValueKey('recording-note'));
       await tester.ensureVisible(note);
       await tester.tap(note);
       await tester.pump();
@@ -2712,15 +2950,13 @@ void main() {
         await tester
             .tap(find.descendant(of: header, matching: find.text(label)));
         await tester.pumpAndSettle();
-        final amount = tester.getRect(find.byType(RecordingAmountCard));
+        final amount =
+            tester.getRect(find.byKey(const ValueKey('recording-amount')));
         final keypad = tester.getRect(find.byType(RecordingKeypad));
-        expect(keypad.top - amount.bottom, inInclusiveRange(6, 8),
-            reason: '$label 金额紧邻键盘');
-        expect(
-            amount.top,
-            greaterThan(tester
-                .getRect(find.byKey(const ValueKey('recording-details')))
-                .bottom));
+        final bar = tester.getRect(find.byType(RecordingCompactBar));
+        expect(keypad.top - bar.bottom, closeTo(8, .1),
+            reason: '$label 输入区紧邻键盘');
+        expect(bar.contains(amount.center), isTrue);
         expect(
             tester
                 .getBottomRight(find.byKey(const ValueKey('recording-save')))
@@ -2758,4 +2994,213 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  Future<void> adjustmentTap(WidgetTester tester, String name) async {
+    await press(tester, name);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> adjustmentInput(WidgetTester tester, String sequence) async {
+    for (final digit in sequence.split('')) {
+      final key = find.byKey(ValueKey('adjustment-key-$digit'));
+      await tester.tap(key);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  String? adjustmentAmount(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const ValueKey('adjustment-amount'))).data;
+
+  recordingTest('调整键盘：优惠预填可替换、取消不改草稿、计算后实际入账', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android,
+        financialDetailsEnabled: true,
+        page: TransactionEditorPage(
+          initialKind: 'expense',
+          initialCategoryId: lunchId,
+          initialAmount: 8.75,
+          initialFinancialDetailsJson: '{"discount_minor":125}',
+        ));
+    int discount() => tester
+        .state<AmountEditorSheetState>(find.byType(AmountEditorSheet))
+        .modeDraft
+        .discount;
+    tester.testTextInput.log.clear();
+    await adjustmentTap(tester, 'recording-discount');
+    final sheet = find.byType(BottomSheet);
+    expect(find.descendant(of: sheet, matching: find.byType(RecordingKeypad)),
+        findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.byType(EditableText)),
+        findsNothing);
+    expect(find.byKey(const ValueKey('recording-key-3')).hitTestable(),
+        findsNothing);
+    expect(adjustmentAmount(tester), '1.25');
+    await adjustmentInput(tester, '3');
+    expect(adjustmentAmount(tester), '3.00');
+    await tester
+        .tap(find.descendant(of: sheet, matching: find.byType(CloseButton)));
+    await tester.pumpAndSettle();
+    expect(discount(), 125);
+    await adjustmentTap(tester, 'recording-discount');
+    await adjustmentInput(tester, '.459');
+    expect(adjustmentAmount(tester), '0.45');
+    await adjustmentInput(tester, '+1');
+    expect(find.text('= 1.45'), findsOneWidget);
+    await capture(tester, 'android-discount-keypad');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    expect(discount(), 145);
+    expect(tester.testTextInput.log.map((call) => call.method),
+        isNot(contains('TextInput.show')));
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '10.00');
+    await adjustmentTap(tester, 'recording-save');
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.amount, 8.55);
+    expect(jsonDecode(saved.financialDetailsJson!)['discount_minor'], 145);
+  });
+
+  recordingTest('调整键盘：负数、未完成算式、除零和超限均不可确认，零与清除有效', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android, financialDetailsEnabled: true);
+    int discount() => tester
+        .state<AmountEditorSheetState>(find.byType(AmountEditorSheet))
+        .modeDraft
+        .discount;
+    void enabled(String action, bool value) {
+      expect(
+          tester
+                  .widget<FilledButton>(
+                      find.byKey(ValueKey('adjustment-$action')))
+                  .onPressed !=
+              null,
+          value);
+    }
+
+    Future<void> hold(String digit) async {
+      await tester.longPress(find.byKey(ValueKey('adjustment-key-$digit')));
+      await tester.pumpAndSettle();
+    }
+
+    await adjustmentTap(tester, 'recording-discount');
+    enabled('confirm', true);
+    await adjustmentInput(tester, '2-');
+    enabled('confirm', false);
+    await adjustmentInput(tester, '3');
+    enabled('confirm', false);
+    enabled('equals', false);
+    await adjustmentInput(tester, '+');
+    expect(adjustmentAmount(tester), '2.00 − 3');
+    await hold('⌫');
+    await adjustmentInput(tester, '90071992547409');
+    enabled('confirm', true);
+    await adjustmentInput(tester, '.01');
+    enabled('confirm', false);
+    await hold('⌫');
+    await adjustmentInput(tester, '1');
+    await hold('-');
+    await adjustmentInput(tester, '0');
+    enabled('confirm', false);
+    enabled('equals', false);
+    await adjustmentInput(tester, '3');
+    await adjustmentTap(tester, 'adjustment-equals');
+    expect(adjustmentAmount(tester), '0.33');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    expect(discount(), 33);
+    await adjustmentTap(tester, 'recording-discount');
+    await adjustmentInput(tester, '0');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    expect(discount(), 0);
+    await adjustmentTap(tester, 'recording-discount');
+    await adjustmentInput(tester, '5');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    expect(discount(), 500);
+    await adjustmentTap(tester, 'recording-discount');
+    await adjustmentTap(tester, 'adjustment-clear');
+    expect(discount(), 0);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  recordingTest('调整键盘：接近上限的已有优惠和直接输入均保留精确分位', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android,
+        financialDetailsEnabled: true,
+        page: const TransactionEditorPage(
+            initialKind: 'expense',
+            initialFinancialDetailsJson:
+                '{"discount_minor":9007199254740899}'));
+    int discount() => tester
+        .state<AmountEditorSheetState>(find.byType(AmountEditorSheet))
+        .modeDraft
+        .discount;
+    await adjustmentTap(tester, 'recording-discount');
+    expect(adjustmentAmount(tester), '90071992547408.99');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    expect(discount(), 9007199254740899);
+    await adjustmentTap(tester, 'recording-discount');
+    await adjustmentInput(tester, '90071992547407.99');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    expect(discount(), 9007199254740799);
+  });
+
+  recordingTest('调整键盘：短屏大字转账扣除手续费，保留已有优惠', (tester) async {
+    final from = await repo.createAccount(ledgerId: 1, name: '钱包');
+    final to = await repo.createAccount(ledgerId: 1, name: '储蓄');
+    await open(tester,
+        platform: TargetPlatform.android,
+        size: const Size(320, 568),
+        safeTop: 20,
+        safeBottom: 34,
+        brightness: Brightness.dark,
+        textScale: 1.4,
+        financialDetailsEnabled: true,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: from,
+            initialToAccountId: to,
+            initialAmount: 20,
+            initialFinancialDetailsJson: '{"discount_minor":200}'));
+    await adjustmentTap(tester, 'recording-fee');
+    expect(
+        tester
+            .widget<RecordingKeypad>(find.descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(RecordingKeypad)))
+            .compact,
+        isTrue);
+    final checkbox = find.byKey(const ValueKey('adjustment-fee-deducted'));
+    expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+    await adjustmentInput(tester, '3.25');
+    await adjustmentTap(tester, 'adjustment-fee-deducted');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await adjustmentTap(tester, 'recording-fee');
+    expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+    expect(adjustmentAmount(tester), '0.00');
+    await adjustmentInput(tester, '3.25');
+    await adjustmentTap(tester, 'adjustment-fee-deducted');
+    expect(find.byKey(const ValueKey('adjustment-confirm')).hitTestable(),
+        findsOneWidget);
+    await capture(tester, 'android-transfer-fee-keypad');
+    await adjustmentTap(tester, 'adjustment-confirm');
+    await adjustmentTap(tester, 'recording-save');
+    final saved = (await db.select(db.transactions).get()).single;
+    final details = jsonDecode(saved.financialDetailsJson!);
+    expect(saved.amount, 16.75);
+    expect(details['fee_minor'], 325);
+    expect(details['fee_mode'], 'deducted');
+    expect(details['discount_minor'], 200);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('调整键盘：iOS 继续使用原优惠输入对话框', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.iOS, financialDetailsEnabled: true);
+    await adjustmentTap(tester, 'recording-discount');
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.byKey(const ValueKey('adjustment-amount')), findsNothing);
+  });
 }

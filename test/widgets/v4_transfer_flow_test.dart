@@ -123,7 +123,12 @@ void main() {
           : null;
       await open(tester, editingId: id, nativeAmount: editing ? 86.4 : null);
       expect(find.text('USD'), findsOneWidget);
-      expect(find.textContaining('US\$', findRichText: true), findsOneWidget);
+      expect(
+          tester
+              .widget<RecordingCompactBar>(find.byType(RecordingCompactBar))
+              .symbol,
+          'USD');
+      expect(find.byType(RecordingCurrencyControl), findsNothing);
       expect(find.text(editing ? '≈ ¥86.40' : '≈ ¥85.20'), findsOneWidget);
       expect(find.bySemanticsLabel('更多选项'), findsNothing);
       expect(find.bySemanticsLabel('关闭'), findsNothing);
@@ -223,23 +228,29 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewInsets);
       await open(tester, textScale: 1.4, brightness: Brightness.dark);
-      final compact = find.byKey(const ValueKey('recording-note-compact'));
-      if (compact.evaluate().isNotEmpty) {
-        await tester.tap(compact);
-        await tester.pumpAndSettle();
-      }
+      expect(
+          find.byKey(const ValueKey('recording-note-compact')), findsNothing);
+      final save = find.byKey(const ValueKey('recording-save'));
+      final keypadSave =
+          find.descendant(of: find.byType(RecordingKeypad), matching: save);
+      expect(keypadSave, findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
       final note = find.byKey(const ValueKey('recording-note'));
       await tester.enterText(note, '原位备注');
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('recording-key-7')), findsNothing);
-      final save = find.byKey(const ValueKey('recording-save'));
+      expect(find.descendant(of: find.byType(RecordingActions), matching: save),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(size.height - 250));
       expect(tester.takeException(), isNull);
       FocusManager.instance.primaryFocus?.unfocus();
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('recording-key-7')), findsOneWidget);
+      expect(keypadSave, findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
       expect(find.text('原位备注'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

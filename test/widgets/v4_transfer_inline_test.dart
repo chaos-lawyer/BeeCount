@@ -91,6 +91,7 @@ void main() {
       {Widget? page,
       Size size = const Size(398, 844),
       double scale = 1,
+      TargetPlatform platform = TargetPlatform.android,
       Brightness brightness = Brightness.light}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -107,7 +108,8 @@ void main() {
           exchangeRateServiceProvider.overrideWithValue(rates)
         ],
         child: MaterialApp(
-            theme: beeTheme(brightness: brightness),
+            theme:
+                beeTheme(brightness: brightness).copyWith(platform: platform),
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -152,6 +154,304 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> switchTransferLedger(WidgetTester tester, String name) async {
+    await tester.tap(find.byTooltip('更多选项'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeLedgerPicker), findsOneWidget);
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+  }
+
+  inlineTransferTest('安卓转账更多直接切同币种账本，跨模式保留账户对、标签和本笔汇率', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency)VALUES(2,'QA 家庭','CNY')");
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: usdFrom,
+            initialToAccountId: usdTo,
+            initialAmount: 10,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 73,
+            initialTagIds: [tag]));
+    await tester.enterText(
+        find.byKey(const ValueKey('recording-note')), '切换草稿');
+    await switchTransferLedger(tester, 'QA 家庭');
+    expect(find.text('≈ ¥73.00'), findsOneWidget);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    for (final mode in ['支出', '转账']) {
+      await tester.tap(find.text(mode).first);
+      await tester.pumpAndSettle();
+      expect(find.text('切换草稿'), findsOneWidget);
+      expect(find.text('≈ ¥73.00'), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.ledgerId, 2);
+    expect(tx.accountId, usdFrom);
+    expect(tx.toAccountId, usdTo);
+    expect(tx.currencyCode, 'USD');
+    expect(tx.nativeAmount, 73);
+    expect(tx.note, '切换草稿');
+    expect((await repo.getTagsForTransaction(tx.id)).single.id, tag);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('安卓转账跨币种可取消，确认清掉旧金额和不兼容的预填账户，返回转账不复活', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency)VALUES(2,'QA 美国','USD')");
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo,
+            initialAmount: 10,
+            initialNote: '保留备注',
+            initialCurrencyCode: 'CNY',
+            initialNativeAmount: 10));
+    final editor = find.byType(AmountEditorSheet);
+    await switchTransferLedger(tester, 'QA 美国');
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AmountEditorSheet>(editor).ledgerId, 1);
+    expect(find.text('10.00'), findsOneWidget);
+    expect(find.text('QA 人民币现金'), findsOneWidget);
+    await switchTransferLedger(tester, 'QA 美国');
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AmountEditorSheet>(editor).ledgerId, 2);
+    for (final mode in ['收入', '转账']) {
+      await tester.tap(find.text(mode).first);
+      await tester.pumpAndSettle();
+      expect(find.text('保留备注'), findsOneWidget);
+      expect(find.text('0.00'), findsOneWidget);
+    }
+    expect(find.text('QA 人民币现金'), findsNothing);
+    expect(find.text('QA 人民币银行'), findsNothing);
+    expect(tester.widget<AmountEditorSheet>(editor).canSubmit, isFalse);
+    await select(tester, true, 'QA 美元现金');
+    await select(tester, false, 'QA 美元银行');
+    await typeTen(tester);
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.ledgerId, 2);
+    expect(tx.currencyCode, 'USD');
+    expect(tx.nativeAmount, 10);
+    expect(tx.accountId, usdFrom);
+    expect(tx.toAccountId, usdTo);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('切账本后转账写入失败重试锁定目标账本且不重复创建', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency)VALUES(2,'QA 家庭','CNY')");
+    final blocked = BlockingTransferRepository(db);
+    repo = blocked;
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo,
+            initialAmount: 10,
+            initialTagIds: [tag]));
+    await switchTransferLedger(tester, 'QA 家庭');
+    final save = find.byKey(const ValueKey('recording-save'));
+    await tester.tap(save);
+    for (var i = 0; i < 20 && !blocked.started.isCompleted; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(blocked.started.isCompleted, isTrue);
+    blocked.release.completeError(StateError('tag write failed'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RecordingHeader>(find.byType(RecordingHeader)).onMore,
+        isNull);
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .onLedgerChanged,
+        isNull);
+    final first = (await db.select(db.transactions).get()).single;
+    expect(first.ledgerId, 2);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final retried = (await db.select(db.transactions).get()).single;
+    expect(retried.id, first.id);
+    expect(retried.ledgerId, 2);
+    expect((await repo.getTagsForTransaction(first.id)).single.id, tag);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('iOS 转账保留原账本只读布局', (tester) async {
+    await open(tester, platform: TargetPlatform.iOS);
+    expect(tester.widget<RecordingHeader>(find.byType(RecordingHeader)).onMore,
+        isNull);
+    expect(
+        tester
+            .widget<RecordingLedgerControl>(find.byType(RecordingLedgerControl))
+            .onTap,
+        isNull);
+    expect(find.text('QA 人民币账本'), findsOneWidget);
+    expect(find.byType(RecordingCompactBar), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(RecordingActions),
+            matching: find.byKey(const ValueKey('recording-save'))),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('安卓转账过滤只读账本，选择账户后权限被撤销也不能写入', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,sync_id,is_shared,my_role) VALUES(2,'QA 可记账','CNY','shared',1,'editor'),(3,'QA 只读','CNY','read-only',1,'viewer')");
+    await db.customStatement(
+        "INSERT INTO shared_ledger_accounts(ledger_sync_id,sync_id,name,currency,updated_at) VALUES('shared','from','共享现金','CNY',1792713600),('shared','to','共享银行','CNY',1792713600)");
+    await open(tester);
+    await tester.tap(find.byTooltip('更多选项'));
+    await tester.pumpAndSettle();
+    final choices =
+        tester.widget<BeeLedgerPicker>(find.byType(BeeLedgerPicker)).ledgers;
+    expect(choices.map((choice) => choice.id), unorderedEquals(['1', '2']));
+    await tester.tap(find.text('QA 可记账'));
+    await tester.pumpAndSettle();
+    await select(tester, true, '共享现金');
+    await select(tester, false, '共享银行');
+    await typeTen(tester);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    // Simulate a role change before the picker's cached ledger is refreshed.
+    // Both shared account references are still valid.
+    await db.customStatement("UPDATE ledgers SET my_role='viewer' WHERE id=2");
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(await db.select(db.transactions).get(), isEmpty);
+    expect(find.text('10.00'), findsOneWidget);
+    expect(find.text('共享现金'), findsOneWidget);
+    expect(find.text('共享银行'), findsOneWidget);
+    await db.customStatement("UPDATE ledgers SET my_role='editor' WHERE id=2");
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.ledgerId, 2);
+    expect(saved.amount, 10);
+    expect(saved.accountSyncIdOverride, 'from');
+    expect(saved.toAccountSyncIdOverride, 'to');
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('安卓转账键盘左下角在清空和等号之间切换，保存只写一笔', (tester) async {
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo));
+    final clear = find.byKey(const ValueKey('recording-clear'));
+    final equals = find.byKey(const ValueKey('recording-equals'));
+    final save = find.byKey(const ValueKey('recording-save'));
+    final origin = tester.getRect(clear);
+    await typeTen(tester);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(find.text('0.00'), findsOneWidget);
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    for (final digit in ['8', '-', '3']) {
+      await tester.tap(find.byKey(ValueKey('recording-key-$digit')));
+      await tester.pumpAndSettle();
+    }
+    expect(clear, findsNothing);
+    expect(tester.getRect(equals), origin);
+    await tester.tap(equals);
+    await tester.pumpAndSettle();
+    expect(find.text('5.00'), findsOneWidget);
+    expect(tester.getRect(clear), origin);
+    expect(find.byKey(const ValueKey('recording-save-next')), findsNothing);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final row = (await db.select(db.transactions).get()).single;
+    expect(row.type, 'transfer');
+    expect(row.amount, 5);
+    expect(row.accountId, cnyFrom);
+    expect(row.toAccountId, cnyTo);
+  });
+
+  inlineTransferTest('安卓转账切到他人共享账本移除个人账户和标签，重新选择后只写共享引用', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,sync_id,is_shared,my_role) VALUES(2,'QA 共享','CNY','shared',1,'editor')");
+    await db.customStatement(
+        "INSERT INTO shared_ledger_accounts(ledger_sync_id,sync_id,name,currency,updated_at) VALUES('shared','from','共享现金','USD',1792713600),('shared','to','共享银行','USD',1792713600)");
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: usdFrom,
+            initialToAccountId: usdTo,
+            initialAmount: 10,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 73,
+            initialTagIds: [tag]));
+    await switchTransferLedger(tester, 'QA 共享');
+    expect(find.text('QA 美元现金'), findsNothing);
+    expect(find.text('QA 美元银行'), findsNothing);
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .canSubmit,
+        isFalse);
+    await select(tester, true, '共享现金');
+    await select(tester, false, '共享银行');
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.ledgerId, 2);
+    expect(saved.nativeAmount, 73);
+    expect(saved.accountId, isNull);
+    expect(saved.toAccountId, isNull);
+    expect(saved.accountSyncIdOverride, 'from');
+    expect(saved.toAccountSyncIdOverride, 'to');
+    expect(await repo.getTagsForTransaction(saved.id), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  inlineTransferTest('安卓预填外币不被默认账户覆盖，切账本再记一笔后转账不复用旧草稿', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency)VALUES(2,'QA 家庭','CNY')");
+    await repo.createCategory(name: '午餐', kind: 'expense');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('default_expense_account_id', cnyFrom);
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            initialAmount: 10,
+            initialCurrencyCode: 'USD',
+            initialNote: '首笔备注',
+            initialTagIds: [tag]));
+    expect(find.text('≈ ¥72.00'), findsOneWidget);
+    await tester.tap(find.byTooltip('更多选项'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recording-ledger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('QA 家庭'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recording-save-next')));
+    await tester.pumpAndSettle();
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.ledgerId, 2);
+    expect(saved.accountId, isNull);
+    expect(saved.currencyCode, 'USD');
+    expect(saved.nativeAmount, 72);
+    final editor = find.byType(AmountEditorSheet);
+    expect(tester.widget<AmountEditorSheet>(editor).initialAccountId, cnyFrom);
+    await tester.tap(find.text('转账').first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AmountEditorSheet>(editor).ledgerId, 2);
+    expect(find.text('0.00'), findsOneWidget);
+    expect(find.text('首笔备注'), findsNothing);
+    expect(find.text('QA 转账标签'), findsNothing);
+    expect(find.byKey(const ValueKey('recording-conversion')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final state in ['empty', 'unselected', 'selected']) {
     for (final small in [false, true]) {
       inlineTransferTest('转账日期左侧不保留单账户空槽 $state ${small ? '320大字' : '标准屏'}',
@@ -167,7 +467,7 @@ void main() {
             size: small ? const Size(320, 568) : const Size(398, 844),
             scale: 1.4);
         final details = tester
-            .widget<RecordingDetailsCard>(find.byType(RecordingDetailsCard));
+            .widget<RecordingCompactBar>(find.byType(RecordingCompactBar));
         expect(details.account, isNull,
             reason:
                 'transfer accounts are selected above, not a blank Expanded');
@@ -175,13 +475,10 @@ void main() {
             tester.getRect(find.byKey(const ValueKey('recording-details')));
         final date =
             tester.getRect(find.byKey(const ValueKey('recording-date')));
-        final toggle = find.byKey(const ValueKey('recording-note-compact'));
-        final expectedLeft = details.noteExpanded
-            ? card.left + 12
-            : tester.getRect(toggle).right + 4;
-        expect(date.left, closeTo(expectedLeft, .1),
-            reason:
-                'date is flush with padding or the real compact note target');
+        final toolbar =
+            tester.getRect(find.byKey(const ValueKey('recording-toolbar')));
+        expect(date.left - toolbar.left, inInclusiveRange(0, 12),
+            reason: 'date starts the toolbar without a vacant account slot');
         expect(date.right, lessThanOrEqualTo(card.right));
         expect(find.byKey(const ValueKey('recording-tags')), findsOneWidget);
         expect(find.byType(RecordingKeypad), findsOneWidget);
@@ -306,7 +603,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('QA 同屏草稿'), findsOneWidget);
-      expect(find.text(foreign ? 'USD' : 'CNY'), findsOneWidget);
+      final bar =
+          tester.widget<RecordingCompactBar>(find.byType(RecordingCompactBar));
+      expect(bar.currency, isNull,
+          reason: 'transfer currency follows the pair');
+      expect(bar.symbol, foreign ? 'USD' : '¥');
       if (foreign) expect(find.text('≈ ¥72.00'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('recording-save')));
       await tester.pumpAndSettle();
@@ -476,6 +777,14 @@ void main() {
               initialExcludeFromStats: source.excludeFromStats,
               initialExcludeFromBudget: source.excludeFromBudget);
       await open(tester, page: page);
+      expect(
+          tester.widget<RecordingHeader>(find.byType(RecordingHeader)).onMore,
+          isNull);
+      expect(
+          tester
+              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+              .onLedgerChanged,
+          isNull);
       expect(find.text('USD'), findsOneWidget);
       expect(find.text('≈ ¥86.40'), findsOneWidget);
       expect(find.textContaining('已隐藏'), findsOneWidget);
@@ -575,38 +884,47 @@ void main() {
           scale: 1.4,
           brightness: Brightness.dark);
       final content = find.byKey(const ValueKey('recording-content'));
-      final amount = find.byType(RecordingAmountCard);
-      final details = find.byType(RecordingDetailsCard);
-      expect(tester.getRect(amount).top - tester.getRect(details).bottom,
-          closeTo(8, .1));
+      final amount = find.byKey(const ValueKey('recording-amount'));
+      final details = find.byKey(const ValueKey('recording-details'));
+      final keypad = find.byType(RecordingKeypad);
+      final save = find.byKey(const ValueKey('recording-save'));
+      expect(find.descendant(of: details, matching: amount), findsOneWidget);
+      expect(find.byType(RecordingAmountCard), findsNothing);
+      expect(find.byType(RecordingDetailsCard), findsNothing);
+      expect(find.descendant(of: keypad, matching: save), findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
+      expect(find.byKey(const ValueKey('recording-save-next')), findsNothing);
       expect(
-          tester.getRect(find.byType(RecordingKeypad)).top -
-              tester.getRect(amount).bottom,
+          tester.getCenter(save).dy,
+          closeTo(
+              tester
+                  .getCenter(find.byKey(const ValueKey('recording-key-0')))
+                  .dy,
+              .1));
+      expect(tester.getRect(keypad).top - tester.getRect(details).bottom,
           closeTo(8, .1));
       expect(tester.getRect(details).top - tester.getRect(content).bottom,
           closeTo(8, .1));
       expect(
           tester.getRect(find.byKey(const ValueKey('recording-dock'))).bottom,
           closeTo(size.height, .1));
-      final compact = find.byKey(const ValueKey('recording-note-compact'));
-      if (compact.evaluate().isNotEmpty) {
-        await tester.tap(compact);
-        await tester.pumpAndSettle();
-      }
+      expect(
+          find.byKey(const ValueKey('recording-note-compact')), findsNothing);
       await tester.enterText(
           find.byKey(const ValueKey('recording-note')), 'QA 原位备注');
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
-      expect(find.byType(RecordingKeypad), findsNothing);
-      expect(
-          tester.getRect(find.byKey(const ValueKey('recording-save'))).bottom,
-          lessThanOrEqualTo(size.height - 250));
+      expect(keypad, findsNothing);
+      expect(find.descendant(of: find.byType(RecordingActions), matching: save),
+          findsOneWidget);
+      expect(tester.getRect(save).bottom, lessThanOrEqualTo(size.height - 250));
       expect(tester.takeException(), isNull);
       FocusManager.instance.primaryFocus?.unfocus();
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.text('QA 原位备注'), findsOneWidget);
-      expect(find.byType(RecordingKeypad), findsOneWidget);
+      expect(find.descendant(of: keypad, matching: save), findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
     });
   }
   inlineTransferTest('最终写入守卫拒绝同账户、跨币种和非法金额快照', (tester) async {

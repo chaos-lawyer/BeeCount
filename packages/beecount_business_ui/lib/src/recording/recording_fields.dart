@@ -99,30 +99,47 @@ class RecordingMetaControl extends StatelessWidget {
       required this.onTap,
       this.icon,
       this.child,
+      this.pill = false,
       this.fontSize = 12});
   final String label;
   final VoidCallback? onTap;
   final String? icon;
   final Widget? child;
   final double fontSize;
+  final bool pill;
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    final content = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (icon != null && icon!.isNotEmpty) ...[
+        BeeLineIcon(icon!, size: 16),
+        const SizedBox(width: 5)
+      ],
+      Flexible(
+          child: child ??
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: fontSize))),
+    ]);
+    return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(pill ? 16 : 8),
       child: SizedBox(
-          height: 44,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null && icon!.isNotEmpty) ...[
-              BeeLineIcon(icon!, size: 16),
-              const SizedBox(width: 5)
-            ],
-            Flexible(
-                child: child ??
-                    Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: fontSize))),
-          ])));
+        height: 44,
+        child: pill
+            ? Container(
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  color: BeeCardTheme.of(context).soft,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: content,
+              )
+            : content,
+      ),
+    );
+  }
 }
 
 class RecordingLedgerControl extends StatelessWidget {
@@ -297,25 +314,30 @@ class RecordingAccountControl extends StatelessWidget {
       required this.label,
       required this.onTap,
       this.icon,
+      this.pill = false,
       this.fontSize = 12});
   final String label;
   final Widget? icon;
   final double fontSize;
+  final bool pill;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => RecordingMetaControl(
       label: label,
       onTap: onTap,
-      child: Row(children: [
-        if (icon != null) ...[icon!, const SizedBox(width: 5)],
-        Flexible(
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: fontSize))),
-        const SizedBox(width: 3),
-        const BeeLineIcon('ChevronDown', size: 12)
-      ]));
+      pill: pill,
+      child: Row(
+          mainAxisSize: pill ? MainAxisSize.min : MainAxisSize.max,
+          children: [
+            if (icon != null) ...[icon!, const SizedBox(width: 5)],
+            Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: fontSize))),
+            const SizedBox(width: 3),
+            const BeeLineIcon('ChevronDown', size: 12)
+          ]));
 }
 
 class RecordingTagSummary extends StatelessWidget {

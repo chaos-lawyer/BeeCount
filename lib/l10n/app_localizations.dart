@@ -13392,6 +13392,30 @@ abstract class AppLocalizations {
   /// **'Date only'**
   String get recordingDateOnly;
 
+  /// No description provided for @recordingDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get recordingDateTime;
+
+  /// No description provided for @recordingSwitchLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch ledger'**
+  String get recordingSwitchLedger;
+
+  /// No description provided for @recordingSaveNextShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Save +'**
+  String get recordingSaveNextShort;
+
+  /// No description provided for @recordingLedgerCurrencyChange.
+  ///
+  /// In en, this message translates to:
+  /// **'The new ledger uses a different base currency. You’ll need to re-enter the amount and any fees or discounts. Your date, note and attachments will be kept.'**
+  String get recordingLedgerCurrencyChange;
+
   /// No description provided for @recordingLedgerAmountReset.
   ///
   /// In en, this message translates to:
@@ -22625,6 +22649,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide tags in recording'**
   String get recordingHideTags;
+
+  /// No description provided for @recordingMultiCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-currency entries'**
+  String get recordingMultiCurrency;
+
+  /// No description provided for @recordingMultiCurrencyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, new entries use the ledger’s base currency. Existing entries stay unchanged.'**
+  String get recordingMultiCurrencyDesc;
 
   /// No description provided for @recordingOpenOnLaunch.
   ///

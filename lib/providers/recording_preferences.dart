@@ -20,6 +20,24 @@ class HideRecordingTags extends AsyncNotifier<bool> {
   }
 }
 
+/// Local entry preference only. Ledger currencies and saved transactions are unchanged.
+final recordingMultiCurrencyEnabledProvider =
+    AsyncNotifierProvider<RecordingMultiCurrencyEnabled, bool>(
+        RecordingMultiCurrencyEnabled.new);
+
+class RecordingMultiCurrencyEnabled extends AsyncNotifier<bool> {
+  static const _key = 'recordingMultiCurrencyEnabled';
+
+  @override
+  Future<bool> build() async =>
+      (await SharedPreferences.getInstance()).getBool(_key) ?? false;
+
+  Future<void> setEnabled(bool value) async {
+    state = AsyncData(value);
+    await (await SharedPreferences.getInstance()).setBool(_key, value);
+  }
+}
+
 final openRecordingOnLaunchProvider =
     AsyncNotifierProvider<OpenRecordingOnLaunch, bool>(
         OpenRecordingOnLaunch.new);

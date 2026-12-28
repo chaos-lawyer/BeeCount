@@ -19,7 +19,11 @@ class RecordingFrame extends StatelessWidget {
       this.transparentDock = false,
       this.fitCategory = false,
       this.transfer = false});
-  final Widget amount, category, details, keypad, actions;
+
+  /// Null when [details] already contains the amount.
+  final Widget? amount;
+  final Widget category, details, keypad;
+  final Widget? actions;
   final Widget? authors;
   final bool compact,
       narrow,
@@ -103,13 +107,12 @@ class RecordingFrame extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      amount,
-                      SizedBox(height: gap),
-                      if (!keyboardVisible) ...[
-                        keypad,
-                        SizedBox(height: keypadGap),
+                      if (amount != null) ...[amount!, SizedBox(height: gap)],
+                      if (!keyboardVisible) keypad,
+                      if (actions != null) ...[
+                        if (!keyboardVisible) SizedBox(height: keypadGap),
+                        actions!,
                       ],
-                      actions
                     ])))
       ]);
     });

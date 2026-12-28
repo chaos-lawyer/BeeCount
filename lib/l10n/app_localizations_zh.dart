@@ -7066,6 +7066,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingDateOnly => '仅保留日期';
 
   @override
+  String get recordingDateTime => '日期与时间';
+
+  @override
+  String get recordingSwitchLedger => '切换账本';
+
+  @override
+  String get recordingSaveNextShort => '再记';
+
+  @override
+  String get recordingLedgerCurrencyChange => '新账本的本位币不同，切换后需要重新填写金额和相关费用。日期、备注和附件会保留。';
+
+  @override
   String get recordingLedgerAmountReset => '账本币种已变更，请重新填写金额。';
 
   @override
@@ -12195,6 +12207,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recordingHideTags => '隐藏记账标签入口';
+
+  @override
+  String get recordingMultiCurrency => '多币种记账';
+
+  @override
+  String get recordingMultiCurrencyDesc => '关闭时，新账单使用账本本位币，已有外币账单不变。';
 
   @override
   String get recordingOpenOnLaunch => '打开应用直接记账';
@@ -19385,6 +19403,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get recordingDateOnly => '僅保留日期';
 
   @override
+  String get recordingDateTime => '日期與時間';
+
+  @override
+  String get recordingSwitchLedger => '切換帳本';
+
+  @override
+  String get recordingSaveNextShort => '再記';
+
+  @override
+  String get recordingLedgerCurrencyChange => '新帳本的本位幣不同，切換後需要重新填寫金額和相關費用。日期、備註和附件會保留。';
+
+  @override
   String get recordingLedgerAmountReset => '帳本幣別已變更，請重新輸入金額。';
 
   @override
@@ -24514,6 +24544,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingHideTags => '隱藏記帳標籤入口';
+
+  @override
+  String get recordingMultiCurrency => '多幣別記帳';
+
+  @override
+  String get recordingMultiCurrencyDesc => '關閉時，新帳單使用帳本本位幣，已有的外幣帳單維持不變。';
 
   @override
   String get recordingOpenOnLaunch => '開啟應用程式直接記帳';

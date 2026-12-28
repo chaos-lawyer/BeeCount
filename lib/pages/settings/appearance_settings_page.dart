@@ -1,4 +1,5 @@
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
@@ -205,6 +206,18 @@ class _AppearanceSettingsPageState
                   leading: const BeeLineIcon('Tag'),
                   value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
                   onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
+              if (!kIsWeb && Theme.of(context).platform == TargetPlatform.android)
+                BeeToggleRow(
+                    title: l.recordingMultiCurrency,
+                    subtitle: l.recordingMultiCurrencyDesc,
+                    leading: const BeeLineIcon('Coins'),
+                    value: ref
+                            .watch(recordingMultiCurrencyEnabledProvider)
+                            .valueOrNull ??
+                        false,
+                    onChanged: ref
+                        .read(recordingMultiCurrencyEnabledProvider.notifier)
+                        .setEnabled),
               BeeToggleRow(
                   title: l.recordingOpenOnLaunch,
                   subtitle: l.recordingOpenOnLaunchDesc,

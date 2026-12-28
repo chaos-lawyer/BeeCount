@@ -7084,6 +7084,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingDateOnly => 'Date only';
 
   @override
+  String get recordingDateTime => 'Date and time';
+
+  @override
+  String get recordingSwitchLedger => 'Switch ledger';
+
+  @override
+  String get recordingSaveNextShort => 'Save +';
+
+  @override
+  String get recordingLedgerCurrencyChange => 'The new ledger uses a different base currency. You’ll need to re-enter the amount and any fees or discounts. Your date, note and attachments will be kept.';
+
+  @override
   String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
 
   @override
@@ -12275,6 +12287,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordingHideTags => 'Hide tags in recording';
+
+  @override
+  String get recordingMultiCurrency => 'Multi-currency entries';
+
+  @override
+  String get recordingMultiCurrencyDesc => 'When off, new entries use the ledger’s base currency. Existing entries stay unchanged.';
 
   @override
   String get recordingOpenOnLaunch => 'Open recording on launch';

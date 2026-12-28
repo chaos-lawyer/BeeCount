@@ -53,14 +53,14 @@ class RecordingHeader extends StatelessWidget {
                             value: selectedIndex,
                             onChanged: onChanged)))),
             Visibility(
-              visible: onMore != null,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: BeeIconButton(
-                  label: moreLabel ?? '',
-                  icon: const BeeLineIcon('Ellipsis', size: 22),
-                  onPressed: onMore)),
+                visible: onMore != null,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: BeeIconButton(
+                    label: moreLabel ?? '',
+                    icon: const BeeLineIcon('Ellipsis', size: 22),
+                    onPressed: onMore)),
           ])));
 }
 
@@ -126,6 +126,148 @@ class RecordingConversionSummary extends StatelessWidget {
   }
 }
 
+class _AmountHint extends StatelessWidget {
+  const _AmountHint(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final hintStyle = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(fontSize: 11, color: Theme.of(context).hintColor);
+    // 常规提示直接缩放一屏完整可见；超长精确展开串（如 1e308）改用横向滚动避免缩到无法辨认。
+    final child = Text(text, maxLines: 1, style: hintStyle);
+    return text.length > 40
+        ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: child)
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: child);
+  }
+}
+
+/// Inline note, right-aligned amount and a single strip of recording controls.
+/// Extra space is used only for active calculations and currency conversion.
+class RecordingCompactBar extends StatelessWidget {
+  const RecordingCompactBar({
+    super.key,
+    required this.note,
+    required this.amount,
+    required this.symbol,
+    required this.date,
+    required this.tools,
+    required this.attachment,
+    this.currency,
+    this.compact = false,
+    this.account,
+    this.hint,
+    this.conversion,
+    this.categoryAction,
+  });
+
+  final String amount, symbol;
+  final bool compact;
+  final String? hint;
+  final Widget note, date, tools, attachment;
+  final Widget? currency, account, conversion, categoryAction;
+
+  Widget _input(BuildContext context, BoxConstraints constraints) {
+    final style = Theme.of(context).textTheme.titleLarge;
+    return Row(children: [
+      Expanded(child: note),
+      const SizedBox(width: 6),
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: constraints.maxWidth * .68),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (currency != null) ...[currency!, const SizedBox(width: 6)],
+          Flexible(
+              child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                if (currency == null) ...[
+                  Text(symbol, style: style?.copyWith(fontSize: 16)),
+                  const SizedBox(width: 4),
+                ],
+                Text(amount,
+                    key: const ValueKey('recording-amount'),
+                    maxLines: 1,
+                    style: style?.copyWith(
+                        fontSize: 27, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          )),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _toolbar(BuildContext context, BoxConstraints constraints) {
+    return SingleChildScrollView(
+      key: const ValueKey('recording-toolbar'),
+      scrollDirection: Axis.horizontal,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (account != null) ...[
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * .31),
+            child: account!,
+          ),
+          const SizedBox(width: 6),
+        ],
+        date,
+        const SizedBox(width: 4),
+        tools,
+        SizedBox(width: 40, child: attachment),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => BeeSurface(
+        key: const ValueKey('recording-details'),
+        borderRadius: BorderRadius.circular(18),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(height: 44, child: LayoutBuilder(builder: _input)),
+          if (hint != null || conversion != null)
+            SizedBox(
+              height: conversion == null ? 20 : (compact ? 22 : 30),
+              child: Row(children: [
+                if (hint != null)
+                  Expanded(
+                      child: Align(
+                    alignment: conversion == null
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
+                    child: _AmountHint(hint!),
+                  )),
+                if (hint != null && conversion != null)
+                  const SizedBox(width: 8),
+                if (conversion != null)
+                  Expanded(
+                      child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: conversion!,
+                  )),
+              ]),
+            ),
+          Divider(
+              height: 1,
+              thickness: .6,
+              color: Theme.of(context).dividerColor.withValues(alpha: .2)),
+          SizedBox(
+              height: 44,
+              child: Row(children: [
+                Expanded(child: LayoutBuilder(builder: _toolbar)),
+                if (categoryAction != null) categoryAction!,
+              ])),
+        ]),
+      );
+}
+
 class RecordingAmountCard extends StatelessWidget {
   const RecordingAmountCard(
       {super.key,
@@ -170,22 +312,6 @@ class RecordingAmountCard extends StatelessWidget {
             ]));
     final hintText =
         recordedAmountHint ?? (!compact && conversion == null ? hint : null);
-    final hintStyle = Theme.of(context)
-        .textTheme
-        .bodySmall
-        ?.copyWith(fontSize: 11, color: Theme.of(context).hintColor);
-    // 常规提示直接缩放一屏完整可见；超长精确展开串（如 1e308）改用横向滚动避免缩到无法辨认。
-    Widget buildHintContent(String text) {
-      final child = Text(text, maxLines: 1, style: hintStyle);
-      return text.length > 40
-          ? SingleChildScrollView(
-              scrollDirection: Axis.horizontal, child: child)
-          : FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: child);
-    }
-
     return BeeSurface(
         padding: EdgeInsets.fromLTRB(compact ? 12 : 16, compact ? 0 : 9,
             compact ? 12 : 16, compact ? 0 : 6),
@@ -223,7 +349,7 @@ class RecordingAmountCard extends StatelessWidget {
                   Expanded(
                       child: Align(
                           alignment: Alignment.centerLeft,
-                          child: buildHintContent(recordedAmountHint!))),
+                          child: _AmountHint(recordedAmountHint!))),
                   const SizedBox(width: 8),
                   Expanded(
                       child: Align(
@@ -237,7 +363,7 @@ class RecordingAmountCard extends StatelessWidget {
                   height: compact || conversion != null ? 18 : 30,
                   child: Align(
                       alignment: Alignment.centerLeft,
-                      child: buildHintContent(hintText)),
+                      child: _AmountHint(hintText)),
                 ),
               if (conversion != null)
                 SizedBox(height: compact ? 18 : 30, child: conversion),
@@ -631,7 +757,8 @@ class RecordingSubcategoryChip extends StatelessWidget {
   }
 }
 
-/// All four operators are directly available; calculation stays in the app.
+/// Passing both action slots folds the actions into the bottom row. Calculations
+/// and submission stay with the host so the same keys can edit adjustments.
 class RecordingKeypad extends StatelessWidget {
   const RecordingKeypad(
       {super.key,
@@ -640,105 +767,180 @@ class RecordingKeypad extends StatelessWidget {
       required this.onBackspace,
       required this.onClear,
       required this.deleteLabel,
-      this.compact = false});
+      this.bottomLeft,
+      this.bottomRight,
+      this.keyPrefix = 'recording-key-',
+      this.compact = false})
+      : assert((bottomLeft == null) == (bottomRight == null));
   final bool compact;
   final ValueChanged<String> onDigit;
   final ValueChanged<String> onOperator;
   final VoidCallback onBackspace;
   final VoidCallback onClear;
-  final String deleteLabel;
+  final String deleteLabel, keyPrefix;
+  final Widget? bottomLeft, bottomRight;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = BeeCardTheme.of(context);
-    const keys = [
-      '7',
-      '8',
-      '9',
-      '÷',
-      '4',
-      '5',
-      '6',
-      '×',
-      '1',
-      '2',
-      '3',
-      '-',
-      '.',
-      '0',
-      '⌫',
-      '+'
-    ];
-    return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(
-            4,
-            (row) => Padding(
-                  padding: EdgeInsets.only(bottom: row == 3 ? 0 : 5),
-                  child: Row(
-                      children: List.generate(4, (column) {
-                    final value = keys[row * 4 + column];
-                    final op = column == 3;
-                    return Expanded(
-                        child: Padding(
-                      padding: EdgeInsets.only(right: column == 3 ? 0 : 5),
-                      child: Semantics(
-                        label: value == '⌫' ? deleteLabel : value,
-                        excludeSemantics: true,
-                        onTap: () => value == '⌫'
-                            ? onBackspace()
-                            : op
-                                ? onOperator(value)
-                                : onDigit(value),
-                        onLongPress: value == '⌫' ? onClear : null,
-                        button: true,
-                        child: Material(
-                          color: op
-                              ? Color.alphaBlend(
-                                  theme.colorScheme.primary
-                                      .withValues(alpha: .12),
-                                  colors.surface)
-                              : colors.surface,
-                          elevation: .3,
-                          shadowColor: Colors.black.withValues(alpha: .08),
-                          borderRadius: BorderRadius.circular(12),
-                          child: InkWell(
-                            key: ValueKey('recording-key-$value'),
-                            borderRadius: BorderRadius.circular(12),
-                            onLongPress: value == '⌫' ? onClear : null,
-                            onTap: () => value == '⌫'
-                                ? onBackspace()
-                                : op
-                                    ? onOperator(value)
-                                    : onDigit(value),
-                            child: SizedBox(
-                                height: compact ? 44 : 46,
-                                child: Center(
-                                    child: value == '⌫'
-                                        ? const BeeLineIcon('Delete', size: 20)
-                                        : Text(value == '-' ? '−' : value,
-                                            style: TextStyle(
-                                                color: op
-                                                    ? Color.lerp(
-                                                        theme.colorScheme
-                                                            .primary,
-                                                        theme.colorScheme
-                                                            .onSurface,
-                                                        .42)
-                                                    : theme
-                                                        .colorScheme.onSurface,
-                                                fontSize: op
-                                                    ? 25
-                                                    : compact
-                                                        ? 23
-                                                        : 24,
-                                                fontWeight: FontWeight.w500)))),
-                          ),
-                        ),
-                      ),
-                    ));
-                  })),
-                )));
+    final integrated = bottomLeft != null;
+    final height = compact ? 44.0 : 46.0;
+    Widget key(String value) {
+      final op = '+-÷×'.contains(value);
+      final alternate = integrated
+          ? switch (value) {
+              '+' => '×',
+              '-' => '÷',
+              _ => null,
+            }
+          : null;
+      void tap() {
+        if (value == '⌫') {
+          onBackspace();
+        } else if (op) {
+          onOperator(value);
+        } else {
+          onDigit(value);
+        }
+      }
+
+      final VoidCallback? hold = value == '⌫'
+          ? onClear
+          : alternate == null
+              ? null
+              : () => onOperator(alternate);
+      final radius = BorderRadius.circular(12);
+      final tinted = op && !integrated;
+      return Semantics(
+        label: value == '⌫' ? deleteLabel : value,
+        excludeSemantics: true,
+        onTap: tap,
+        onLongPress: hold,
+        onLongPressHint: alternate,
+        button: true,
+        child: Material(
+          color: tinted
+              ? Color.alphaBlend(
+                  theme.colorScheme.primary.withValues(alpha: .12),
+                  colors.surface)
+              : colors.surface,
+          elevation: .3,
+          shadowColor: Colors.black.withValues(alpha: .08),
+          borderRadius: radius,
+          child: InkWell(
+            key: ValueKey('$keyPrefix$value'),
+            borderRadius: radius,
+            onLongPress: hold,
+            onTap: tap,
+            child: Stack(alignment: Alignment.center, children: [
+              if (value == '⌫')
+                const BeeLineIcon('Delete', size: 20)
+              else
+                Text(value == '-' ? '−' : value,
+                    style: TextStyle(
+                        color: tinted
+                            ? Color.lerp(theme.colorScheme.primary,
+                                theme.colorScheme.onSurface, .42)
+                            : theme.colorScheme.onSurface,
+                        fontSize: op
+                            ? 25
+                            : compact
+                                ? 23
+                                : 24,
+                        fontWeight: FontWeight.w500)),
+              if (alternate != null)
+                PositionedDirectional(
+                  top: 3,
+                  end: 8,
+                  child: Text(alternate,
+                      style: TextStyle(
+                          fontSize: 12, height: 1.1, color: theme.hintColor)),
+                ),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    final rows = integrated
+        ? [
+            [key('1'), key('2'), key('3'), key('⌫')],
+            [key('4'), key('5'), key('6'), key('-')],
+            [key('7'), key('8'), key('9'), key('+')],
+            [bottomLeft!, key('0'), key('.'), bottomRight!],
+          ]
+        : [
+            [key('7'), key('8'), key('9'), key('÷')],
+            [key('4'), key('5'), key('6'), key('×')],
+            [key('1'), key('2'), key('3'), key('-')],
+            [key('.'), key('0'), key('⌫'), key('+')],
+          ];
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final (index, row) in rows.indexed) ...[
+        if (index > 0) const SizedBox(height: 5),
+        SizedBox(
+          height: height,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (column, button) in row.indexed) ...[
+              if (column > 0) const SizedBox(width: 5),
+              Expanded(child: button),
+            ],
+          ]),
+        ),
+      ],
+    ]);
+  }
+}
+
+/// Same size as a digit key, including for translated labels and large fonts.
+class RecordingKeypadAction extends StatelessWidget {
+  const RecordingKeypadAction({
+    super.key,
+    this.buttonKey,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+    this.saving = false,
+  });
+  final Key? buttonKey;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool primary, saving;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surface = BeeCardTheme.of(context).surface;
+    final foreground =
+        primary ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
+    return FilledButton(
+      key: buttonKey,
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        backgroundColor: primary ? theme.colorScheme.primary : surface,
+        foregroundColor: foreground,
+        disabledForegroundColor: theme.hintColor,
+        disabledBackgroundColor: primary
+            ? Color.alphaBlend(
+                theme.colorScheme.primary.withValues(alpha: .4), surface)
+            : surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: saving
+          ? SizedBox.square(
+              dimension: 18,
+              child:
+                  CircularProgressIndicator(color: foreground, strokeWidth: 2))
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: label == '=' ? 24 : 16,
+                    fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+                  ))),
+    );
   }
 }

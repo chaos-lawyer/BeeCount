@@ -13,6 +13,7 @@ import 'package:beecount/pages/settings/app_lock_settings_page.dart';
 import 'package:beecount/pages/currency/exchange_rate_page.dart';
 import 'package:beecount/dev/component_gallery/bindings/note_history_preview.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/recording_preferences.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -98,6 +99,35 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BeeDialog), findsNothing);
   }
+
+  testWidgets('Android 多币种记账默认关闭，开关即时生效并从本机恢复', (t) async {
+    await mount(t);
+    final s = l(t);
+    final setting = recordingMultiCurrencyEnabledProvider;
+    await reveal(t, s.recordingMultiCurrency);
+    final row = find.widgetWithText(BeeToggleRow, s.recordingMultiCurrency);
+    expect(find.text(s.recordingMultiCurrencyDesc), findsOneWidget);
+    expect(t.widget<BeeToggleRow>(row).value, isFalse);
+    for (final enabled in [true, false]) {
+      await t.tap(find.text(s.recordingMultiCurrency));
+      await t.pumpAndSettle();
+      expect(container.read(setting).requireValue, enabled);
+      expect(prefs.getBool('recordingMultiCurrencyEnabled'), enabled);
+      container.invalidate(setting);
+      await t.pumpAndSettle();
+      expect(t.widget<BeeToggleRow>(row).value, enabled);
+    }
+    expect(prefs.getString('baseCurrency'), 'CNY');
+    expect(t.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('iOS 个性化设置不显示 Android 多币种记账开关', (t) async {
+    await mount(t);
+    final s = l(t);
+    await reveal(t, s.recordingHideTags);
+    expect(find.text(s.recordingMultiCurrency), findsNothing);
+    expect(find.text(s.recordingOpenOnLaunch), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('原设置与新增材质入口保持四组、紧凑间距和即时偏好', (t) async {
     await mount(t);

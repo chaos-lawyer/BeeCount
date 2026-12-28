@@ -23,6 +23,8 @@ class TransferForm extends ConsumerStatefulWidget {
   final String? initialCurrencyCode;
   final String? initialFinancialDetailsJson;
   final double? initialNativeAmount;
+  final int? ledgerId;
+  final Future<void> Function(int ledgerId)? onLedgerChanged;
   final VoidCallback onTransferComplete;
   final bool Function()? isCurrentMode;
   final Future<void> Function(int transactionId, double amount,
@@ -43,6 +45,8 @@ class TransferForm extends ConsumerStatefulWidget {
       this.initialCurrencyCode,
       this.initialFinancialDetailsJson,
       this.initialNativeAmount,
+      this.ledgerId,
+      this.onLedgerChanged,
       required this.onTransferComplete,
       this.isCurrentMode,
       this.onTransferSaved,
@@ -63,12 +67,36 @@ class TransferForm extends ConsumerStatefulWidget {
 
 class TransferFormState extends ConsumerState<TransferForm> {
   int? _fromAccountId, _toAccountId, _retryTransactionId;
-  late final int _ledgerId;
+  String? _switchedCurrency;
+  late final int _initialLedgerId;
+  int get _ledgerId => widget.ledgerId ?? _initialLedgerId;
   late DateTime _initialDate;
   GlobalKey<AmountEditorSheetState> _editorKey =
       GlobalKey<AmountEditorSheetState>();
   bool _saving = false, _reset = false;
   bool get hasPendingSave => _retryTransactionId != null;
+  AmountEditorSheetState? get amountEditor => _editorKey.currentState;
+
+  // Revalidate both sides against the target ledger before exposing it. A
+  // hidden account pinned to the original form must not leak into a new scope.
+  bool retainEligibleAccounts(List<Account> accounts, {String? currency}) {
+    final ids = {
+      for (final account in accounts)
+        if (currency == null || account.currency.toUpperCase() == currency)
+          account.id,
+    };
+    final clearFrom = _fromAccountId != null && !ids.contains(_fromAccountId);
+    final clearTo = _toAccountId != null && !ids.contains(_toAccountId);
+    setState(() {
+      // The target account lookup can briefly have no data. Keep the
+      // transaction currency stable so this frame cannot erase a custom rate.
+      _switchedCurrency = currency ?? amountEditor?.widget.fixedCurrencyCode;
+      if (clearFrom) _fromAccountId = null;
+      if (clearTo) _toAccountId = null;
+    });
+    return clearFrom || clearTo;
+  }
+
   bool get _accountsChanged =>
       _fromAccountId != widget.initialFromAccountId ||
       _toAccountId != widget.initialToAccountId;
@@ -91,7 +119,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
   @override
   void initState() {
     super.initState();
-    _ledgerId = ref.read(currentLedgerIdProvider);
+    _initialLedgerId = ref.read(currentLedgerIdProvider);
     _initialDate = widget.initialDate ?? DateTime.now();
     final carried = widget.carried;
     _fromAccountId =
@@ -102,7 +130,10 @@ class TransferFormState extends ConsumerState<TransferForm> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final base = ref.watch(currentLedgerCurrencyProvider);
+    final currentBase = ref.watch(currentLedgerCurrencyProvider);
+    final base = widget.ledgerId == null
+        ? currentBase
+        : amountEditor?.ledgerCurrency ?? currentBase;
     ref.watch(hideAmountsProvider);
     final query = (
       ledgerId: _ledgerId,
@@ -140,6 +171,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
         ? (widget.initialCurrencyCode ?? from?.currency ?? base)
         : (from?.currency ??
             to?.currency ??
+            _switchedCurrency ??
             widget.carried?.draft.currency ??
             // Don't briefly switch to the ledger currency and discard an
             // explicit rate while the pinned foreign accounts are loading.
@@ -340,6 +372,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
           _reset ? null : widget.initialPendingAttachments,
       showAccountPicker: false,
       ledgerId: _ledgerId,
+      onLedgerChanged: hasPendingSave ? null : widget.onLedgerChanged,
       editingTransactionId: widget.editingTransactionId,
       transactionKind: 'transfer',
       initialExcludeFromStats: widget.initialExcludeFromStats,
@@ -392,6 +425,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
           if (mounted && widget.editingTransactionId == null) {
             setState(() {
               _reset = true;
+              _switchedCurrency = null;
               _fromAccountId = null;
               _toAccountId = null;
               _initialDate = DateTime.now();
