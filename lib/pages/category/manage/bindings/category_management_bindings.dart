@@ -289,6 +289,8 @@ class _SubcategoryDialog extends ConsumerStatefulWidget {
 class _SubcategoryDialogState extends ConsumerState<_SubcategoryDialog> {
   late List<({db.Category category, int transactionCount})> _subCategories;
   bool _loadFailed = false;
+  Future<void> _sortWrites = Future<void>.value();
+  int _pendingSortWrites = 0;
 
   @override
   void initState() {
@@ -346,6 +348,57 @@ class _SubcategoryDialogState extends ConsumerState<_SubcategoryDialog> {
     }
   }
 
+  Future<void> _onReorderSubCategories(int oldIndex, int newIndex) {
+    if (oldIndex < 0 ||
+        oldIndex >= _subCategories.length ||
+        newIndex < 0 ||
+        newIndex > _subCategories.length) {
+      return Future<void>.value();
+    }
+    if (oldIndex < newIndex) newIndex -= 1;
+    if (oldIndex == newIndex) return Future<void>.value();
+
+    final reordered =
+        List<({db.Category category, int transactionCount})>.from(
+            _subCategories);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    setState(() => _subCategories = reordered);
+
+    final repo = ref.read(repositoryProvider);
+    final activeLedgerId = ref.read(currentLedgerIdProvider);
+    final updates = reordered
+        .asMap()
+        .entries
+        .map((e) => (id: e.value.category.id, sortOrder: e.key))
+        .toList();
+    _pendingSortWrites++;
+    var failed = false;
+
+    _sortWrites = _sortWrites.then((_) async {
+      await repo.updateCategorySortOrders(updates);
+      if (!mounted) return;
+      ref.read(categoryListRefreshProvider.notifier).state++;
+      ref.invalidate(categoriesProvider);
+      if (activeLedgerId > 0) {
+        unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
+      }
+    }).catchError((Object error, StackTrace stack) {
+      failed = true;
+      logger.error('CategoryManage', '保存子分类排序失败', error, stack);
+      if (mounted) {
+        showBeeToast(context, AppLocalizations.of(context).commonFailed,
+            tone: BeeTone.error);
+      }
+    }).whenComplete(() {
+      _pendingSortWrites--;
+      if (mounted && failed && _pendingSortWrites == 0) {
+        unawaited(_loadSubCategories());
+      }
+    });
+    return _sortWrites;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -383,6 +436,8 @@ class _SubcategoryDialogState extends ConsumerState<_SubcategoryDialog> {
                         detail: l.ledgersRecords('${row.transactionCount}'))
                 ],
                 emptyLabel: l.categoryEmpty,
+                reorderLabel: l.categoryDetailSortTitle,
+                onReorder: _onReorderSubCategories,
                 onEdit: (id) => widget.onSubCategoryTap(_subCategories
                     .firstWhere((row) => row.category.id == int.parse(id))
                     .category)),
