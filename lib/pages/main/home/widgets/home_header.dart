@@ -12,6 +12,7 @@ import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
+import '../../../../utils/format_utils.dart';
 
 /// App-owned availability and callbacks around the controlled home identity and
 /// summary. Navigation and financial data are not moved into presentation packages.
@@ -23,8 +24,9 @@ class HomeHeaderBinding extends ConsumerWidget {
       required this.onLedger,
       required this.onAI,
       required this.onSearch,
-      required this.onTool});
-  final bool jumping;
+      required this.onTool,
+      this.collapsed = false});
+  final bool jumping, collapsed;
   final VoidCallback onMonth, onLedger, onAI, onSearch;
   final ValueChanged<String> onTool;
 
@@ -109,101 +111,155 @@ class HomeHeaderBinding extends ConsumerWidget {
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
         ref.watch(smartBillingReviewBeforeSaveProvider) ||
         ref.watch(aiTaskSummaryProvider).totalCount > 0;
+    final actions = <Widget>[
+      if (ai && !collapsed)
+        Tooltip(
+            message: l.aiChatTitle,
+            child: TextButton.icon(
+                onPressed: onAI,
+                style: TextButton.styleFrom(
+                    minimumSize: const Size(40, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    foregroundColor: Color.lerp(
+                        Theme.of(context).colorScheme.primary,
+                        Theme.of(context).colorScheme.onSurface,
+                        .4)),
+                icon: const BeeLineIcon('Sparkles', size: 18),
+                label: const Text('AI',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+      BeeIconButton(
+          label: l.homeSearch,
+          icon: const BeeLineIcon('Search', size: 21),
+          onPressed: onSearch),
+      BeeMenuButton<String>(
+          label: l.commonMore,
+          onSelected: (value) {
+            if (value == 'summary-style') {
+              unawaited(_chooseSummaryStyle(context, ref));
+            } else if (value == 'ai') {
+              onAI();
+            } else {
+              onTool(value);
+            }
+          },
+          items: [
+            if (collapsed) ...[
+              BeeMenuAction(
+                  value: 'filter',
+                  label: l.searchFilterTitle,
+                  icon: const BeeLineIcon('SlidersHorizontal', size: 20)),
+              BeeMenuAction(
+                  value: 'batch',
+                  label: l.v4HomeBatch,
+                  icon: const BeeLineIcon('List', size: 20)),
+              if (ai)
+                BeeMenuAction(
+                    value: 'ai',
+                    label: l.aiChatTitle,
+                    icon: const BeeLineIcon('Sparkles', size: 20)),
+            ],
+            BeeMenuAction(
+                value: 'calendar',
+                label: l.calendarTitle,
+                icon: const BeeLineIcon('CalendarDays', size: 20)),
+            if (showAiTasksMenu)
+              BeeMenuAction(
+                  value: 'ai-tasks',
+                  label: l.aiTaskCenterTitle,
+                  icon: const BeeLineIcon('Inbox', size: 20)),
+            BeeMenuAction(
+                value: 'share',
+                label: l.v4HomeMonthShare,
+                icon: const BeeLineIcon('Share2', size: 20)),
+            BeeMenuAction(
+                value: 'annual',
+                label: l.annualReportTitle,
+                icon: const BeeLineIcon('ChartNoAxesCombined', size: 20)),
+            BeeMenuAction(
+                value: 'ledgers',
+                label: l.homeManageLedgers,
+                icon: const BeeLineIcon('BookOpen', size: 20)),
+            BeeMenuAction(
+                value: 'summary-style',
+                label: l.v4HomeSummaryStyle,
+                icon: const BeeLineIcon('PanelsTopLeft', size: 20),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_styleLabel(l, style),
+                      style: TextStyle(
+                          fontSize: 11, color: Theme.of(context).hintColor)),
+                  const SizedBox(width: 3),
+                  const BeeLineIcon('ChevronRight', size: 13),
+                ])),
+            BeeMenuAction(
+                value: 'brand',
+                label: ref.watch(homeBrandVisibleProvider)
+                    ? l.v4HomeBrandHide
+                    : l.v4HomeBrandShow,
+                icon: BeeIcon(
+                    size: 18, color: Theme.of(context).colorScheme.primary)),
+            if (kDebugMode &&
+                const bool.fromEnvironment('BEECOUNT_V4_RECORDING')) ...[
+              const BeeMenuAction(
+                  value: 'components',
+                  label: 'V4 组件验收',
+                  icon: BeeLineIcon('Grid2x2', size: 20)),
+              const BeeMenuAction(
+                  value: 'theme',
+                  label: '切换深浅色',
+                  icon: BeeLineIcon('Palette', size: 20)),
+            ],
+          ]),
+    ];
     return PrimaryHeader(
         title: '',
         showTitleSection: false,
-        padding: const EdgeInsets.fromLTRB(17, 6, 17, 8),
-        content: HomeOverview(
-            jumping: jumping,
-            onMonthTap: onMonth,
-            onLedgerTap: onLedger,
-            actions: [
-              if (ai)
-                Tooltip(
-                    message: l.aiChatTitle,
-                    child: TextButton.icon(
-                        onPressed: onAI,
-                        style: TextButton.styleFrom(
-                            minimumSize: const Size(40, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            foregroundColor: Color.lerp(
-                                Theme.of(context).colorScheme.primary,
-                                Theme.of(context).colorScheme.onSurface,
-                                .4)),
-                        icon: const BeeLineIcon('Sparkles', size: 18),
-                        label: const Text('AI',
-                            style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600)))),
-              BeeIconButton(
-                  label: l.homeSearch,
-                  icon: const BeeLineIcon('Search', size: 21),
-                  onPressed: onSearch),
-              BeeMenuButton<String>(
-                  label: l.commonMore,
-                  onSelected: (value) {
-                    if (value == 'summary-style') {
-                      unawaited(_chooseSummaryStyle(context, ref));
-                    } else {
-                      onTool(value);
-                    }
-                  },
-                  items: [
-                    BeeMenuAction(
-                        value: 'calendar',
-                        label: l.calendarTitle,
-                        icon: const BeeLineIcon('CalendarDays', size: 20)),
-                    if (showAiTasksMenu)
-                      BeeMenuAction(
-                          value: 'ai-tasks',
-                          label: l.aiTaskCenterTitle,
-                          icon: const BeeLineIcon('Inbox', size: 20)),
-                    BeeMenuAction(
-                        value: 'share',
-                        label: l.v4HomeMonthShare,
-                        icon: const BeeLineIcon('Share2', size: 20)),
-                    BeeMenuAction(
-                        value: 'annual',
-                        label: l.annualReportTitle,
-                        icon:
-                            const BeeLineIcon('ChartNoAxesCombined', size: 20)),
-                    BeeMenuAction(
-                        value: 'ledgers',
-                        label: l.homeManageLedgers,
-                        icon: const BeeLineIcon('BookOpen', size: 20)),
-                    BeeMenuAction(
-                        value: 'summary-style',
-                        label: l.v4HomeSummaryStyle,
-                        icon: const BeeLineIcon('PanelsTopLeft', size: 20),
-                        trailing:
-                            Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text(_styleLabel(l, style),
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  color: Theme.of(context).hintColor)),
-                          const SizedBox(width: 3),
-                          const BeeLineIcon('ChevronRight', size: 13),
-                        ])),
-                    BeeMenuAction(
-                        value: 'brand',
-                        label: ref.watch(homeBrandVisibleProvider)
-                            ? l.v4HomeBrandHide
-                            : l.v4HomeBrandShow,
-                        icon: BeeIcon(
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary)),
-                    if (kDebugMode &&
-                        const bool.fromEnvironment(
-                            'BEECOUNT_V4_RECORDING')) ...[
-                      const BeeMenuAction(
-                          value: 'components',
-                          label: 'V4 组件验收',
-                          icon: BeeLineIcon('Grid2x2', size: 20)),
-                      const BeeMenuAction(
-                          value: 'theme',
-                          label: '切换深浅色',
-                          icon: BeeLineIcon('Palette', size: 20)),
-                    ],
-                  ]),
-            ]));
+        padding: const EdgeInsets.fromLTRB(17, 4, 17, 4),
+        content: SizedBox(
+            height: 56,
+            child: collapsed
+                ? _compactToolbar(context, ref, actions)
+                : HomeIdentityBinding(
+                    onLedgerTap: onLedger, actions: actions)));
+  }
+
+  Widget _compactToolbar(
+      BuildContext context, WidgetRef ref, List<Widget> actions) {
+    final l = AppLocalizations.of(context);
+    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final month = ref.watch(selectedMonthProvider);
+    final colors = Theme.of(context).colorScheme;
+    Widget choice(String text, VoidCallback? onTap, Key key) => TextButton(
+        key: key,
+        style: TextButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            foregroundColor: colors.onSurface),
+        onPressed: onTap,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+              child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 3),
+          const BeeLineIcon('ChevronDown', size: 14),
+        ]));
+    return Row(key: const ValueKey('home-compact-toolbar'), children: [
+      Expanded(
+          child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: choice(
+                  ledger == null
+                      ? l.ledgersNew
+                      : translateLedgerName(context, ledger.name),
+                  onLedger,
+                  const ValueKey('home-compact-ledger')))),
+      Expanded(
+          flex: 2,
+          child: Align(
+              child: choice(
+                  '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}',
+                  jumping ? null : onMonth,
+                  const ValueKey('home-compact-month')))),
+      ...actions,
+    ]);
   }
 }

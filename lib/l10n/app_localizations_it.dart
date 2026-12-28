@@ -5777,6 +5777,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get transferIconSettingsDesc => 'Personalizza l’icona mostrata per i trasferimenti';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => 'Dal conto';
 
   @override
@@ -7050,6 +7053,24 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get calendarTitle => 'Calendario';
+
+  @override
+  String get recordingDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get recordingAddTime => 'Add time';
+
+  @override
+  String get recordingDateOnly => 'Date only';
+
+  @override
+  String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
+
+  @override
+  String get recordingLedgerCheckFields => 'Some selections are unavailable in this ledger. Review the category, account, and tags.';
+
+  @override
+  String get recordingLedgerSwitchFailed => 'Could not switch ledgers. Your entries were kept.';
 
   @override
   String get calendarToday => 'Oggi';
@@ -12288,4 +12309,37 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => 'Check the amount, fee and discount';
+
+  @override
+  String get transactionGesturesTitle => 'Transaction gestures';
+
+  @override
+  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+
+  @override
+  String get transactionGestureTap => 'Tap';
+
+  @override
+  String get transactionGestureSwipeLeft => 'Long swipe left';
+
+  @override
+  String get transactionGestureSwipeRight => 'Long swipe right';
+
+  @override
+  String get transactionGestureDefault => 'Page default';
+
+  @override
+  String get transactionGestureNone => 'No action';
+
+  @override
+  String get transactionGestureShortSwipeLeft => 'Short swipe left';
+
+  @override
+  String get transactionGestureShortSwipeRight => 'Short swipe right';
+
+  @override
+  String get transactionGestureExpenseOnly => 'Expenses only';
+
+  @override
+  String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
 }

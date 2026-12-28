@@ -50,6 +50,11 @@ class CalendarTransactions extends ConsumerWidget {
                   : Column(children: [
                       for (final item in items)
                         TransactionListItem(
+                            key: ValueKey(item.t.id),
+                            gestureTransaction: item.t,
+                            afterGestureAction: () => ref
+                                .read(calendarRefreshProvider.notifier)
+                                .state++,
                             icon: getCategoryIconData(
                                 category: item.category,
                                 categoryName: item.category?.name ??

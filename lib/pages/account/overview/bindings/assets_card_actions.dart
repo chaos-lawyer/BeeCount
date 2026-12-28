@@ -177,7 +177,7 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                               if (a.hidden) l.accountHiddenTag,
                               if (a.excludeFromTotal) l.accountExcludedTag,
                             ].join(' · '),
-                            icon: AccountTypeIcon(type: a.type, size: 21))
+                            icon: AccountTypeIcon.forAccount(a, size: 21))
                     ],
                     currency: ref.read(baseCurrencyProvider),
                     selected: null,

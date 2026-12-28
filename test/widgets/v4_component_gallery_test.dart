@@ -821,14 +821,13 @@ void main() {
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
     await tester.drag(
-        find.byKey(const ValueKey('transaction-swipe')), const Offset(-160, 0));
+        find.byKey(const ValueKey('transaction-swipe')), const Offset(-65, 0));
     await tester.pumpAndSettle();
-    expect(find.text('左滑删除：需确认'), findsNothing);
-    final delete = find.byKey(const ValueKey('transaction-swipe-delete'));
-    expect(tester.getSize(delete).width, 78);
-    await tester.tap(delete);
+    expect(find.text('长滑删除'), findsNothing);
+    await tester.drag(
+        find.byKey(const ValueKey('transaction-swipe')), const Offset(-200, 0));
     await tester.pumpAndSettle();
-    expect(find.text('左滑删除：需确认'), findsOneWidget);
+    expect(find.text('长滑删除'), findsOneWidget);
   });
   testWidgets('汇率非法值禁用；昵称编辑取消、去空格保存', (tester) async {
     await open(tester, const BusinessAcceptancePage(isolatedCase: 8));
