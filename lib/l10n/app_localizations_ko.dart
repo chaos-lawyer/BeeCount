@@ -5783,6 +5783,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transferIconSettingsDesc => '이체 기록에 표시할 아이콘을 사용자 지정합니다';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => '출금 계정';
 
   @override
@@ -7056,6 +7059,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get calendarTitle => '캘린더';
+
+  @override
+  String get recordingDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get recordingAddTime => 'Add time';
+
+  @override
+  String get recordingDateOnly => 'Date only';
+
+  @override
+  String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
+
+  @override
+  String get recordingLedgerCheckFields => 'Some selections are unavailable in this ledger. Review the category, account, and tags.';
+
+  @override
+  String get recordingLedgerSwitchFailed => 'Could not switch ledgers. Your entries were kept.';
 
   @override
   String get calendarToday => '오늘';
@@ -12281,6 +12302,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recordingReimbursement => 'Reimbursement';
 
   @override
+  String get reimbursementPending => 'Pending';
+
+  @override
+  String get reimbursementUnpaid => 'Unreimbursed';
+
+  @override
+  String get reimbursementPartial => 'Partially received';
+
+  @override
+  String get reimbursementClosed => 'Settled';
+
+  @override
+  String get reimbursementReceipts => 'Receipts';
+
+  @override
+  String get reimbursementAdvance => 'Advanced';
+
+  @override
+  String get reimbursementOutstanding => 'Outstanding';
+
+  @override
+  String get reimbursementMonthReceived => 'Received this month';
+
+  @override
+  String get reimbursementOrigin => 'Original expense';
+
+  @override
+  String get reimbursementNoResults => 'No matching reimbursement records';
+
+  @override
   String get recordingTransferFee => 'Transfer fee';
 
   @override
@@ -12294,4 +12345,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => 'Check the amount, fee and discount';
+
+  @override
+  String get transactionGesturesTitle => 'Transaction gestures';
+
+  @override
+  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+
+  @override
+  String get transactionGestureTap => 'Tap';
+
+  @override
+  String get transactionGestureSwipeLeft => 'Long swipe left';
+
+  @override
+  String get transactionGestureSwipeRight => 'Long swipe right';
+
+  @override
+  String get transactionGestureDefault => 'Page default';
+
+  @override
+  String get transactionGestureNone => 'No action';
+
+  @override
+  String get transactionGestureShortSwipeLeft => 'Short swipe left';
+
+  @override
+  String get transactionGestureShortSwipeRight => 'Short swipe right';
+
+  @override
+  String get transactionGestureExpenseOnly => 'Expenses only';
+
+  @override
+  String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
 }

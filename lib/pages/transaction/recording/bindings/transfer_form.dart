@@ -23,9 +23,8 @@ class TransferForm extends ConsumerStatefulWidget {
   final String? initialFinancialDetailsJson;
   final double? initialNativeAmount;
   final VoidCallback onTransferComplete;
-  final Future<void> Function(
-      int transactionId, double amount, int? fromAccountId, String? note, int ledgerId)?
-      onTransferSaved;
+  final Future<void> Function(int transactionId, double amount,
+      int? fromAccountId, String? note, int ledgerId)? onTransferSaved;
   final ValueChanged<bool>? onSavingChanged;
   final int? initialFromAccountId, initialToAccountId, editingTransactionId;
   final double? initialAmount;
@@ -34,6 +33,7 @@ class TransferForm extends ConsumerStatefulWidget {
   final List<int>? initialTagIds;
   final List<File>? initialPendingAttachments;
   final bool systemKeyboardVisible;
+  final ({RecordingModeDraft draft, int? from, int? to})? carried;
   const TransferForm(
       {super.key,
       this.initialExcludeFromStats = false,
@@ -52,7 +52,8 @@ class TransferForm extends ConsumerStatefulWidget {
       this.initialDate,
       this.initialTagIds,
       this.initialPendingAttachments,
-      this.systemKeyboardVisible = false});
+      this.systemKeyboardVisible = false,
+      this.carried});
   @override
   ConsumerState<TransferForm> createState() => TransferFormState();
 }
@@ -64,14 +65,21 @@ class TransferFormState extends ConsumerState<TransferForm> {
   GlobalKey<AmountEditorSheetState> _editorKey =
       GlobalKey<AmountEditorSheetState>();
   bool _saving = false, _reset = false;
+  bool get hasPendingSave => _retryTransactionId != null;
   bool get _accountsChanged =>
       _fromAccountId != widget.initialFromAccountId ||
       _toAccountId != widget.initialToAccountId;
-  bool get hasDraftChanges =>
-      _accountsChanged || (_editorKey.currentState?.hasDraftChanges ?? false);
-  bool get hasContentToDiscard =>
-      _accountsChanged ||
-      (_editorKey.currentState?.hasContentToDiscard ?? false);
+  ({RecordingModeDraft draft, int? from, int? to})? get modeDraft {
+    final editor = _editorKey.currentState;
+    if (editor == null) return widget.carried;
+    if (!editor.hasContentToDiscard &&
+        _fromAccountId == null &&
+        _toAccountId == null) {
+      return null;
+    }
+    return (draft: editor.modeDraft, from: _fromAccountId, to: _toAccountId);
+  }
+
   bool get _originalPair =>
       !_reset &&
       widget.editingTransactionId != null &&
@@ -82,8 +90,10 @@ class TransferFormState extends ConsumerState<TransferForm> {
     super.initState();
     _ledgerId = ref.read(currentLedgerIdProvider);
     _initialDate = widget.initialDate ?? DateTime.now();
-    _fromAccountId = widget.initialFromAccountId;
-    _toAccountId = widget.initialToAccountId;
+    final carried = widget.carried;
+    _fromAccountId =
+        carried == null ? widget.initialFromAccountId : carried.from;
+    _toAccountId = carried == null ? widget.initialToAccountId : carried.to;
   }
 
   @override
@@ -129,7 +139,14 @@ class TransferFormState extends ConsumerState<TransferForm> {
                 _originalPair);
         final currency = _originalPair
             ? (widget.initialCurrencyCode ?? from?.currency ?? base)
-            : (from?.currency ?? base);
+            : (from?.currency ??
+                to?.currency ??
+                widget.carried?.draft.currency ??
+                base);
+        final canSwap = (from != null || to != null) &&
+            (from == null ||
+                to == null ||
+                from.currency.toUpperCase() == to.currency.toUpperCase());
         Future<void> select(bool isFrom) async {
           if (_saving) return;
           FocusManager.instance.primaryFocus?.unfocus();
@@ -195,7 +212,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
                 currency: item.currency,
                 balance: balanceText,
                 detail: detail,
-                icon: AccountTypeIcon(type: item.type, size: 24),
+                icon: AccountTypeIcon.forAccount(item, size: 24),
                 groupId: group.name,
                 groupTitle: groupTitle,
                 groupColor: groupColor,
@@ -277,10 +294,18 @@ class TransferFormState extends ConsumerState<TransferForm> {
                           : to?.currency,
                       fromIcon: from == null
                           ? null
-                          : AccountTypeIcon(type: from.type, size: 24),
+                          : AccountTypeIcon.forAccount(from, size: 24),
                       toIcon: to == null
                           ? null
-                          : AccountTypeIcon(type: to.type, size: 24),
+                          : AccountTypeIcon.forAccount(to, size: 24),
+                      swapLabel: l.transferSwapAccounts,
+                      onSwap: canSwap && !_saving
+                          ? () => setState(() {
+                                final previousFrom = _fromAccountId;
+                                _fromAccountId = _toAccountId;
+                                _toAccountId = previousFrom;
+                              })
+                          : null,
                       onFrom: () => select(true),
                       onTo: () => select(false)),
                   if (!hasEligiblePair)
@@ -292,6 +317,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
           canSubmit: validPair,
           blockedSubmitLabel: l.transferSelectAccount,
           externalDraftChanged: _accountsChanged,
+          carriedDraft: _reset ? null : widget.carried?.draft,
           initialDate: _initialDate,
           initialAmount: _reset ? null : widget.initialAmount,
           initialNote: _reset ? null : widget.initialNote,
@@ -306,7 +332,8 @@ class TransferFormState extends ConsumerState<TransferForm> {
           initialExcludeFromBudget: widget.initialExcludeFromBudget,
           initialCurrencyCode: _reset ? null : widget.initialCurrencyCode,
           initialNativeAmount: _reset ? null : widget.initialNativeAmount,
-          initialFinancialDetailsJson: _reset ? null : widget.initialFinancialDetailsJson,
+          initialFinancialDetailsJson:
+              _reset ? null : widget.initialFinancialDetailsJson,
           fixedCurrencyCode: currency,
           onSubmit: (result) async {
             if (_saving || !validPair) return;
@@ -322,12 +349,12 @@ class TransferFormState extends ConsumerState<TransferForm> {
                   result: result,
                   editingId: widget.editingTransactionId ?? _retryTransactionId,
                   onCreated: (id) {
-                    _retryTransactionId = id;
-                    createdTxId = id;
-                  },
-                  pinnedAccountIds: pins);
-              final savedId =
-                  widget.editingTransactionId ?? createdTxId ?? _retryTransactionId;
+                _retryTransactionId = id;
+                createdTxId = id;
+              }, pinnedAccountIds: pins);
+              final savedId = widget.editingTransactionId ??
+                  createdTxId ??
+                  _retryTransactionId;
               if (savedId != null && widget.onTransferSaved != null) {
                 await widget.onTransferSaved!(
                   savedId,
