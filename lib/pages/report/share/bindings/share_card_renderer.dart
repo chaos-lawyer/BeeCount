@@ -15,7 +15,6 @@ import '../../../shared/sharing/bindings/ledger_summary_poster.dart';
 import '../../../shared/sharing/bindings/month_summary_poster.dart';
 import '../../../shared/sharing/bindings/user_profile_poster.dart';
 import '../../../shared/sharing/bindings/year_summary_poster.dart';
-import '../../../shared/widgets/community_honor_widgets.dart';
 
 final shareCardRendererProvider =
     Provider<ShareCardRenderer>((ref) => const ShareCardRenderer());
@@ -37,12 +36,7 @@ class ShareCardRenderer {
   }) async {
     final data = SharePosterDataService(ref.read(repositoryProvider));
     final color = ref.read(primaryColorProvider);
-    final community = ref.read(githubCommunityProvider);
-    final Widget? communityMark = (community.isBound &&
-            community.prefs.showPosterStamp &&
-            community.profile!.hasPosterChopHonor)
-        ? CommunityPosterChop(profile: community.profile!)
-        : null;
+    const Widget? communityMark = null;
     final l = AppLocalizations.of(context);
     final now = DateTime.now();
     final Widget poster;

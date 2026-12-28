@@ -1,7 +1,6 @@
 import 'package:beecount_business_ui/share_posters.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/export/share_poster_types.dart';
@@ -16,15 +15,6 @@ String posterMoney(double value, AppLocalizations l,
     hidden
         ? '**'
         : '${getCurrencySymbol(currency)}${NumberFormat('#,##0.00', l.localeName).format(value)}';
-
-Widget posterQr({String? campaign}) => ColoredBox(
-    color: Colors.white,
-    child: QrImageView(
-        data: campaign == null
-            ? 'https://github.com/TNT-Likely/BeeCount'
-            : 'https://github.com/TNT-Likely/BeeCount?utm_source=share_poster&utm_medium=qr_code&utm_campaign=$campaign',
-        backgroundColor: Colors.white,
-        padding: const EdgeInsets.all(5)));
 
 Widget posterBrand(AppLocalizations l, Color accent,
         {double size = 54,
@@ -43,11 +33,10 @@ Widget posterBrand(AppLocalizations l, Color accent,
         captionSize: captionSize);
 Widget posterHeader(AppLocalizations l, Color accent, String caption) =>
     BeePosterHeader(brand: posterBrand(l, accent), caption: caption);
-Widget posterFooter(AppLocalizations l, {String? campaign, bool qr = true}) =>
+Widget posterFooter(AppLocalizations l, {String? campaign, bool qr = false}) =>
     BeePosterFooter(
         slogan: l.sharePosterSlogan,
-        caption: l.appPromoFooterText,
-        qr: qr ? posterQr(campaign: campaign) : null);
+        caption: l.appPromoFooterText);
 
 List<BeePosterCategory> posterCategories(
         BuildContext context, List<CategoryTotal> items, AppLocalizations l,

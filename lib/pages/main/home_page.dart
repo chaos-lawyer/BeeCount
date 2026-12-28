@@ -22,12 +22,9 @@ import '../ai/task_center/ai_task_center_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/month_range.dart';
 import '../../services/export/share_poster_service.dart';
-import '../../services/system/update_service.dart';
-import '../../services/update/update_dialogs.dart';
 import '../report/annual_report_page.dart';
 import '../calendar/calendar_page.dart';
 import '../cloud/beecount_cloud_sync_page.dart';
-import '../settings/poll_webview_page.dart';
 import '../shared/selectors/ledger_picker_sheet.dart';
 import 'ledgers_page_new.dart';
 import '../../providers/shared_ledger_providers.dart';
@@ -247,22 +244,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  /// 首页升级提醒条的落地动作：复用现有的下载确认弹窗与下载安装流程。
-  Future<void> _openAppUpdate(AppUpdateOffer offer) async {
-    final confirmed = await UpdateDialogs.showDownloadConfirmDialog(
-        context, offer.manifest.version, offer.notes ?? '');
-    if (!confirmed || !mounted) return;
-    final container = ProviderScope.containerOf(context, listen: false);
-    await UpdateService.installKnownUpdate(
-      context,
-      offer.downloadUrl.toString(),
-      setProgress: (value, status) =>
-          container.read(updateProgressProvider.notifier).state = status.isEmpty
-              ? UpdateProgress.idle()
-              : UpdateProgress.active(value, status),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ledgerId = ref.watch(currentLedgerIdProvider);
@@ -350,10 +331,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   context,
                   MaterialPageRoute(
                       builder: (_) => const BeeCountCloudSyncPage())),
-              onPoll: (poll) => openVoxPopPollPage(context, poll),
               onAiTasks: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const AiTaskCenterPage())),
-              onUpdate: _openAppUpdate),
+                  MaterialPageRoute(builder: (_) => const AiTaskCenterPage()))),
         ])));
 
     return V4PageScaffold(

@@ -70,12 +70,8 @@ class AppUpdateState {
 final appUpdateClientProvider =
     Provider<AppUpdateClient>((ref) => AppUpdateClient());
 
-/// 仅官方 APK 渠道构建参与自动检查：Android、非 Google Play，且带 CI 注入的
-/// 版本号。本地 `flutter run` 与自行编译的包不检查——它们也装不上官方签名包。
-final appUpdateEnabledProvider = Provider<bool>((ref) =>
-    Platform.isAndroid &&
-    !const bool.fromEnvironment('GOOGLE_PLAY', defaultValue: false) &&
-    const bool.hasEnvironment('CI_VERSION'));
+/// 与上游脱钩：禁用自动检查更新。
+final appUpdateEnabledProvider = Provider<bool>((ref) => false);
 
 final appUpdateStateProvider =
     StateNotifierProvider<AppUpdateNotifier, AppUpdateState>(

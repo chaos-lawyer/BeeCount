@@ -22,7 +22,7 @@ class AppPromoPoster extends StatelessWidget {
               title: l10n.sharePosterSlogan.replaceFirst('，', '，\n'),
               accent: primaryColor,
               invitation: l10n.v4SharePosterPromoInvite,
-              qr: posterQr(campaign: 'app_share'),
+              qr: const SizedBox.shrink(),
               tags: [
             l10n.appPromoTagOpenSource,
             l10n.appPromoTagFree
