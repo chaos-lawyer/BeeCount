@@ -267,7 +267,7 @@ void main() {
     expect(t.takeException(), isNull);
     await close(t);
   });
-  testWidgets('在该日记账进入正式编辑器，日期锁到所选日中午；取消不写', (t) async {
+  testWidgets('在该日记账进入正式编辑器，使用所选自然日，取消不写', (t) async {
     await open(t);
     await select15(t);
     await t.ensureVisible(find.text('在该日记账'));
@@ -275,7 +275,7 @@ void main() {
     await t.pumpAndSettle();
     final editor =
         t.widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
-    expect(editor.initialDate, day.add(const Duration(hours: 12)));
+    expect(editor.initialDate, DateUtils.dateOnly(day));
     expect(editor.initialKind, 'expense');
     expect(editor.quickAdd, true);
     Navigator.of(t.element(find.byType(TransactionEditorPage))).pop();
