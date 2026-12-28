@@ -1,3 +1,5 @@
+> **自用修改版**。本仓库基于 [BeeCount](https://github.com/TNT-Likely/BeeCount) 修改，由仓库维护者用于个人记账和自建部署。
+
 <div align="center">
 
 <h1>
