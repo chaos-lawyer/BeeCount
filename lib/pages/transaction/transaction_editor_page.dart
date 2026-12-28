@@ -123,7 +123,15 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
 
 class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   late int _selectedType;
+  // Only explicit choices and prefills count as user input. Derive the
+  // default at render time so it follows the current ledger and sort order.
   Category? _cardCategory;
+
+  bool get _useDefaultCategory =>
+      Theme.of(context).platform == TargetPlatform.android &&
+      widget.editingTransactionId == null &&
+      !widget.isCopy;
+
   GlobalKey<AmountEditorSheetState> _cardEditorKey =
       GlobalKey<AmountEditorSheetState>();
   final _transferEditorKey = GlobalKey<TransferFormState>();
@@ -204,6 +212,12 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
         : _selectedType == 2
             ? 'transfer'
             : 'expense';
+    final categoryDraft =
+        (ledgerId: _cardLedgerId, kind: kind, session: _cardEditorKey);
+    final category = _cardCategory ??
+        (_cardReady && kind != 'transfer' && _useDefaultCategory
+            ? ref.watch(firstRecordingCategoryProvider(categoryDraft))
+            : null);
     final preferredColumns = kind == 'transfer'
         ? 4
         : ref.watch(recordingCategoryColumnsProvider
@@ -329,23 +343,22 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     // 1px inset without covering the editor.
                                     MediaQuery.viewInsetsOf(context).bottom >
                                         kMinInteractiveDimension,
-                                categoryName: _cardCategory?.name ?? '',
-                                categoryId: _cardCategory?.id,
-                                categorySyncId: (_cardCategory?.id ?? 0) < 0
-                                    ? _cardCategory?.syncId
+                                categoryName: category?.name ?? '',
+                                categoryId: category?.id,
+                                categorySyncId: (category?.id ?? 0) < 0
+                                    ? category?.syncId
                                     : null,
                                 categorySection: RecordingCategorySection(
-                                    ledgerId: _cardLedgerId,
-                                    kind: kind,
+                                    draft: categoryDraft,
                                     preferredColumns: preferredColumns,
-                                    selectedId: _cardCategory?.id,
+                                    selectedId: category?.id,
                                     moreInDetails: _moreCategoriesFallback,
                                     onSelected: (category) => setState(() {
                                           _cardCategory = category;
                                           _cardDirty = true;
                                         })),
                                 moreCategoriesFallback: _moreCategoriesFallback,
-                                canSubmit: _cardCategory != null,
+                                canSubmit: category != null,
                                 onLedgerChanged:
                                     widget.editingTransactionId == null &&
                                             !widget.isCopy &&
@@ -386,7 +399,6 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     widget.editingTransactionId == null &&
                                     widget.onTransactionSaved == null,
                                 onSubmit: (result) async {
-                                  final category = _cardCategory;
                                   if (category == null || _cardSaving) return;
                                   setState(() => _cardSaving = true);
                                   try {
@@ -656,7 +668,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     if (res.continueAdding && mounted) {
       showBeeToast(
         context,
-        AppLocalizations.of(context).transactionSavedNextCategory,
+        _useDefaultCategory
+            ? AppLocalizations.of(context).commonSaved
+            : AppLocalizations.of(context).transactionSavedNextCategory,
         tone: BeeTone.success,
       );
     }

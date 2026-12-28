@@ -36,12 +36,12 @@ final recordingCategoriesProvider =
       kind: query.kind, topLevelOnly: false);
 });
 
-typedef _RecordingCategoryDraft = ({int ledgerId, String kind, Object session});
+typedef RecordingCategoryDraft = ({int ledgerId, String kind, Object session});
 
 // Read usage once per draft and scope. The next editor (including "continue
 // adding") gets a fresh snapshot. Sync can still refresh the category list.
 final _categoryUsageProvider = FutureProvider.autoDispose
-    .family<List<RecordingCategoryUsage>, _RecordingCategoryDraft>(
+    .family<List<RecordingCategoryUsage>, RecordingCategoryDraft>(
         (ref, draft) async {
   final db = ref.watch(repositoryProvider.select(
     (repo) => repo is LocalRepository ? repo.db : null,
@@ -57,7 +57,7 @@ final _categoryUsageProvider = FutureProvider.autoDispose
 });
 
 final _orderedCategoriesProvider = Provider.autoDispose
-    .family<AsyncValue<List<Category>>, _RecordingCategoryDraft>((ref, draft) {
+    .family<AsyncValue<List<Category>>, RecordingCategoryDraft>((ref, draft) {
   final categories = ref.watch(recordingCategoriesProvider(
       (ledgerId: draft.ledgerId, kind: draft.kind)));
   final sort = ref.watch(recordingCategorySortProvider.select(
@@ -67,6 +67,15 @@ final _orderedCategoriesProvider = Provider.autoDispose
   if (usage.isLoading && !categories.hasError) return const AsyncLoading();
   return categories.whenData((all) =>
       orderRecordingCategories(all, usage.valueOrNull ?? const [], sort));
+});
+
+// Use the grid's ledger scope, ordering and usage snapshot, including when
+// its first parent has children. Parents are valid transaction categories.
+final firstRecordingCategoryProvider = Provider.autoDispose
+    .family<Category?, RecordingCategoryDraft>((ref, draft) {
+  final ordered = ref.watch(_orderedCategoriesProvider(draft));
+  if (ordered.hasError) return null;
+  return ordered.valueOrNull?.where((c) => c.level == 1).firstOrNull;
 });
 
 /// Compact presentation when the viewport cannot accommodate a full grid tile.
@@ -114,15 +123,15 @@ class RecordingMoreCategoriesButton extends StatelessWidget {
 class RecordingCategorySection extends ConsumerStatefulWidget {
   const RecordingCategorySection(
       {super.key,
-      required this.ledgerId,
-      required this.kind,
+      required this.draft,
       required this.selectedId,
       required this.onSelected,
       this.preferredColumns = 4,
       this.moreInDetails,
       this.showAll = false});
-  final int ledgerId;
-  final String kind;
+  final RecordingCategoryDraft draft;
+  int get ledgerId => draft.ledgerId;
+  String get kind => draft.kind;
   final int? selectedId;
   final ValueChanged<Category> onSelected;
   final int preferredColumns;
@@ -136,9 +145,6 @@ class RecordingCategorySection extends ConsumerStatefulWidget {
 
 class _RecordingCategorySectionState
     extends ConsumerState<RecordingCategorySection> {
-  final _draftSession = Object();
-  _RecordingCategoryDraft get _draft =>
-      (ledgerId: widget.ledgerId, kind: widget.kind, session: _draftSession);
   int? _expandedId;
   bool _hasExpansionOverride = false;
   final _childScroll = ScrollController();
@@ -219,7 +225,7 @@ class _RecordingCategorySectionState
 
   Future<void> _more({int? initialParent}) async {
     final l10n = AppLocalizations.of(context);
-    final draft = _draft;
+    final draft = widget.draft;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
     final result = await showBeeSheet<Category>(
       context,
@@ -580,7 +586,7 @@ class _RecordingCategorySectionState
                 MediaQuery.viewPaddingOf(context).vertical <
             720;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
-    final ordered = ref.watch(_orderedCategoriesProvider(_draft));
+    final ordered = ref.watch(_orderedCategoriesProvider(widget.draft));
     return ordered.when(
       skipLoadingOnReload: true,
       loading: () {
