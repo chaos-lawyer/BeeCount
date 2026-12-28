@@ -335,6 +335,57 @@ void main() {
     expect(find.text('QA Food / QA Coffee'), findsNothing);
   });
 
+  void expectActionRow(WidgetTester t, String label, {bool enabled = true}) {
+    final row = find.widgetWithText(InkWell, label);
+    expect(row, findsOneWidget);
+    expect(t.widget<InkWell>(row).onTap, enabled ? isNotNull : isNull);
+    final icons = find.descendant(
+        of: row,
+        matching: find.byWidgetPredicate((w) => w is Icon || w is BeeLineIcon));
+    expect(icons, enabled ? findsOneWidget : findsNothing, reason: label);
+    if (enabled) expect(t.widget<BeeLineIcon>(icons).name, 'ChevronRight');
+  }
+
+  for (final closed in [false, true]) {
+    scenario('退款、报销到账和报销状态操作各保留一个箭头，已结清 $closed', (t) async {
+      await seed();
+      await db.customStatement(
+          'UPDATE transactions SET financial_details_json = ? WHERE id = 1',
+          ['{"reimbursable":true,"reimbursement_closed":$closed}']);
+      await open(t);
+      expectActionRow(t, l.recordingRefund);
+      expectActionRow(t, l.recordingReimbursementReceipt);
+      expectActionRow(
+          t,
+          closed
+              ? l.recordingReimbursementReopen
+              : l.recordingReimbursementClose);
+      await t.ensureVisible(find.text(l.recordingRefund));
+      await t.tap(find.text(l.recordingRefund));
+      await t.pumpAndSettle();
+      expect(
+          find.widgetWithText(AlertDialog, l.recordingRefund), findsOneWidget);
+      expectActionRow(t, l.recordingRefund, enabled: false);
+      await t.tap(find.text(l.commonCancel));
+      await t.pumpAndSettle();
+      expectActionRow(t, l.recordingRefund);
+      expect(await db.select(db.transactions).get(), hasLength(1));
+    });
+  }
+
+  for (final kind in ['borrow', 'lend']) {
+    scenario('借贷本金操作仅显示一个箭头 $kind', (t) async {
+      await seed(type: 'transfer', to: 2);
+      await db.customStatement(
+          'UPDATE transactions SET financial_details_json = ? WHERE id = 1',
+          ['{"debt_kind":"$kind"}']);
+      await open(t);
+      expectActionRow(
+          t, kind == 'borrow' ? l.recordingDebtRepay : l.recordingDebtCollect);
+      expect(find.text(l.recordingRefund), findsNothing);
+    });
+  }
+
   scenario('报销到账弹窗加载横向账户列表后仍可输入金额并选择账户', (t) async {
     await seed();
     await db.customStatement(
