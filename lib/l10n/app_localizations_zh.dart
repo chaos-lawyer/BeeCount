@@ -12229,6 +12229,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => '请检查金额、手续费与优惠';
+
+  @override
+  String get transactionGesturesTitle => '账目手势';
+
+  @override
+  String get transactionGesturesSubtitle => '设置点击、左滑和右滑账目的操作';
+
+  @override
+  String get transactionGestureTap => '点击';
+
+  @override
+  String get transactionGestureSwipeLeft => '左长滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右长滑';
+
+  @override
+  String get transactionGestureDefault => '页面默认';
+
+  @override
+  String get transactionGestureNone => '无操作';
+
+  @override
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '仅对支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -24456,4 +24489,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingInvalidAdjustment => '請檢查金額、手續費與優惠';
+
+  @override
+  String get transactionGesturesTitle => '帳目手勢';
+
+  @override
+  String get transactionGesturesSubtitle => '設定點按、左滑和右滑帳目的操作';
+
+  @override
+  String get transactionGestureTap => '點按';
+
+  @override
+  String get transactionGestureSwipeLeft => '左長滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右長滑';
+
+  @override
+  String get transactionGestureDefault => '頁面預設';
+
+  @override
+  String get transactionGestureNone => '無操作';
+
+  @override
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '僅對支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。';
 }

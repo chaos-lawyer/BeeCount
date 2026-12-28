@@ -22,7 +22,6 @@ class TagDetailSections extends ConsumerWidget {
       required this.allLedgers,
       required this.onCategory,
       required this.onRecord,
-      required this.onDelete,
       required this.onReturned,
       required this.onRetry});
   final db.Tag tag;
@@ -31,7 +30,6 @@ class TagDetailSections extends ConsumerWidget {
   final bool allLedgers;
   final ValueChanged<db.Category> onCategory;
   final VoidCallback onRecord, onReturned, onRetry;
-  final Future<void> Function(int id, int ledgerId) onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -229,7 +227,7 @@ class TagDetailSections extends ConsumerWidget {
                         ? resource.ledgers[row.t.ledgerId]?.name
                         : null,
                     baseCurrency: resource.ledgers[row.t.ledgerId]?.currency,
-                    onDelete: () => onDelete(row.t.id, row.t.ledgerId),
+                    canDelete: true,
                     onReturned: onReturned),
                 if (i < rows.length - 1) const Divider(height: 1, indent: 46)
               ]));
