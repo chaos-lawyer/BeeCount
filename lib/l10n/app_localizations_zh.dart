@@ -12180,6 +12180,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingHideTags => '隐藏记账标签入口';
 
   @override
+  String get recordingOpenOnLaunch => '打开应用直接记账';
+
+  @override
+  String get recordingOpenOnLaunchDesc => '启动应用时自动进入记一笔页面';
+
+  @override
   String get recordingRefund => '退款';
 
   @override
@@ -24474,6 +24480,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingHideTags => '隱藏記帳標籤入口';
+
+  @override
+  String get recordingOpenOnLaunch => '開啟應用程式直接記帳';
+
+  @override
+  String get recordingOpenOnLaunchDesc => '啟動應用程式時自動進入記一筆頁面';
 
   @override
   String get recordingRefund => '退款';

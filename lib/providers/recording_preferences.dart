@@ -20,6 +20,23 @@ class HideRecordingTags extends AsyncNotifier<bool> {
   }
 }
 
+final openRecordingOnLaunchProvider =
+    AsyncNotifierProvider<OpenRecordingOnLaunch, bool>(
+        OpenRecordingOnLaunch.new);
+
+class OpenRecordingOnLaunch extends AsyncNotifier<bool> {
+  static const _key = 'openRecordingOnLaunch';
+
+  @override
+  Future<bool> build() async =>
+      (await SharedPreferences.getInstance()).getBool(_key) ?? false;
+
+  Future<void> setEnabled(bool value) async {
+    state = AsyncData(value);
+    await (await SharedPreferences.getInstance()).setBool(_key, value);
+  }
+}
+
 final recordingFinancialDetailsAvailableProvider = FutureProvider<bool>((ref) async {
   const capability = 'recording_financial_details_v1';
   final config = await ref.watch(activeCloudConfigProvider.future);

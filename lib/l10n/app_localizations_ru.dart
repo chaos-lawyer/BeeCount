@@ -12714,6 +12714,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recordingHideTags => 'Hide tags in recording';
 
   @override
+  String get recordingOpenOnLaunch => 'Open recording on launch';
+
+  @override
+  String get recordingOpenOnLaunchDesc => 'Automatically open the add-transaction screen when the app launches';
+
+  @override
   String get recordingRefund => 'Refund';
 
   @override

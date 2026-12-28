@@ -5202,6 +5202,8 @@
     "accountReconcileCategoryLabel": "平帳分類",
     "accountReconcileSelectCategory": "選擇平帳分類",
     "recordingHideTags": "隱藏記帳標籤入口",
+    "recordingOpenOnLaunch": "開啟應用程式直接記帳",
+    "recordingOpenOnLaunchDesc": "啟動應用程式時自動進入記一筆頁面",
     "recordingRefund": "退款",
   "recordingReimbursementReceipt": "報銷入帳",
   "recordingReimbursementClose": "結清報銷",

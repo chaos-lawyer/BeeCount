@@ -5721,6 +5721,8 @@
   "accountReconcileCategoryLabel": "平账分类",
   "accountReconcileSelectCategory": "选择平账分类",
   "recordingHideTags": "隐藏记账标签入口",
+  "recordingOpenOnLaunch": "打开应用直接记账",
+  "recordingOpenOnLaunchDesc": "启动应用时自动进入记一笔页面",
   "recordingRefund": "退款",
   "recordingReimbursementReceipt": "报销到账",
   "recordingReimbursementClose": "结清报销",

@@ -6894,6 +6894,8 @@
   "accountReconcileCategoryLabel": "Adjustment Category",
   "accountReconcileSelectCategory": "Select Adjustment Category",
   "recordingHideTags": "Hide tags in recording",
+  "recordingOpenOnLaunch": "Open recording on launch",
+  "recordingOpenOnLaunchDesc": "Automatically open the add-transaction screen when the app launches",
   "recordingRefund": "Refund",
   "recordingReimbursementReceipt": "Reimbursement payment",
   "recordingReimbursementClose": "Close reimbursement",
