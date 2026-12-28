@@ -205,6 +205,14 @@ class _AppearanceSettingsPageState
                   leading: const BeeLineIcon('Tag'),
                   value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
                   onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
+              BeeToggleRow(
+                  title: l.recordingOpenOnLaunch,
+                  subtitle: l.recordingOpenOnLaunchDesc,
+                  leading: const BeeLineIcon('Plus'),
+                  value: ref.watch(openRecordingOnLaunchProvider).valueOrNull ??
+                      false,
+                  onChanged:
+                      ref.read(openRecordingOnLaunchProvider.notifier).setEnabled),
               entry(
                   'Hand',
                   l.transactionGesturesTitle,

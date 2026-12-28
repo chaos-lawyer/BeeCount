@@ -22596,6 +22596,18 @@ abstract class AppLocalizations {
   /// **'Hide tags in recording'**
   String get recordingHideTags;
 
+  /// No description provided for @recordingOpenOnLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Open recording on launch'**
+  String get recordingOpenOnLaunch;
+
+  /// No description provided for @recordingOpenOnLaunchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically open the add-transaction screen when the app launches'**
+  String get recordingOpenOnLaunchDesc;
+
   /// No description provided for @recordingRefund.
   ///
   /// In en, this message translates to:

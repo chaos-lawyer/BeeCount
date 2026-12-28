@@ -15,6 +15,7 @@ import 'pages/budget/budget_page.dart';
 import 'pages/main/mine_page.dart';
 import 'pages/transaction/transaction_editor_page.dart';
 import 'providers.dart';
+import 'providers/recording_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/shared/navigation/ledger_tab_bar.dart';
 import 'pages/shared/navigation/quick_add_actions.dart';
@@ -67,6 +68,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // 防止 AppLink 动作重复执行（使用静态变量，跨实例共享）
   static bool _isHandlingAppLink = false;
   static DateTime? _lastAppLinkHandleTime;
+  // 冷启动自动打开记账页仅执行一次，避免主题切换/锁屏解锁重建 BeeApp 时重复弹出
+  static bool _handledOpenRecordingOnLaunch = false;
 
   // _triggerInitialCloudSync 节流戳。app 启动期 microtask + listenManual
   // 两路都会触发,曾导致 fullPush 2-3 路并发把 sync_changes 表撑膨胀 2-2.5x
@@ -114,6 +117,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _setupAppLinkListener();
       _setupQuickActions();
       _setupAiTaskToastListener();
+      unawaited(_maybeOpenRecordingOnLaunch());
       _pollRefreshTimer = Timer(const Duration(seconds: 2), () {
         if (!mounted) return;
         unawaited(ref
@@ -138,6 +142,29 @@ class _BeeAppState extends ConsumerState<BeeApp>
     // 处理可能在初始化前就触发的快捷操作
     _quickActionsService.processPendingAction();
     logger.info('QuickActions', 'BeeApp: 快捷操作服务已设置');
+  }
+
+  /// 如用户开启「打开应用直接记账」，冷启动首帧完成后自动进入记账页（不抢占深链/快捷操作）。
+  Future<void> _maybeOpenRecordingOnLaunch() async {
+    if (_handledOpenRecordingOnLaunch) return;
+    final enabled = await ref.read(openRecordingOnLaunchProvider.future);
+    _handledOpenRecordingOnLaunch = true;
+    if (!enabled || !mounted) return;
+    if (_isHandlingAppLink ||
+        ref.read(pendingAppLinkActionProvider) != null ||
+        ref.read(isAppLockedProvider)) {
+      return;
+    }
+    final nav = Navigator.of(context);
+    if (nav.canPop()) return;
+    await nav.push(
+      MaterialPageRoute(
+        builder: (_) => const TransactionEditorPage(
+          initialKind: 'expense',
+          quickAdd: true,
+        ),
+      ),
+    );
   }
 
   void _setupAiTaskToastListener() {
