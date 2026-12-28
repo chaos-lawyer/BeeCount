@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:beecount_ui/beecount_ui.dart';
-import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'dart:async';
 import '../budget/budget_page.dart';
 import '../../providers.dart';
@@ -44,11 +43,9 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   late FlutterListViewController _listController;
   HomeStartupPreview? _startupPreview;
-  final _pageScrollController = ScrollController();
-  // The note keyboard can move Home across BeeHomeLayout's compact boundary.
-  // Keep the journal subtree (and its single-subscription stream) mounted when
-  // its parent changes between the fixed and scrolling layouts.
-  final _journalFrameKey = GlobalKey();
+  final _overviewKey = GlobalKey();
+  bool _compactHeader = false;
+  bool _headerUpdateScheduled = false;
   bool _isJumping = false;
   final GlobalKey<TransactionListState> _transactionListKey =
       GlobalKey<TransactionListState>();
@@ -60,7 +57,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
-    _listController = FlutterListViewController();
+    _listController = FlutterListViewController()
+      ..addListener(_scheduleHeaderUpdate);
     _startupPreview = ref
         .read(homeStartupPreviewHandoffProvider)
         .take(ref.read(repositoryProvider), ref.read(currentLedgerIdProvider));
@@ -82,8 +80,27 @@ class _HomePageState extends ConsumerState<HomePage> {
   void dispose() {
     _debounceTimer?.cancel();
     _listController.dispose();
-    _pageScrollController.dispose();
     super.dispose();
+  }
+
+  void _scheduleHeaderUpdate() {
+    if (_headerUpdateScheduled) return;
+    _headerUpdateScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headerUpdateScheduled = false;
+      if (!mounted || !_listController.hasClients) return;
+      final offset = _listController.offset;
+      final overview = _overviewKey.currentContext?.findRenderObject();
+      final introHeight = overview is RenderBox && overview.hasSize
+          ? overview.size.height
+          : null;
+      final collapsed =
+          offset > 0 && (introHeight == null || offset >= introHeight);
+      if (collapsed != _compactHeader) {
+        setState(() => _compactHeader = collapsed);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   // 精准月份跳转 - 使用TransactionList组件的跳转功能
@@ -193,6 +210,10 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _openHomeTool(String value) {
     final month = ref.read(selectedMonthProvider);
     switch (value) {
+      case 'filter':
+        _openJournalSearch(filters: true);
+      case 'batch':
+        _openJournalSearch(batch: true);
       case 'calendar':
         Navigator.push(
             context, MaterialPageRoute(builder: (_) => const CalendarPage()));
@@ -200,10 +221,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const AiTaskCenterPage()));
       case 'annual':
-        Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => const AnnualReportPage()));
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const AnnualReportPage()));
       case 'share':
         SharePosterService.showPosterCarouselPreview(context,
             year: month.year, month: month.month);
@@ -253,13 +272,15 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? _startupPreview
             : null;
 
+    ref.listen<int>(currentLedgerIdProvider, (_, __) {
+      _visibleHeaders.clear();
+      _debounceTimer?.cancel();
+      _transactionListKey.currentState?.jumpToTop();
+    });
+
     // 监听滚动到顶部的信号
     ref.listen<int>(homeScrollToTopProvider, (previous, next) {
       if (previous != next) {
-        if (_pageScrollController.hasClients) {
-          _pageScrollController.jumpTo(0);
-        }
-        // 滚动到列表顶部
         _transactionListKey.currentState?.jumpToTop();
       }
     });
@@ -285,68 +306,93 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     });
 
+    void openLedger() {
+      final ledger = ref.read(currentLedgerProvider).valueOrNull;
+      if (ledger == null) {
+        Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) =>
+                    const LedgersPageNew(autoOpenCreateDialog: true)));
+      } else {
+        showLedgerPicker(context);
+      }
+    }
+
+    final overview = NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _scheduleHeaderUpdate();
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(
+            child: Column(key: _overviewKey, children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(17, 2, 17, 8),
+              child: HomeOverview(
+                  showIdentity: false,
+                  jumping: _isJumping,
+                  onLedgerTap: openLedger,
+                  onMonthTap: _handleDateSelection,
+                  actions: const [])),
+          HomeReminders(
+              onMonthly: (month) =>
+                  SharePosterService.showPosterCarouselPreview(context,
+                      year: month.year, month: month.month),
+              onAnnual: (year) => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => AnnualReportPage(initialYear: year))),
+              onBudget: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const BudgetPage())),
+              onCloudVersion: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const BeeCountCloudSyncPage())),
+              onPoll: (poll) => openVoxPopPollPage(context, poll),
+              onAiTasks: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const AiTaskCenterPage())),
+              onUpdate: _openAppUpdate),
+        ])));
+
     return V4PageScaffold(
       locallyComposedSkin: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor, // ⭐ 自适应背景色
-      body: BeeHomeLayout(
-        controller: _pageScrollController,
-        header: HomeHeaderBinding(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: Column(children: [
+        HomeHeaderBinding(
+            collapsed: _compactHeader,
             jumping: _isJumping,
             onMonth: _handleDateSelection,
             onAI: _openAIChat,
             onSearch: _openJournalSearch,
             onTool: _openHomeTool,
-            onLedger: () {
-              final ledger = ref.read(currentLedgerProvider).valueOrNull;
-              if (ledger == null) {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            const LedgersPageNew(autoOpenCreateDialog: true)));
-              } else {
-                showLedgerPicker(context);
-              }
-            }),
-        reminders: HomeReminders(
-            onMonthly: (month) => SharePosterService.showPosterCarouselPreview(
-                context,
-                year: month.year,
-                month: month.month),
-            onAnnual: (year) => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => AnnualReportPage(initialYear: year))),
-            onBudget: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const BudgetPage())),
-            onCloudVersion: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const BeeCountCloudSyncPage())),
-            onPoll: (poll) => openVoxPopPollPage(context, poll),
-            onAiTasks: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AiTaskCenterPage())),
-            onUpdate: _openAppUpdate),
-        journal: HomeJournalFrame(
-            key: _journalFrameKey,
-            initialPreview: initialPreview?.preview,
-            onCalendar: () => _openHomeTool('calendar'),
-            onFilter: () => _openJournalSearch(filters: true),
-            onBatch: () => _openJournalSearch(batch: true),
-            childBuilder: (onPreviewReady) => HomeTransactionFeed(
-                  startupPreview: initialPreview,
-                  onPreviewReady: onPreviewReady,
-                  ledgerId: ledgerId,
-                  hideAmounts: hide,
-                  listKey: _transactionListKey,
-                  controller: _listController,
-                  onDateVisibilityChanged: _onHeaderVisibilityChanged,
-                  emptyWidget: BeeEmptyState(
-                    title: AppLocalizations.of(context).homeNoRecords,
-                    message: AppLocalizations.of(context).homeNoRecordsSubtext,
-                  ),
-                )),
-      ),
+            onLedger: openLedger),
+        Expanded(
+            child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (notification) {
+                  if (notification.depth == 0) _scheduleHeaderUpdate();
+                  return false;
+                },
+                child: HomeJournalFrame(
+                    initialPreview: initialPreview?.preview,
+                    onCalendar: () => _openHomeTool('calendar'),
+                    onFilter: () => _openJournalSearch(filters: true),
+                    onBatch: () => _openJournalSearch(batch: true),
+                    scrollBuilder: (heading, onPreviewReady) =>
+                        HomeTransactionFeed(
+                            startupPreview: initialPreview,
+                            onPreviewReady: onPreviewReady,
+                            ledgerId: ledgerId,
+                            hideAmounts: hide,
+                            listKey: _transactionListKey,
+                            controller: _listController,
+                            leading: Column(children: [overview, heading]),
+                            onDateVisibilityChanged: _onHeaderVisibilityChanged,
+                            emptyWidget: BeeEmptyState(
+                              title: AppLocalizations.of(context).homeNoRecords,
+                              message: AppLocalizations.of(context)
+                                  .homeNoRecordsSubtext,
+                            ))))),
+      ]),
     );
   }
 }

@@ -78,11 +78,7 @@ class RecordingFrame extends StatelessWidget {
                       Offstage(offstage: tightLayout, child: authors!)
                   ]));
       return Column(children: [
-        // Separate the segmented header from every amount card in both themes.
         SizedBox(key: const ValueKey('recording-header-gap'), height: gap),
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16), child: amount),
-        SizedBox(height: gap),
         Expanded(
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -107,6 +103,8 @@ class RecordingFrame extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      amount,
+                      SizedBox(height: gap),
                       if (!keyboardVisible) ...[
                         keypad,
                         SizedBox(height: keypadGap),

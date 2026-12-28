@@ -126,7 +126,7 @@ class RecordingAmountCard extends StatelessWidget {
       required this.currency,
       required this.ledger,
       required this.amount,
-      required this.hint,
+      this.hint,
       required this.symbol,
       this.recordedAmountHint,
       this.conversion,
@@ -135,7 +135,7 @@ class RecordingAmountCard extends StatelessWidget {
   final Widget currency;
   final Widget ledger;
   final String amount;
-  final String hint;
+  final String? hint;
   final String symbol;
   final String? recordedAmountHint;
   final Widget? conversion;
@@ -162,7 +162,8 @@ class RecordingAmountCard extends StatelessWidget {
                       fontSize: compact ? 28 : 33,
                       fontWeight: FontWeight.w600)),
             ]));
-    final hintText = recordedAmountHint ?? hint;
+    final hintText =
+        recordedAmountHint ?? (!compact && conversion == null ? hint : null);
     final hintStyle = Theme.of(context)
         .textTheme
         .bodySmall
@@ -225,8 +226,7 @@ class RecordingAmountCard extends StatelessWidget {
                 ]),
               )
             else ...[
-              if (recordedAmountHint != null ||
-                  (!compact && conversion == null))
+              if (hintText != null)
                 SizedBox(
                   height: compact || conversion != null ? 18 : 30,
                   child: Align(

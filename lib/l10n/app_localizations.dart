@@ -10914,6 +10914,12 @@ abstract class AppLocalizations {
   /// **'Customize the display icon for transfer records'**
   String get transferIconSettingsDesc;
 
+  /// No description provided for @transferSwapAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap transfer accounts'**
+  String get transferSwapAccounts;
+
   /// No description provided for @transferFromAccount.
   ///
   /// In en, this message translates to:
@@ -22691,6 +22697,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the amount, fee and discount'**
   String get recordingInvalidAdjustment;
+
+  /// No description provided for @transactionGesturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction gestures'**
+  String get transactionGesturesTitle;
+
+  /// No description provided for @transactionGesturesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set what happens when you tap or swipe a transaction.'**
+  String get transactionGesturesSubtitle;
+
+  /// No description provided for @transactionGestureTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap'**
+  String get transactionGestureTap;
+
+  /// No description provided for @transactionGestureSwipeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Long swipe left'**
+  String get transactionGestureSwipeLeft;
+
+  /// No description provided for @transactionGestureSwipeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Long swipe right'**
+  String get transactionGestureSwipeRight;
+
+  /// No description provided for @transactionGestureDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Page default'**
+  String get transactionGestureDefault;
+
+  /// No description provided for @transactionGestureNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No action'**
+  String get transactionGestureNone;
+
+  /// No description provided for @transactionGestureShortSwipeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Short swipe left'**
+  String get transactionGestureShortSwipeLeft;
+
+  /// No description provided for @transactionGestureShortSwipeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Short swipe right'**
+  String get transactionGestureShortSwipeRight;
+
+  /// No description provided for @transactionGestureExpenseOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses only'**
+  String get transactionGestureExpenseOnly;
+
+  /// No description provided for @transactionGesturesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.'**
+  String get transactionGesturesHelp;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

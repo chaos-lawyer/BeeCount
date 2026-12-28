@@ -5777,6 +5777,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transferIconSettingsDesc => '이체 기록에 표시할 아이콘을 사용자 지정합니다';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => '출금 계정';
 
   @override
@@ -12306,4 +12309,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => 'Check the amount, fee and discount';
+
+  @override
+  String get transactionGesturesTitle => 'Transaction gestures';
+
+  @override
+  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+
+  @override
+  String get transactionGestureTap => 'Tap';
+
+  @override
+  String get transactionGestureSwipeLeft => 'Long swipe left';
+
+  @override
+  String get transactionGestureSwipeRight => 'Long swipe right';
+
+  @override
+  String get transactionGestureDefault => 'Page default';
+
+  @override
+  String get transactionGestureNone => 'No action';
+
+  @override
+  String get transactionGestureShortSwipeLeft => 'Short swipe left';
+
+  @override
+  String get transactionGestureShortSwipeRight => 'Short swipe right';
+
+  @override
+  String get transactionGestureExpenseOnly => 'Expenses only';
+
+  @override
+  String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
 }

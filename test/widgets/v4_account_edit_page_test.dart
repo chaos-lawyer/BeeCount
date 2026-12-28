@@ -182,8 +182,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(field);
     await modal(tester);
-    final option = find.descendant(
-        of: find.byType(BeeSheet), matching: find.text('$day'));
+    final option =
+        find.descendant(of: find.byType(BeeSheet), matching: find.text('$day'));
     await tester.ensureVisible(option);
     await tester.tap(option);
     await tester.pumpAndSettle();
@@ -211,6 +211,25 @@ void main() {
           .readAsStringSync()) as Map<String, dynamic>;
   for (final raw in geometry['sizes'] as List) {
     final m = raw as Map<String, dynamic>;
+    testWidgets('开户行选择器可按简称搜索并保存建行', (tester) async {
+      final id = await repo.createAccount(
+          ledgerId: 1, name: '工资卡', type: 'bank_card', currency: 'CNY');
+      await open(tester, account: await repo.getAccount(id));
+      final picker = find.byKey(const ValueKey('account-bank-brand-picker'));
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      final search = find.descendant(
+          of: find.byType(BottomSheet), matching: find.byType(TextField));
+      await tester.enterText(search, '建行');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('中国建设银行'));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect((await repo.getAccount(id))?.bankName, '中国建设银行');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('账户表单与浏览器冻结图标格、字段和币种行一致 ${m['width']} / ${m['scale']}',
         (tester) async {
       await open(tester,
@@ -431,7 +450,8 @@ void main() {
             of: find.byKey(const ValueKey('account-payment-due-day')),
             matching: find.text(' *')),
         findsNothing);
-    final softHint = find.byKey(const ValueKey('account-credit-days-soft-hint'));
+    final softHint =
+        find.byKey(const ValueKey('account-credit-days-soft-hint'));
     await tester.ensureVisible(softHint);
     expect(softHint, findsOneWidget);
     expect(find.text(l.creditCardDaysSoftHint), findsOneWidget);
@@ -451,7 +471,8 @@ void main() {
     final id = await repo.createAccount(
         ledgerId: 1, name: '半完整老卡', type: 'credit_card', billingDay: 10);
     await open(tester, account: await repo.getAccount(id));
-    final softHint = find.byKey(const ValueKey('account-credit-days-soft-hint'));
+    final softHint =
+        find.byKey(const ValueKey('account-credit-days-soft-hint'));
     await tester.ensureVisible(softHint);
     expect(softHint, findsOneWidget);
     await pickCreditDay(tester, const ValueKey('account-payment-due-day'), 28);
@@ -574,7 +595,8 @@ void main() {
         initialBalance: -100,
         note: '需要清除');
     await open(tester, account: await repo.getAccount(id));
-    expect(find.byKey(const ValueKey('account-balance-amount')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('account-balance-amount')), findsOneWidget);
     final note = find.byKey(const ValueKey('account-note'));
     await tester.ensureVisible(note);
     await tester.enterText(note, '');
@@ -628,7 +650,8 @@ void main() {
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
     await selectGroupAndType(
         tester, l.accountGroupLiability, l.accountTypeLoan);
-    expect(find.byKey(const ValueKey('account-loan-input-hint')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('account-loan-input-hint')), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('account-name')), '杭州房贷');
     await tester.enterText(
         find.byKey(const ValueKey('account-balance-amount')), '485000');
@@ -847,22 +870,27 @@ void main() {
     inspectRepo.failUpdate = true;
     final account = (await repo.getAccount(id))!;
     await open(tester, account: account);
-    final seg = find.byKey(const ValueKey('account-credit-billing-rule-segmented'));
+    final seg =
+        find.byKey(const ValueKey('account-credit-billing-rule-segmented'));
     await tester.ensureVisible(seg);
     await tester.pumpAndSettle();
     await tester.tap(find.text('计入本期'));
     await tester.pumpAndSettle();
     await save(tester);
-    expect(inspectRepo.ruleObservedDuringUpdate, CreditBillingDayRule.currentCycle);
-    expect(await CreditCardBillingRuleStore.loadStored(id), CreditBillingDayRule.nextCycle);
+    expect(inspectRepo.ruleObservedDuringUpdate,
+        CreditBillingDayRule.currentCycle);
+    expect(await CreditCardBillingRuleStore.loadStored(id),
+        CreditBillingDayRule.nextCycle);
     expect(await tracker.getUnpushedChangesForLedger(0), isEmpty);
 
     // 2. DB 正常写入时，updateAccount 阶段即可读到最新 currentCycle，并登记 user-global account change
     inspectRepo.failUpdate = false;
     inspectRepo.ruleObservedDuringUpdate = null;
     await save(tester);
-    expect(inspectRepo.ruleObservedDuringUpdate, CreditBillingDayRule.currentCycle);
-    expect(await CreditCardBillingRuleStore.loadStored(id), CreditBillingDayRule.currentCycle);
+    expect(inspectRepo.ruleObservedDuringUpdate,
+        CreditBillingDayRule.currentCycle);
+    expect(await CreditCardBillingRuleStore.loadStored(id),
+        CreditBillingDayRule.currentCycle);
     final unpushed = await tracker.getUnpushedChangesForLedger(0);
     expect(
       unpushed.any(
@@ -887,20 +915,20 @@ void main() {
     expect(seg, findsOneWidget);
 
     // 切到「当前欠款」时分段控件保持挂载，不会消失
-    await tester.tap(find.descendant(
-        of: seg, matching: find.text(l.valuationCurrentDebt)));
+    await tester.tap(
+        find.descendant(of: seg, matching: find.text(l.valuationCurrentDebt)));
     await tester.pumpAndSettle();
     expect(seg, findsOneWidget);
 
     // 可再切回「贷款溢缴」
-    await tester.tap(
-        find.descendant(of: seg, matching: find.text(l.loanOverpayment)));
+    await tester
+        .tap(find.descendant(of: seg, matching: find.text(l.loanOverpayment)));
     await tester.pumpAndSettle();
     expect(seg, findsOneWidget);
 
     // 再切回「当前欠款」并保存，确认余额符号翻转为 -500
-    await tester.tap(find.descendant(
-        of: seg, matching: find.text(l.valuationCurrentDebt)));
+    await tester.tap(
+        find.descendant(of: seg, matching: find.text(l.valuationCurrentDebt)));
     await tester.pumpAndSettle();
     await save(tester, decision: true);
     await tester.tap(find.text(l.accountBalanceAdjustmentOnly));
@@ -964,7 +992,8 @@ void main() {
       billingDay: 5,
       paymentDueDay: 25,
     );
-    await CreditCardBillingRuleStore.save(id, CreditBillingDayRule.currentCycle);
+    await CreditCardBillingRuleStore.save(
+        id, CreditBillingDayRule.currentCycle);
     final account = (await repo.getAccount(id))!;
     final beforeTick = container.read(statsRefreshProvider);
 

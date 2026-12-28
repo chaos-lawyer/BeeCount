@@ -274,8 +274,23 @@ typedef AmountEditorResult = ({
   double? nativeAmount,
 });
 
+typedef RecordingModeDraft = ({
+  RecordingAmountCalculator calculator,
+  String note,
+  DateTime date,
+  List<int> tagIds,
+  List<File> attachments,
+  bool excludeFromStats,
+  bool excludeFromBudget,
+  int discount,
+  int? accountId,
+  String currency,
+  String? manualRate,
+});
+
 class AmountEditorSheet extends ConsumerStatefulWidget {
   final String? initialFinancialDetailsJson;
+  final RecordingModeDraft? carriedDraft;
   final String categoryName; // 仅用于上层提交，不在UI展示
   final int? categoryId; // 当前本地分类ID，用于筛选历史备注
   final String? categorySyncId; // 共享账本分类同步ID，用于筛选历史备注
@@ -339,6 +354,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.initialCurrencyCode,
     this.initialNativeAmount,
     this.initialFinancialDetailsJson,
+    this.carriedDraft,
     this.fixedCurrencyCode,
     this.blockedSubmitLabel,
   });
@@ -414,8 +430,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   bool get hasDraftChanges => _hasCardDraft;
 
-  // Switching into/out of transfer destroys the other editor. Prefilled copy
-  // and historical values need protection even before they have been edited.
   bool get hasContentToDiscard =>
       _hasCardDraft ||
       _calc.effectiveTotal != 0 ||
@@ -424,6 +438,20 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       _financial.hasDetails ||
       _excludeFromStats ||
       _excludeFromBudget;
+
+  RecordingModeDraft get modeDraft => (
+        calculator: RecordingAmountCalculator.copy(_calc),
+        note: _noteCtrl.text,
+        date: _date,
+        tagIds: List<int>.of(_selectedTagIds),
+        attachments: List<File>.of(_pendingAttachments),
+        excludeFromStats: _excludeFromStats,
+        excludeFromBudget: _excludeFromBudget,
+        discount: _financial.discount,
+        accountId: _selectedAccountId,
+        currency: _txCurrency(),
+        manualRate: _rateManuallySet ? _rateStr : null,
+      );
 
   /// A blank new editor can follow the income/expense default. User choices,
   /// including explicitly choosing no account, remain part of the draft.
@@ -476,37 +504,45 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void initState() {
     super.initState();
-    _date = widget.initialDate;
-    _financial =
-        FinancialDetails.fromStorage(widget.initialFinancialDetailsJson);
-    _excludeFromStats = widget.initialExcludeFromStats;
-    _excludeFromBudget = widget.initialExcludeFromBudget;
+    final draft = widget.carriedDraft;
+    _date = draft?.date ?? widget.initialDate;
+    _financial = draft == null
+        ? FinancialDetails.fromStorage(widget.initialFinancialDetailsJson)
+        : FinancialDetails(discount: draft.discount);
+    _excludeFromStats =
+        draft?.excludeFromStats ?? widget.initialExcludeFromStats;
+    _excludeFromBudget =
+        draft?.excludeFromBudget ?? widget.initialExcludeFromBudget;
     _selectedAccountId = widget.initialAccountId;
-    _selectedTagIds = List.from(widget.initialTagIds ?? []);
+    _selectedTagIds = List.of(draft?.tagIds ?? widget.initialTagIds ?? []);
     _pendingAttachments =
-        List<File>.from(widget.initialPendingAttachments ?? const []);
-    _pickedCurrency = widget.initialCurrencyCode?.toUpperCase();
-    // 编辑外币交易:汇率行初值 = 该笔隐含汇率(nativeAmount / amount),
-    // 只改备注/分类时折算基准不漂移(01 §4.2)。
+        List.of(draft?.attachments ?? widget.initialPendingAttachments ?? []);
+    _pickedCurrency =
+        draft?.currency ?? widget.initialCurrencyCode?.toUpperCase();
     final initAmount = widget.initialAmount ?? 0;
     final initNative = widget.initialNativeAmount;
-    if (initNative != null && initAmount > 0) {
-      // Equal amounts can be a valid historical foreign-currency rate of 1.
-      // Keep the full double precision when changing only metadata.
+    if (draft != null) {
+      if (widget.fixedCurrencyCode == null ||
+          widget.fixedCurrencyCode == draft.currency) {
+        _rateStr = draft.manualRate;
+        _rateManuallySet = _rateStr != null;
+      }
+    } else if (initNative != null && initAmount > 0) {
+      // Keep full precision when only metadata changes on an existing transaction.
       _rateStr = (initNative / initAmount).toString();
       _rateManuallySet = true;
     }
     if (widget.initialAccountId != null) {
       _loadAccountCurrency(widget.initialAccountId!);
     }
-    // 保留原始小数（最多两位），避免编辑已有记录时小数被截断为整数
     _initialDisplayAmount = _financial.hasDetails
         ? _financial.inputAmount(
                 widget.transactionKind, (initAmount * 100).round()) /
             100
         : initAmount;
-    _calc = RecordingAmountCalculator(initialAmount: _initialDisplayAmount);
-    _noteCtrl.text = widget.initialNote ?? '';
+    _calc = draft?.calculator ??
+        RecordingAmountCalculator(initialAmount: _initialDisplayAmount);
+    _noteCtrl.text = draft?.note ?? widget.initialNote ?? '';
 
     // 监听焦点变化
     _noteFocusNode.addListener(() {
@@ -1462,7 +1498,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   fontSize: narrow ? 11 : 12,
                   icon: account == null
                       ? null
-                      : AccountTypeIcon(type: account.type, size: 18))
+                      : AccountTypeIcon.forAccount(account, size: 18))
               : null,
           time: noteExpanded
               ? Padding(
@@ -1526,9 +1562,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       widget.onLedgerChanged == null ? null : _pickCardLedger),
               amount: amount,
               recordedAmountHint: recordedAmountHint,
-              hint: !_calc.hasOperator || !total.isFinite
-                  ? l10n.v4RecordingCalculationHint
-                  : '= ${total.abs().toStringAsFixed(2)}',
+              hint: _calc.hasOperator && total.isFinite
+                  ? '= ${total.abs().toStringAsFixed(2)}'
+                  : null,
               conversion: isForeign
                   ? _buildCurrencySection(context,
                       compactInline: compactConversion)
@@ -1755,7 +1791,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           tool('recording-tags', l.tagSelectTitle, 'Tag', tags.isNotEmpty,
               _pickCardTags),
         if (financialEnabled && widget.transactionKind == 'expense')
-          tool('recording-reimburse', l.recordingReimbursement, 'Receipt',
+          tool('recording-reimburse', l.recordingReimbursement, 'ReceiptText',
               _financial.reimbursable, () {
             setState(() => _financial = _financial.copyWith(
                 reimbursable: !_financial.reimbursable,
@@ -1765,7 +1801,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           tool('recording-fee', l.recordingTransferFee, 'Coins',
               _financial.fee > 0, () => _editAdjustment(fee: true)),
         if (financialEnabled && widget.transactionKind != 'income')
-          tool('recording-discount', l.recordingDiscount, 'Percent',
+          tool('recording-discount', l.recordingDiscount, 'BadgePercent',
               _financial.discount > 0, () => _editAdjustment(fee: false)),
         if (financialEnabled &&
             widget.transactionKind == 'transfer' &&

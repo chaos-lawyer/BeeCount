@@ -50,7 +50,6 @@ class _EditorPresentationSampleState extends State<EditorPresentationSample> {
                   ledger: RecordingLedgerControl(
                       name: '日常生活', onTap: () => widget.onEvent('选择账本')),
                   amount: amount,
-                  hint: '支持四则运算',
                   symbol: '¥'),
               category: Padding(
                   padding: const EdgeInsets.all(12),

@@ -8,8 +8,6 @@ import '../../l10n/app_localizations.dart';
 import 'category_detail/bindings/category_detail.dart';
 import 'category_detail/widgets/category_detail_sections.dart';
 import '../../providers.dart';
-import '../../providers/budget_providers.dart';
-import '../../services/billing/post_processor.dart';
 import '../../utils/category_utils.dart';
 import '../shared/resources/widgets/detail_period_controls.dart';
 import '../category/category_edit_page.dart';
@@ -167,27 +165,6 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
     }
   }
 
-  Future<void> _delete(int id, int ledgerId) async {
-    final l = AppLocalizations.of(context);
-    try {
-      final repo = ref.read(repositoryProvider);
-      final row = await repo.getTransactionById(id);
-      if (row == null || row.ledgerId != ledgerId) {
-        throw StateError('Transaction scope changed');
-      }
-      await repo.deleteTransaction(id);
-      ref.invalidate(countsForLedgerProvider(ledgerId));
-      ref.read(statsRefreshProvider.notifier).state++;
-      ref.read(budgetRefreshProvider.notifier).state++;
-      PostProcessor.sync(ref, ledgerId: ledgerId);
-    } catch (e) {
-      if (mounted) {
-        showBeeToast(context, '${l.categoryDetailDeleteFailed}: $e',
-            tone: BeeTone.error);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
@@ -307,8 +284,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                                             .notifier)
                                         .state = value;
                                     c.chooseSort(value);
-                                  },
-                                  onDelete: _delete)),
+                                  })),
             ])));
   }
 }

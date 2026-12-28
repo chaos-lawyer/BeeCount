@@ -1079,7 +1079,6 @@ void main() {
             onRetry: () {},
             onCategory: (_) {},
             onRecord: () {},
-            onDelete: (_, __) async {},
             onReturned: () {},
           ),
         ),

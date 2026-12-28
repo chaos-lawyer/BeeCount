@@ -13,6 +13,7 @@ import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/recording_category_sort_provider.dart';
+import 'package:beecount/providers/recording_preferences.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
 import 'package:beecount/pages/shared/selectors/account_selector.dart';
@@ -112,6 +113,8 @@ void main() {
     Brightness brightness = Brightness.light,
     String skin = 'none',
     Locale locale = const Locale('zh'),
+    TargetPlatform? platform,
+    bool? financialDetailsEnabled,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -152,6 +155,9 @@ void main() {
           beecountCloudProviderInstance.overrideWith((ref) async => null),
           accountFeatureEnabledProvider
               .overrideWith((ref) async => accountsEnabled),
+          if (financialDetailsEnabled != null)
+            recordingFinancialDetailsAvailableProvider
+                .overrideWith((ref) async => financialDetailsEnabled),
           currencyPickerRatesProvider
               .overrideWith((ref, base) => Stream.value({'USD': 7.2})),
         ],
@@ -161,6 +167,7 @@ void main() {
               debugShowCheckedModeBanner: false,
               theme: ThemeData(
                   brightness: brightness,
+                  platform: platform,
                   fontFamily: captureUi ? 'Preview' : null,
                   colorScheme: ColorScheme.fromSeed(
                           seedColor: const Color(0xfff8cc15),
@@ -328,7 +335,7 @@ void main() {
   for (final entry in frozenDesign['cases'] as List<dynamic>) {
     final id = entry['id'] as String;
     final boxes = entry['geometry'] as Map<String, dynamic>;
-    recordingTest('对齐 R8 HTML 已冻结尺寸：$id', (tester) async {
+    recordingTest('金额卡移到键盘上方时键盘和保存仍对齐：$id', (tester) async {
       final size = Size((boxes['phone']['w'] as num).toDouble(),
           (boxes['phone']['h'] as num).toDouble());
       final compact = size.height < 720;
@@ -344,10 +351,31 @@ void main() {
               initialAmount: id.startsWith('usd') ? 12 : 32,
               initialCurrencyCode: id.startsWith('usd') ? 'USD' : 'CNY',
               initialNativeAmount: id.startsWith('usd') ? 85.2 : 32));
+      final amount = tester.getRect(find.byType(RecordingAmountCard));
+      final categories =
+          tester.getRect(find.byKey(const ValueKey('recording-content')));
+      final details =
+          tester.getRect(find.byKey(const ValueKey('recording-details')));
+      final keypad = tester.getRect(find.byType(RecordingKeypad));
+      expect(categories.top,
+          closeTo((boxes['amount']['y'] as num).toDouble(), .1));
+      expect(
+          categories.height,
+          greaterThanOrEqualTo(
+              (boxes['category']['h'] as num).toDouble() - .1));
+      expect(categories.bottom, lessThan(details.top));
+      expect(details.bottom, lessThan(amount.top));
+      expect(
+          keypad.top - amount.bottom,
+          closeTo(
+              (boxes['category']['y'] as num).toDouble() -
+                  (boxes['amount']['y'] as num).toDouble() -
+                  (boxes['amount']['h'] as num).toDouble(),
+              .1));
+      final l = AppLocalizations.of(
+          tester.element(find.byType(TransactionEditorPage)));
+      expect(find.text(l.v4RecordingCalculationHint), findsNothing);
       final finders = {
-        'amount': find.byType(RecordingAmountCard),
-        'category': find.byKey(const ValueKey('recording-content')),
-        'metadata': find.byKey(const ValueKey('recording-details')),
         'keypad': find.byType(RecordingKeypad),
         'save': find.byKey(const ValueKey('recording-save')),
       };
@@ -505,8 +533,9 @@ void main() {
         greaterThan(tester.getCenter(note).dx));
     final form = find.byKey(const ValueKey('recording-details'));
     final key7 = find.byKey(const ValueKey('recording-key-7'));
-    expect(
-        tester.getRect(key7).top - tester.getRect(form).bottom, closeTo(8, .1));
+    final amountCard = tester.getRect(find.byType(RecordingAmountCard));
+    expect(amountCard.top - tester.getRect(form).bottom, closeTo(8, .1));
+    expect(tester.getRect(key7).top - amountCard.bottom, closeTo(8, .1));
     expect(find.text('清空金额'), findsNothing);
     await tester.tap(find.byTooltip('更多选项'));
     await tester.pumpAndSettle();
@@ -514,7 +543,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  recordingTest('空白和零金额切换转账无提示，已有草稿可取消并保留', (tester) async {
+  recordingTest('安卓报销和优惠按钮引用可加载的图标资源', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android, financialDetailsEnabled: true);
+    for (final action in ['recording-reimburse', 'recording-discount']) {
+      final tool = find.byKey(ValueKey(action));
+      final icon = tester.widget<BeeLineIcon>(
+          find.descendant(of: tool, matching: find.byType(BeeLineIcon)));
+      final svg = await tester.runAsync(() => rootBundle
+          .loadString('packages/beecount_ui/assets/icons/${icon.name}.svg'));
+      expect(svg, contains('<svg'));
+    }
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'android-financial-icons');
+  });
+
+  recordingTest('空白、零金额和已有金额切换转账均无弹窗', (tester) async {
     await open(tester);
     await key(tester, '0');
     await tester.tap(find.text('转账'));
@@ -522,19 +566,18 @@ void main() {
     expect(find.text('放弃本次记账？'), findsNothing);
     expect(
         find.byKey(const ValueKey('transfer-empty-accounts')), findsOneWidget);
-    final header = find.byType(RecordingHeader);
-    final amount = find.byKey(const ValueKey('recording-amount'));
-    expect(tester.getRect(amount).top - tester.getRect(header).bottom,
-        greaterThanOrEqualTo(8));
+    final amountCard = tester.getRect(find.byType(RecordingAmountCard));
+    final keys = tester.getRect(find.byType(RecordingKeypad));
+    expect(keys.top - amountCard.bottom, closeTo(8, .1));
     await tester.tap(find.text('支出'));
     await tester.pumpAndSettle();
     expect(find.text('放弃本次记账？'), findsNothing);
     await key(tester, '8');
     await tester.tap(find.text('转账'));
     await tester.pumpAndSettle();
-    expect(find.text('放弃本次记账？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
+    expect(find.text('放弃本次记账？'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('transfer-empty-accounts')), findsOneWidget);
     expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('recording-amount')))
@@ -543,19 +586,24 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
-  recordingTest('预填备注与金额尚未编辑，切换转账仍保护内容', (tester) async {
+  recordingTest('安卓左右滑动切换类型，保留预填备注和金额', (tester) async {
     await open(tester,
+        platform: TargetPlatform.android,
         page: const TransactionEditorPage(
             initialKind: 'expense',
             quickAdd: true,
             initialNote: '预填的备注',
             initialAmount: 12));
-    await tester.tap(find.text('转账'));
-    await tester.pumpAndSettle();
-    expect(find.text('放弃本次记账？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(find.text('预填的备注'), findsOneWidget);
+    final amount = find.byKey(const ValueKey('recording-amount'));
+    final header = find.byType(RecordingHeader);
+    for (final step in [(1, -160.0), (2, -160.0), (1, 160.0), (0, 160.0)]) {
+      await tester.drag(amount, Offset(step.$2, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<RecordingHeader>(header).selectedIndex, step.$1);
+      expect(find.text('放弃本次记账？'), findsNothing);
+      expect(find.text('预填的备注'), findsOneWidget);
+      expect(tester.widget<Text>(amount).data, '12.00');
+    }
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
@@ -969,37 +1017,31 @@ void main() {
     });
   }
 
-  recordingTest('分类末行及更多入口随高度重新排布，所有显示的格子完整可点', (tester) async {
-    for (var i = 0; i < 16; i++) {
+  recordingTest('五列分类区可滚动超过二十五项，键盘和保存固定', (tester) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(RecordingCategoryColumns.preferenceKey, 5);
+    for (var i = 0; i < 34; i++) {
       await repo.createCategory(
           name: '补充分类$i', kind: 'expense', sortOrder: 30 + i);
     }
     await open(tester, size: const Size(398, 844), textScale: 1.4);
-    final area = find.byKey(const ValueKey('recording-content'));
     final more = find.byKey(const ValueKey('recording-more-categories'));
-    final tiles =
-        find.descendant(of: area, matching: find.byType(RecordingCategoryTile));
-
-    void expectCompleteRows() {
-      expect(more.hitTestable(), findsOneWidget);
-      final viewport = tester.getRect(area);
-      for (final element in tiles.evaluate()) {
-        final rect = tester.getRect(find.byWidget(element.widget));
-        expect(rect.top, greaterThanOrEqualTo(viewport.top - .01));
-        expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .01));
-      }
-    }
-
-    expectCompleteRows();
-    final tallCount = tiles.evaluate().length;
-    tester.view.physicalSize = const Size(398, 780);
+    final dock = find.byKey(const ValueKey('recording-dock'));
+    final viewport = find.descendant(
+        of: find.byKey(const ValueKey('recording-categories-scroll')),
+        matching: find.byType(Scrollable));
+    expect(more.hitTestable(), findsOneWidget);
+    final dockPosition = tester.getRect(dock);
+    final last = find.widgetWithText(RecordingCategoryTile, '补充分类33');
+    await tester.scrollUntilVisible(last, 140, scrollable: viewport);
+    await tester.tap(last);
     await tester.pumpAndSettle();
-    expectCompleteRows();
-    expect(tiles.evaluate().length, lessThan(tallCount));
+    expect(tester.widget<RecordingCategoryTile>(last).selected, isTrue);
+    expect(tester.getRect(dock), dockPosition);
+    await capture(tester, 'category-grid-scrolled');
 
     tester.view.physicalSize = const Size(320, 445);
     await tester.pumpAndSettle();
-    expectCompleteRows();
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('recording-details')),
@@ -2264,8 +2306,9 @@ void main() {
       await tester.drag(area, const Offset(0, -140));
       await tester.pumpAndSettle();
       expect(tester.getRect(amount), amountRect);
-      expect(amountRect.top, greaterThanOrEqualTo(64));
-      expect(amountRect.bottom, lessThan(tester.getRect(area).top));
+      expect(amountRect.top, greaterThan(tester.getRect(area).bottom));
+      expect(amountRect.bottom,
+          lessThan(tester.getRect(find.byType(RecordingKeypad)).top));
       await capture(tester,
           'short-${size.width.toInt()}x${size.height.toInt()}-${profile.scale}-initial');
       final save = find.byKey(const ValueKey('recording-save'));
@@ -2284,7 +2327,7 @@ void main() {
   }
 
   for (final size in [const Size(398, 844), const Size(320, 568)]) {
-    recordingTest('暗黑模式三种记账类型与金额区分离 $size', (tester) async {
+    recordingTest('暗黑模式三种记账类型的金额均位于键盘上方 $size', (tester) async {
       await open(tester,
           size: size, brightness: Brightness.dark, accountsEnabled: true);
       final header = find.byType(RecordingHeader);
@@ -2293,10 +2336,15 @@ void main() {
         await tester
             .tap(find.descendant(of: header, matching: find.text(label)));
         await tester.pumpAndSettle();
-        final amount = find.byKey(const ValueKey('recording-amount'));
-        expect(tester.getTopLeft(amount).dy - tester.getBottomLeft(header).dy,
-            greaterThanOrEqualTo(8),
-            reason: '$label 顶部必须保留独立间距');
+        final amount = tester.getRect(find.byType(RecordingAmountCard));
+        final keypad = tester.getRect(find.byType(RecordingKeypad));
+        expect(keypad.top - amount.bottom, inInclusiveRange(6, 8),
+            reason: '$label 金额紧邻键盘');
+        expect(
+            amount.top,
+            greaterThan(tester
+                .getRect(find.byKey(const ValueKey('recording-details')))
+                .bottom));
         expect(
             tester
                 .getBottomRight(find.byKey(const ValueKey('recording-save')))
