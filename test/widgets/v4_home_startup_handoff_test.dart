@@ -147,6 +147,8 @@ void main() {
   Future<void> close(WidgetTester tester) async {
     if (repo.fullGate?.isCompleted == false) repo.fullGate!.complete();
     await tester.pumpWidget(const SizedBox.shrink());
+    // Drain Drift's stream cancellation timers while the widget clock can run.
+    container.dispose();
     await tick(tester, 2);
     await tester.pump(const Duration(seconds: 3));
     logger.disposeForTesting();
