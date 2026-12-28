@@ -126,7 +126,7 @@ class RecordingAmountCard extends StatelessWidget {
       required this.currency,
       required this.ledger,
       required this.amount,
-      required this.hint,
+      this.hint,
       required this.symbol,
       this.recordedAmountHint,
       this.conversion,
@@ -135,7 +135,7 @@ class RecordingAmountCard extends StatelessWidget {
   final Widget currency;
   final Widget ledger;
   final String amount;
-  final String hint;
+  final String? hint;
   final String symbol;
   final String? recordedAmountHint;
   final Widget? conversion;
@@ -162,7 +162,8 @@ class RecordingAmountCard extends StatelessWidget {
                       fontSize: compact ? 28 : 33,
                       fontWeight: FontWeight.w600)),
             ]));
-    final hintText = recordedAmountHint ?? hint;
+    final hintText =
+        recordedAmountHint ?? (!compact && conversion == null ? hint : null);
     final hintStyle = Theme.of(context)
         .textTheme
         .bodySmall
@@ -225,8 +226,7 @@ class RecordingAmountCard extends StatelessWidget {
                 ]),
               )
             else ...[
-              if (recordedAmountHint != null ||
-                  (!compact && conversion == null))
+              if (hintText != null)
                 SizedBox(
                   height: compact || conversion != null ? 18 : 30,
                   child: Align(
@@ -250,12 +250,13 @@ class RecordingDetailsCard extends StatelessWidget {
       required this.tags,
       required this.attachment,
       this.account,
+      this.time,
       this.noteToggle,
       this.categoryAction,
       this.tagsOnSeparateRow = false,
       this.noteExpanded = true});
   final Widget note, date, tags, attachment;
-  final Widget? account, noteToggle;
+  final Widget? account, noteToggle, time;
   final Widget? categoryAction;
   final bool noteExpanded;
   final bool tagsOnSeparateRow;
@@ -271,6 +272,7 @@ class RecordingDetailsCard extends StatelessWidget {
               height: 44,
               child: Row(children: [
                 Expanded(child: note),
+                if (time != null) time!,
                 if (noteToggle != null) noteToggle!,
                 attachment,
               ])),
@@ -292,11 +294,12 @@ class RecordingDetailsCard extends StatelessWidget {
                 if (noteExpanded || account == null || categoryAction != null)
                   Expanded(child: tags)
                 else
-                  tags,
+                  Flexible(child: tags),
               if (!noteExpanded) attachment,
               if (categoryAction != null) categoryAction!,
             ])),
-        if (tagsOnSeparateRow) Align(alignment: Alignment.centerRight, child: tags),
+        if (tagsOnSeparateRow)
+          Align(alignment: Alignment.centerRight, child: tags),
       ]));
 }
 

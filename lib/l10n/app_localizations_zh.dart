@@ -2719,7 +2719,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceShowTransactionTime => '显示交易时间';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '在账单列表显示时分，编辑时可选择时间';
+  String get appearanceShowTransactionTimeDesc => '在账单列表显示已有的交易时间';
 
   @override
   String get appearanceNoteDisplay => '备注显示方式';
@@ -5765,6 +5765,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transferIconSettingsDesc => '自定义转账记录的显示图标';
 
   @override
+  String get transferSwapAccounts => '互换转出和转入账户';
+
+  @override
   String get transferFromAccount => '转出账户';
 
   @override
@@ -7032,6 +7035,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get calendarTitle => '日历';
+
+  @override
+  String get recordingDayBeforeYesterday => '前天';
+
+  @override
+  String get recordingAddTime => '添加时间';
+
+  @override
+  String get recordingDateOnly => '仅保留日期';
+
+  @override
+  String get recordingLedgerAmountReset => '账本币种已变更，请重新填写金额。';
+
+  @override
+  String get recordingLedgerCheckFields => '部分分类、账户或标签在此账本不可用，请检查并重新选择。';
+
+  @override
+  String get recordingLedgerSwitchFailed => '无法切换账本，输入已保留。';
 
   @override
   String get calendarToday => '今天';
@@ -12238,6 +12259,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recordingInvalidAdjustment => '请检查金额、手续费与优惠';
+
+  @override
+  String get transactionGesturesTitle => '账目手势';
+
+  @override
+  String get transactionGesturesSubtitle => '设置点击、左滑和右滑账目的操作';
+
+  @override
+  String get transactionGestureTap => '点击';
+
+  @override
+  String get transactionGestureSwipeLeft => '左长滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右长滑';
+
+  @override
+  String get transactionGestureDefault => '页面默认';
+
+  @override
+  String get transactionGestureNone => '无操作';
+
+  @override
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '仅对支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -14955,7 +15009,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get appearanceShowTransactionTime => '顯示交易時間';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '在帳單列表顯示時分，編輯時可選擇時間';
+  String get appearanceShowTransactionTimeDesc => '在帳單列表顯示既有的交易時間';
 
   @override
   String get appearanceNoteDisplay => '備註顯示方式';
@@ -18001,6 +18055,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transferIconSettingsDesc => '自訂轉帳記錄的顯示圖示';
 
   @override
+  String get transferSwapAccounts => '互換轉出和轉入帳戶';
+
+  @override
   String get transferFromAccount => '轉出帳戶';
 
   @override
@@ -19268,6 +19325,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get calendarTitle => '日曆';
+
+  @override
+  String get recordingDayBeforeYesterday => '前天';
+
+  @override
+  String get recordingAddTime => '新增時間';
+
+  @override
+  String get recordingDateOnly => '僅保留日期';
+
+  @override
+  String get recordingLedgerAmountReset => '帳本幣別已變更，請重新輸入金額。';
+
+  @override
+  String get recordingLedgerCheckFields => '部分分類、帳戶或標籤在此帳本無法使用，請檢查並重新選擇。';
+
+  @override
+  String get recordingLedgerSwitchFailed => '無法切換帳本，已保留輸入。';
 
   @override
   String get calendarToday => '今天';
@@ -24474,4 +24549,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingInvalidAdjustment => '請檢查金額、手續費與優惠';
+
+  @override
+  String get transactionGesturesTitle => '帳目手勢';
+
+  @override
+  String get transactionGesturesSubtitle => '設定點按、左滑和右滑帳目的操作';
+
+  @override
+  String get transactionGestureTap => '點按';
+
+  @override
+  String get transactionGestureSwipeLeft => '左長滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右長滑';
+
+  @override
+  String get transactionGestureDefault => '頁面預設';
+
+  @override
+  String get transactionGestureNone => '無操作';
+
+  @override
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '僅對支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。';
 }

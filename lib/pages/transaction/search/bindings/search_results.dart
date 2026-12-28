@@ -16,13 +16,11 @@ class SearchResults extends ConsumerWidget {
       {super.key,
       required this.data,
       required this.writing,
-      required this.onDelete,
       required this.onScope,
       required this.onQuery,
       required this.onRetry});
   final TransactionSearchController data;
   final bool writing;
-  final Future<void> Function(int id) onDelete;
   final VoidCallback onScope, onRetry;
   final ValueChanged<String> onQuery;
   @override
@@ -162,7 +160,7 @@ class SearchResults extends ConsumerWidget {
                     batch: c.batch,
                     selected: c.selected.contains(row.t.id),
                     accountsEnabled: accounts,
-                    onDelete: writing ? null : () => onDelete(row.t.id),
+                    canDelete: !writing,
                     onSelect: writing ? null : () => c.toggle(row.t.id),
                     onReturned: () => unawaited(c.refresh())),
                 if (i < c.results.length - 1)

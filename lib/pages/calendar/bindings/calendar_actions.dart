@@ -105,11 +105,7 @@ mixin _CalendarActions on ConsumerState<CalendarPage> {
   }
 
   Future<void> _addTransactionForSelectedDate() async {
-    // 优先使用当前选中日期，未选中时回退到今天。
-    // 把时间锁到中午,避开 UTC 边界导致跨日的问题(交易列表按日期分组,
-    // 凌晨 00:00 在某些时区可能被算作前一天)。
-    final base = _selectedDay ?? DateTime.now();
-    final initialDate = DateTime(base.year, base.month, base.day, 12, 0, 0);
+    final initialDate = DateUtils.dateOnly(_selectedDay ?? DateTime.now());
 
     await Navigator.push(
       context,

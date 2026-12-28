@@ -1,12 +1,10 @@
 import '../../../models/financial_amounts.dart';
 import '../../../providers/reimbursement_provider.dart';
 import '../../../styles/tokens.dart';
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db.dart' as db;
 import '../../../l10n/app_localizations.dart';
-import '../dialogs/app_dialogs.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../resources/bindings/recording_category_icon.dart';
@@ -15,12 +13,18 @@ import '../../../providers/database_providers.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../utils/format_money.dart';
 import 'bindings/transaction_row_labels.dart';
+import 'bindings/transaction_gesture_labels.dart';
+import '../../../providers/transaction_gesture_preferences.dart';
+import '../../../providers/transaction_swipe_deletion.dart';
+import '../../../utils/transaction_edit_utils.dart';
+import '../../transaction/transaction_detail_page.dart';
+import '../../transaction/detail/bindings/transaction_settlement.dart';
+import '../../../providers/recording_preferences.dart';
 
 class TransactionListItem extends ConsumerWidget {
   final IconData icon;
   final db.Category? category; // 可选的分类对象，用于显示自定义图标
   final String title;
-  final db.Transaction? reimbursementTransaction;
   final double amount;
 
   /// v30 多币种:交易原币种(null/等于账本本位币 → 维持无符号纯数字;
@@ -38,11 +42,14 @@ class TransactionListItem extends ConsumerWidget {
   final int? transferDirection;
   final bool? hide; // 改为可选,null时使用全局状态
   final VoidCallback? onTap;
+  final db.Transaction? gestureTransaction, reimbursementTransaction;
+  final VoidCallback? beforeGestureAction, afterGestureAction;
+  final bool gestureAllLedgers;
   final GestureLongPressStartCallback? onLongPressStart;
   final VoidCallback? onCategoryTap; // 点击分类图标/名称的回调
   final String? categoryName; // 分类名称，用于显示
   final String? ledgerName; // 账本名称（仅"全部账本"模式下显示标签）
-  final FutureOr<void> Function()? onDelete; // 删除回调
+  final bool canDelete;
   final String? accountName; // 账户名称，用于显示
   final DateTime? happenedAt; // 交易时间，用于显示时分
 
@@ -68,7 +75,6 @@ class TransactionListItem extends ConsumerWidget {
     required this.icon,
     this.category,
     required this.title,
-    this.reimbursementTransaction,
     required this.amount,
     this.currencyCode,
     this.baseCurrencyCode,
@@ -80,11 +86,16 @@ class TransactionListItem extends ConsumerWidget {
     this.transferDirection,
     this.hide,
     this.onTap,
+    this.gestureTransaction,
+    this.reimbursementTransaction,
+    this.beforeGestureAction,
+    this.afterGestureAction,
+    this.gestureAllLedgers = false,
     this.onLongPressStart,
     this.onCategoryTap,
     this.categoryName,
     this.ledgerName,
-    this.onDelete,
+    this.canDelete = false,
     this.accountName,
     this.happenedAt,
     this.isSelectionMode = false,
@@ -139,7 +150,7 @@ class TransactionListItem extends ConsumerWidget {
     final foreign = currencyCode != null &&
         currencyCode!.isNotEmpty &&
         currencyCode!.toUpperCase() != base.toUpperCase();
-    final financialTransaction = reimbursementTransaction;
+    final financialTransaction = reimbursementTransaction ?? gestureTransaction;
     final financial = FinancialDetails.fromStorage(financialTransaction?.financialDetailsJson);
     final advance = financialTransaction?.type == 'expense' && financial.reimbursable;
     final receipt = financialTransaction?.type == 'income' &&
@@ -188,6 +199,96 @@ class TransactionListItem extends ConsumerWidget {
         '${formatMoneyCompact(value.abs(), trimZeros: false)}';
     final hasConversion =
         foreign && nativeAmount != null && nativeAmount != amount;
+    final transaction = gestureTransaction;
+    final preferences = transaction == null || isSelectionMode
+        ? null
+        : ref.watch(transactionGesturePreferencesProvider).valueOrNull;
+    final tap = preferences?[TransactionGesture.tap] ??
+        TransactionGestureAction.pageDefault;
+
+    final refundEnabled = supportsExpenseSettlement(transaction) &&
+        (preferences?.containsValue(TransactionGestureAction.refund) ??
+            false) &&
+        ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ==
+            true;
+
+    Future<void> open(TransactionGestureAction action) async {
+      if (transaction == null) return;
+      beforeGestureAction?.call();
+      switch (action) {
+        case TransactionGestureAction.details:
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => TransactionDetailPage(
+                  transactionId: transaction.id,
+                  ledgerId: transaction.ledgerId,
+                  allLedgers: gestureAllLedgers)));
+        case TransactionGestureAction.edit:
+          await TransactionEditUtils.editTransaction(
+              context, ref, transaction, category);
+        case TransactionGestureAction.copy:
+          await TransactionEditUtils.copyTransaction(context, ref, transaction);
+        case TransactionGestureAction.refund:
+          try {
+            await showTransactionRefund(context, ref, transaction);
+          } catch (_) {
+            if (context.mounted) {
+              showBeeToast(context, l10n.commonError, tone: BeeTone.error);
+            }
+          }
+        default:
+          return;
+      }
+      if (context.mounted) afterGestureAction?.call();
+    }
+
+    final deletion = transaction == null
+        ? null
+        : ref.watch(transactionSwipeDeletionProvider
+            .select((pending) => pending[transaction.id]));
+
+    Future<void> delete() async {
+      if (transaction == null || !canDelete) return;
+      ref.read(transactionSwipeDeletionProvider.notifier).schedule(transaction,
+          onFailure: () {
+        if (context.mounted) {
+          showBeeToast(context, l10n.ledgersDeleteFailed, tone: BeeTone.error);
+        }
+      });
+    }
+
+    final legacyDirection = Directionality.of(context) == TextDirection.ltr
+        ? TransactionGesture.swipeLeft
+        : TransactionGesture.swipeRight;
+    BeeTransactionSwipeAction? swipe(TransactionGesture gesture) {
+      final choice =
+          preferences?[gesture] ?? TransactionGestureAction.pageDefault;
+      final action = choice == TransactionGestureAction.pageDefault
+          ? (gesture == legacyDirection
+              ? TransactionGestureAction.delete
+              : TransactionGestureAction.none)
+          : choice;
+      if (action == TransactionGestureAction.none ||
+          (action == TransactionGestureAction.refund && !refundEnabled) ||
+          (action == TransactionGestureAction.delete &&
+              (!canDelete || transaction == null))) {
+        return null;
+      }
+      return (
+        label: action.label(l10n),
+        icon: action.icon,
+        destructive: action == TransactionGestureAction.delete,
+        onPressed: action == TransactionGestureAction.delete
+            ? delete
+            : () => open(action),
+      );
+    }
+
+    final tapAction = switch (tap) {
+      TransactionGestureAction.none || TransactionGestureAction.delete => null,
+      TransactionGestureAction.pageDefault => onTap,
+      TransactionGestureAction.refund when !refundEnabled => null,
+      _ => () => open(tap),
+    };
     final row = BeeTransactionRow(
       horizontalInset: horizontalInset,
       title: receipt ? l10n.recordingReimbursementReceipt : composed.primary,
@@ -252,18 +353,47 @@ class TransactionListItem extends ConsumerWidget {
         if (!receipt && excludeFromStats) l10n.txFlagExcludedTag,
         if (!receipt && excludeFromBudget) l10n.txFlagBudgetExcludedTag,
       ],
-      onTap: onTap ?? () {},
-      onCategoryTap: onCategoryTap ?? onTap ?? () {},
-      deleteLabel: l10n.commonDelete,
-      onDeleteRequested: onDelete == null || isSelectionMode
-          ? null
-          : () async {
-              final confirmed = await AppDialog.confirm<bool>(context,
-                  title: l10n.deleteConfirmTitle,
-                  message: l10n.deleteConfirmMessage);
-              if (confirmed == true) await onDelete!();
-            },
+      onTap: tapAction,
+      onCategoryTap: onCategoryTap ?? tapAction,
+      shortSwipeLeft:
+          isSelectionMode ? null : swipe(TransactionGesture.shortSwipeLeft),
+      shortSwipeRight:
+          isSelectionMode ? null : swipe(TransactionGesture.shortSwipeRight),
+      swipeLeft: isSelectionMode ? null : swipe(TransactionGesture.swipeLeft),
+      swipeRight: isSelectionMode ? null : swipe(TransactionGesture.swipeRight),
     );
+    if (deletion != null && transaction != null) {
+      return Stack(
+        children: [
+          Visibility(
+            visible: false,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: row,
+          ),
+          Positioned.fill(
+              child: Material(
+                  color: BeeCardTheme.of(context).soft,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(children: [
+                        Expanded(child: Text(l10n.commonDeleted)),
+                        TextButton(
+                            key: ValueKey('undo-transaction-${transaction.id}'),
+                            onPressed: deletion ==
+                                    TransactionSwipeDeletionPhase.undoable
+                                ? () => ref
+                                    .read(transactionSwipeDeletionProvider
+                                        .notifier)
+                                    .undo(transaction.id)
+                                : null,
+                            child: Text(l10n.billCardUndo)),
+                      ])))),
+        ],
+      );
+    }
     return GestureDetector(
       // Consume a held press without turning its release into a selection tap.
       excludeFromSemantics: isSelectionMode,

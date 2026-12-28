@@ -700,7 +700,7 @@ class AccountCardBinding extends ConsumerWidget {
                       color: typeColor.withValues(alpha: .1),
                       borderRadius: BorderRadius.circular(13)),
                   child: Center(
-                      child: AccountTypeIcon(type: account.type, size: 23))),
+                      child: AccountTypeIcon.forAccount(account, size: 23))),
               onTap: onTap,
               menuLabel: l10n.commonMore,
               hidden: hidden,
@@ -866,7 +866,7 @@ class AccountCardBinding extends ConsumerWidget {
         subtitle: metadata,
         amount: balance == null ? '—' : amount(balance),
         hidden: hidden,
-        icon: AccountTypeIcon(type: account.type, size: 19),
+        icon: AccountTypeIcon.forAccount(account, size: 19),
         onTap: onTap,
         onEdit: onEdit,
         badge: badge,

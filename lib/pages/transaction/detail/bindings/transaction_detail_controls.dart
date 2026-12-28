@@ -14,8 +14,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../services/billing/post_processor.dart';
-import '../../../../utils/shared_ledger_picker_filter.dart';
-import '../../../shared/selectors/account_selector.dart';
 import '../../../account/account_detail_page.dart';
 import '../../../attachment/attachment_preview_page.dart';
 import '../../../tag/tag_detail_page.dart';
@@ -29,6 +27,7 @@ import 'transaction_receipt_dialog.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 import 'transaction_detail_data.dart';
+import 'transaction_settlement.dart';
 
 class TransactionDetailControls extends ConsumerStatefulWidget {
   const TransactionDetailControls(
@@ -69,142 +68,6 @@ class _TransactionDetailControlsState
     }
   }
 
-  String? _debtLabel(AppLocalizations l, String? kind) => switch (kind) {
-        'borrow' => l.recordingDebtBorrow,
-        'lend' => l.recordingDebtLend,
-        'repay' => l.recordingDebtRepay,
-        'collect' => l.recordingDebtCollect,
-        _ => null,
-      };
-
-  Future<void> _recordSettlement(
-      LocalRepository repo, TransactionDetailData data, String kind) async {
-    final l = AppLocalizations.of(context);
-    final tx = data.row.t;
-    final syncId = tx.syncId;
-    if (syncId == null) return;
-    final debtPayment = kind == 'repay' || kind == 'collect';
-    final debtAccount = kind == 'repay' ? data.row.account : data.row.toAccount;
-    if (debtPayment && debtAccount == null) throw StateError(l.accountNone);
-    final principalRemaining = (tx.amount * 100).round() -
-        data.debtPayments
-            .fold<int>(0, (sum, row) => sum + (row.amount * 100).round());
-    var input = '';
-    int? accountId = debtPayment
-        ? (kind == 'repay' ? data.row.toAccount : data.row.account)?.id
-        : null;
-    var date = DateTime.now();
-    final draft =
-        await showDialog<({int amount, int accountId, DateTime date})>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final amount = RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(input)
-              ? (((double.tryParse(input.replaceAll(',', '.')) ?? 0) * 100)
-                      .clamp(0, 999999999999))
-                  .round()
-              : 0;
-          return AlertDialog(
-            title: Text(_debtLabel(l, kind) ??
-                (kind == 'refund'
-                    ? l.recordingRefund
-                    : l.recordingReimbursementReceipt)),
-            content: SizedBox(
-              width: 360,
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextField(
-                    autofocus: true,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                        labelText: l.importFieldAmount,
-                        suffixText: data.currency),
-                    onChanged: (value) =>
-                        setDialogState(() => input = value.trim()),
-                  ),
-                  const SizedBox(height: 12),
-                  AccountSelector(
-                    selectedAccountId: accountId,
-                    ledgerId: tx.ledgerId,
-                    filterCurrency: data.currency,
-                    onAccountSelected: (id) =>
-                        setDialogState(() => accountId = id),
-                  ),
-                  TextButton(
-                    child: Text(DateFormat.yMd().format(date)),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: date,
-                        firstDate: DateTime(1900),
-                        lastDate: DateTime(2200),
-                      );
-                      if (picked != null && context.mounted) {
-                        setDialogState(() => date = picked);
-                      }
-                    },
-                  ),
-                ]),
-              ),
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(l.commonCancel)),
-              FilledButton(
-                onPressed: amount == 0 ||
-                        accountId == null ||
-                        (debtPayment &&
-                            (amount > principalRemaining ||
-                                accountId == debtAccount?.id))
-                    ? null
-                    : () => Navigator.pop(dialogContext,
-                        (amount: amount, accountId: accountId!, date: date)),
-                child: Text(l.commonConfirm),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (draft == null || !mounted) return;
-    final id = draft.accountId;
-    final shared = id < 0 && data.ledger.syncId != null
-        ? await repo.db
-            .findAccountBySyntheticId(id, ledgerSyncId: data.ledger.syncId)
-        : null;
-    if (!mounted) return;
-    if (id < 0 && shared?.syncId == null) throw StateError(l.accountNone);
-    final cash = (local: id > 0 ? id : null, override: shared?.syncId);
-    final debt = (
-      local: debtAccount != null && debtAccount.id > 0 ? debtAccount.id : null,
-      override:
-          debtAccount != null && debtAccount.id < 0 ? debtAccount.syncId : null,
-    );
-    final from = kind == 'collect' ? debt : cash;
-    final to = kind == 'repay' ? debt : cash;
-    await repo.addTransaction(
-      ledgerId: tx.ledgerId,
-      type: debtPayment ? 'transfer' : 'income',
-      amount: draft.amount / 100,
-      accountId: from.local,
-      accountSyncIdOverride: from.override,
-      toAccountId: debtPayment ? to.local : null,
-      toAccountSyncIdOverride: debtPayment ? to.override : null,
-      currencyCode: data.currency,
-      happenedAt: draft.date,
-      excludeFromStats: !debtPayment,
-      excludeFromBudget: !debtPayment,
-      financialDetailsJson: (debtPayment
-              ? FinancialDetails(debtKind: kind, debtOriginId: syncId)
-              : FinancialDetails(
-                  settlementKind: kind, originalTransactionId: syncId))
-          .toStorage(),
-    );
-    if (mounted) await PostProcessor.run(ref, ledgerId: tx.ledgerId);
-  }
-
   Future<void> _action(String action) async {
     if (_busy) return;
     final l = AppLocalizations.of(context);
@@ -242,7 +105,7 @@ class _TransactionDetailControlsState
         case 'collect':
           final repo = ref.read(repositoryProvider);
           if (repo is LocalRepository) {
-            await _recordSettlement(repo, data, action);
+            await recordTransactionSettlement(context, ref, repo, data, action);
           }
         case 'close_reimbursement':
         case 'reopen_reimbursement':
@@ -327,9 +190,7 @@ class _TransactionDetailControlsState
         !widget.previewOnly &&
         ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ==
             true &&
-        tx.type == 'expense' &&
-        tx.amount > 0 &&
-        tx.syncId != null;
+        supportsExpenseSettlement(tx);
     final received = data.settlementReceipts
         .fold<int>(0, (sum, receipt) => sum + (receipt.amount * 100).round());
     final settlement = settleAmount((tx.amount.abs() * 100).round(), received);
@@ -339,7 +200,7 @@ class _TransactionDetailControlsState
         : tx.type == 'expense'
             ? BeeTransactionKind.expense
             : BeeTransactionKind.transfer;
-    final kindLabel = _debtLabel(l, financial.debtKind) ??
+    final kindLabel = transactionDebtLabel(l, financial.debtKind) ??
         (financial.settlementKind == 'refund'
             ? l.recordingRefund
             : financial.settlementKind == 'reimbursement_receipt'
@@ -391,7 +252,7 @@ class _TransactionDetailControlsState
         value: account == null
             ? value(l.accountNone)
             : Row(mainAxisSize: MainAxisSize.min, children: [
-                AccountTypeIcon(type: account.type, size: 20),
+                AccountTypeIcon.forAccount(account, size: 20),
                 const SizedBox(width: 6),
                 Flexible(child: value(account.name)),
               ]),
@@ -402,6 +263,10 @@ class _TransactionDetailControlsState
     Widget receiptAmount(int minor) => hidden
         ? value('•••')
         : value(formatMoneyCompact(minor / 100, trimZeros: false));
+    final happenedAt = tx.happenedAt.toLocal();
+    final hasTime = happenedAt.hour != 0 ||
+        happenedAt.minute != 0 ||
+        happenedAt.second != 0;
     final original = data.reimbursementOrigin;
     final items = <BeeDetailItem>[
       if (original != null)
@@ -494,8 +359,9 @@ class _TransactionDetailControlsState
           label: l.transactionReceiptLedger, value: value(data.ledger.name)),
       BeeDetailItem(
           label: l.importFieldDate,
-          value: value(DateFormat('yyyy.MM.dd HH:mm:ss')
-              .format(tx.happenedAt.toLocal()))),
+          value: value(
+              DateFormat(hasTime ? 'yyyy.MM.dd HH:mm:ss' : 'yyyy.MM.dd')
+                  .format(happenedAt))),
     ];
     final directory = data.attachments.isEmpty
         ? null
