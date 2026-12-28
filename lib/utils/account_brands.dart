@@ -81,6 +81,115 @@ const _serviceBrands = [
   AccountBrand("freshippo", "盒马", "盒馬", "Freshippo", ["盒马鲜生", "盒馬鮮生"]),
 ];
 
+/// Name-based icons for everyday cards, separate from the bank picker.
+const generalAccountIcons = [
+  AccountBrand("vip", "VIP卡", "VIP卡", "VIP card",
+      ["VIP", "会员卡", "會員卡", "贵宾卡", "貴賓卡", "membership card"]),
+  AccountBrand("meal", "饭卡", "飯卡", "Meal card", [
+    "餐卡",
+    "食堂卡",
+    "食堂饭卡",
+    "食堂飯卡",
+    "餐饮卡",
+    "餐飲卡",
+    "餐费卡",
+    "餐費卡",
+    "饭票",
+    "飯票",
+    "膳食卡",
+    "canteen card"
+  ]),
+  AccountBrand("haircut", "理发", "理髮", "Haircut", [
+    "理发卡",
+    "理髮卡",
+    "理发会员卡",
+    "理髮會員卡",
+    "美发会员卡",
+    "美髮會員卡",
+    "美发",
+    "美髮",
+    "剪发",
+    "剪髮",
+    "发廊",
+    "髮廊",
+    "发型屋",
+    "髮型屋",
+    "barber",
+    "barbershop",
+    "hair salon"
+  ]),
+  AccountBrand("transit", "公交卡", "公車卡", "Transit card", [
+    "交通卡",
+    "地铁卡",
+    "地鐵卡",
+    "捷运卡",
+    "捷運卡",
+    "乘车卡",
+    "乘車卡",
+    "公交一卡通",
+    "交通一卡通",
+    "公交月票",
+    "悠游卡",
+    "悠遊卡",
+    "八达通",
+    "八達通",
+    "bus card",
+    "metro card",
+    "transport card",
+    "transit pass"
+  ]),
+  AccountBrand("topup", "充值卡", "儲值卡", "Top-up card", [
+    "储值卡",
+    "预付卡",
+    "預付卡",
+    "充值余额",
+    "儲值餘額",
+    "话费卡",
+    "話費卡",
+    "prepaid card",
+    "top up card",
+    "recharge card"
+  ]),
+  AccountBrand("gift", "礼品卡", "禮品卡", "Gift card",
+      ["礼物卡", "禮物卡", "礼券", "禮券", "礼金卡", "禮金卡", "gift voucher"]),
+  AccountBrand("shopping", "购物卡", "購物卡", "Shopping card",
+      ["超市卡", "商场卡", "商場卡", "百货卡", "百貨卡", "store card", "supermarket card"]),
+  AccountBrand("fuel", "加油卡", "加油卡", "Fuel card", [
+    "油卡",
+    "油费卡",
+    "油費卡",
+    "中石油",
+    "中石化",
+    "中国石油",
+    "中國石油",
+    "中国石化",
+    "中國石化",
+    "gas card",
+    "petrol card"
+  ]),
+  AccountBrand("fitness", "健身卡", "健身卡", "Gym card", [
+    "健身房",
+    "健身年卡",
+    "健身月卡",
+    "健身会员卡",
+    "健身會員卡",
+    "gym membership",
+    "fitness card",
+    "gym pass"
+  ]),
+  AccountBrand("parking", "停车卡", "停車卡", "Parking pass", [
+    "停车费",
+    "停車費",
+    "停车场",
+    "停車場",
+    "停车月卡",
+    "停車月卡",
+    "车位卡",
+    "車位卡",
+    "parking card"
+  ]),
+];
+
 final _ascii = RegExp(r'^[a-z0-9 .-]+$');
 
 bool _hasAlias(String value, String alias) {
@@ -117,7 +226,8 @@ AccountBrand? _match(String? input, List<AccountBrand> catalog) {
 
 AccountBrand? resolveAccountBrand(
     {required String type, String? name, String? bankName}) {
-  if (type == 'cash' || type == 'vehicle' || type == 'real_estate') return null;
+  if (type == 'vehicle' || type == 'real_estate') return null;
+  if (type == 'cash') return _match(name, generalAccountIcons);
   final identifiedBank = switch (type) {
     'bank_card' ||
     'credit_card' ||
@@ -130,9 +240,9 @@ AccountBrand? resolveAccountBrand(
   };
   if (identifiedBank != null) return identifiedBank;
   return _match(name, _serviceBrands) ??
-      (type == 'alipay'
-          ? _serviceBrands[0]
-          : type == 'wechat'
-              ? _serviceBrands[1]
-              : null);
+      switch (type) {
+        'alipay' => _serviceBrands[0],
+        'wechat' => _serviceBrands[1],
+        _ => _match(name, generalAccountIcons),
+      };
 }
