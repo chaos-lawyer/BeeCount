@@ -1014,6 +1014,18 @@ abstract class AppLocalizations {
   /// **'Yesterday'**
   String get commonYesterday;
 
+  /// No description provided for @commonDayBeforeYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Two days ago'**
+  String get commonDayBeforeYesterday;
+
+  /// No description provided for @commonDayAfterTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'In two days'**
+  String get commonDayAfterTomorrow;
+
   /// No description provided for @commonSearch.
   ///
   /// In en, this message translates to:

@@ -527,6 +527,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonYesterday => '昨天';
 
   @override
+  String get commonDayBeforeYesterday => '前天';
+
+  @override
+  String get commonDayAfterTomorrow => '后天';
+
+  @override
   String get commonSearch => '搜索';
 
   @override
@@ -12815,6 +12821,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get commonYesterday => '昨天';
+
+  @override
+  String get commonDayBeforeYesterday => '前天';
+
+  @override
+  String get commonDayAfterTomorrow => '後天';
 
   @override
   String get commonSearch => '搜尋';

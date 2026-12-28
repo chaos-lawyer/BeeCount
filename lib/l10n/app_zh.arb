@@ -283,6 +283,8 @@
   "commonClose": "关闭",
   "commonOther": "其他",
   "commonYesterday": "昨天",
+  "commonDayBeforeYesterday": "前天",
+  "commonDayAfterTomorrow": "后天",
   "commonSearch": "搜索",
   "commonNoteHint": "备注…",
   "commonSettings": "设置",

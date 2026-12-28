@@ -405,6 +405,8 @@
   "commonClose": "Close",
   "commonOther": "Other",
   "commonYesterday": "Yesterday",
+  "commonDayBeforeYesterday": "Two days ago",
+  "commonDayAfterTomorrow": "In two days",
   "commonSearch": "Search",
   "commonNoteHint": "Note...",
   "commonSettings": "Settings",

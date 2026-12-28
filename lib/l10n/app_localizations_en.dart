@@ -527,6 +527,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonYesterday => 'Yesterday';
 
   @override
+  String get commonDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get commonDayAfterTomorrow => 'In two days';
+
+  @override
   String get commonSearch => 'Search';
 
   @override

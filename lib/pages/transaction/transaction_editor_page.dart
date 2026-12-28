@@ -27,6 +27,9 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
   // Retained for existing callers; recording now opens the full editor.
   final bool quickAdd;
 
+  /// Adding from a day header should keep that day in view after saving.
+  final bool scrollHomeToTopOnSave;
+
   final int? initialCategoryId;
   final String? initialNote; // 用于金额输入弹窗回填备注
   final double? initialAmount;
@@ -64,6 +67,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
     this.isCopy = false,
     required this.initialKind,
     this.quickAdd = false,
+    this.scrollHomeToTopOnSave = true,
     this.initialCategoryId,
     this.initialNote,
     this.initialAmount,
@@ -582,7 +586,11 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   }
 
   void _showLatestAfterRecording() {
-    if (widget.editingTransactionId != null || _homeScrollScheduled) return;
+    if (!widget.scrollHomeToTopOnSave ||
+        widget.editingTransactionId != null ||
+        _homeScrollScheduled) {
+      return;
+    }
     final route = ModalRoute.of(context);
     if (route == null) return;
     _homeScrollScheduled = true;
