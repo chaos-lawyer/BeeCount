@@ -1,4 +1,10 @@
 {
+  "statementInbox": "账单核对",
+  "statementReminderTitle": "有新账单待核对",
+  "statementReminderBody": "点按前往网页核对账单",
+  "statementInboxWeb": "在网页中核对账单",
+  "statementInboxPending": "{count} 份待核对，点按前往网页",
+  "statementInboxOpenFailed": "无法打开账单核对网页，请检查浏览器设置。",
   "galleryBatchTitle": "相册多选记账",
   "gallerySelected": "已选 {total} 张图片",
   "galleryComplete": "记账完成",

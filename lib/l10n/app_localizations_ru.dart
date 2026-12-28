@@ -9,6 +9,26 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get statementInbox => 'Statement review';
+
+  @override
+  String get statementReminderTitle => 'New statement to review';
+
+  @override
+  String get statementReminderBody => 'Tap to review this statement on the web';
+
+  @override
+  String get statementInboxWeb => 'Review statements on the web';
+
+  @override
+  String statementInboxPending(int count) {
+    return 'Pending review: $count. Tap to open on the web.';
+  }
+
+  @override
+  String get statementInboxOpenFailed => 'Could not open statement review. Check your browser settings.';
+
+  @override
   String get galleryBatchTitle => 'Multi-image billing';
 
   @override

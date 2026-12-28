@@ -102,6 +102,42 @@ abstract class AppLocalizations {
     Locale('zh', 'TW')
   ];
 
+  /// No description provided for @statementInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement review'**
+  String get statementInbox;
+
+  /// No description provided for @statementReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New statement to review'**
+  String get statementReminderTitle;
+
+  /// No description provided for @statementReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to review this statement on the web'**
+  String get statementReminderBody;
+
+  /// No description provided for @statementInboxWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Review statements on the web'**
+  String get statementInboxWeb;
+
+  /// No description provided for @statementInboxPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending review: {count}. Tap to open on the web.'**
+  String statementInboxPending(int count);
+
+  /// No description provided for @statementInboxOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open statement review. Check your browser settings.'**
+  String get statementInboxOpenFailed;
+
   /// No description provided for @galleryBatchTitle.
   ///
   /// In en, this message translates to:
