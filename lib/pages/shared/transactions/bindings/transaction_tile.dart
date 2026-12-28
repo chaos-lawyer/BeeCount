@@ -27,7 +27,7 @@ class TransactionTileBinding extends ConsumerWidget {
       this.ledgerName,
       this.baseCurrency,
       this.transferDirection,
-      this.onDelete,
+      this.canDelete = false,
       this.openDetailsOnTap = false,
       this.allowCategoryNavigation = true,
       this.accountsEnabled = true,
@@ -44,7 +44,7 @@ class TransactionTileBinding extends ConsumerWidget {
       allowCategoryNavigation;
   final String? ledgerName, baseCurrency;
   final int? transferDirection;
-  final Future<void> Function()? onDelete;
+  final bool canDelete;
   final VoidCallback? onSelect;
   final VoidCallback onReturned;
   @override
@@ -63,13 +63,16 @@ class TransactionTileBinding extends ConsumerWidget {
         transactionId: t.id, ledgerId: t.ledgerId, allLedgers: allLedgers));
 
     return TransactionListItem(
+        gestureTransaction: openDetailsOnTap ? null : t,
+        gestureAllLedgers: allLedgers,
+        afterGestureAction: onReturned,
         horizontalInset: 0,
         icon: getCategoryIconData(category: row.category, categoryName: name),
         category: row.category,
         ledgerName: ledgerName,
         baseCurrencyCode: baseCurrency,
         alwaysShowCurrency: allLedgers,
-        onDelete: onDelete,
+        canDelete: canDelete,
         title: transfer && (t.note?.isEmpty ?? true)
             ? l.transferTitle
             : t.note ?? '',

@@ -6,6 +6,7 @@ import 'transaction_presentation.dart';
 import 'transaction_row_layout.dart';
 import 'transaction_swipe.dart';
 export 'transaction_fields.dart';
+export 'transaction_swipe.dart' show BeeTransactionSwipeAction;
 
 /// C3 transaction presentation: ordinary rows use two lines, complex rows at
 /// most three. The host supplies original values, preferences and callbacks.
@@ -37,6 +38,10 @@ class BeeTransactionRow extends StatelessWidget {
       this.tags = const [],
       this.onMenu,
       this.onDeleteRequested,
+      this.shortSwipeLeft,
+      this.swipeLeft,
+      this.shortSwipeRight,
+      this.swipeRight,
       this.deleteLabel,
       this.selected,
       this.onSelected,
@@ -68,9 +73,13 @@ class BeeTransactionRow extends StatelessWidget {
   final VoidCallback? onMoreTagsTap, onAttachmentTap, onMoreFieldsTap;
   final Widget icon;
   final List<BeeTagData> tags;
-  final VoidCallback onCategoryTap, onTap;
+  final VoidCallback? onCategoryTap, onTap;
   final VoidCallback? onMenu;
   final Future<void> Function()? onDeleteRequested;
+  final BeeTransactionSwipeAction? shortSwipeLeft,
+      swipeLeft,
+      shortSwipeRight,
+      swipeRight;
   final bool? selected;
   final ValueChanged<bool>? onSelected;
   final bool hidden, hasAttachment, readOnly;
@@ -503,12 +512,31 @@ class BeeTransactionRow extends StatelessWidget {
             child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 65),
                 child: content)));
-    if (onDeleteRequested == null || readOnly || selected != null) return row;
+    if (readOnly || selected != null) return row;
+    final legacyDelete = onDeleteRequested == null
+        ? null
+        : (
+            label: deleteLabel ??
+                MaterialLocalizations.of(context).deleteButtonTooltip,
+            icon: 'Trash2',
+            destructive: true,
+            onPressed: onDeleteRequested!,
+          );
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final left = swipeLeft ?? (ltr ? legacyDelete : null);
+    final right = swipeRight ?? (ltr ? null : legacyDelete);
+    if (left == null &&
+        right == null &&
+        shortSwipeLeft == null &&
+        shortSwipeRight == null) {
+      return row;
+    }
     return TransactionSwipeAction(
         key: ValueKey('swipe-${key ?? title}'),
-        onDeleteRequested: onDeleteRequested!,
-        deleteLabel: deleteLabel ??
-            MaterialLocalizations.of(context).deleteButtonTooltip,
+        shortLeft: shortSwipeLeft,
+        left: left,
+        shortRight: shortSwipeRight,
+        right: right,
         child: row);
   }
 }
