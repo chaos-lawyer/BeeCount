@@ -399,8 +399,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
             highlightColor: Colors.transparent,
             onTap: onTap,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
+              duration: BeeMotion.duration(context, BeeMotion.standard),
+              curve: BeeMotion.curve,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
               decoration: BoxDecoration(
                 color: selected ? colors.surface : Colors.transparent,

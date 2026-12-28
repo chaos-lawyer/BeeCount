@@ -7375,6 +7375,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockEnterPin => 'Enter PIN';
 
   @override
+  String get appLockIncorrectPin => 'Incorrect PIN. Try again.';
+
+  @override
+  String get appLockMismatch => 'PINs don’t match. Set a new PIN.';
+
+  @override
   String get appLockPinSetSuccess => 'PIN set successfully';
 
   @override

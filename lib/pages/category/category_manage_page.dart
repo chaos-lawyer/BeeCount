@@ -40,20 +40,24 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
       Expando<List<({db.Category category, int transactionCount})>>(
           'categoryManageLastSnapshot');
 
+  TabController? _tabs;
   @override
-  late TabController _tabController;
+  TabController get _tabController => _tabs!;
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // TabBarView takes its duration from the controller, including for taps.
+    final duration = BeeMotion.duration(context, kTabScrollDuration);
+    if (_tabs?.animationDuration == duration) return;
+    final index = _tabs?.index ?? widget.initialTabIndex;
+    _tabs?.dispose();
+    _tabs = TabController(
       length: 2,
       vsync: this,
-      initialIndex: widget.initialTabIndex,
-    );
-    _tabController.addListener(() {
-      setState(() {}); // 重新构建以更新按钮状态
-    });
+      animationDuration: duration,
+      initialIndex: index,
+    )..addListener(() => setState(() {}));
   }
 
   @override
@@ -119,12 +123,13 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
               child: BeeSegmented<int>(
+                  position: _tabController.animation,
                   items: [
                     BeeSegment(0, l10n.categoryExpense),
                     BeeSegment(1, l10n.categoryIncome)
                   ],
                   value: _tabController.index,
-                  onChanged: (v) => _tabController.animateTo(v))),
+                  onChanged: _tabController.animateTo)),
           Expanded(
             child: categoriesWithCountAsync.when(
               skipLoadingOnReload: true,

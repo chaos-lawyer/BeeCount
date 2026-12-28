@@ -14,10 +14,13 @@ class PinVerificationPage extends StatefulWidget {
 
 class _PinVerificationPageState extends State<PinVerificationPage> {
   String pin = '';
-  bool invalid = false, busy = false;
+  bool invalid = false, busy = false, showError = false;
   Future<void> digit(String value) async {
     if (busy || invalid || pin.length >= 4) return;
-    setState(() => pin += value);
+    setState(() {
+      showError = false;
+      pin += value;
+    });
     if (pin.length != 4) return;
     setState(() => busy = true);
     final valid = await AppLockService.verifyPin(pin);
@@ -26,7 +29,7 @@ class _PinVerificationPageState extends State<PinVerificationPage> {
       Navigator.pop(context, true);
       return;
     }
-    setState(() => invalid = true);
+    setState(() => invalid = showError = true);
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (mounted) {
       setState(() {
@@ -49,6 +52,7 @@ class _PinVerificationPageState extends State<PinVerificationPage> {
               child: BeeSecurityPanel(
                   title: l.appLockVerifyCurrentPin,
                   subtitle: l.appLockDesc,
+                  error: showError ? l.appLockIncorrectPin : null,
                   inputBuilder: (compact) => BeePinPad(
                       length: 4,
                       filled: pin.length,

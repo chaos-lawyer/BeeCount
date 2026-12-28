@@ -1236,7 +1236,12 @@ let c = screenCanvas.getContext('2d', { alpha: false }),
   seed = 7036,
   off = 0,
   bat = 0;
-let hold = matchMedia('(prefers-reduced-motion: reduce)').matches,
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+let manualHold = false,
+  hostReduced = false,
+  hold = motionQuery.matches,
+  annualActive = true,
+  lastNavigation = -Infinity,
   secret = true,
   idx = 0,
   category = 0,
@@ -1670,6 +1675,8 @@ function look() {
 const R = JSON.parse(
   new TextDecoder().decode(Uint8Array.from(atob($('#story').textContent), (c) => c.charCodeAt(0))),
 );
+hostReduced = R.reducedMotion === true;
+hold = hostReduced || motionQuery.matches;
 const demo = R.source === 'demo';
 const embedded = R.source === 'app' || R.source === 'web';
 root.classList.toggle('embedded', embedded);
@@ -4768,7 +4775,9 @@ function label() {
   ico(
     '#freeze',
     hold ? 'play' : 'wave',
-    hold ? L('Enable motion', '开启动效', '開啓動效') : L('Reduce motion', '减少动效', '減少動效'),
+    hostReduced || motionQuery.matches
+      ? L('Motion reduced', '已减少动效', '已減少動效')
+      : hold ? L('Enable motion', '开启动效', '開啓動效') : L('Reduce motion', '减少动效', '減少動效'),
   );
   ico(
     '#expand',
@@ -4778,6 +4787,7 @@ function label() {
       : L('Full screen', '全屏', '全螢幕'),
   );
   root.classList.toggle('still', hold);
+  $('#freeze').disabled = hostReduced || motionQuery.matches;
 }
 function layout() {
   W = root.clientWidth;
@@ -4872,12 +4882,15 @@ function go(n, instant = false) {
   let from = slide;
   closePanel();
   if (n === idx && !instant && !txn) return;
-  const points = tracks.map((t) => project(t.x, t.y, t.z));
+  const now = performance.now();
+  // A second navigation interrupts the flight instead of restarting it.
+  const skipFlight = hold || instant || txn !== null || now - lastNavigation < 480;
+  if (!instant) lastNavigation = now;
+  const points = skipFlight ? null : tracks.map((t) => project(t.x, t.y, t.z));
   idx = n;
   incline = 0;
   dial = 0;
-  let now = performance.now();
-  if (hold || instant) {
+  if (skipFlight) {
     updateSpring(0);
     txn = null;
     phase = 1;
@@ -4888,6 +4901,7 @@ function go(n, instant = false) {
     wake();
     return;
   }
+  $('#prev').disabled = n === 0;
   txn = { from, to: n, start: now, src: points };
   root.classList.add('transition');
   box.classList.remove('in');
@@ -4896,7 +4910,7 @@ function go(n, instant = false) {
 }
 function tick(now) {
   raf = 0;
-  if (!card.hidden || document.hidden) return;
+  if (!annualActive || !card.hidden || document.hidden) return;
   if (!txn && !hold && now - prevStamp < 24) {
     wake();
     return;
@@ -4925,16 +4939,28 @@ function tick(now) {
   if (txn || !hold) wake();
 }
 function wake() {
-  if (!raf && card.hidden && !document.hidden) raf = requestAnimationFrame(tick);
+  if (annualActive && !raf && card.hidden && !document.hidden) raf = requestAnimationFrame(tick);
 }
-function toggleMotion() {
-  hold = !hold;
+function syncMotion() {
+  const reduced = hostReduced || motionQuery.matches || manualHold;
+  const changed = reduced !== hold;
+  hold = reduced;
   label();
+  if (!changed) return;
   if (hold) {
     orbits = orbitTo;
     if (txn) go(idx, true);
-    render();
+    else render();
   }
+  wake();
+}
+window.setAnnualReduced = (reduced) => {
+  hostReduced = reduced;
+  syncMotion();
+};
+function toggleMotion() {
+  manualHold = !manualHold;
+  syncMotion();
   note(
     hold ? L('Motion reduced', '已减少动效', '已減少動效') : L('Motion enabled', '已开启动效', '已開啓動效'),
   );
@@ -4965,6 +4991,9 @@ async function init() {
     );
   };
   $('#freeze').onclick = toggleMotion;
+  if (motionQuery.addEventListener) motionQuery.addEventListener('change', syncMotion);
+  else motionQuery.addListener(syncMotion);
+  hold = hostReduced || motionQuery.matches;
   setupJourney();
   label();
   markup(0, false);
@@ -5018,6 +5047,8 @@ function setupAppMusic() {
     }
   };
   window.setAnnualActive = (value) => {
+    annualActive = value;
+    if (value) wake();
     active = value;
     sync();
   };
@@ -5096,7 +5127,7 @@ function reposition(event) {
   return [event.clientX - rect.left, event.clientY - rect.top];
 }
 screenCanvas.addEventListener('pointerdown', (e) => {
-  if (txn || e.button !== 0) return;
+  if (e.button !== 0) return;
   const [x, y] = reposition(e);
   pointer = { id: e.pointerId, x, y, angle: dial, inc: incline, orbits };
   screenCanvas.setPointerCapture(e.pointerId);
@@ -5132,6 +5163,7 @@ screenCanvas.addEventListener('pointerup', (e) => {
     dx = x - pointer.x,
     dy = y - pointer.y;
   pointer = null;
+  if (txn && abs(dx) + abs(dy) < 10) return;
   if (abs(dx) + abs(dy) < 10) {
     let i = hit(x, y);
     if (i !== -1) {
@@ -5155,7 +5187,7 @@ root.addEventListener(
     if (((idx === 0 && delta < 0) || (idx === 9 && delta > 0)) && !txn) return;
     e.preventDefault();
     let now = performance.now();
-    if (txn || now - lastWheel < 680) return;
+    if (now - lastWheel < 360) return;
     if (now - wheelAt > 240 || delta * wheelSum < 0) wheelSum = 0;
     wheelSum += delta;
     wheelAt = now;
@@ -5195,7 +5227,7 @@ function keyAction(e) {
     $('#expand').click();
     return;
   }
-  if (txn || e.repeat) return;
+  if (e.repeat) return;
   if (e.key === ' ' && e.target.closest('button')) return;
   let d = ['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(e.key)
     ? 1

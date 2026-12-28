@@ -2,6 +2,21 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../beecount_ui.dart';
 
+/// Only the new plot is mounted. Amounts and selected labels update immediately.
+class BeeChartLayer extends StatelessWidget {
+  const BeeChartLayer({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+      tween: Tween(begin: BeeMotion.reduced(context) ? 1 : .55, end: 1),
+      duration: BeeMotion.duration(context, BeeMotion.fade),
+      curve: BeeMotion.curve,
+      child: RepaintBoundary(child: child),
+      builder: (context, opacity, child) => Opacity(
+          opacity: BeeMotion.reduced(context) ? 1 : opacity, child: child));
+}
+
 /// Prepared labels, values and average; the host owns their financial meaning.
 /// Both negative and positive columns share the actual zero baseline.
 class BeeColumnChart extends StatelessWidget {
@@ -81,8 +96,11 @@ class BeeColumnChart extends StatelessWidget {
                         width: math.min(23.0, slot * .62),
                         top: clean[i] >= 0 ? y(clean[i]) : zero,
                         height: math.max(1.5, (zero - y(clean[i])).abs()),
-                        child: DecoratedBox(
+                        child: AnimatedContainer(
                           key: ValueKey('column-bar-$i'),
+                          duration:
+                              BeeMotion.duration(context, BeeMotion.color),
+                          curve: BeeMotion.curve,
                           decoration: BoxDecoration(
                               color: accent.withValues(
                                   alpha: chosen == i ||

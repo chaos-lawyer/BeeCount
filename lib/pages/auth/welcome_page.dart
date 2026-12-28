@@ -29,7 +29,11 @@ class WelcomePage extends ConsumerStatefulWidget {
 }
 
 class _WelcomePageState extends ConsumerState<WelcomePage>
-    with _WelcomeActions, _WelcomeContent {
+    with
+        _WelcomeActions,
+        _WelcomeContent,
+        SingleTickerProviderStateMixin,
+        BeePageMotion {
   final PageController _pageController = PageController();
   @override
   String _selectedCurrency = 'CNY';
@@ -60,7 +64,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
 
   void _go(int page) {
     if (_busy) return;
-    _pageController.animateToPage(page,
+    moveToPage(_pageController, page,
         duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
   }
 
@@ -81,13 +85,13 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
     return Scaffold(
         backgroundColor: BeeCardTheme.of(context).canvas,
         body: SafeArea(
-            child: PageView(
+            child: pageViewport(PageView(
           controller: _pageController,
           physics: _busy || _isExistingUserFlow || _isRestoreConfigFlow
               ? const NeverScrollableScrollPhysics()
               : null,
           children: pages,
-        )));
+        ))));
   }
 
   @override

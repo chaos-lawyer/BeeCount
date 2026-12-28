@@ -5,6 +5,7 @@ part of '../../accounts_page.dart';
 extension _AssetsCardActions on _AccountsOverviewBindings {
   Future<void> _scrollToAssetHidden() async {
     if (_assetLocatingHidden || !_assetListController.hasClients) return;
+    final reduced = BeeMotion.reduced(context);
     _assetLocatingHidden = true;
     try {
       // The final section may not be mounted by ListView yet. Bring its end
@@ -16,17 +17,19 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
               _assetHiddenKey.currentContext == null &&
               attempt < 3;
           attempt++) {
-        await _assetListController.animateTo(
-            _assetListController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut);
+        final position = _assetListController.position;
+        if (reduced || position.extentAfter > position.viewportDimension) {
+          _assetListController.jumpTo(position.maxScrollExtent);
+        } else {
+          await _assetListController.animateTo(position.maxScrollExtent,
+              duration: BeeMotion.standard, curve: BeeMotion.curve);
+        }
         if (!mounted) return;
         await WidgetsBinding.instance.endOfFrame;
       }
       final target = _assetHiddenKey.currentContext;
       if (mounted && target != null && target.mounted) {
-        await Scrollable.ensureVisible(target,
-            duration: const Duration(milliseconds: 220), alignment: .2);
+        await BeePageMotion.reveal(target, const Duration(milliseconds: 220));
       }
     } finally {
       _assetLocatingHidden = false;

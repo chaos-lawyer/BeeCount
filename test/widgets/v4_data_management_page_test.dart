@@ -83,6 +83,29 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('完成标志淡入时实际进度保持满格', (tester) async {
+    Future<void> show(BeeFileTaskState state, double progress) =>
+        tester.pumpWidget(MaterialApp(
+            theme: beeTheme(),
+            home: Scaffold(
+                body: BeeFileTransferStatus(
+                    title: '导入',
+                    state: state,
+                    animateCompletion: true,
+                    progress: progress))));
+    double? value() => tester
+        .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+        .value;
+    await show(BeeFileTaskState.running, .9);
+    expect(value(), .9);
+    await show(BeeFileTaskState.success, 1);
+    expect(value(), 1);
+    await tester.pump(const Duration(milliseconds: 65));
+    expect(value(), 1);
+    await tester.pumpAndSettle();
+    expect(value(), 1);
+  });
+
   for (final compact in [false, true]) {
     testWidgets(
         '原后台导入就绪/运行/全成功/部分失败，原Provider与真实数据库保留 ${compact ? '320英文深色140%' : '398中文'}',
@@ -105,6 +128,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 1000));
         final widget = t.widget<BeeFileTransferStatus>(task);
         expect(widget.onTap, isNull);
+        if (progress.total == 0) expect(widget.subtitle, l.importPreparing);
         expect(
             widget.state,
             progress.running

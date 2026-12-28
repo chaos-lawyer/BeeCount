@@ -32,6 +32,20 @@ class BeeQuickAddFan extends StatelessWidget {
   static const offsets = [Offset(-97, -56), Offset(0, -112), Offset(97, -56)];
   static Offset centerFor(Offset origin, int index, {double progress = 1}) =>
       origin + offsets[index] * progress;
+
+  /// Ignore the part of the opening gesture where the targets overlap the
+  /// cancel control. The same transform drives painting and drag selection.
+  static int? hitTest(Offset origin, Offset pointer, double progress) {
+    if (progress < .5) return null;
+    for (var i = 0; i < offsets.length; i++) {
+      if ((pointer - centerFor(origin, i, progress: progress)).distance <=
+          27 * progress) {
+        return i;
+      }
+    }
+    return null;
+  }
+
   static Offset safeOrigin(Offset anchor, Size viewport) => Offset(
       anchor.dx.clamp(math.min(129, viewport.width / 2),
           math.max(viewport.width - 129, viewport.width / 2)),
@@ -53,7 +67,7 @@ class BeeQuickAddFan extends StatelessWidget {
         child: Stack(children: [
           Positioned.fill(
               child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                  filter: ImageFilter.blur(sigmaX: 2 * p, sigmaY: 2 * p),
                   child: ModalBarrier(
                       color: Colors.black.withValues(alpha: .3 * p),
                       dismissible: true,
@@ -90,31 +104,38 @@ class BeeQuickAddFan extends StatelessWidget {
                 top: centerFor(origin, i, progress: p).dy - 27,
                 child: Transform.scale(
                     scale: p,
+                    alignment: Alignment.topLeft,
+                    origin: const Offset(32, 27),
                     child: Opacity(
                         opacity: p,
                         child: Semantics(
                             key: ValueKey('quick-fan-${actions[i].id}'),
                             container: true,
                             button: true,
-                            enabled: !disabled.contains(actions[i].id),
+                            enabled:
+                                p >= .5 && !disabled.contains(actions[i].id),
                             selected: i == hoveredIndex,
                             label: actions[i].label,
                             excludeSemantics: true,
-                            onTap: disabled.contains(actions[i].id)
+                            onTap: p < .5 || disabled.contains(actions[i].id)
                                 ? null
                                 : () => onSelected(actions[i].id),
                             child: InkWell(
-                                onTap: disabled.contains(actions[i].id)
-                                    ? null
-                                    : () => onSelected(actions[i].id),
+                                onTap:
+                                    p < .5 || disabled.contains(actions[i].id)
+                                        ? null
+                                        : () => onSelected(actions[i].id),
                                 child: SizedBox(
                                     width: 64,
                                     child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           AnimatedScale(
-                                              duration: const Duration(
-                                                  milliseconds: 150),
+                                              duration: BeeMotion.duration(
+                                                  context,
+                                                  const Duration(
+                                                      milliseconds: 150)),
+                                              curve: BeeMotion.curve,
                                               scale: i == hoveredIndex
                                                   ? 1.12
                                                   : 1,
@@ -175,17 +196,19 @@ class BeeQuickAddFan extends StatelessWidget {
           Positioned(
               left: origin.dx - 25,
               top: origin.dy - 25,
-              child: SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: Material(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(17),
-                      child: BeeIconButton(
-                          key: const ValueKey('quick-fan-dismiss'),
-                          label: cancelLabel,
-                          icon: BeeLineIcon('X', color: accentInk),
-                          onPressed: onDismiss)))),
+              child: Opacity(
+                  opacity: p,
+                  child: SizedBox(
+                      width: 50,
+                      height: 50,
+                      child: Material(
+                          color: theme.colorScheme.primary,
+                          borderRadius: BorderRadius.circular(17),
+                          child: BeeIconButton(
+                              key: const ValueKey('quick-fan-dismiss'),
+                              label: cancelLabel,
+                              icon: BeeLineIcon('X', color: accentInk),
+                              onPressed: onDismiss))))),
         ]));
   }
 }

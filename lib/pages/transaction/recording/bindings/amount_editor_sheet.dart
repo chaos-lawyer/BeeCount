@@ -30,6 +30,7 @@ import '../../../../utils/account_type_utils.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../tag/widgets/tag_selector.dart';
+import '../../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
 import 'note_picker_dialog.dart';
 import '../../../shared/selectors/account_selector.dart';
 import '../../../shared/selectors/currency_picker_sheet.dart';
@@ -257,6 +258,12 @@ class _RecordingCategoryPreferenceControlState<T>
   }
 }
 
+/// Only call this after the local write and its metadata have succeeded.
+void recordingSaveFeedback() {
+  HapticFeedback.lightImpact();
+  SystemSound.play(SystemSoundType.click);
+}
+
 typedef AmountEditorResult = ({
   double amount,
   bool continueAdding,
@@ -456,7 +463,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   /// A blank new editor can follow the income/expense default. User choices,
   /// including explicitly choosing no account, remain part of the draft.
   bool applyDefaultAccountIfUntouched(int? accountId) {
-    if (_isSubmitting || _accountChoiceTouched || _hasCardDraft) return false;
+    if (_isSubmitting || _accountChoiceTouched || !mounted) return false;
+    if (_selectedAccountId == accountId) return true;
     setState(() {
       _selectedAccountId = accountId;
       _selectedAccountCurrency = null;
@@ -581,6 +589,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   Future<void> _loadRecentNotes() async {
+    // The card opens its own history picker and has no inline suggestions.
+    if (widget.cardLayout) return;
     final requestedCategory = widget.categoryId;
     final requestedKind = widget.transactionKind;
     final requestedLedger = widget.ledgerId;
@@ -680,6 +690,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      _accountChoiceTouched = true;
       _pickedCurrency =
           picked.toUpperCase() == base ? null : picked.toUpperCase();
       // 换币种后隐含/手改汇率作废,重新带有效汇率
@@ -931,8 +942,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return;
     }
 
-    HapticFeedback.lightImpact();
-    SystemSound.play(SystemSoundType.click);
     try {
       await widget.onSubmit((
         amount: total.abs(), // 始终正数
@@ -950,6 +959,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         currencyCode: txCurrency,
         nativeAmount: nativeAmount,
       ));
+      if (!widget.cardLayout) recordingSaveFeedback();
     } catch (_) {
       if (mounted) {
         showBeeToast(
@@ -1572,7 +1582,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           return RecordingFrame(
               amount: amountCard,
               details: details,
-              category: widget.categorySection ?? const SizedBox.shrink(),
+              category: TweenAnimationBuilder<double>(
+                  key: ValueKey(widget.transactionKind),
+                  duration: BeeMotion.duration(context, BeeMotion.fade),
+                  curve: BeeMotion.curve,
+                  tween: Tween(begin: .25, end: 1),
+                  builder: (_, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: widget.categorySection ?? const SizedBox.shrink()),
               fitCategory: fallback != null,
               authors: widget.editingTransactionId == null
                   ? null
@@ -1783,33 +1800,54 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               size: 18,
               color: selected ? colors.primary : colors.onSurfaceVariant),
         );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (!hideTags)
-          tool('recording-tags', l.tagSelectTitle, 'Tag', tags.isNotEmpty,
-              _pickCardTags),
-        if (financialEnabled && widget.transactionKind == 'expense')
-          tool('recording-reimburse', l.recordingReimbursement, 'ReceiptText',
-              _financial.reimbursable, () {
-            setState(() => _financial = _financial.copyWith(
-                reimbursable: !_financial.reimbursable,
-                reimbursementClosed: false));
-          }),
-        if (financialEnabled && widget.transactionKind == 'transfer')
-          tool('recording-fee', l.recordingTransferFee, 'Coins',
-              _financial.fee > 0, () => _editAdjustment(fee: true)),
-        if (financialEnabled && widget.transactionKind != 'income')
-          tool('recording-discount', l.recordingDiscount, 'BadgePercent',
-              _financial.discount > 0, () => _editAdjustment(fee: false)),
-        if (financialEnabled &&
-            widget.transactionKind == 'transfer' &&
-            _financial.debtOriginId == null)
-          tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
-              _financial.debtKind != null, _chooseDebtType),
-      ]),
-    );
+    return Align(
+        alignment: AlignmentDirectional.centerEnd,
+        widthFactor: 1,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (!hideTags)
+              if (tags.isEmpty)
+                tool('recording-tags', l.tagSelectTitle, 'Tag', false,
+                    _pickCardTags)
+              else
+                InkWell(
+                    key: const ValueKey('recording-tags'),
+                    onTap: _pickCardTags,
+                    child: Container(
+                        constraints: BoxConstraints(
+                            minWidth: toolWidth, maxWidth: toolWidth * 2),
+                        height: 44,
+                        alignment: Alignment.center,
+                        child: RecordingTagSummary(
+                            count: tags.length,
+                            first: BeeTag(
+                                compact: true,
+                                tag: BeeTagData(
+                                    '${tags.first.id}',
+                                    tags.first.name,
+                                    tagDetailColor(
+                                        tags.first.color, colors.primary)))))),
+            if (financialEnabled && widget.transactionKind == 'expense')
+              tool('recording-reimburse', l.recordingReimbursement,
+                  'ReceiptText', _financial.reimbursable, () {
+                setState(() => _financial = _financial.copyWith(
+                    reimbursable: !_financial.reimbursable,
+                    reimbursementClosed: false));
+              }),
+            if (financialEnabled && widget.transactionKind == 'transfer')
+              tool('recording-fee', l.recordingTransferFee, 'Coins',
+                  _financial.fee > 0, () => _editAdjustment(fee: true)),
+            if (financialEnabled && widget.transactionKind != 'income')
+              tool('recording-discount', l.recordingDiscount, 'BadgePercent',
+                  _financial.discount > 0, () => _editAdjustment(fee: false)),
+            if (financialEnabled &&
+                widget.transactionKind == 'transfer' &&
+                _financial.debtOriginId == null)
+              tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
+                  _financial.debtKind != null, _chooseDebtType),
+          ]),
+        ));
   }
 
   Future<void> _chooseDebtType() async {

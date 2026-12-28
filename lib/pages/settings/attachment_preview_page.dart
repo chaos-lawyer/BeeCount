@@ -23,22 +23,23 @@ class AttachmentPreviewPage extends ConsumerStatefulWidget {
 }
 
 class _AttachmentPreviewPageState extends ConsumerState<AttachmentPreviewPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController tabs;
-  @override
-  void initState() {
-    super.initState();
-    tabs = TabController(length: 2, vsync: this)..addListener(revealTab);
-  }
-
+    with TickerProviderStateMixin {
   final tabScroll = ScrollController();
-  void revealTab() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && tabScroll.hasClients) {
-        tabScroll
-            .jumpTo(tabs.index == 0 ? 0 : tabScroll.position.maxScrollExtent);
-      }
-    });
+  TabController? _tabs;
+  TabController get tabs => _tabs!;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = BeeMotion.duration(context, kTabScrollDuration);
+    if (_tabs?.animationDuration == duration) return;
+    final index = _tabs?.index ?? 0;
+    _tabs?.dispose();
+    _tabs = TabController(
+        length: 2,
+        vsync: this,
+        initialIndex: index,
+        animationDuration: duration);
   }
 
   late final data = AttachmentLibraryData(
@@ -76,6 +77,7 @@ class _AttachmentPreviewPageState extends ConsumerState<AttachmentPreviewPage>
             child: AnimatedBuilder(
                 animation: tabs,
                 builder: (context, _) => BeeSegmented<int>(
+                    position: tabs.animation,
                     scrollController: tabScroll,
                     items: [
                       BeeSegment(

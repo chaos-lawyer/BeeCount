@@ -217,7 +217,8 @@ class AnnualReportPage extends ConsumerStatefulWidget {
   ConsumerState<AnnualReportPage> createState() => _AnnualReportPageState();
 }
 
-class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
+class _AnnualReportPageState extends ConsumerState<AnnualReportPage>
+    with SingleTickerProviderStateMixin, BeePageMotion {
   final _pageController = PageController();
   int _currentPage = 0;
   late int _selectedYear;
@@ -416,13 +417,13 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                     }
                     return Column(children: [
                       Expanded(
-                          child: PageView(
+                          child: pageViewport(PageView(
                               controller: _pageController,
                               onPageChanged: (page) =>
                                   setState(() => _currentPage = page),
                               children: annualReportSections(context, data,
                                   monthStartDay: ref
-                                      .watch(currentMonthStartDayProvider)))),
+                                      .watch(currentMonthStartDayProvider))))),
                       Padding(
                           padding: const EdgeInsets.fromLTRB(17, 10, 17, 5),
                           child: Row(
@@ -433,7 +434,7 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                                       label: '${i + 1} / 7',
                                       selected: i == _currentPage,
                                       child: GestureDetector(
-                                          onTap: () => _pageController.animateToPage(i,
+                                          onTap: () => moveToPage(_pageController, i,
                                               duration: const Duration(
                                                   milliseconds: 200),
                                               curve: Curves.easeOut),
@@ -441,8 +442,9 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                                               padding: const EdgeInsets.symmetric(
                                                   horizontal: 4, vertical: 9),
                                               child: AnimatedContainer(
-                                                  duration: const Duration(
-                                                      milliseconds: 200),
+                                                  duration: BeeMotion.duration(context,
+                                                      const Duration(milliseconds: 200)),
+                                                  curve: BeeMotion.curve,
                                                   width: i == _currentPage
                                                       ? 24
                                                       : 7,

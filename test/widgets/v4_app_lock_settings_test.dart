@@ -142,10 +142,13 @@ void main() {
     expect(find.byType(PinVerificationPage), findsOneWidget);
     await digits(t, '9999');
     expect(t.widget<BeePinPad>(find.byType(BeePinPad)).invalid, isTrue);
+    expect(find.text(l.appLockIncorrectPin), findsOneWidget);
     expect(await AppLockService.verifyPin('7391'), isTrue);
     expect(await AppLockService.isEnabled(), isTrue);
     await t.pump(const Duration(milliseconds: 600));
+    expect(find.text(l.appLockIncorrectPin), findsOneWidget);
     await digits(t, '73');
+    expect(find.text(l.appLockIncorrectPin), findsNothing);
     await back(t);
     expect(await AppLockService.verifyPin('7391'), isTrue);
     await row(t, l.appLockEnable);

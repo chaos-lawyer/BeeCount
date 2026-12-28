@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart';
 import '../../../../providers.dart';
 import 'recording_save.dart';
+import 'recording_category_section.dart';
 import 'transfer_inline_accounts.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../account/account_edit_page.dart';
@@ -23,6 +24,7 @@ class TransferForm extends ConsumerStatefulWidget {
   final String? initialFinancialDetailsJson;
   final double? initialNativeAmount;
   final VoidCallback onTransferComplete;
+  final bool Function()? isCurrentMode;
   final Future<void> Function(int transactionId, double amount,
       int? fromAccountId, String? note, int ledgerId)? onTransferSaved;
   final ValueChanged<bool>? onSavingChanged;
@@ -42,6 +44,7 @@ class TransferForm extends ConsumerStatefulWidget {
       this.initialFinancialDetailsJson,
       this.initialNativeAmount,
       required this.onTransferComplete,
+      this.isCurrentMode,
       this.onTransferSaved,
       this.onSavingChanged,
       this.initialFromAccountId,
@@ -107,289 +110,300 @@ class TransferFormState extends ConsumerState<TransferForm> {
       toPin: _reset ? null : widget.initialToAccountId
     );
     final available = ref.watch(transferInlineAccountsProvider(query));
-    return available.when(
-      skipLoadingOnReload: true,
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-          child: TextButton(
-              onPressed: () =>
-                  ref.invalidate(transferInlineAccountsProvider(query)),
-              child: Text(l.v4RecordingRetry))),
-      data: (all) {
-        final pins = {
-          if (query.fromPin != null) query.fromPin!,
-          if (query.toPin != null) query.toPin!
-        };
-        final accounts = all
-            .where((account) => isTransferInlineAccountEligible(account,
-                pinnedIds: pins, editing: widget.editingTransactionId != null))
-            .toList();
-        Account? account(int? id) {
-          for (final item in accounts) {
-            if (item.id == id) return item;
-          }
-          return null;
-        }
+    // Keep the amount, note, attachments and keypad mounted through the
+    // account lookup (including a retry). Only the account panel changes.
+    final all = available.valueOrNull ?? const <Account>[];
+    final loading = available.isLoading && !available.hasValue;
+    final pins = {
+      if (query.fromPin != null) query.fromPin!,
+      if (query.toPin != null) query.toPin!
+    };
+    final accounts = all
+        .where((account) => isTransferInlineAccountEligible(account,
+            pinnedIds: pins, editing: widget.editingTransactionId != null))
+        .toList();
+    Account? account(int? id) {
+      for (final item in accounts) {
+        if (item.id == id) return item;
+      }
+      return null;
+    }
 
-        final from = account(_fromAccountId), to = account(_toAccountId);
-        final validPair = from != null &&
-            to != null &&
-            from.id != to.id &&
-            (from.currency.toUpperCase() == to.currency.toUpperCase() ||
-                _originalPair);
-        final currency = _originalPair
-            ? (widget.initialCurrencyCode ?? from?.currency ?? base)
-            : (from?.currency ??
-                to?.currency ??
-                widget.carried?.draft.currency ??
-                base);
-        final canSwap = (from != null || to != null) &&
-            (from == null ||
-                to == null ||
-                from.currency.toUpperCase() == to.currency.toUpperCase());
-        Future<void> select(bool isFrom) async {
-          if (_saving) return;
-          FocusManager.instance.primaryFocus?.unfocus();
-          final candidates = isFrom
-              ? accounts
-              : accounts
-                  .where((item) =>
-                      item.id != _fromAccountId &&
-                      (from == null ||
-                          item.currency.toUpperCase() ==
-                              from.currency.toUpperCase() ||
-                          (_originalPair &&
-                              item.id == widget.initialToAccountId)))
-                  .toList();
-          final localIds = candidates
-              .where((item) => item.id >= 0)
-              .map((item) => item.id)
+    final from = account(_fromAccountId), to = account(_toAccountId);
+    final validPair = !available.hasError &&
+        from != null &&
+        to != null &&
+        from.id != to.id &&
+        (from.currency.toUpperCase() == to.currency.toUpperCase() ||
+            _originalPair);
+    final currency = _originalPair
+        ? (widget.initialCurrencyCode ?? from?.currency ?? base)
+        : (from?.currency ??
+            to?.currency ??
+            widget.carried?.draft.currency ??
+            // Don't briefly switch to the ledger currency and discard an
+            // explicit rate while the pinned foreign accounts are loading.
+            (!available.hasValue && !_reset
+                ? widget.initialCurrencyCode
+                : null) ??
+            base);
+    final canSwap = (from != null || to != null) &&
+        (from == null ||
+            to == null ||
+            from.currency.toUpperCase() == to.currency.toUpperCase());
+    Future<void> select(bool isFrom) async {
+      if (_saving) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+      final candidates = isFrom
+          ? accounts
+          : accounts
+              .where((item) =>
+                  item.id != _fromAccountId &&
+                  (from == null ||
+                      item.currency.toUpperCase() ==
+                          from.currency.toUpperCase() ||
+                      (_originalPair && item.id == widget.initialToAccountId)))
               .toList();
-          final balances = localIds.isEmpty
-              ? const <int, double>{}
-              : await ref
-                  .read(repositoryProvider)
-                  .getAccountBalancesBatch(accountIds: localIds);
+      final localIds = candidates
+          .where((item) => item.id >= 0)
+          .map((item) => item.id)
+          .toList();
+      final balances = localIds.isEmpty
+          ? const <int, double>{}
+          : await ref
+              .read(repositoryProvider)
+              .getAccountBalancesBatch(accountIds: localIds);
+      if (!mounted || !context.mounted) return;
+      final hideAmounts = ref.read(hideAmountsProvider);
+
+      final byGroup = <AccountGroup, List<Account>>{
+        for (final g in AccountGroup.values) g: <Account>[],
+      };
+      for (final item in candidates) {
+        byGroup[getAccountGroup(item.type)]!.add(item);
+      }
+      final choices = <BeeAccountChoice>[];
+      for (final group in AccountGroup.values) {
+        final groupAccounts = byGroup[group]!;
+        if (groupAccounts.isEmpty) continue;
+        final groupTitle = getAccountGroupLabel(context, group);
+        final groupColor = getAccountGroupColor(group);
+        for (final item in groupAccounts) {
+          final isSharedSynthetic = item.id < 0;
+          final bal = balances[item.id];
+          final balanceText = isSharedSynthetic
+              ? ''
+              : hideAmounts
+                  ? '••••'
+                  : bal == null
+                      ? ''
+                      : '${bal < 0 ? '-' : ''}${getCurrencySymbol(item.currency)}${bal.abs().toStringAsFixed(2)}';
+          final detail = item.hidden
+              ? [
+                  l.accountHiddenTag,
+                  if (item.excludeFromTotal) l.accountExcludedTag,
+                  if (isSharedSynthetic) l.accountSharedBalanceHidden,
+                ].join(' · ')
+              : [
+                  getAccountTypeLabel(context, item.type),
+                  if (item.excludeFromTotal) l.accountExcludedTag,
+                  if (isSharedSynthetic) l.accountSharedBalanceHidden,
+                ].join(' · ');
+          choices.add(BeeAccountChoice(
+            id: '${item.id}',
+            name: item.name,
+            currency: item.currency,
+            balance: balanceText,
+            detail: detail,
+            icon: AccountTypeIcon.forAccount(item, size: 24),
+            groupId: group.name,
+            groupTitle: groupTitle,
+            groupColor: groupColor,
+            groupInitiallyExpanded: true,
+          ));
+        }
+      }
+
+      final selected = await showBeeSheet<String>(context,
+          title: isFrom ? l.transferFromAccount : l.transferToAccount,
+          child: BeeAccountPicker(
+              currency: from?.currency ?? base,
+              filterByCurrency: false,
+              allowUnset: false,
+              unsetLabel: l.transferSelectAccount,
+              accounts: choices,
+              selected: '${isFrom ? _fromAccountId : _toAccountId}',
+              searchLabel: l.transferSelectAccount,
+              emptyLabel: l.widgetNoAccounts,
+              onSelected: (id) => Navigator.pop(context, id)));
+      if (selected == null || !mounted) return;
+      final id = int.parse(selected);
+      setState(() {
+        if (isFrom) {
+          _fromAccountId = id;
+          final newFrom = account(id), oldTo = account(_toAccountId);
+          if (_toAccountId == id ||
+              (!_originalPair &&
+                  newFrom != null &&
+                  oldTo != null &&
+                  newFrom.currency.toUpperCase() !=
+                      oldTo.currency.toUpperCase())) {
+            _toAccountId = null;
+          }
+        } else {
+          _toAccountId = id;
+        }
+      });
+    }
+
+    Future<void> addAccount() async {
+      if (_saving) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => AccountEditPage(ledgerId: _ledgerId)));
+      if (mounted) ref.invalidate(transferInlineAccountsProvider(query));
+    }
+
+    final hasEligiblePair = validPair ||
+        accounts.map((item) => item.currency.toUpperCase()).toSet().length <
+            accounts.length;
+    final addAccountButton = BeeButton(
+        key: const ValueKey('transfer-add-account'),
+        label: l.accountAddButton,
+        kind: BeeButtonKind.secondary,
+        compact: true,
+        onPressed: addAccount);
+    return AmountEditorSheet(
+      key: _editorKey,
+      cardLayout: true,
+      systemKeyboardVisible: widget.systemKeyboardVisible,
+      categorySection: loading
+          ? const Padding(
+              padding: EdgeInsets.all(24), child: RecordingDelayedProgress())
+          : available.hasError
+              ? Center(
+                  child: TextButton(
+                      onPressed: () =>
+                          ref.invalidate(transferInlineAccountsProvider(query)),
+                      child: Text(l.v4RecordingRetry)))
+              : accounts.isEmpty
+                  ? BeeMenuRow(
+                      key: const ValueKey('transfer-empty-accounts'),
+                      title: l.widgetNoAccounts,
+                      leading: const BeeLineIcon('Wallet', size: 24),
+                      trailing: addAccountButton)
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      BeeTransferAccountPair(
+                          fromLabel: l.transferFromAccount,
+                          toLabel: l.transferToAccount,
+                          fromName: from?.name ?? l.transferSelectAccount,
+                          toName: to?.name ?? l.transferSelectAccount,
+                          fromDetail: from?.hidden == true
+                              ? l.accountHiddenTag
+                              : from?.currency,
+                          toDetail: to?.hidden == true
+                              ? l.accountHiddenTag
+                              : to?.currency,
+                          fromIcon: from == null
+                              ? null
+                              : AccountTypeIcon.forAccount(from, size: 24),
+                          toIcon: to == null
+                              ? null
+                              : AccountTypeIcon.forAccount(to, size: 24),
+                          swapLabel: l.transferSwapAccounts,
+                          onSwap: canSwap && !_saving
+                              ? () => setState(() {
+                                    final previousFrom = _fromAccountId;
+                                    _fromAccountId = _toAccountId;
+                                    _toAccountId = previousFrom;
+                                  })
+                              : null,
+                          onFrom: () => select(true),
+                          onTo: () => select(false)),
+                      if (!hasEligiblePair)
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                            child: addAccountButton),
+                    ]),
+      categoryName: l.transferTitle,
+      canSubmit: validPair,
+      blockedSubmitLabel: loading || available.hasError
+          ? l.commonSave
+          : l.transferSelectAccount,
+      externalDraftChanged: _accountsChanged,
+      carriedDraft: _reset ? null : widget.carried?.draft,
+      initialDate: _initialDate,
+      initialAmount: _reset ? null : widget.initialAmount,
+      initialNote: _reset ? null : widget.initialNote,
+      initialTagIds: _reset ? null : widget.initialTagIds,
+      initialPendingAttachments:
+          _reset ? null : widget.initialPendingAttachments,
+      showAccountPicker: false,
+      ledgerId: _ledgerId,
+      editingTransactionId: widget.editingTransactionId,
+      transactionKind: 'transfer',
+      initialExcludeFromStats: widget.initialExcludeFromStats,
+      initialExcludeFromBudget: widget.initialExcludeFromBudget,
+      initialCurrencyCode: _reset ? null : widget.initialCurrencyCode,
+      initialNativeAmount: _reset ? null : widget.initialNativeAmount,
+      initialFinancialDetailsJson:
+          _reset ? null : widget.initialFinancialDetailsJson,
+      fixedCurrencyCode: currency,
+      onSubmit: (result) async {
+        if (_saving || !validPair || widget.isCurrentMode?.call() == false) {
+          return;
+        }
+        final fromId = _fromAccountId!, toId = _toAccountId!;
+        setState(() => _saving = true);
+        widget.onSavingChanged?.call(true);
+        try {
+          int? createdTxId;
+          await persistTransferDraft(ref,
+              ledgerId: _ledgerId,
+              fromAccountId: fromId,
+              toAccountId: toId,
+              result: result,
+              editingId: widget.editingTransactionId ?? _retryTransactionId,
+              onCreated: (id) {
+            _retryTransactionId = id;
+            createdTxId = id;
+          }, pinnedAccountIds: pins);
+          final savedId =
+              widget.editingTransactionId ?? createdTxId ?? _retryTransactionId;
+          if (savedId != null && widget.onTransferSaved != null) {
+            await widget.onTransferSaved!(
+              savedId,
+              result.amount,
+              fromId,
+              result.note,
+              _ledgerId,
+            );
+          }
+          _retryTransactionId = null;
+          recordingSaveFeedback();
           if (!mounted || !context.mounted) return;
-          final hideAmounts = ref.read(hideAmountsProvider);
-
-          final byGroup = <AccountGroup, List<Account>>{
-            for (final g in AccountGroup.values) g: <Account>[],
-          };
-          for (final item in candidates) {
-            byGroup[getAccountGroup(item.type)]!.add(item);
+          showBeeToast(
+              context,
+              widget.editingTransactionId == null
+                  ? l.transferCreateSuccess
+                  : l.transferUpdateSuccess,
+              tone: BeeTone.success);
+          widget.onTransferComplete();
+          if (mounted && widget.editingTransactionId == null) {
+            setState(() {
+              _reset = true;
+              _fromAccountId = null;
+              _toAccountId = null;
+              _initialDate = DateTime.now();
+              _editorKey = GlobalKey<AmountEditorSheetState>();
+            });
           }
-          final choices = <BeeAccountChoice>[];
-          for (final group in AccountGroup.values) {
-            final groupAccounts = byGroup[group]!;
-            if (groupAccounts.isEmpty) continue;
-            final groupTitle = getAccountGroupLabel(context, group);
-            final groupColor = getAccountGroupColor(group);
-            for (final item in groupAccounts) {
-              final isSharedSynthetic = item.id < 0;
-              final bal = balances[item.id];
-              final balanceText = isSharedSynthetic
-                  ? ''
-                  : hideAmounts
-                      ? '••••'
-                      : bal == null
-                          ? ''
-                          : '${bal < 0 ? '-' : ''}${getCurrencySymbol(item.currency)}${bal.abs().toStringAsFixed(2)}';
-              final detail = item.hidden
-                  ? [
-                      l.accountHiddenTag,
-                      if (item.excludeFromTotal) l.accountExcludedTag,
-                      if (isSharedSynthetic) l.accountSharedBalanceHidden,
-                    ].join(' · ')
-                  : [
-                      getAccountTypeLabel(context, item.type),
-                      if (item.excludeFromTotal) l.accountExcludedTag,
-                      if (isSharedSynthetic) l.accountSharedBalanceHidden,
-                    ].join(' · ');
-              choices.add(BeeAccountChoice(
-                id: '${item.id}',
-                name: item.name,
-                currency: item.currency,
-                balance: balanceText,
-                detail: detail,
-                icon: AccountTypeIcon.forAccount(item, size: 24),
-                groupId: group.name,
-                groupTitle: groupTitle,
-                groupColor: groupColor,
-                groupInitiallyExpanded: true,
-              ));
-            }
+        } finally {
+          if (mounted) {
+            setState(() => _saving = false);
+            widget.onSavingChanged?.call(false);
           }
-
-          final selected = await showBeeSheet<String>(context,
-              title: isFrom ? l.transferFromAccount : l.transferToAccount,
-              child: BeeAccountPicker(
-                  currency: from?.currency ?? base,
-                  filterByCurrency: false,
-                  allowUnset: false,
-                  unsetLabel: l.transferSelectAccount,
-                  accounts: choices,
-                  selected: '${isFrom ? _fromAccountId : _toAccountId}',
-                  searchLabel: l.transferSelectAccount,
-                  emptyLabel: l.widgetNoAccounts,
-                  onSelected: (id) => Navigator.pop(context, id)));
-          if (selected == null || !mounted) return;
-          final id = int.parse(selected);
-          setState(() {
-            if (isFrom) {
-              _fromAccountId = id;
-              final newFrom = account(id), oldTo = account(_toAccountId);
-              if (_toAccountId == id ||
-                  (!_originalPair &&
-                      newFrom != null &&
-                      oldTo != null &&
-                      newFrom.currency.toUpperCase() !=
-                          oldTo.currency.toUpperCase())) {
-                _toAccountId = null;
-              }
-            } else {
-              _toAccountId = id;
-            }
-          });
         }
-
-        Future<void> addAccount() async {
-          if (_saving) return;
-          FocusManager.instance.primaryFocus?.unfocus();
-          await Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => AccountEditPage(ledgerId: _ledgerId)));
-          if (mounted) ref.invalidate(transferInlineAccountsProvider(query));
-        }
-
-        final hasEligiblePair = validPair ||
-            accounts.map((item) => item.currency.toUpperCase()).toSet().length <
-                accounts.length;
-        final addAccountButton = BeeButton(
-            key: const ValueKey('transfer-add-account'),
-            label: l.accountAddButton,
-            kind: BeeButtonKind.secondary,
-            compact: true,
-            onPressed: addAccount);
-        return AmountEditorSheet(
-          key: _editorKey,
-          cardLayout: true,
-          systemKeyboardVisible: widget.systemKeyboardVisible,
-          categorySection: accounts.isEmpty
-              ? BeeMenuRow(
-                  key: const ValueKey('transfer-empty-accounts'),
-                  title: l.widgetNoAccounts,
-                  leading: const BeeLineIcon('Wallet', size: 24),
-                  trailing: addAccountButton)
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  BeeTransferAccountPair(
-                      fromLabel: l.transferFromAccount,
-                      toLabel: l.transferToAccount,
-                      fromName: from?.name ?? l.transferSelectAccount,
-                      toName: to?.name ?? l.transferSelectAccount,
-                      fromDetail: from?.hidden == true
-                          ? l.accountHiddenTag
-                          : from?.currency,
-                      toDetail: to?.hidden == true
-                          ? l.accountHiddenTag
-                          : to?.currency,
-                      fromIcon: from == null
-                          ? null
-                          : AccountTypeIcon.forAccount(from, size: 24),
-                      toIcon: to == null
-                          ? null
-                          : AccountTypeIcon.forAccount(to, size: 24),
-                      swapLabel: l.transferSwapAccounts,
-                      onSwap: canSwap && !_saving
-                          ? () => setState(() {
-                                final previousFrom = _fromAccountId;
-                                _fromAccountId = _toAccountId;
-                                _toAccountId = previousFrom;
-                              })
-                          : null,
-                      onFrom: () => select(true),
-                      onTo: () => select(false)),
-                  if (!hasEligiblePair)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                        child: addAccountButton),
-                ]),
-          categoryName: l.transferTitle,
-          canSubmit: validPair,
-          blockedSubmitLabel: l.transferSelectAccount,
-          externalDraftChanged: _accountsChanged,
-          carriedDraft: _reset ? null : widget.carried?.draft,
-          initialDate: _initialDate,
-          initialAmount: _reset ? null : widget.initialAmount,
-          initialNote: _reset ? null : widget.initialNote,
-          initialTagIds: _reset ? null : widget.initialTagIds,
-          initialPendingAttachments:
-              _reset ? null : widget.initialPendingAttachments,
-          showAccountPicker: false,
-          ledgerId: _ledgerId,
-          editingTransactionId: widget.editingTransactionId,
-          transactionKind: 'transfer',
-          initialExcludeFromStats: widget.initialExcludeFromStats,
-          initialExcludeFromBudget: widget.initialExcludeFromBudget,
-          initialCurrencyCode: _reset ? null : widget.initialCurrencyCode,
-          initialNativeAmount: _reset ? null : widget.initialNativeAmount,
-          initialFinancialDetailsJson:
-              _reset ? null : widget.initialFinancialDetailsJson,
-          fixedCurrencyCode: currency,
-          onSubmit: (result) async {
-            if (_saving || !validPair) return;
-            final fromId = _fromAccountId!, toId = _toAccountId!;
-            setState(() => _saving = true);
-            widget.onSavingChanged?.call(true);
-            try {
-              int? createdTxId;
-              await persistTransferDraft(ref,
-                  ledgerId: _ledgerId,
-                  fromAccountId: fromId,
-                  toAccountId: toId,
-                  result: result,
-                  editingId: widget.editingTransactionId ?? _retryTransactionId,
-                  onCreated: (id) {
-                _retryTransactionId = id;
-                createdTxId = id;
-              }, pinnedAccountIds: pins);
-              final savedId = widget.editingTransactionId ??
-                  createdTxId ??
-                  _retryTransactionId;
-              if (savedId != null && widget.onTransferSaved != null) {
-                await widget.onTransferSaved!(
-                  savedId,
-                  result.amount,
-                  fromId,
-                  result.note,
-                  _ledgerId,
-                );
-              }
-              _retryTransactionId = null;
-              if (!mounted || !context.mounted) return;
-              showBeeToast(
-                  context,
-                  widget.editingTransactionId == null
-                      ? l.transferCreateSuccess
-                      : l.transferUpdateSuccess,
-                  tone: BeeTone.success);
-              widget.onTransferComplete();
-              if (mounted && widget.editingTransactionId == null) {
-                setState(() {
-                  _reset = true;
-                  _fromAccountId = null;
-                  _toAccountId = null;
-                  _initialDate = DateTime.now();
-                  _editorKey = GlobalKey<AmountEditorSheetState>();
-                });
-              }
-            } finally {
-              if (mounted) {
-                setState(() => _saving = false);
-                widget.onSavingChanged?.call(false);
-              }
-            }
-          },
-        );
       },
     );
   }

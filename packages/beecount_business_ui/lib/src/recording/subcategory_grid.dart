@@ -65,10 +65,9 @@ class RecordingSubcategoryGrid extends StatelessWidget {
         final cell = (width - 3 * spacing) / 4;
         return Wrap(spacing: spacing, runSpacing: spacing, children: [
           for (final item in items)
-            Builder(builder: (context) {
+            Builder(key: ValueKey(item.id), builder: (context) {
               final span = _span(context, item, cell);
               return SizedBox(
-                  key: item.id == selected ? selectedAnchorKey : null,
                   width: cell * span + spacing * (span - 1),
                   child: ConstrainedBox(
                       constraints:
@@ -86,6 +85,7 @@ class RecordingSubcategoryGrid extends StatelessWidget {
                                   icon: SizedBox(
                                       width: 16, height: 16, child: item.icon),
                                   selected: item.id == selected,
+                                  selectedAnchorKey: selectedAnchorKey,
                                   wrapLabel: true,
                                   onTap: item.enabled
                                       ? () => onSelected(item.id)

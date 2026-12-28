@@ -7375,6 +7375,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appLockEnterPin => 'PIN 입력';
 
   @override
+  String get appLockIncorrectPin => 'Incorrect PIN. Try again.';
+
+  @override
+  String get appLockMismatch => 'PINs don’t match. Set a new PIN.';
+
+  @override
   String get appLockPinSetSuccess => 'PIN이 설정되었습니다';
 
   @override

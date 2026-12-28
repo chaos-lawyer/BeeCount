@@ -99,6 +99,30 @@ void main() {
       await check('No data for 2025');
     });
 
+    testWidgets('远跳不经过中间章节，相邻页平滑切换，减动直接定位', (tester) async {
+      await spend(10);
+      await open(tester);
+      final page = tester.widget<PageView>(find.byType(PageView)).controller!;
+      await tester.tap(find.bySemanticsLabel('7 / 7'));
+      await tester.pump();
+      expect(page.page, closeTo(6, .001));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('6 / 7'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(page.page, inExclusiveRange(5.0, 6.0));
+      await tester.pumpAndSettle();
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('5 / 7'));
+      await tester.pump();
+      expect(page.page, closeTo(4, .001));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('同账本刷新保留页面并暂停海报生成，切换账本不显示上一账本的金额', (tester) async {
       await spend(10);
       await open(tester);

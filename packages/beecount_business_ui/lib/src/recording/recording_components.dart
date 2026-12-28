@@ -1,4 +1,5 @@
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
 /// Recording navigation has no draft or repository ownership.
@@ -10,6 +11,7 @@ class RecordingHeader extends StatelessWidget {
       required this.onChanged,
       required this.backLabel,
       required this.onBack,
+      this.position,
       this.moreLabel,
       this.onMore,
       this.height = 50})
@@ -17,6 +19,7 @@ class RecordingHeader extends StatelessWidget {
 
   final List<String> labels;
   final int selectedIndex;
+  final Animation<double>? position;
   final ValueChanged<int> onChanged;
   final String backLabel;
   final VoidCallback onBack;
@@ -42,19 +45,22 @@ class RecordingHeader extends StatelessWidget {
                         constraints: const BoxConstraints(maxWidth: 240),
                         child: BeeSegmented<int>(
                             dense: true,
+                            position: position,
                             items: [
                               for (var i = 0; i < labels.length; i++)
                                 BeeSegment(i, labels[i])
                             ],
                             value: selectedIndex,
                             onChanged: onChanged)))),
-            if (onMore == null)
-              const SizedBox(width: 44)
-            else
-              BeeIconButton(
+            Visibility(
+              visible: onMore != null,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: BeeIconButton(
                   label: moreLabel ?? '',
                   icon: const BeeLineIcon('Ellipsis', size: 22),
-                  onPressed: onMore),
+                  onPressed: onMore)),
           ])));
 }
 
@@ -304,7 +310,7 @@ class RecordingDetailsCard extends StatelessWidget {
 }
 
 /// The app resolves built-in/custom images; this tile only handles presentation.
-class RecordingCategoryTile extends StatelessWidget {
+class RecordingCategoryTile extends StatefulWidget {
   const RecordingCategoryTile(
       {super.key,
       required this.label,
@@ -313,6 +319,7 @@ class RecordingCategoryTile extends StatelessWidget {
       this.selected = false,
       this.expanded = false,
       this.hasChildren = false,
+      this.imageIcon = false,
       this.compact = false});
   final bool compact;
   final String label;
@@ -321,6 +328,10 @@ class RecordingCategoryTile extends StatelessWidget {
   final bool selected;
   final bool expanded;
   final bool hasChildren;
+  final bool imageIcon;
+
+  static Duration expansionDuration(BuildContext context, bool opening) =>
+      BeeMotion.duration(context, opening ? BeeMotion.expand : BeeMotion.fade);
 
   static const _iconExtent = 34.0;
   static const _labelGap = 4.0;
@@ -363,55 +374,139 @@ class RecordingCategoryTile extends StatelessWidget {
   }
 
   @override
+  State<RecordingCategoryTile> createState() => _RecordingCategoryTileState();
+}
+
+class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
+  int? _pointer;
+  Offset _origin = Offset.zero;
+
+  void _release(int pointer) {
+    if (pointer == _pointer) setState(() => _pointer = null);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final soft = BeeCardTheme.of(context).soft;
+    final reduced = BeeMotion.reduced(context);
+    final enabled = widget.onTap != null;
+    final pressed = enabled && _pointer != null && !reduced;
+    final compact = widget.compact;
+    final radius = BorderRadius.circular(12);
+    // The pointer may begin a scroll, before InkWell has won the tap gesture.
+    // Preview the press immediately without changing the hit box or selection.
     return Semantics(
-        selected: selected,
-        enabled: onTap != null,
-        button: true,
+      selected: widget.selected,
+      enabled: enabled,
+      button: true,
+      child: Listener(
+        onPointerDown: !enabled || reduced
+            ? null
+            : (event) {
+                if (_pointer != null) return;
+                _origin = event.position;
+                setState(() => _pointer = event.pointer);
+              },
+        onPointerMove: (event) {
+          if ((event.position - _origin).distance > kTouchSlop) {
+            _release(event.pointer);
+          }
+        },
+        onPointerUp: (event) => _release(event.pointer),
+        onPointerCancel: (event) => _release(event.pointer),
         child: InkWell(
-          onTap: onTap,
+          onTap: widget.onTap,
+          onTapCancel: () {
+            if (_pointer != null) _release(_pointer!);
+          },
           borderRadius: BorderRadius.circular(14),
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Colors.transparent,
           child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: _minimumHeight(compact)),
-              child: Padding(
-                  padding:
-                      EdgeInsets.symmetric(vertical: _verticalPadding(compact)),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                          width: _iconExtent,
-                          height: _iconExtent,
-                          decoration: BoxDecoration(
-                              color: selected
-                                  ? theme.colorScheme.primary
-                                  : BeeCardTheme.of(context).soft,
-                              borderRadius: BorderRadius.circular(12)),
-                          child: Stack(children: [
-                            Center(child: icon),
-                            if (hasChildren)
-                              Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Icon(
-                                      expanded
-                                          ? Icons.keyboard_arrow_up
-                                          : Icons.keyboard_arrow_down,
-                                      size: 13,
-                                      color: selected
-                                          ? theme.colorScheme.onPrimary
-                                          : theme
-                                              .colorScheme.onSurfaceVariant)),
-                          ])),
-                      const SizedBox(height: _labelGap),
-                      Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _labelStyle(context, compact, selected)),
-                    ],
-                  ))),
-        ));
+            constraints: BoxConstraints(
+              minHeight: RecordingCategoryTile._minimumHeight(compact),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: RecordingCategoryTile._verticalPadding(compact),
+              ),
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(reduced),
+                duration: BeeMotion.duration(context, BeeMotion.color),
+                curve: BeeMotion.curve,
+                tween: Tween(end: widget.selected ? 1.0 : 0.0),
+                child: widget.icon,
+                builder: (context, t, icon) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedScale(
+                      scale: pressed ? .96 : 1,
+                      duration: BeeMotion.duration(context,
+                          pressed ? BeeMotion.press : BeeMotion.release),
+                      curve: BeeMotion.curve,
+                      child: Container(
+                        width: RecordingCategoryTile._iconExtent,
+                        height: RecordingCategoryTile._iconExtent,
+                        decoration: BoxDecoration(
+                          color: Color.lerp(soft, colors.primary, t),
+                          borderRadius: radius,
+                        ),
+                        foregroundDecoration: widget.imageIcon
+                            ? BoxDecoration(
+                                border: Border.all(
+                                  width: 2,
+                                  color: colors.primary.withValues(alpha: t),
+                                ),
+                                borderRadius: radius,
+                              )
+                            : null,
+                        child: Stack(children: [
+                          Center(
+                            child: IconTheme.merge(
+                              data: IconThemeData(
+                                color: Color.lerp(
+                                    colors.onSurface, colors.onPrimary, t),
+                              ),
+                              child: icon!,
+                            ),
+                          ),
+                          if (widget.hasChildren)
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: AnimatedRotation(
+                                turns: widget.expanded ? .5 : 0,
+                                duration:
+                                    RecordingCategoryTile.expansionDuration(
+                                        context, widget.expanded),
+                                curve: BeeMotion.curve,
+                                child: Icon(Icons.keyboard_arrow_down,
+                                    size: 13,
+                                    color: Color.lerp(colors.onSurfaceVariant,
+                                        colors.onPrimary, t)),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(height: RecordingCategoryTile._labelGap),
+                    Text(widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RecordingCategoryTile._labelStyle(
+                                context, compact, widget.selected)
+                            ?.copyWith(
+                                fontWeight: FontWeight.lerp(
+                                    FontWeight.w400, FontWeight.w600, t))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -423,6 +518,7 @@ class RecordingSubcategoryChip extends StatelessWidget {
       required this.selected,
       required this.onTap,
       this.detail,
+      this.selectedAnchorKey,
       this.inlineDetail,
       this.wrapLabel = false});
   final String label;
@@ -430,6 +526,7 @@ class RecordingSubcategoryChip extends StatelessWidget {
   final bool selected;
   final String? detail;
   final String? inlineDetail;
+  final Key? selectedAnchorKey;
   final bool wrapLabel;
   final VoidCallback? onTap;
 
@@ -502,21 +599,32 @@ class RecordingSubcategoryChip extends StatelessWidget {
                       fontSize: 10, height: 1.2, color: theme.hintColor)),
             ],
           );
+    final surface = BeeCardTheme.of(context).surface;
     final radius = BorderRadius.circular(12);
     return Semantics(
       selected: selected,
       enabled: onTap != null,
       button: true,
-      child: Material(
-        color: selected ? BeeCardTheme.of(context).surface : Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
+      child: AnimatedContainer(
+        key: ValueKey(BeeMotion.reduced(context)),
+        duration: BeeMotion.duration(context, BeeMotion.color),
+        curve: BeeMotion.curve,
+        decoration: BoxDecoration(
+          color: selected ? surface : surface.withValues(alpha: 0),
           borderRadius: radius,
-          child: Padding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: wrapLabel ? 6 : 7, vertical: 7),
-              child: content),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+                // Keep the animated background mounted when the anchor moves.
+                key: selected ? selectedAnchorKey : null,
+                padding: EdgeInsets.symmetric(
+                    horizontal: wrapLabel ? 6 : 7, vertical: 7),
+                child: content),
+          ),
         ),
       ),
     );

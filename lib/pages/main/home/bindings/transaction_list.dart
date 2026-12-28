@@ -369,9 +369,19 @@ class TransactionListState extends ConsumerState<TransactionList> {
   }
 
   /// 跳转到列表顶部
-  void jumpToTop() {
-    if (_controller.hasClients) {
-      _controller.jumpTo(_controller.position.minScrollExtent);
+  void jumpToTop({bool userInitiated = false}) {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final target = position.minScrollExtent;
+    final distance = position.pixels - target;
+    if (userInitiated &&
+        distance > 0 &&
+        distance <= position.viewportDimension &&
+        !BeeMotion.reduced(context)) {
+      _controller.animateTo(target,
+          duration: BeeMotion.expand, curve: BeeMotion.curve);
+    } else {
+      _controller.jumpTo(target);
     }
   }
 

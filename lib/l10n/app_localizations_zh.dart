@@ -7357,6 +7357,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockEnterPin => '请输入密码';
 
   @override
+  String get appLockIncorrectPin => '密码错误，请重试';
+
+  @override
+  String get appLockMismatch => '两次密码不一致，请重新设置';
+
+  @override
   String get appLockPinSetSuccess => '密码设置成功';
 
   @override
@@ -19668,6 +19674,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get appLockEnterPin => '請輸入密碼';
+
+  @override
+  String get appLockIncorrectPin => '密碼錯誤，請重試';
+
+  @override
+  String get appLockMismatch => '兩次密碼不一致，請重新設定';
 
   @override
   String get appLockPinSetSuccess => '密碼設定成功';

@@ -89,7 +89,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   // 记账按钮相关状态
   late AnimationController _expandController;
-  late Animation<double> _expandAnimation;
+  late CurvedAnimation _expandAnimation;
+  Offset? _fanPointer;
+  bool _fanClosing = false;
   int? _hoveredIndex;
   OverlayEntry? _overlayEntry;
   final GlobalKey _centerButtonKey = GlobalKey();
@@ -105,12 +107,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
     // 初始化记账按钮动画控制器
     _expandController = AnimationController(
       duration: const Duration(milliseconds: 200),
+      reverseDuration: BeeMotion.color,
       vsync: this,
     );
     _expandAnimation = CurvedAnimation(
       parent: _expandController,
       curve: Curves.easeOut,
-    );
+    )..addListener(_updateHoveredIndex);
 
     // 后台刷新账本同步状态
     _refreshLedgersStatusInBackground();
@@ -684,58 +687,86 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _appLinkSubscription?.close();
     _aiTaskToastSub?.cancel();
     _removeOverlay();
+    _expandAnimation.dispose();
     _expandController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   void _removeOverlay() {
+    _fanPointer = null;
+    _hoveredIndex = null;
+    _fanClosing = false;
     _overlayEntry?.remove();
+    _overlayEntry?.dispose();
     _overlayEntry = null;
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
-    _expandController.forward();
-    _showOverlay();
+    _fanClosing = false;
+    _fanPointer = null;
+    _hoveredIndex = null;
+    if (_overlayEntry == null) {
+      _showOverlay();
+    } else {
+      // A second press can interrupt a closing fan.
+      _overlayEntry!.markNeedsBuild();
+    }
+    if (BeeMotion.reduced(context)) {
+      _expandController.value = 1;
+    } else {
+      _expandController.forward();
+    }
   }
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
-    _updateHoveredIndex(details.globalPosition);
+    _fanPointer = details.globalPosition;
+    _updateHoveredIndex();
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
-    final centerActions = [
-      SpeedDialAction(
-        icon: Icons.camera_alt_rounded,
-        label: AppLocalizations.of(context).fabActionCamera,
-        onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
-      ),
-      SpeedDialAction(
-        icon: Icons.photo_library_rounded,
-        label: AppLocalizations.of(context).fabActionGallery,
-        onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
-      ),
-      SpeedDialAction(
-        icon: Icons.mic_rounded,
-        label: AppLocalizations.of(context).fabActionVoice,
-        onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
-      ),
-    ];
-
-    if (_hoveredIndex != null && _hoveredIndex! < centerActions.length) {
-      final action = centerActions[_hoveredIndex!];
-      if (action.enabled && action.onTap != null) {
-        action.onTap!();
-      }
-    }
-
-    _dismissOverlay();
+    if (_overlayEntry == null || _fanClosing) return;
+    _fanPointer = details.globalPosition;
+    _updateHoveredIndex();
+    _dismissOverlay(_hoveredIndex);
   }
 
-  void _dismissOverlay() {
-    _hoveredIndex = null;
-    _expandController.reverse();
-    _removeOverlay();
+  List<SpeedDialAction> get _centerActions => [
+        SpeedDialAction(
+          icon: Icons.camera_alt_rounded,
+          label: AppLocalizations.of(context).fabActionCamera,
+          onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
+        ),
+        SpeedDialAction(
+          icon: Icons.photo_library_rounded,
+          label: AppLocalizations.of(context).fabActionGallery,
+          onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
+        ),
+        SpeedDialAction(
+          icon: Icons.mic_rounded,
+          label: AppLocalizations.of(context).fabActionVoice,
+          onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
+        ),
+      ];
+
+  void _dismissOverlay([int? selected]) {
+    final entry = _overlayEntry;
+    if (entry == null || _fanClosing) return;
+    _fanPointer = null;
+    _fanClosing = true;
+    if (BeeMotion.reduced(context) || _expandController.isDismissed) {
+      _expandController.value = 0;
+      _removeOverlay();
+    } else {
+      entry.markNeedsBuild();
+      _expandController.reverse().then((_) {
+        if (_fanClosing && identical(entry, _overlayEntry)) _removeOverlay();
+      });
+    }
+    if (selected != null) {
+      final action = _centerActions[selected];
+      if (action.enabled) action.onTap?.call();
+    }
   }
 
   void _showOverlay() {
@@ -747,65 +778,38 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final size = renderBox.size;
 
     _overlayEntry = OverlayEntry(
-      builder: (context) => _SpeedDialOverlay(
-        buttonPosition: position,
-        buttonSize: size,
-        actions: [
-          SpeedDialAction(
-            icon: Icons.camera_alt_rounded,
-            label: AppLocalizations.of(context).fabActionCamera,
-            onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
+      builder: (context) => ExcludeSemantics(
+        excluding: _fanClosing,
+        child: IgnorePointer(
+          ignoring: _fanClosing,
+          child: _SpeedDialOverlay(
+            buttonPosition: position,
+            buttonSize: size,
+            actions: _centerActions,
+            animation: _expandAnimation,
+            hoveredIndex: _hoveredIndex,
+            onDismiss: _dismissOverlay,
           ),
-          SpeedDialAction(
-            icon: Icons.photo_library_rounded,
-            label: AppLocalizations.of(context).fabActionGallery,
-            onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
-          ),
-          SpeedDialAction(
-            icon: Icons.mic_rounded,
-            label: AppLocalizations.of(context).fabActionVoice,
-            onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
-          ),
-        ],
-        animation: _expandAnimation,
-        hoveredIndex: _hoveredIndex,
-        onDismiss: _dismissOverlay,
+        ),
       ),
     );
-
     Overlay.of(context).insert(_overlayEntry!);
   }
 
-  void _updateHoveredIndex(Offset globalPosition) {
-    final RenderBox? renderBox =
+  void _updateHoveredIndex() {
+    final pointer = _fanPointer;
+    if (pointer == null || _overlayEntry == null || _fanClosing) return;
+    final renderBox =
         _centerButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
-
-    final buttonPosition = renderBox.localToGlobal(Offset.zero);
-    final buttonSize = renderBox.size;
-    final buttonCenter = Offset(
-      buttonPosition.dx + buttonSize.width / 2,
-      buttonPosition.dy + buttonSize.height / 2,
-    );
-
+    final center = renderBox.localToGlobal(renderBox.size.center(Offset.zero));
     final origin =
-        BeeQuickAddFan.safeOrigin(buttonCenter, MediaQuery.sizeOf(context));
-    int? newHoveredIndex;
-    for (var i = 0; i < 3; i++) {
-      if ((globalPosition - BeeQuickAddFan.centerFor(origin, i)).distance <=
-          27) {
-        newHoveredIndex = i;
-        break;
-      }
-    }
-
-    if (newHoveredIndex != _hoveredIndex) {
-      if (newHoveredIndex != null) {
-        HapticFeedback.selectionClick();
-      }
-      setState(() {
-        _hoveredIndex = newHoveredIndex;
-      });
+        BeeQuickAddFan.safeOrigin(center, MediaQuery.sizeOf(context));
+    final index =
+        BeeQuickAddFan.hitTest(origin, pointer, _expandAnimation.value);
+    if (index != _hoveredIndex) {
+      if (index != null) HapticFeedback.selectionClick();
+      _hoveredIndex = index;
       _overlayEntry?.markNeedsBuild();
     }
   }
@@ -821,7 +825,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
       }
     } else if (state == AppLifecycleState.paused) {
       // 系统拖拽/侧边栏弹出时，强制关闭扇形菜单
-      _dismissOverlay();
+      _removeOverlay();
+      _expandController.value = 0;
       // 记录进入后台时间
       AppLockService.recordBackgroundTime();
     } else if (state == AppLifecycleState.resumed) {
@@ -941,7 +946,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 now.difference(_lastTapTime!) <
                     const Duration(milliseconds: 300)) {
               if (index == 0) {
-                ref.read(homeScrollToTopProvider.notifier).state++;
+                ref.read(homeTabReselectProvider.notifier).state++;
               }
               _lastTapTime = null;
               _lastTappedIndex = null;
@@ -965,6 +970,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
           onCenterLongPressStart: _onLongPressStart,
           onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
           onCenterLongPressEnd: _onLongPressEnd,
+          onCenterCancel: _dismissOverlay,
         ),
         // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
         floatingActionButton: kDebugMode &&
@@ -1004,13 +1010,13 @@ class _SpeedDialOverlay extends StatelessWidget {
       required this.actions,
       required this.animation,
       required this.hoveredIndex,
-      this.onDismiss});
+      required this.onDismiss});
   final Offset buttonPosition;
   final Size buttonSize;
   final List<SpeedDialAction> actions;
   final Animation<double> animation;
   final int? hoveredIndex;
-  final VoidCallback? onDismiss;
+  final ValueChanged<int?> onDismiss;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -1037,12 +1043,8 @@ class _SpeedDialOverlay extends StatelessWidget {
               for (var i = 0; i < actions.length; i++)
                 if (!actions[i].enabled) '$i'
             },
-            onDismiss: () => onDismiss?.call(),
-            onSelected: (id) {
-              final action = actions[int.parse(id)];
-              onDismiss?.call();
-              if (action.enabled) action.onTap?.call();
-            }));
+            onDismiss: () => onDismiss(null),
+            onSelected: (id) => onDismiss(int.parse(id))));
   }
 }
 

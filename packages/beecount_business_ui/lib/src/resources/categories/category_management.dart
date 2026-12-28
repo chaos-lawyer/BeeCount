@@ -39,6 +39,7 @@ class BeeCategoryManagementList extends StatefulWidget {
 
 class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
   final _expanded = <String>{};
+  bool _reordering = false;
   Widget _chip(BuildContext context, String label, Widget icon,
           VoidCallback onTap) =>
       Semantics(
@@ -82,16 +83,20 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
           17, 8, 17, 24 + MediaQuery.paddingOf(context).bottom),
       buildDefaultDragHandles: false,
       itemCount: widget.items.length,
+      onReorderStart: (_) => setState(() => _reordering = true),
+      onReorderEnd: (_) => setState(() => _reordering = false),
       onReorder: widget.onReorder,
       header: widget.items.isEmpty ? widget.empty : null,
       footer: widget.footer,
       itemBuilder: (context, index) {
         final item = widget.items[index];
-        final expanded = _expanded.contains(item.id);
+        final expanded =
+            item.children.isNotEmpty && _expanded.contains(item.id);
+        final duration = BeeMotion.duration(context, BeeMotion.expand);
         final color = Theme.of(context).colorScheme.onSurface;
-        return Padding(
+        return TickerMode(
             key: ValueKey(item.id),
-            padding: EdgeInsets.zero,
+            enabled: !_reordering,
             child: BeeSurface(
                 borderRadius: BorderRadius.vertical(
                     top: index == 0 ? const Radius.circular(22) : Radius.zero,
@@ -116,9 +121,11 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                         child: InkWell(
                             onTap: item.children.isEmpty
                                 ? () => widget.onEdit(item.id)
-                                : () => setState(() => expanded
-                                    ? _expanded.remove(item.id)
-                                    : _expanded.add(item.id)),
+                                : _reordering
+                                    ? null
+                                    : () => setState(() => expanded
+                                        ? _expanded.remove(item.id)
+                                        : _expanded.add(item.id)),
                             child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 10),
@@ -134,11 +141,13 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                                                     color: color))),
                                         if (item.children.isNotEmpty) ...[
                                           const SizedBox(width: 6),
-                                          BeeLineIcon(
-                                              expanded
-                                                  ? 'ChevronUp'
-                                                  : 'ChevronDown',
-                                              size: 14)
+                                          AnimatedRotation(
+                                              turns: expanded ? .5 : 0,
+                                              duration: duration,
+                                              curve: BeeMotion.curve,
+                                              child: const BeeLineIcon(
+                                                  'ChevronDown',
+                                                  size: 14))
                                         ]
                                       ]),
                                       const SizedBox(height: 3),
@@ -185,23 +194,37 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                                                         color: Theme.of(context)
                                                             .hintColor))))))))),
                   ]),
-                  if (expanded)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(42, 0, 0, 10),
-                        child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Wrap(spacing: 6, runSpacing: 6, children: [
-                              ...item.children.map((child) => _chip(
-                                  context,
-                                  child.name,
-                                  child.icon,
-                                  () => widget.onEdit(child.id))),
-                              _chip(
-                                  context,
-                                  widget.manageLabel,
-                                  const BeeLineIcon('Settings2', size: 15),
-                                  () => widget.onManageChildren(item.id)),
-                            ]))),
+                  if (item.children.isNotEmpty)
+                    TweenAnimationBuilder<double>(
+                        tween: Tween(end: expanded ? 1 : 0),
+                        duration: duration,
+                        curve: BeeMotion.curve,
+                        builder: (context, height, child) => height == 0
+                            ? const SizedBox.shrink()
+                            : IgnorePointer(
+                                ignoring: !expanded,
+                                child: ClipRect(
+                                    child: Align(
+                                        alignment: Alignment.topCenter,
+                                        heightFactor: height,
+                                        child: child))),
+                        child: Padding(
+                            padding: const EdgeInsets.fromLTRB(42, 0, 0, 10),
+                            child: Align(
+                                alignment: Alignment.centerLeft,
+                                child:
+                                    Wrap(spacing: 6, runSpacing: 6, children: [
+                                  ...item.children.map((child) => _chip(
+                                      context,
+                                      child.name,
+                                      child.icon,
+                                      () => widget.onEdit(child.id))),
+                                  _chip(
+                                      context,
+                                      widget.manageLabel,
+                                      const BeeLineIcon('Settings2', size: 15),
+                                      () => widget.onManageChildren(item.id)),
+                                ])))),
                   if (index < widget.items.length - 1)
                     Padding(
                         padding: const EdgeInsets.only(left: 46),

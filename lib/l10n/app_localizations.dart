@@ -13950,6 +13950,18 @@ abstract class AppLocalizations {
   /// **'Enter PIN'**
   String get appLockEnterPin;
 
+  /// No description provided for @appLockIncorrectPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect PIN. Try again.'**
+  String get appLockIncorrectPin;
+
+  /// No description provided for @appLockMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'PINs don’t match. Set a new PIN.'**
+  String get appLockMismatch;
+
   /// No description provided for @appLockPinSetSuccess.
   ///
   /// In en, this message translates to:

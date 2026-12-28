@@ -25,6 +25,8 @@ export 'src/system_bars.dart';
 export 'src/page_material.dart';
 export 'src/surface_scope.dart';
 export 'src/material_controls.dart';
+export 'src/motion/bee_motion.dart';
+export 'src/motion/page_motion.dart';
 export 'src/motion/typewriter_text.dart';
 
 /// Local v4 surfaces. The app supplies its existing accent and brightness.

@@ -553,7 +553,9 @@ class BeeAssetComposition extends StatefulWidget {
 }
 
 class _BeeAssetCompositionState extends State<BeeAssetComposition> {
-  int? selected;
+  Map<int, double> _focus = const {};
+  int? get selected => _focus.keys.firstOrNull;
+  set selected(int? index) => _focus = index == null ? const {} : {index: 1};
 
   List<_CompositionSlice> _buildSlices() {
     final positive = widget.items
@@ -774,12 +776,20 @@ class _BeeAssetCompositionState extends State<BeeAssetComposition> {
                   activeIndex,
                 ),
                 child: SizedBox.expand(
-                  child: CustomPaint(
-                    painter: _AssetCompositionDonutPainter(
-                      slices: slices,
-                      total: total,
-                      trackColor: trackColor,
-                      selected: activeIndex,
+                  child: BeeChartLayer(
+                    key: ValueKey(widget.groupMode),
+                    child: TweenAnimationBuilder<Map<int, double>>(
+                      tween: _SliceFocus(_focus),
+                      duration: BeeMotion.duration(context, BeeMotion.color),
+                      curve: BeeMotion.curve,
+                      builder: (context, focus, _) => CustomPaint(
+                        painter: _AssetCompositionDonutPainter(
+                          slices: slices,
+                          total: total,
+                          trackColor: trackColor,
+                          focus: BeeMotion.reduced(context) ? _focus : focus,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -873,6 +883,7 @@ class _BeeAssetCompositionState extends State<BeeAssetComposition> {
                 key: Key('asset-composition-legend-$i'),
                 selected: activeIndex == i,
                 child: Material(
+                  animationDuration: BeeMotion.duration(context, BeeMotion.color),
                   color: activeIndex == i
                       ? theme.colorScheme.primary
                           .withValues(alpha: isDark ? 0.18 : 0.13)
@@ -974,18 +985,30 @@ class _BeeAssetCompositionState extends State<BeeAssetComposition> {
   }
 }
 
+// Interpolate only emphasis, never slice geometry or monetary values.
+// Retargeting mid-tap starts with the weights already visible on screen.
+class _SliceFocus extends Tween<Map<int, double>> {
+  _SliceFocus(Map<int, double> target) : super(end: target);
+
+  @override
+  Map<int, double> lerp(double t) => {
+    for (final index in {...begin!.keys, ...end!.keys})
+      index: (begin![index] ?? 0) * (1 - t) + (end![index] ?? 0) * t,
+  };
+}
+
 class _AssetCompositionDonutPainter extends CustomPainter {
   const _AssetCompositionDonutPainter({
     required this.slices,
     required this.total,
     required this.trackColor,
-    required this.selected,
+    required this.focus,
   });
 
   final List<_CompositionSlice> slices;
   final double total;
   final Color trackColor;
-  final int? selected;
+  final Map<int, double> focus;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1011,19 +1034,19 @@ class _AssetCompositionDonutPainter extends CustomPainter {
     if (slices.isEmpty || !total.isFinite || total <= 0) return;
 
     if (slices.length == 1) {
-      final isSelected = selected == 0;
+      final weight = focus[0] ?? 0;
       canvas.drawCircle(
         center,
         radius,
         paint
           ..color = slices.first.color
-          ..strokeWidth = isSelected ? selectedStroke : baseStroke,
+          ..strokeWidth = baseStroke + (selectedStroke - baseStroke) * weight,
       );
       return;
     }
 
     const gap = 0.032;
-    final arcs = <({double start, double sweep, Color color, bool isSelected})>[];
+    final emphasis = focus.values.fold(0.0, (sum, weight) => sum + weight);
     var start = -math.pi / 2;
     for (var i = 0; i < slices.length; i++) {
       final slice = slices[i];
@@ -1031,37 +1054,20 @@ class _AssetCompositionDonutPainter extends CustomPainter {
       final effectiveGap = math.min(gap, fullSweep * 0.45);
       final drawStart = start + effectiveGap / 2;
       final drawSweep = math.max(0.018, fullSweep - effectiveGap);
-      final isSelected = selected == i;
-      final isDimmed = selected != null && !isSelected;
-      arcs.add((
-        start: drawStart,
-        sweep: drawSweep,
-        color: isDimmed ? slice.color.withValues(alpha: 0.36) : slice.color,
-        isSelected: isSelected,
-      ));
+      final weight = focus[i] ?? 0;
+      final dim = (emphasis - weight).clamp(0.0, 1.0);
+      paint
+        ..color = slice.color.withValues(alpha: slice.color.a * (1 - .64 * dim))
+        ..strokeWidth = baseStroke + (selectedStroke - baseStroke) * weight;
+      canvas.drawArc(arcRect, drawStart, drawSweep, false, paint);
       start += fullSweep;
-    }
-
-    for (final arc in arcs) {
-      if (arc.isSelected) continue;
-      paint
-        ..color = arc.color
-        ..strokeWidth = baseStroke;
-      canvas.drawArc(arcRect, arc.start, arc.sweep, false, paint);
-    }
-    for (final arc in arcs) {
-      if (!arc.isSelected) continue;
-      paint
-        ..color = arc.color
-        ..strokeWidth = selectedStroke;
-      canvas.drawArc(arcRect, arc.start, arc.sweep, false, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant _AssetCompositionDonutPainter old) {
     if (old.trackColor != trackColor ||
-        old.selected != selected ||
+        old.focus != focus ||
         old.total != total ||
         old.slices.length != slices.length) {
       return true;
@@ -1173,7 +1179,7 @@ class BeeAssetTrendPreview extends StatelessWidget {
                                 (values.length - 1))
                             .round()
                             .clamp(0, values.length - 1)),
-                    child: BeeLineChart(
+                    child: BeeChartLayer(child: BeeLineChart(
                         values: values,
                         xLabels: labels,
                         highlightIndex: selected,
@@ -1188,6 +1194,6 @@ class BeeAssetTrendPreview extends StatelessWidget {
                         interactive: false,
                         isDark: Theme.of(context).brightness == Brightness.dark,
                         whiteBg:
-                            Theme.of(context).brightness != Brightness.dark))))
+                            Theme.of(context).brightness != Brightness.dark)))))
       ]);
 }

@@ -27,11 +27,22 @@ void main() {
         t.getTopLeft(negative).dy, closeTo(t.getBottomLeft(positive).dy, .001));
     expect(t.getBottomLeft(negative).dy,
         greaterThan(t.getBottomLeft(positive).dy));
+    double barAlpha() {
+      final bar = t.widget<DecoratedBox>(
+          find.descendant(of: negative, matching: find.byType(DecoratedBox)));
+      return (bar.decoration as BoxDecoration).color!.a;
+    }
+
+    final idle = barAlpha();
     await t.tap(negative);
     await t.pump();
     expect(selected, 0);
     expect(find.byKey(const ValueKey('column-point-detail')), findsOneWidget);
     expect(find.text('1日\n−10'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 60));
+    expect(barAlpha(), inExclusiveRange(idle, 1.0));
+    await t.pump(BeeMotion.color);
+    expect(barAlpha(), 1);
     await t.tap(find.byKey(const ValueKey('column-average-label')));
     await t.pump();
     expect(averageOpened, 1);

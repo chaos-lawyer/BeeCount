@@ -9,6 +9,16 @@ Color _budgetColor(BuildContext context, BeeBudgetTone tone) => switch (tone) {
       _ => Theme.of(context).colorScheme.error,
     };
 
+// The actual ratio changes immediately, only a change of status color eases.
+Widget _budgetIndicator(
+        BuildContext context, Color color, Widget Function(Color) build) =>
+    TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: color),
+        duration: BeeMotion.duration(context, BeeMotion.color),
+        curve: BeeMotion.curve,
+        builder: (context, value, _) =>
+            build(BeeMotion.reduced(context) ? color : value ?? color));
+
 class BeeBudgetProgress extends StatelessWidget {
   const BeeBudgetProgress(
       {super.key,
@@ -29,12 +39,15 @@ class BeeBudgetProgress extends StatelessWidget {
     return Semantics(
         label: label,
         child: ExcludeSemantics(
-            child: LinearProgressIndicator(
-                value: progress.isFinite ? progress.clamp(0, 1) : 0,
-                minHeight: height,
-                color: color,
-                backgroundColor: color.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(height / 2))));
+            child: _budgetIndicator(
+                context,
+                color,
+                (color) => LinearProgressIndicator(
+                    value: progress.isFinite ? progress.clamp(0, 1) : 0,
+                    minHeight: height,
+                    color: color,
+                    backgroundColor: color.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(height / 2)))));
   }
 }
 
@@ -123,14 +136,17 @@ class BeeBudgetOverview extends StatelessWidget {
                         Positioned.fill(
                             child: Padding(
                                 padding: const EdgeInsets.all(5),
-                                child: CircularProgressIndicator(
-                                    value: progress.isFinite
-                                        ? progress.clamp(0, 1)
-                                        : 0,
-                                    strokeWidth: 10,
-                                    color: color,
-                                    backgroundColor:
-                                        color.withValues(alpha: .14)))),
+                                child: _budgetIndicator(
+                                    context,
+                                    color,
+                                    (color) => CircularProgressIndicator(
+                                        value: progress.isFinite
+                                            ? progress.clamp(0, 1)
+                                            : 0,
+                                        strokeWidth: 10,
+                                        color: color,
+                                        backgroundColor:
+                                            color.withValues(alpha: .14))))),
                         Padding(
                             padding: const EdgeInsets.all(22),
                             child: FittedBox(

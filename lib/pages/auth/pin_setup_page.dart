@@ -26,6 +26,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   String _pin = '';
   String _firstPin = '';
   bool _isError = false;
+  int? _failedStep;
   bool _busy = false;
 
   @override
@@ -45,6 +46,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
     if (_busy || _isError || _pin.length >= 4) return;
     setState(() {
       _isError = false;
+      _failedStep = null;
       _pin += number;
     });
     if (_pin.length == 4) {
@@ -110,7 +112,10 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   }
 
   void _showError() {
-    setState(() => _isError = true);
+    setState(() {
+      _failedStep = _step;
+      _isError = true;
+    });
     Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) {
         setState(() {
@@ -138,6 +143,11 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
                   child: BeeSecurityPanel(
                       title: _title,
                       subtitle: l.appLockDesc,
+                      error: switch (_failedStep) {
+                        0 => l.appLockIncorrectPin,
+                        2 => l.appLockMismatch,
+                        _ => null,
+                      },
                       inputBuilder: (compact) => BeePinPad(
                           length: 4,
                           filled: _pin.length,

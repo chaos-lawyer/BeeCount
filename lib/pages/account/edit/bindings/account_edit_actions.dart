@@ -243,8 +243,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     if (!_balanceLoaded || _balanceLoadFailed) return;
     final invalid = _formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
-      await Scrollable.ensureVisible(invalid.first.context,
-          duration: const Duration(milliseconds: 200), alignment: .2);
+      await BeePageMotion.reveal(
+          invalid.first.context, const Duration(milliseconds: 200));
       return;
     }
 

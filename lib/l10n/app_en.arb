@@ -3558,6 +3558,8 @@
   "appLockSetNewPin": "Set new PIN",
   "appLockConfirmPin": "Confirm PIN",
   "appLockEnterPin": "Enter PIN",
+  "appLockIncorrectPin": "Incorrect PIN. Try again.",
+  "appLockMismatch": "PINs don’t match. Set a new PIN.",
   "appLockPinSetSuccess": "PIN set successfully",
   "appLockDisabled": "App Lock disabled",
   "appLockBiometric": "Biometric Unlock",

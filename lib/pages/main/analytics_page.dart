@@ -145,7 +145,20 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                           onPressed: () => setState(() => _queryKey = null)));
                 }
                 if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  // Keep navigation stable without showing a different period's amounts.
+                  return Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 12 : 16),
+                          child: BeeSurface(
+                              child: SizedBox(
+                                  height: 100,
+                                  child: Center(
+                                      child: Semantics(
+                                          label: l.sharedMembersStatsLoading,
+                                          child: const BeeActivityIndicator(
+                                              size: 20)))))));
                 }
                 final isPaged = _scope == 'month' || _scope == 'year';
                 return AnalyticsContent(

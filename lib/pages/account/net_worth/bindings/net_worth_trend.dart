@@ -112,21 +112,23 @@ class V4NetWorthTrendContent extends StatelessWidget {
                   height: 240,
                   child: Padding(
                       padding: const EdgeInsets.only(top: 16),
-                      child: BeeLineChart(
-                        values: values,
-                        xLabels: [
-                          for (final e in monthly)
-                            '${e.date.year % 100}/${e.date.month}'
-                        ],
-                        highlightIndex: values.length - 1,
-                        onSwipeLeft: () {},
-                        onSwipeRight: () {},
-                        hideAmounts: hidden,
-                        themeColor: theme.colorScheme.primary,
-                        whiteBg: false,
-                        minimal: true,
-                        isDark: theme.brightness == Brightness.dark,
-                      )))),
+                      child: BeeChartLayer(
+                          key: ValueKey((line, range)),
+                          child: BeeLineChart(
+                            values: values,
+                            xLabels: [
+                              for (final e in monthly)
+                                '${e.date.year % 100}/${e.date.month}'
+                            ],
+                            highlightIndex: values.length - 1,
+                            onSwipeLeft: () {},
+                            onSwipeRight: () {},
+                            hideAmounts: hidden,
+                            themeColor: theme.colorScheme.primary,
+                            whiteBg: false,
+                            minimal: true,
+                            isDark: theme.brightness == Brightness.dark,
+                          ))))),
       if (multiCurrency)
         Padding(
             padding: const EdgeInsets.only(top: 12),

@@ -2683,6 +2683,8 @@
     "appLockSetNewPin": "請設定新密碼",
     "appLockConfirmPin": "請再次輸入密碼",
     "appLockEnterPin": "請輸入密碼",
+    "appLockIncorrectPin": "密碼錯誤，請重試",
+    "appLockMismatch": "兩次密碼不一致，請重新設定",
     "appLockPinSetSuccess": "密碼設定成功",
     "appLockDisabled": "應用鎖已關閉",
     "appLockBiometric": "生物辨識解鎖",

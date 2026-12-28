@@ -30,6 +30,10 @@ import 'ledgers_page_new.dart';
 import '../../providers/shared_ledger_providers.dart';
 import '../../providers/home_startup_preview_provider.dart';
 
+// A double tap can animate locally. Save and ledger-change signals must jump
+// immediately, even if the journal is currently hidden by another route.
+final homeTabReselectProvider = StateProvider<int>((ref) => 0);
+
 // 优化版首页 - 使用FlutterListView实现精准定位和丝滑跳转
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -42,7 +46,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   late FlutterListViewController _listController;
   HomeStartupPreview? _startupPreview;
   final _overviewKey = GlobalKey();
-  bool _compactHeader = false;
+  final _headerProgress = ValueNotifier<double>(0);
   bool _headerUpdateScheduled = false;
   bool _isJumping = false;
   final GlobalKey<TransactionListState> _transactionListKey =
@@ -77,6 +81,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _headerProgress.dispose();
     _listController.dispose();
     super.dispose();
   }
@@ -92,11 +97,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       final introHeight = overview is RenderBox && overview.hasSize
           ? overview.size.height
           : null;
-      final collapsed =
-          offset > 0 && (introHeight == null || offset >= introHeight);
-      if (collapsed != _compactHeader) {
-        setState(() => _compactHeader = collapsed);
-      }
+      const overlap = 24.0;
+      _headerProgress.value = offset <= 0
+          ? 0
+          : introHeight == null
+              ? 1
+              : (1 - (introHeight - offset) / overlap).clamp(0.0, 1.0);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -266,6 +272,9 @@ class _HomePageState extends ConsumerState<HomePage> {
         _transactionListKey.currentState?.jumpToTop();
       }
     });
+    ref.listen<int>(homeTabReselectProvider, (_, __) {
+      _transactionListKey.currentState?.jumpToTop(userInitiated: true);
+    });
 
     // 监听切换到 Stream 模式的信号
     ref.listen<int>(homeSwitchToStreamProvider, (previous, next) {
@@ -339,14 +348,17 @@ class _HomePageState extends ConsumerState<HomePage> {
       locallyComposedSkin: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(children: [
-        HomeHeaderBinding(
-            collapsed: _compactHeader,
-            jumping: _isJumping,
-            onMonth: _handleDateSelection,
-            onAI: _openAIChat,
-            onSearch: _openJournalSearch,
-            onTool: _openHomeTool,
-            onLedger: openLedger),
+        ValueListenableBuilder<double>(
+          valueListenable: _headerProgress,
+          builder: (context, progress, _) => HomeHeaderBinding(
+              collapseProgress: progress,
+              jumping: _isJumping,
+              onMonth: _handleDateSelection,
+              onAI: _openAIChat,
+              onSearch: _openJournalSearch,
+              onTool: _openHomeTool,
+              onLedger: openLedger),
+        ),
         Expanded(
             child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (notification) {

@@ -142,13 +142,31 @@ class BeeAttachmentViewer extends StatefulWidget {
   State<BeeAttachmentViewer> createState() => _BeeAttachmentViewerState();
 }
 
-class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
+class _BeeAttachmentViewerState extends State<BeeAttachmentViewer>
+    with SingleTickerProviderStateMixin, BeePageMotion {
+  final _zoom = TransformationController();
+  bool _zoomed = false;
+
+  void _syncZoom() {
+    final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.001;
+    if (_zoomed != zoomed) setState(() => _zoomed = zoomed);
+  }
+
+  void _go(int target) {
+    if (target != index && _zoomed) {
+      _zoom.value = Matrix4.identity();
+      _syncZoom();
+    }
+    moveToPage(pages, target, duration: BeeMotion.expand);
+  }
+
   late int index = _bounded(widget.currentIndex ?? widget.initialIndex);
   late final PageController pages = PageController(initialPage: index);
   int _bounded(int value) =>
       value.clamp(0, widget.items.isEmpty ? 0 : widget.items.length - 1);
   @override
   void dispose() {
+    _zoom.dispose();
     pages.dispose();
     super.dispose();
   }
@@ -158,9 +176,16 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
     super.didUpdateWidget(old);
     final next = _bounded(widget.currentIndex ?? index);
     if (next != index || old.items.length != widget.items.length) {
+      final changed = (index >= old.items.length ||
+          next >= widget.items.length ||
+          old.items[index].id != widget.items[next].id);
       index = next;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && pages.hasClients && widget.items.isNotEmpty) {
+          if (changed) {
+            _zoom.value = Matrix4.identity();
+            _syncZoom();
+          }
           pages.jumpToPage(index);
         }
       });
@@ -194,19 +219,22 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                       color: widget.fullScreen ? Colors.white70 : null)))
       : GestureDetector(
           onTap: widget.onImageTap,
-          child: PageView.builder(
+          child: pageViewport(PageView.builder(
               controller: pages,
+              physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
               itemCount: widget.items.length,
               onPageChanged: _changed,
               itemBuilder: (context, i) => InteractiveViewer(
                   key: ValueKey('${widget.items[i].id}-$i'),
+                  transformationController: i == index ? _zoom : null,
+                  onInteractionUpdate: (_) => _syncZoom(),
                   minScale: .5,
                   maxScale: widget.maxScale,
                   child: Center(
                       child: Image(
                           image: widget.items[i].image,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, e, s) => _error(context))))));
+                          errorBuilder: (_, e, s) => _error(context)))))));
   Widget _thumbnails(BuildContext context) {
     if (widget.fullScreen) {
       return SizedBox(
@@ -225,9 +253,7 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                       label:
                           '${i + 1} / ${widget.items.length} · ${widget.items[i].label}',
                       child: InkWell(
-                          onTap: () => pages.animateToPage(i,
-                              duration: const Duration(milliseconds: 180),
-                              curve: Curves.easeOut),
+                          onTap: () => _go(i),
                           child: Container(
                               width: 55,
                               padding: const EdgeInsets.all(2),
@@ -246,7 +272,8 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                                       fit: BoxFit.cover,
                                       alignment: Alignment.topCenter,
                                       errorBuilder: (_, a, b) =>
-                                          const BeeLineIcon('ImageOff', color: Colors.white54)))))))));
+                                          const BeeLineIcon('ImageOff',
+                                              color: Colors.white54)))))))));
     }
     return _inlineThumbnails(context);
   }
@@ -266,9 +293,7 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                   label:
                       '${e.key + 1} / ${widget.items.length} · ${e.value.label}',
                   child: InkWell(
-                      onTap: () => pages.animateToPage(e.key,
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut),
+                      onTap: () => _go(e.key),
                       child: Container(
                           width: 56,
                           margin: const EdgeInsets.all(5),

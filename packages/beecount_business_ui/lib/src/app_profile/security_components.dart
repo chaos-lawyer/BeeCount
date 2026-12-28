@@ -8,9 +8,11 @@ class BeeSecurityPanel extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.inputBuilder,
+    this.error,
     this.symbol = const BeeLineIcon('Lock', size: 31),
   });
   final String title, subtitle;
+  final String? error;
   final Widget symbol;
   final Widget Function(bool compact) inputBuilder;
 
@@ -52,12 +54,18 @@ class BeeSecurityPanel extends StatelessWidget {
                                               fontSize: compact ? 20 : 25,
                                               fontWeight: FontWeight.w600))),
                                   const SizedBox(height: 10),
-                                  Text(subtitle,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          height: 1.8,
-                                          color: Theme.of(context).hintColor)),
+                                  Semantics(
+                                      liveRegion: error != null,
+                                      child: Text(error ?? subtitle,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              height: 1.8,
+                                              color: error == null
+                                                  ? Theme.of(context).hintColor
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .error))),
                                   SizedBox(height: compact ? 12 : 25),
                                   inputBuilder(compact),
                                 ]))))));
