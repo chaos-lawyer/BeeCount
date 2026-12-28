@@ -5732,6 +5732,8 @@
   "recordingHideTags": "隐藏记账标签入口",
   "recordingMultiCurrency": "多币种记账",
   "recordingMultiCurrencyDesc": "关闭时，新账单使用账本本位币，已有外币账单不变。",
+  "recordingKeypadHeight": "记账键盘高度",
+  "recordingKeypadHeightReset": "恢复默认",
   "recordingOpenOnLaunch": "打开应用直接记账",
   "recordingOpenOnLaunchDesc": "启动应用时自动进入记一笔页面",
   "recordingRefund": "退款",

@@ -7,6 +7,7 @@ import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_save.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/recording_preferences.dart';
 import 'package:beecount/utils/account_type_utils.dart';
 import 'package:beecount/services/currency/exchange_rate_service.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
@@ -1008,8 +1009,61 @@ void main() {
     expect(find.text('打开主记账'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  void expectNoteAboveKeyboard(WidgetTester tester, double keyboardTop) {
+    final bar = tester.getRect(find.byType(RecordingCompactBar));
+    final note = find.byKey(const ValueKey('recording-note'));
+    expect(bar.top + RecordingCompactBar.inputExtent, closeTo(keyboardTop, .1));
+    expect(tester.getRect(note).bottom, lessThanOrEqualTo(keyboardTop + .1));
+    expect(tester.widget<TextField>(note).focusNode!.hasFocus, isTrue);
+    expect(note.hitTestable(), findsOneWidget);
+  }
+
+  inlineTransferTest('转账读取本机120%键高，安全区和输入法不重复挤压备注', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(RecordingKeypadHeight.preferenceKey, 120);
+    const size = Size(398, 844);
+    const safe = FakeViewPadding(top: 31, bottom: 24);
+    tester.view.padding = safe;
+    tester.view.viewPadding = safe;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetViewInsets);
+    await open(tester,
+        size: size,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo,
+            initialAmount: 10));
+    final keypad = find.byType(RecordingKeypad);
+    final note = find.byKey(const ValueKey('recording-note'));
+    final save = find.byKey(const ValueKey('recording-save'));
+    final padRect = tester.getRect(keypad);
+    final noteRect = tester.getRect(note);
+    const rowHeight = 46 * 1.2;
+    expect(padRect.height, closeTo(4 * rowHeight + 3 * 5, .1));
+    expect(tester.getSize(save).height, closeTo(rowHeight, .1));
+    expect(padRect.bottom, closeTo(size.height - safe.bottom - 12, .1));
+    await tester.enterText(note, '含安全区');
+    tester.view.padding = const FakeViewPadding(top: 31);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(note), noteRect);
+    expect(tester.getRect(keypad), padRect);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+    await tester.pumpAndSettle();
+    expectNoteAboveKeyboard(tester, size.height - 380);
+    expect(tester.getRect(keypad).height, closeTo(padRect.height, .1));
+    tester.view.resetViewInsets();
+    tester.view.padding = safe;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(note), noteRect);
+    expect(tester.getRect(keypad), padRect);
+    expect(find.text('含安全区'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   for (final size in [const Size(398, 844), const Size(320, 568)]) {
-    inlineTransferTest('主记账转账深色1.4字键盘贴底与8px独立区域 $size', (tester) async {
+    inlineTransferTest('转账深色大字键盘贴底，仅在高输入法遮挡时上移备注 $size', (tester) async {
       addTearDown(tester.view.resetViewInsets);
       await open(tester,
           page: TransactionEditorPage(
@@ -1047,21 +1101,39 @@ void main() {
           closeTo(size.height, .1));
       expect(
           find.byKey(const ValueKey('recording-note-compact')), findsNothing);
-      await tester.enterText(
-          find.byKey(const ValueKey('recording-note')), 'QA 原位备注');
+      final note = find.byKey(const ValueKey('recording-note'));
+      final noteRect = tester.getRect(note);
+      final keypadRect = tester.getRect(keypad);
+      final contentRect = tester.getRect(content);
+      await tester.enterText(note, 'QA 原位备注');
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
-      expect(keypad, findsNothing);
-      expect(find.descendant(of: find.byType(RecordingActions), matching: save),
-          findsOneWidget);
-      expect(tester.getRect(save).bottom, lessThanOrEqualTo(size.height - 250));
+      expect(tester.getRect(note), noteRect);
+      expect(tester.getRect(keypad), keypadRect);
+      expect(tester.getRect(content), contentRect);
+      expect(find.byType(RecordingActions), findsNothing);
+      const tallInset = 350.0;
+      final keyboardTop = size.height - tallInset;
+      expect(noteRect.bottom, greaterThan(keyboardTop));
+      tester.view.viewInsets = const FakeViewPadding(bottom: tallInset);
+      await tester.pumpAndSettle();
+      expectNoteAboveKeyboard(tester, keyboardTop);
+      expect(find.descendant(of: keypad, matching: save), findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
       expect(tester.takeException(), isNull);
-      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.binding.handlePopRoute();
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
+      expect(find.text('放弃本次记账？'), findsNothing);
+      expect(tester.widget<TextField>(note).focusNode!.hasFocus, isFalse);
+      expect(tester.getRect(note), noteRect);
+      expect(tester.getRect(keypad), keypadRect);
+      expect(tester.getRect(content), contentRect);
       expect(find.text('QA 原位备注'), findsOneWidget);
       expect(find.descendant(of: keypad, matching: save), findsOneWidget);
       expect(find.byType(RecordingActions), findsNothing);
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
   inlineTransferTest('最终写入守卫拒绝同账户、跨币种和非法金额快照', (tester) async {

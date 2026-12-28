@@ -149,6 +149,12 @@ class _AmountHint extends StatelessWidget {
 /// Inline note, right-aligned amount and a single strip of recording controls.
 /// Extra space is used only for active calculations and currency conversion.
 class RecordingCompactBar extends StatelessWidget {
+  static const _dividerHeight = 1.0;
+  static const _inputHeight = 44.0;
+  static const _toolbarHeight = 44.0;
+  static const inputExtent = _dividerHeight + _inputHeight;
+  static const baseHeight = inputExtent + _toolbarHeight;
+
   const RecordingCompactBar({
     super.key,
     required this.note,
@@ -232,13 +238,13 @@ class RecordingCompactBar extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Divider(
               key: const ValueKey('recording-input-divider'),
-              height: 1,
+              height: _dividerHeight,
               thickness: .6,
               color: Theme.of(context)
                   .colorScheme
                   .onSurface
                   .withValues(alpha: .14)),
-          SizedBox(height: 44, child: LayoutBuilder(builder: _input)),
+          SizedBox(height: _inputHeight, child: LayoutBuilder(builder: _input)),
           if (hint != null || conversion != null)
             SizedBox(
               height: conversion == null ? 20 : (compact ? 22 : 30),
@@ -262,7 +268,7 @@ class RecordingCompactBar extends StatelessWidget {
               ]),
             ),
           SizedBox(
-              height: 44,
+              height: _toolbarHeight,
               child: Row(children: [
                 Expanded(child: LayoutBuilder(builder: _toolbar)),
                 if (categoryAction != null) categoryAction!,
@@ -763,6 +769,11 @@ class RecordingSubcategoryChip extends StatelessWidget {
 /// Passing both action slots folds the actions into the bottom row. Calculations
 /// and submission stay with the host so the same keys can edit adjustments.
 class RecordingKeypad extends StatelessWidget {
+  static const _rowGap = 5.0;
+
+  static double heightFor({required bool compact, double scale = 1.0}) =>
+      4 * (compact ? 44.0 : 46.0) * scale + 3 * _rowGap;
+
   const RecordingKeypad(
       {super.key,
       required this.onDigit,
@@ -773,6 +784,7 @@ class RecordingKeypad extends StatelessWidget {
       this.bottomLeft,
       this.bottomRight,
       this.keyPrefix = 'recording-key-',
+      this.heightScale = 1.0,
       this.compact = false})
       : assert((bottomLeft == null) == (bottomRight == null));
   final bool compact;
@@ -780,6 +792,7 @@ class RecordingKeypad extends StatelessWidget {
   final ValueChanged<String> onOperator;
   final VoidCallback onBackspace;
   final VoidCallback onClear;
+  final double heightScale;
   final String deleteLabel, keyPrefix;
   final Widget? bottomLeft, bottomRight;
 
@@ -788,7 +801,7 @@ class RecordingKeypad extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = BeeCardTheme.of(context);
     final integrated = bottomLeft != null;
-    final height = compact ? 44.0 : 46.0;
+
     Widget key(String value) {
       final op = '+-÷×'.contains(value);
       final alternate = integrated
@@ -879,20 +892,24 @@ class RecordingKeypad extends StatelessWidget {
             [key('1'), key('2'), key('3'), key('-')],
             [key('.'), key('0'), key('⌫'), key('+')],
           ];
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final (index, row) in rows.indexed) ...[
-        if (index > 0) const SizedBox(height: 5),
-        SizedBox(
-          height: height,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (column, button) in row.indexed) ...[
-              if (column > 0) const SizedBox(width: 5),
-              Expanded(child: button),
-            ],
-          ]),
-        ),
-      ],
-    ]);
+    // When a short viewport caps the pad, share the remaining height equally.
+    return SizedBox(
+        height: heightFor(compact: compact, scale: heightScale),
+        child: Column(children: [
+          for (final (index, row) in rows.indexed) ...[
+            if (index > 0) const SizedBox(height: _rowGap),
+            Expanded(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (column, button) in row.indexed) ...[
+                      if (column > 0) const SizedBox(width: 5),
+                      Expanded(child: button),
+                    ],
+                  ]),
+            ),
+          ],
+        ]));
   }
 }
 

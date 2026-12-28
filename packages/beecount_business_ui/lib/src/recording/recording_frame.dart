@@ -1,6 +1,8 @@
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
+import 'recording_components.dart';
+
 /// Fixed regions share a single layout contract. Only [category] scrolls; focus,
 /// keyboard state and draft submission are supplied by the host.
 class RecordingFrame extends StatelessWidget {
@@ -15,6 +17,7 @@ class RecordingFrame extends StatelessWidget {
       this.compact = false,
       this.narrow = false,
       this.keyboardVisible = false,
+      this.noteKeyboardInset = 0,
       this.compactSpacing = false,
       this.transparentDock = false,
       this.fitCategory = false,
@@ -23,6 +26,9 @@ class RecordingFrame extends StatelessWidget {
   /// Null when [details] already contains the amount.
   final Widget? amount;
   final Widget category, details, keypad;
+
+  /// Part of the inline editor covered by the IME, excluding the safe area.
+  final double noteKeyboardInset;
   final Widget? actions;
   final Widget? authors;
   final bool compact,
@@ -82,6 +88,45 @@ class RecordingFrame extends StatelessWidget {
                     if (authors != null)
                       Offstage(offstage: tightLayout, child: authors!)
                   ]));
+      final fields = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: gutter),
+          child: details);
+      final dock = Material(
+          color: transparentDock
+              ? Colors.transparent
+              : BeeCardTheme.of(context).canvas,
+          child: Padding(
+              key: const ValueKey('recording-dock'),
+              padding: EdgeInsets.fromLTRB(
+                  gutter, dockTopPadding, gutter, dockBottomPadding),
+              child: amount == null && actions == null
+                  ? keypad
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                          if (amount != null) ...[
+                            amount!,
+                            SizedBox(height: gap)
+                          ],
+                          if (!keyboardVisible) keypad,
+                          if (actions != null) ...[
+                            if (!keyboardVisible) SizedBox(height: keypadGap),
+                            actions!,
+                          ],
+                        ])));
+      final available =
+          (constraints.maxHeight - gap * 2).clamp(0.0, double.infinity);
+      // Keep the category shortcut reachable when enlarging the keys. On
+      // very short screens it already moves into the inline toolbar.
+      final normalPanel = RecordingCompactBar.baseHeight +
+          RecordingKeypad.heightFor(compact: compact) +
+          dockTopPadding +
+          dockBottomPadding;
+      final reserve =
+          transfer ? 56.0 : (available - normalPanel).clamp(0.0, 44.0);
+      final noteFloor = (noteKeyboardInset + RecordingCompactBar.inputExtent)
+          .clamp(0.0, available);
       return Column(children: [
         SizedBox(key: const ValueKey('recording-header-gap'), height: gap),
         Expanded(
@@ -102,28 +147,20 @@ class RecordingFrame extends StatelessWidget {
           ),
         ),
         SizedBox(height: gap),
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: gutter),
-            child: details),
-        Material(
-            color: transparentDock
-                ? Colors.transparent
-                : BeeCardTheme.of(context).canvas,
-            child: Padding(
-                key: const ValueKey('recording-dock'),
-                padding: EdgeInsets.fromLTRB(
-                    gutter, dockTopPadding, gutter, dockBottomPadding),
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (amount != null) ...[amount!, SizedBox(height: gap)],
-                      if (!keyboardVisible) keypad,
-                      if (actions != null) ...[
-                        if (!keyboardVisible) SizedBox(height: keypadGap),
-                        actions!,
-                      ],
-                    ])))
+        if (amount != null) ...[fields, dock] else
+          // The note is the first row of the inline panel. Keep the panel at
+          // its natural height until the IME would cross that row. Only then
+          // does its top move up, by exactly the overlap.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: noteFloor,
+              maxHeight: (available - reserve).clamp(noteFloor, available),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              fields,
+              Flexible(child: dock),
+            ]),
+          ),
       ]);
     });
   }

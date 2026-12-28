@@ -142,6 +142,7 @@ Future<DateTime?> showRecordingDateTimeSheet(
 Future<FinancialDetails?> showRecordingAdjustmentSheet(
   BuildContext context, {
   required FinancialDetails original,
+  required double keypadScale,
   required bool fee,
   required String currency,
 }) {
@@ -269,6 +270,7 @@ Future<FinancialDetails?> showRecordingAdjustmentSheet(
             ]),
             child: RecordingKeypad(
               keyPrefix: 'adjustment-key-',
+              heightScale: keypadScale,
               compact: compact,
               deleteLabel: l.commonDelete,
               onDigit: (token) => edit(() {

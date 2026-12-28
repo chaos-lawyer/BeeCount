@@ -313,7 +313,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   final FutureOr<void> Function(AmountEditorResult) onSubmit;
   final bool cardLayout;
   // The page reads this above Scaffold, which removes handled keyboard insets.
-  final bool systemKeyboardVisible;
+  final double systemKeyboardInset;
   final Widget? categorySection;
   final ValueListenable<VoidCallback?>? moreCategoriesFallback;
   final bool canSubmit;
@@ -348,7 +348,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.allowContinueAdding = false,
     required this.onSubmit,
     this.cardLayout = false,
-    this.systemKeyboardVisible = false,
+    this.systemKeyboardInset = 0,
     this.categorySection,
     this.moreCategoriesFallback,
     this.canSubmit = true,
@@ -519,6 +519,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   // 备注框焦点节点
   final FocusNode _noteFocusNode = FocusNode();
   bool _noteFieldHasFocus = false;
+  bool _noteImeOpen = false;
   bool _cardNoteExpanded = false;
 
   // 防重复提交标志
@@ -609,6 +610,16 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void didUpdateWidget(covariant AmountEditorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Keep tracking the IME while it animates out, even if Done already
+    // released focus. Android Back can also hide the IME without a route pop.
+    if (widget.cardLayout && _androidCompact) {
+      if (widget.systemKeyboardInset > 0) {
+        _noteImeOpen = _noteImeOpen || _noteFieldHasFocus;
+      } else if (_noteImeOpen) {
+        _noteImeOpen = false;
+        if (_noteFieldHasFocus) _noteFocusNode.unfocus();
+      }
+    }
     if (widget.transactionKind == 'transfer' &&
         oldWidget.fixedCurrencyCode?.toUpperCase() !=
             widget.fixedCurrencyCode?.toUpperCase()) {
@@ -1507,7 +1518,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             onTap: onTap,
             fontSize: MediaQuery.sizeOf(context).width <= 340 ? 11 : 12,
             child: child);
-    final editingText = widget.systemKeyboardVisible;
+    // Non-inline layouts still swap the keypad for the action row. Android
+    // keeps the whole panel mounted while the system keyboard covers it.
+    final editingText =
+        !inlineAmount && widget.systemKeyboardInset > kMinInteractiveDimension;
+    final keypadScale =
+        inlineAmount ? ref.watch(recordingKeypadScaleProvider) : 1.0;
     final saveLabel = widget.canSubmit
         ? l10n.commonSave
         : widget.blockedSubmitLabel ?? l10n.v4RecordingSelectCategory;
@@ -1657,7 +1673,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 ? null
                 : RecordingMoreCategoriesButton(onPressed: action)));
     return PopScope(
-      canPop: !_isSubmitting && (_discardConfirmed || !_hasCardDraft),
+      canPop: !_isSubmitting &&
+          (_discardConfirmed ||
+              (!_hasCardDraft && !(inlineAmount && _noteFieldHasFocus))),
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmCardDiscard();
       },
@@ -1713,9 +1731,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               narrow: narrow,
               transfer: widget.transactionKind == 'transfer',
               keyboardVisible: editingText,
+              noteKeyboardInset:
+                  inlineAmount && _noteImeOpen ? widget.systemKeyboardInset : 0,
               compactSpacing: recordedAmountHint != null,
               transparentDock: PageSkinBackdropScope.contains(context),
               keypad: RecordingKeypad(
+                  heightScale: keypadScale,
                   compact: compact,
                   onDigit: _append,
                   onOperator: applyOp,
@@ -1731,7 +1752,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                           saving: _isSubmitting,
                           onPressed: onSave)
                       : null),
-              actions: inlineAmount && !editingText
+              actions: inlineAmount
                   ? null
                   : RecordingActions(
                       showSaveNext: widget.allowContinueAdding,
@@ -2023,6 +2044,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Future<void> _editAdjustment({required bool fee}) async {
     if (_androidCompact) {
       final result = await showRecordingAdjustmentSheet(context,
+          keypadScale: ref.read(recordingKeypadScaleProvider),
           original: _financial,
           fee: fee,
           currency: getDistinctCurrencySymbol(_txCurrency()));

@@ -38,6 +38,57 @@ class RecordingMultiCurrencyEnabled extends AsyncNotifier<bool> {
   }
 }
 
+/// A local display preference. Values are whole percentages in five-point steps.
+final recordingKeypadHeightProvider =
+    AsyncNotifierProvider<RecordingKeypadHeight, int>(
+        RecordingKeypadHeight.new);
+
+final recordingKeypadScaleProvider = Provider<double>((ref) =>
+    (ref.watch(recordingKeypadHeightProvider).valueOrNull ??
+        RecordingKeypadHeight.defaultPercent) / 100);
+
+class RecordingKeypadHeight extends AsyncNotifier<int> {
+  static const preferenceKey = 'recordingKeypadHeightPercent';
+  static const minPercent = 85;
+  static const maxPercent = 135;
+  static const defaultPercent = 100;
+  static const step = 5;
+  static const divisions = (maxPercent - minPercent) ~/ step;
+
+  static bool _valid(int value) =>
+      value >= minPercent &&
+      value <= maxPercent &&
+      (value - minPercent) % step == 0;
+
+  Future<void> _pendingWrite = Future<void>.value();
+
+  @override
+  Future<int> build() async {
+    final saved = (await SharedPreferences.getInstance()).get(preferenceKey);
+    return saved is int && _valid(saved) ? saved : defaultPercent;
+  }
+
+  Future<void> setPercent(int value) {
+    if (!_valid(value)) throw ArgumentError.value(value, 'value');
+    final write = _pendingWrite.then((_) async {
+      final preferences = await SharedPreferences.getInstance();
+      try {
+        if (!await preferences.setInt(preferenceKey, value)) {
+          throw StateError('Could not save recording keypad height');
+        }
+      } catch (_) {
+        // SharedPreferences updates its in-memory cache before the disk write.
+        await preferences.reload();
+        rethrow;
+      }
+      state = AsyncData(value);
+    });
+    _pendingWrite =
+        write.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return write;
+  }
+}
+
 final openRecordingOnLaunchProvider =
     AsyncNotifierProvider<OpenRecordingOnLaunch, bool>(
         OpenRecordingOnLaunch.new);

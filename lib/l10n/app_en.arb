@@ -6912,6 +6912,8 @@
   "recordingHideTags": "Hide tags in recording",
   "recordingMultiCurrency": "Multi-currency entries",
   "recordingMultiCurrencyDesc": "When off, new entries use the ledger’s base currency. Existing entries stay unchanged.",
+  "recordingKeypadHeight": "Entry keypad height",
+  "recordingKeypadHeightReset": "Reset",
   "recordingOpenOnLaunch": "Open recording on launch",
   "recordingOpenOnLaunchDesc": "Automatically open the add-transaction screen when the app launches",
   "recordingRefund": "Refund",

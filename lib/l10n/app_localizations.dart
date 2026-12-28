@@ -22662,6 +22662,18 @@ abstract class AppLocalizations {
   /// **'When off, new entries use the ledger’s base currency. Existing entries stay unchanged.'**
   String get recordingMultiCurrencyDesc;
 
+  /// No description provided for @recordingKeypadHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry keypad height'**
+  String get recordingKeypadHeight;
+
+  /// No description provided for @recordingKeypadHeightReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get recordingKeypadHeightReset;
+
   /// No description provided for @recordingOpenOnLaunch.
   ///
   /// In en, this message translates to:

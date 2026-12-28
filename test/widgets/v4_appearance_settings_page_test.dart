@@ -14,6 +14,8 @@ import 'package:beecount/pages/currency/exchange_rate_page.dart';
 import 'package:beecount/dev/component_gallery/bindings/note_history_preview.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/recording_preferences.dart';
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show RecordingKeypad;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -54,7 +56,7 @@ void main() {
     await db.close();
   });
   Future<void> mount(WidgetTester t,
-      {bool compact = false, Widget? child}) async {
+      {bool compact = false, Widget? child, Locale? locale}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = compact ? const Size(320, 568) : const Size(398, 844);
     addTearDown(t.view.resetDevicePixelRatio);
@@ -66,7 +68,7 @@ void main() {
                 theme: beeTheme(),
                 darkTheme: beeTheme(brightness: Brightness.dark),
                 themeMode: ref.watch(themeModeProvider),
-                locale: Locale(compact ? 'en' : 'zh'),
+                locale: locale ?? Locale(compact ? 'en' : 'zh'),
                 supportedLocales: AppLocalizations.supportedLocales,
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 builder: (c, child) => MediaQuery(
@@ -121,11 +123,150 @@ void main() {
     expect(t.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('iOS 个性化设置不显示 Android 多币种记账开关', (t) async {
+  test('记账键盘高度忽略异常旧值，只接受五点档位且按确认顺序持久化', () async {
+    final setting = recordingKeypadHeightProvider;
+    const key = RecordingKeypadHeight.preferenceKey;
+    expect(await container.read(setting.future), 100);
+    for (final value in [80, 91, 140]) {
+      await prefs.setInt(key, value);
+      container.invalidate(setting);
+      expect(await container.read(setting.future), 100);
+      expect(() => container.read(setting.notifier).setPercent(value),
+          throwsArgumentError);
+    }
+    await prefs.setString(key, '120');
+    container.invalidate(setting);
+    expect(await container.read(setting.future), 100);
+    final notifier = container.read(setting.notifier);
+    await Future.wait([notifier.setPercent(85), notifier.setPercent(115)]);
+    expect(prefs.getInt(key), 115);
+    expect(container.read(setting).requireValue, 115);
+    final reopened = ProviderContainer();
+    addTearDown(reopened.dispose);
+    expect(await reopened.read(setting.future), 115);
+  });
+
+  for (final compact in [false, true]) {
+    testWidgets(
+        'Android 记账键盘高度预览、恢复默认仅确认后保存 ${compact ? '320深色英文140%' : '398中文'}',
+        (t) async {
+      if (compact) {
+        container.read(themeModeProvider.notifier).state = ThemeMode.dark;
+      }
+      await mount(t, compact: compact);
+      final s = l(t);
+      final setting = recordingKeypadHeightProvider;
+      const key = RecordingKeypadHeight.preferenceKey;
+      final row = find.byKey(const ValueKey('recording-keypad-height'));
+      final slider =
+          find.byKey(const ValueKey('recording-keypad-height-slider'));
+      final preview =
+          find.byKey(const ValueKey('recording-keypad-height-preview'));
+      Future<void> press(Finder button) async {
+        await t.tap(button);
+        await t.pumpAndSettle();
+      }
+
+      Finder action(String name) =>
+          find.byKey(ValueKey('recording-keypad-height-$name'));
+      double scale() => t.widget<RecordingKeypad>(preview).heightScale;
+      await reveal(t, s.recordingKeypadHeight);
+      expect(find.descendant(of: row, matching: find.text('100%')),
+          findsOneWidget);
+      await press(row);
+      final control = t.widget<Slider>(slider);
+      expect(control.min, 85);
+      expect(control.max, 135);
+      expect(control.divisions, 10);
+      expect(control.value, 100);
+      expect(scale(), 1);
+      expect(t.widget<RecordingKeypad>(preview).compact, compact);
+      final baseline = t.getSize(preview).height;
+      final anchor = t.getCenter(slider);
+      await t.drag(slider, const Offset(400, 0));
+      await t.pumpAndSettle();
+      expect(scale(), 1.35);
+      expect(t.getSize(preview).height, greaterThan(baseline));
+      expect(t.getCenter(slider).dy, closeTo(anchor.dy, .1));
+      expect(find.byKey(const ValueKey('keypad-preview-key-1')).hitTestable(),
+          findsNothing);
+      expect(
+          find
+              .descendant(of: preview, matching: find.text(s.commonSave))
+              .hitTestable(),
+          findsNothing);
+      expect(container.read(setting).requireValue, 100);
+      expect(prefs.containsKey(key), isFalse);
+      await press(action('cancel'));
+      expect(prefs.containsKey(key), isFalse);
+      await press(row);
+      expect(scale(), 1);
+      await t.drag(slider, const Offset(-400, 0));
+      await t.pumpAndSettle();
+      expect(scale(), .85);
+      expect(t.getSize(preview).height, lessThan(baseline));
+      await press(action('confirm'));
+      expect(prefs.getInt(key), 85);
+      container.invalidate(setting);
+      await t.pumpAndSettle();
+      expect(
+          find.descendant(of: row, matching: find.text('85%')), findsOneWidget);
+      await press(row);
+      await press(action('reset'));
+      expect(scale(), 1);
+      expect(prefs.getInt(key), 85);
+      await press(find.byType(CloseButton));
+      expect(container.read(setting).requireValue, 85);
+      await press(row);
+      expect(scale(), .85);
+      await press(action('reset'));
+      await press(action('confirm'));
+      expect(container.read(setting).requireValue, 100);
+      expect(prefs.getInt(key), 100);
+      expect(t.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
+  testWidgets('繁中小屏大字键盘高度预览可滚动，固定底部按钮，系统返回不保存', (t) async {
+    await mount(t, compact: true, locale: const Locale('zh', 'TW'));
+    final s = l(t);
+    expect(s.recordingKeypadHeight, '記帳鍵盤高度');
+    await reveal(t, s.recordingKeypadHeight);
+    await t.tap(find.text(s.recordingKeypadHeight));
+    await t.pumpAndSettle();
+    t.view.physicalSize = const Size(320, 430);
+    await t.pumpAndSettle();
+    final slider = find.byKey(const ValueKey('recording-keypad-height-slider'));
+    final confirm =
+        find.byKey(const ValueKey('recording-keypad-height-confirm'));
+    final before = t.getRect(confirm);
+    await t.drag(slider, const Offset(400, 0));
+    await t.pumpAndSettle();
+    expect(t.widget<Slider>(slider).value, 135);
+    final viewport = find
+        .ancestor(of: slider, matching: find.byType(SingleChildScrollView))
+        .first;
+    final firstKey = find.byKey(const ValueKey('keypad-preview-key-1'));
+    expect(t.getTopLeft(firstKey).dy, lessThan(t.getTopLeft(viewport).dy));
+    await t.drag(viewport, const Offset(0, 150));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(firstKey).dy,
+        greaterThanOrEqualTo(t.getTopLeft(viewport).dy));
+    expect(t.getRect(confirm), before);
+    expect(confirm.hitTestable(), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(BeeSheet), findsNothing);
+    expect(prefs.containsKey(RecordingKeypadHeight.preferenceKey), isFalse);
+    expect(t.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('iOS 个性化设置不显示 Android 多币种和记账键盘高度', (t) async {
     await mount(t);
     final s = l(t);
     await reveal(t, s.recordingHideTags);
     expect(find.text(s.recordingMultiCurrency), findsNothing);
+    expect(find.text(s.recordingKeypadHeight), findsNothing);
     expect(find.text(s.recordingOpenOnLaunch), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 

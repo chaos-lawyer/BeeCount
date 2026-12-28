@@ -12215,6 +12215,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingMultiCurrencyDesc => '关闭时，新账单使用账本本位币，已有外币账单不变。';
 
   @override
+  String get recordingKeypadHeight => '记账键盘高度';
+
+  @override
+  String get recordingKeypadHeightReset => '恢复默认';
+
+  @override
   String get recordingOpenOnLaunch => '打开应用直接记账';
 
   @override
@@ -24550,6 +24556,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingMultiCurrencyDesc => '關閉時，新帳單使用帳本本位幣，已有的外幣帳單維持不變。';
+
+  @override
+  String get recordingKeypadHeight => '記帳鍵盤高度';
+
+  @override
+  String get recordingKeypadHeightReset => '還原預設值';
 
   @override
   String get recordingOpenOnLaunch => '開啟應用程式直接記帳';

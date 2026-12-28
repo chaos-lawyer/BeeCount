@@ -1040,6 +1040,115 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
+  for (final percent in [85, 100, 135]) {
+    recordingTest('安卓 $percent% 记账键盘随输入法连续避让，收起后完整复位', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        RecordingKeypadHeight.preferenceKey: percent,
+      });
+      await open(tester,
+          platform: TargetPlatform.android,
+          safeTop: 24,
+          safeBottom: 16,
+          page: const TransactionEditorPage(
+              initialKind: 'income', initialAmount: 32, quickAdd: true));
+      final note = find.byKey(const ValueKey('recording-note'));
+      final pad = find.byType(RecordingKeypad);
+      final firstKey = find.byKey(const ValueKey('recording-key-1'));
+      final field = tester.widget<TextField>(note);
+      final original = tester.getRect(note);
+      final keypad = tester.getRect(pad);
+      final content = find.byKey(const ValueKey('recording-content'));
+      final top = tester.getTopLeft(content);
+      final toolbarY =
+          tester.getTopLeft(find.byKey(const ValueKey('recording-toolbar'))).dy;
+      expect(tester.getSize(firstKey).height, closeTo(46 * percent / 100, .01));
+      expect(keypad.height, closeTo(4 * 46 * percent / 100 + 15, .01));
+      await tester.enterText(note, '工资补发');
+      addTearDown(tester.view.resetViewInsets);
+      for (final inset in <double>[
+        1,
+        48,
+        49,
+        170,
+        260,
+        300,
+        380,
+        240,
+        49,
+        16,
+        0
+      ]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        tester.view.padding =
+            FakeViewPadding(top: 24, bottom: (16 - inset).clamp(0.0, 16.0));
+        await tester.pump(const Duration(milliseconds: 16));
+        final overlap = (toolbarY - (844 - inset)).clamp(0.0, inset);
+        expect(tester.getRect(note).top, closeTo(original.top - overlap, .1),
+            reason: '输入法高度 $inset');
+        expect(tester.getRect(note).bottom, lessThanOrEqualTo(844 - inset));
+        expect(tester.getTopLeft(content), top);
+        expect(tester.getRect(pad).height, closeTo(keypad.height, .1));
+        expect(tester.widget<TextField>(note).focusNode, same(field.focusNode));
+        expect(find.byType(RecordingActions), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(field.focusNode!.hasFocus, isFalse);
+      expect(field.controller!.text, '工资补发');
+      expect(tester.getRect(pad), keypad);
+      expect(tester.getRect(note), original);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃本次记账？'), findsOneWidget);
+    });
+  }
+
+  recordingTest('安卓短屏最大高度保留分类操作空间，表单不会溢出', (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {RecordingKeypadHeight.preferenceKey: 135});
+    await open(tester,
+        platform: TargetPlatform.android,
+        size: const Size(320, 480),
+        safeTop: 26,
+        safeBottom: 34,
+        textScale: 1.4,
+        page: const TransactionEditorPage(
+            initialKind: 'expense',
+            initialAmount: 10,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 72,
+            quickAdd: true));
+    final pad = find.byType(RecordingKeypad);
+    final content = find.byKey(const ValueKey('recording-content'));
+    expect(tester.getSize(content).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(pad).height, lessThan(4 * 44 * 1.35 + 15));
+    expect(tester.getBottomRight(pad).dy, closeTo(480 - 34 - 12, .1));
+    final note = find.byKey(const ValueKey('recording-note'));
+    await tester.enterText(note, '短屏');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 316);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(note).bottom, lessThanOrEqualTo(480 - 316));
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('安卓空白备注的首次返回只收起输入法', (tester) async {
+    await open(tester, platform: TargetPlatform.android);
+    final note = find.byKey(const ValueKey('recording-note'));
+    await tester.tap(note);
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+    expect(tester.widget<TextField>(note).focusNode!.hasFocus, isFalse);
+    expect(find.text('放弃本次记账？'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   recordingTest('原位备注的首次返回收起键盘，第二次返回才确认放弃草稿', (tester) async {
     await open(tester);
     await key(tester, '3');
@@ -2214,14 +2323,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  Future<void> closeCoveringIme(WidgetTester tester, double inset) async {
+    final note = find.byKey(const ValueKey('recording-note'));
+    final save = find.byKey(const ValueKey('recording-save'));
+    final top = tester.view.physicalSize.height - inset;
+    expect(tester.getRect(note).bottom, lessThanOrEqualTo(top));
+    expect(tester.getRect(save).top, greaterThan(top));
+    expect(find.byType(RecordingActions), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(save.hitTestable(), findsOneWidget);
+    expect(tester.widget<TextField>(note).focusNode!.hasFocus, isFalse);
+  }
+
   for (final scenario in [
     (name: '默认无安全区284键盘', safeTop: 0.0, insets: 284.0),
     (name: '顶部安全区20+284键盘', safeTop: 20.0, insets: 284.0),
     (name: '真实Android状态栏31+284键盘', safeTop: 31.0, insets: 284.0),
     (name: '无安全区300更高键盘', safeTop: 0.0, insets: 300.0),
   ]) {
-    recordingTest('小屏外币负数打开备注键盘不溢出且保留实际入账、折算与保存按钮 ${scenario.name}',
-        (tester) async {
+    recordingTest('小屏外币备注可见，收起后恢复入账金额、折算和保存 ${scenario.name}', (tester) async {
       await open(tester,
           size: const Size(320, 568),
           safeTop: scenario.safeTop,
@@ -2248,10 +2370,7 @@ void main() {
       await tester.pump();
       expect(tester.widget<TextField>(noteField).controller!.text, '小屏外币备注');
 
-      final save = find.byKey(const ValueKey('recording-save'));
-      final saveRect = tester.getRect(save);
-      expect(saveRect.bottom, lessThanOrEqualTo(568 - scenario.insets));
-      expect(save.hitTestable(), findsOneWidget);
+      await closeCoveringIme(tester, scenario.insets);
 
       expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
       final conversion = find.byKey(const ValueKey('recording-conversion'));
@@ -2289,14 +2408,13 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
+    await closeCoveringIme(tester, 284);
 
     expect(find.text('实际入账：¥7.00').hitTestable(), findsOneWidget);
     final conversionValue =
         find.byKey(const ValueKey('recording-conversion-value'));
     expect(find.text('≈ 140.00 JPY').hitTestable(), findsOneWidget);
     expect(tester.widget<Text>(conversionValue).overflow, TextOverflow.visible);
-    final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
     expect(tester.takeException(), isNull);
   });
 
@@ -2321,14 +2439,13 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
+    await closeCoveringIme(tester, 284);
 
     expect(
         find.text(r'Recorded amount: US$7.00').hitTestable(), findsOneWidget);
     final rateValue = find.byKey(const ValueKey('recording-conversion-value'));
     expect(find.text('Rate CNY').hitTestable(), findsOneWidget);
     expect(tester.widget<Text>(rateValue).overflow, TextOverflow.visible);
-    final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
     expect(
         find
             .byKey(const ValueKey('recording-conversion-chevron'))
@@ -2337,7 +2454,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  recordingTest('小屏外币转账负数打开备注键盘零溢出且保存按钮完整可见', (tester) async {
+  recordingTest('小屏外币转账负数打开备注键盘零溢出，收起后保存可达', (tester) async {
     final usdFrom =
         await repo.createAccount(ledgerId: 1, name: '美元储蓄', currency: 'USD');
     final usdTo =
@@ -2360,11 +2477,9 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
+    await closeCoveringIme(tester, 284);
 
     expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
-    final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
-    expect(save.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -2389,6 +2504,7 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 284);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
+    await closeCoveringIme(tester, 284);
 
     expect(find.text(r'实际入账：US$9007199254740992.00').hitTestable(),
         findsOneWidget);
@@ -2401,8 +2517,6 @@ void main() {
                 find.byKey(const ValueKey('recording-conversion-value')))
             .overflow,
         TextOverflow.visible);
-    final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
     expect(tester.takeException(), isNull);
   });
 
@@ -2928,9 +3042,11 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
-      expect(keypad, findsNothing);
+      expect(keypad, findsOneWidget);
+      expect(tester.getCenter(keypad).dy, keypadY);
+      expect(tester.getBottomRight(save).dy, bottom);
       expect(
-          tester.getBottomRight(save).dy, closeTo(size.height - 250 - 12, .01));
+          tester.getBottomRight(note).dy, lessThanOrEqualTo(size.height - 250));
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(keypad, findsOneWidget);
@@ -3064,6 +3180,8 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('adjustment-amount'))).data;
 
   recordingTest('调整键盘：优惠预填可替换、取消不改草稿、计算后实际入账', (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {RecordingKeypadHeight.preferenceKey: 115});
     await open(tester,
         platform: TargetPlatform.android,
         financialDetailsEnabled: true,
@@ -3086,6 +3204,9 @@ void main() {
         findsNothing);
     expect(find.byKey(const ValueKey('recording-key-3')).hitTestable(),
         findsNothing);
+    expect(
+        tester.getSize(find.byKey(const ValueKey('adjustment-key-1'))).height,
+        closeTo(46 * 1.15, .1));
     expect(adjustmentAmount(tester), '1.25');
     await adjustmentInput(tester, '3');
     expect(adjustmentAmount(tester), '3.00');
@@ -3198,6 +3319,8 @@ void main() {
   });
 
   recordingTest('调整键盘：短屏大字转账扣除手续费，保留已有优惠', (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {RecordingKeypadHeight.preferenceKey: 135});
     final from = await repo.createAccount(ledgerId: 1, name: '钱包');
     final to = await repo.createAccount(ledgerId: 1, name: '储蓄');
     await open(tester,
@@ -3222,6 +3345,9 @@ void main() {
                 matching: find.byType(RecordingKeypad)))
             .compact,
         isTrue);
+    expect(
+        tester.getSize(find.byKey(const ValueKey('adjustment-key-1'))).height,
+        closeTo(44 * 1.35, .1));
     final checkbox = find.byKey(const ValueKey('adjustment-fee-deducted'));
     expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
     await adjustmentInput(tester, '3.25');

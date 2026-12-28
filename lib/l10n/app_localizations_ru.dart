@@ -12749,6 +12749,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recordingMultiCurrencyDesc => 'When off, new entries use the ledger’s base currency. Existing entries stay unchanged.';
 
   @override
+  String get recordingKeypadHeight => 'Entry keypad height';
+
+  @override
+  String get recordingKeypadHeightReset => 'Reset';
+
+  @override
   String get recordingOpenOnLaunch => 'Open recording on launch';
 
   @override

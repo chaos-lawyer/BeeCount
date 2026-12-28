@@ -5213,6 +5213,8 @@
     "recordingHideTags": "隱藏記帳標籤入口",
     "recordingMultiCurrency": "多幣別記帳",
     "recordingMultiCurrencyDesc": "關閉時，新帳單使用帳本本位幣，已有的外幣帳單維持不變。",
+    "recordingKeypadHeight": "記帳鍵盤高度",
+    "recordingKeypadHeightReset": "還原預設值",
     "recordingOpenOnLaunch": "開啟應用程式直接記帳",
     "recordingOpenOnLaunchDesc": "啟動應用程式時自動進入記一筆頁面",
     "recordingRefund": "退款",

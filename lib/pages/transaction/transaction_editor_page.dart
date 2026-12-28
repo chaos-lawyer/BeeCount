@@ -314,6 +314,12 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         ? 4
         : ref.watch(recordingCategoryColumnsProvider
             .select((preference) => preference.valueOrNull ?? 4));
+    // Android draws the keypad under the IME. The bottom safe area remains
+    // reserved, so only the part above it overlaps the recording frame.
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardInset = _androidRecording
+        ? (inset - MediaQuery.viewPaddingOf(context).bottom).clamp(0.0, inset)
+        : inset;
     final page = Theme(
       data: theme.copyWith(
           textButtonTheme: TextButtonThemeData(
@@ -337,9 +343,11 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
             cards
           ]),
       child: V4PageScaffold(
-          backgroundColor: cards.canvas,
-          body: SafeArea(
-              child: AbsorbPointer(
+        resizeToAvoidBottomInset: !_androidRecording,
+        backgroundColor: cards.canvas,
+        body: SafeArea(
+          maintainBottomViewPadding: _androidRecording,
+          child: AbsorbPointer(
             absorbing: _cardSaving,
             child: Column(children: [
               RecordingHeader(
@@ -389,9 +397,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                         from: _transferAccounts.$1,
                                         to: _transferAccounts.$2
                                       ),
-                                systemKeyboardVisible:
-                                    MediaQuery.viewInsetsOf(context).bottom >
-                                        kMinInteractiveDimension,
+                                systemKeyboardInset: keyboardInset,
                                 onSavingChanged: (saving) {
                                   if (mounted) {
                                     setState(() => _cardSaving = saving);
@@ -444,11 +450,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 key: _cardEditorKey,
                                 carriedDraft: _carriedDraft,
                                 cardLayout: true,
-                                systemKeyboardVisible:
-                                    // Some floating/minimized IMEs report a
-                                    // 1px inset without covering the editor.
-                                    MediaQuery.viewInsetsOf(context).bottom >
-                                        kMinInteractiveDimension,
+                                systemKeyboardInset: keyboardInset,
                                 categoryName: category?.name ?? '',
                                 categoryId: category?.id,
                                 categorySyncId: (category?.id ?? 0) < 0
@@ -526,7 +528,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 }),
               ),
             ]),
-          ))),
+          ),
+        ),
+      ),
     );
     if (theme.platform != TargetPlatform.android) return page;
     // A recognised drag can receive onEnd even on a system cancellation.
