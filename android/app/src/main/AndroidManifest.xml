@@ -1,11 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Required for optional cloud sync, AI features, update checks, polls, exchange rates, and GitHub integration -->
+    <!-- Required for optional cloud sync, AI features and exchange rates -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Required for voice recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Required for downloading APK files and saving images (API <= 29) -->
+    <!-- Required for saving images (API <= 29) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
     <!-- Required for reading screenshots (Android 13+) -->
@@ -13,8 +13,6 @@
     <!-- Required for reading screenshots (Android 10-12) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <!-- Required for installing APK files -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Required for showing notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -82,16 +80,6 @@
             android:name="com.yalantis.ucrop.UCropActivity"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"/>
 
-        <!-- FileProvider for sharing APK files on Android 7.0+ -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -304,8 +292,7 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" />
         </intent>
-        <!-- Required for opening mailto: links (Android 11+ package visibility).
-             少了这条,canLaunchUrl(mailto:) 强制返 false,「申请内测」按钮静默无反应。 -->
+        <!-- Required for opening mailto: links (Android 11+ package visibility). -->
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />

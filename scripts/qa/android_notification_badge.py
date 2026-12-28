@@ -258,6 +258,17 @@ def build(root, m, flutter, *, app_repo=None, clean_build=False, directory=None,
         verify(root, m, directory=directory, round_id=round_id)
 
 
+def _verify_provider_authorities(tree):
+    # Check the merged manifest, including authorities contributed by plugins.
+    entries = [line for line in tree.splitlines() if 'android:authorities' in line]
+    if not entries:
+        raise ValueError('No QA provider authorities found')
+    for entry in entries:
+        value = re.search(r'android:authorities(?:\([^)]+\))?="([^"]*)"', entry)
+        if not value or any(not name.startswith(APP_ID + '.') for name in value.group(1).split(';')):
+            raise ValueError('QA provider authority must use its independent application ID')
+
+
 def verify(root, m, *, directory=None, round_id=None):
     apk = root / 'app-source/build/app/outputs/flutter-apk/app-dev-debug.apk'
     test = root / 'app-source/build/app/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk'
@@ -272,8 +283,8 @@ def verify(root, m, *, directory=None, round_id=None):
         if artifact == test:
             if not re.search(r'android:targetPackage[^\n]*"' + re.escape(APP_ID) + '"', tree):
                 raise ValueError('Unsafe instrumentation target package')
-        elif not re.search(r'android:authorities[^\n]*"' + re.escape(APP_ID + '.fileprovider') + '"', tree):
-            raise ValueError('QA FileProvider authority must use its independent application ID')
+        else:
+            _verify_provider_authorities(tree)
         signature = qa.command([SDK / 'build-tools/36.0.0/apksigner', 'verify', '--print-certs', artifact], env=environment(root))
         certificates.append(re.search(r'certificate SHA-256 digest: (\w+)', signature).group(1))
         m['test_apk_sha256' if artifact == test else 'apk_sha256'] = hashlib.sha256(artifact.read_bytes()).hexdigest()

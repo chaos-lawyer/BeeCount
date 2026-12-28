@@ -76,7 +76,7 @@ class BeeSupportBrand extends StatelessWidget {
       required this.logo,
       required this.title,
       required this.version,
-      required this.onStory,
+      this.onStory,
       required this.socials,
       this.description,
       this.tag,
@@ -86,7 +86,7 @@ class BeeSupportBrand extends StatelessWidget {
       this.onRecommend});
   final Widget logo;
   final String title, version;
-  final VoidCallback onStory;
+  final VoidCallback? onStory;
   final List<BeeSupportAction> socials;
   final String? description, tag, sourceLabel, recommendLabel;
   final VoidCallback? onSource, onRecommend;
@@ -98,11 +98,14 @@ class BeeSupportBrand extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                      child: InkResponse(
-                          key: const ValueKey('support-story'),
-                          onTap: onStory,
-                          radius: 38,
-                          child: SizedBox(width: 64, height: 64, child: logo))),
+                      child: onStory == null
+                          ? SizedBox(width: 64, height: 64, child: logo)
+                          : InkResponse(
+                              key: const ValueKey('support-story'),
+                              onTap: onStory,
+                              radius: 38,
+                              child: SizedBox(
+                                  width: 64, height: 64, child: logo))),
                   const SizedBox(height: 12),
                   Text(title,
                       textAlign: TextAlign.center,

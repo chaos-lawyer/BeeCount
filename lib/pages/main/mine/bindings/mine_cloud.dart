@@ -6,7 +6,6 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
 import '../../../../providers.dart';
-import '../../../../cloud/cloud_version_policy.dart';
 import '../../../../cloud/sync_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../cloud/cloud_service_page.dart';
@@ -116,23 +115,14 @@ class MineCloudBinding extends ConsumerWidget {
             : l.cloudVersionSyncPausedApp)
         : error != null
             ? l.mineSyncError
-            : (isBeeCountCloud &&
-                    compat?.status ==
-                        CloudVersionMatchStatus.upgradeAppRecommended
-                ? '${projection.label} · ${l.cloudVersionBadgeUpdateApp}'
-                : projection.label);
+            : projection.label;
     String cloudServiceLabel() {
       final base = version?.isNotEmpty == true
           ? 'BeeCount Cloud v$version'
           : 'BeeCount Cloud';
-      if (compat == null || !compat.needsNotice) return base;
-      return switch (compat.status) {
-        CloudVersionMatchStatus.upgradeCloudRecommended =>
-          '$base · ${l.cloudVersionBadgeRecommend}',
-        CloudVersionMatchStatus.upgradeCloudRequired =>
-          '$base · ${l.cloudVersionBadgeOutdated}',
-        _ => base,
-      };
+      return compat?.upgradeTargetIsCloud == true
+          ? '$base · ${l.cloudVersionBadgeOutdated}'
+          : base;
     }
 
     void open(Widget page) =>

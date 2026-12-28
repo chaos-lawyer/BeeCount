@@ -290,11 +290,12 @@ class _PageMigrationGalleryState extends ConsumerState<PageMigrationGallery> {
                   title: '快捷指令与链接',
                   open: () => const ShortcutsGuidePage()
                 ),
-                (
-                  id: 'support-donation',
-                  title: '支持开发',
-                  open: () => const DonationPage()
-                ),
+                if (defaultTargetPlatform == TargetPlatform.iOS)
+                  (
+                    id: 'support-donation',
+                    title: '支持开发',
+                    open: () => const DonationPage()
+                  ),
                 (
                   id: 'maintenance-logs',
                   title: '日志中心',

@@ -22,9 +22,6 @@ export 'ui_state_providers.dart';
 // 导入导出相关
 export 'import_export_providers.dart';
 
-// 更新相关
-export 'update_providers.dart';
-
 // 提醒相关
 export 'reminder_providers.dart';
 
@@ -45,6 +42,3 @@ export 'attachment_settings_providers.dart';
 
 export 'home_summary_providers.dart';
 export 'recording_category_columns_provider.dart';
-export 'github_community_provider.dart';
-export 'voxpop_poll_providers.dart';
-export 'app_update_providers.dart';

@@ -88,9 +88,6 @@ class _CloudSharedSyncControlsState
           l10n.cloudVersionRecheckStillMismatch,
           tone: BeeTone.warning,
         );
-        if (!result.isBlocking) {
-          unawaited(_onRefresh());
-        }
       }
     } finally {
       if (mounted) setState(() => _recheckingVersion = false);
@@ -257,7 +254,7 @@ class _CloudSharedSyncControlsState
                             final compat = r
                                 .watch(cloudVersionCompatibilityProvider)
                                 .valueOrNull;
-                            if (compat == null || !compat.needsNotice) {
+                            if (compat == null || !compat.isBlocking) {
                               return const SizedBox.shrink();
                             }
                             return Padding(

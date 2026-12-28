@@ -23,6 +23,7 @@ import 'pages/auth/welcome_page.dart';
 import 'pages/auth/app_lock_screen.dart';
 import 'providers/security_providers.dart';
 import 'services/system/reminder_monitor_service.dart';
+import 'services/system/legacy_upstream_cache.dart';
 import 'providers/credit_card_reminder_providers.dart';
 import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
@@ -252,6 +253,7 @@ Future<void> _initializeAppMode(ProviderContainer container) async {
 
     // 从 SharedPreferences 直接读取模式
     final prefs = await SharedPreferences.getInstance();
+    unawaited(clearLegacyUpstreamCache(prefs));
     final modeStr = prefs.getString('app_mode');
     final mode = modeStr != null ? AppMode.fromString(modeStr) : AppMode.local;
 

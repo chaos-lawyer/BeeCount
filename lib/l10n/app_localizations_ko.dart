@@ -1868,9 +1868,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterSaveSuccess => '갤러리에 저장되었습니다';
 
   @override
-  String get shareGuidanceCopyText => 'BeeCount로 지출을 기록하세요 - 오픈소스, 무료, 광고 없음! 🐝 다운로드: https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => '텍스트가 복사되었습니다';
 
   @override
@@ -3602,9 +3599,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateCannotOpenLink => '링크를 열 수 없습니다';
-
-  @override
-  String get updateManualVisit => '브라우저에서 직접 방문해 주세요:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
 
   @override
   String get updateNoLocalApkTitle => '업데이트 패키지를 찾을 수 없습니다';
@@ -9410,10 +9404,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4MineFeaturesGroup => 'Features';
 
   @override
-  String get v4MineHelpGroup => 'Help and information';
+  String get v4MineHelpGroup => 'App information';
 
   @override
-  String get v4MineSupportGroup => 'Support us';
+  String get v4MineSupportGroup => 'Reports and sharing';
 
   @override
   String get v4ConfigImportWarning => 'Import replaces existing configuration. Back up your current configuration first.';
@@ -10944,9 +10938,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get githubHonorTierUnlocked => 'Unlocked';
-
-  @override
-  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
 
   @override
   String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';

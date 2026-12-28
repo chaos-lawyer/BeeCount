@@ -26,7 +26,7 @@ jobs:
           path: app
       - uses: actions/checkout@v4
         with:
-          repository: TNT-Likely/BeeCount-Cloud
+          repository: ${{ github.repository_owner }}/BeeCount-Cloud
           ref: ${{ inputs.cloud_ref }}
           path: cloud
       - uses: actions/setup-python@v5

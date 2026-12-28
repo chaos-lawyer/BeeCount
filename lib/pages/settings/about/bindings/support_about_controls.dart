@@ -54,7 +54,6 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
               title: l.appName,
               version: version ??
                   (versionFailed ? l.commonError : l.aboutPageLoadingVersion),
-              onStory: () {},
               description: l.v4SharePosterOpenSourceBody,
               tag: '${l.appPromoTagOpenSource} · ${l.appPromoTagFree}',
               recommendLabel: l.v4SharePosterRecommend,

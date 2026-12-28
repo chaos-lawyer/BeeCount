@@ -1868,9 +1868,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharePosterSaveSuccess => 'Saved to gallery';
 
   @override
-  String get shareGuidanceCopyText => 'Track my expenses with BeeCount - open source, free & ad-free! 🐝 Download: https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => 'Text copied';
 
   @override
@@ -3604,9 +3601,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateCannotOpenLink => 'Cannot open link';
 
   @override
-  String get updateManualVisit => 'Please manually visit in browser:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
-
-  @override
   String get updateNoLocalApkTitle => 'No Update Package Found';
 
   @override
@@ -5305,7 +5299,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get about => 'About';
 
   @override
-  String get aboutDesc => 'Version info, help and feedback';
+  String get aboutDesc => 'Version and logs';
 
   @override
   String get mineRateApp => 'Rate the App';
@@ -5317,7 +5311,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutPageTitle => 'About';
 
   @override
-  String get aboutPageSubtitle => 'App information and help';
+  String get aboutPageSubtitle => 'Personal build';
 
   @override
   String get aboutPageLoadingVersion => 'Loading version...';
@@ -9410,10 +9404,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4MineFeaturesGroup => 'Features';
 
   @override
-  String get v4MineHelpGroup => 'Help and information';
+  String get v4MineHelpGroup => 'App information';
 
   @override
-  String get v4MineSupportGroup => 'Support us';
+  String get v4MineSupportGroup => 'Reports and sharing';
 
   @override
   String get v4ConfigImportWarning => 'Import replaces existing configuration. Back up your current configuration first.';
@@ -10944,9 +10938,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get githubHonorTierUnlocked => 'Unlocked';
-
-  @override
-  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
 
   @override
   String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';

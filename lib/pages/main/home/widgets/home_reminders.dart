@@ -9,7 +9,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
-import '../../../../services/polls/voxpop_poll_service.dart';
 import '../../../../utils/month_range.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import '../../../ai/task_center/ai_task_editor_launcher.dart';
@@ -42,17 +41,13 @@ class HomeReminders extends ConsumerStatefulWidget {
       required this.onAnnual,
       required this.onBudget,
       this.onCloudVersion,
-      this.onPoll,
       this.onAiTasks,
-      this.onUpdate,
       this.now});
   final ValueChanged<DateTime> onMonthly;
   final ValueChanged<int> onAnnual;
   final VoidCallback onBudget;
   final VoidCallback? onCloudVersion;
-  final ValueChanged<VoxPopPoll>? onPoll;
   final VoidCallback? onAiTasks;
-  final ValueChanged<AppUpdateOffer>? onUpdate;
   final DateTime? now;
   @override
   ConsumerState<HomeReminders> createState() => _HomeRemindersState();
@@ -106,7 +101,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
         ref.watch(cloudVersionDismissedPairsProvider).valueOrNull;
     final showCloudVersion = widget.onCloudVersion != null &&
         cloudCompat != null &&
-        cloudCompat.needsNotice &&
+        cloudCompat.isBlocking &&
         dismissedPairs != null &&
         !dismissedPairs.contains(cloudCompat.dismissPairKey);
 
@@ -188,9 +183,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
             compact: true,
             primaryLabel: l10n.cloudVersionViewAction,
             onPrimary: widget.onCloudVersion,
-            secondaryLabel: cloudCompat.isBlocking
-                ? l10n.cloudVersionUseOfflineAction
-                : l10n.cloudVersionDismissAction,
+            secondaryLabel: l10n.cloudVersionUseOfflineAction,
             onSecondary: () => ref
                 .read(cloudVersionDismissedPairsProvider.notifier)
                 .dismiss(cloudCompat.dismissPairKey),

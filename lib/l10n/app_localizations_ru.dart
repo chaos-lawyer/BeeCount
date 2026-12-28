@@ -1956,9 +1956,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sharePosterSaveSuccess => 'Сохранено в галерею';
 
   @override
-  String get shareGuidanceCopyText => 'Ведите учёт расходов в BeeCount — открытый код, бесплатно и без рекламы! 🐝 Скачать: https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => 'Текст скопирован';
 
   @override
@@ -3722,9 +3719,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get updateCannotOpenLink => 'Не удалось открыть ссылку';
-
-  @override
-  String get updateManualVisit => 'Откройте ссылку в браузере:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
 
   @override
   String get updateNoLocalApkTitle => 'Пакет обновления не найден';
@@ -11398,9 +11392,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get githubHonorTierUnlocked => 'Unlocked';
-
-  @override
-  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
 
   @override
   String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';

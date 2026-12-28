@@ -1868,9 +1868,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get sharePosterSaveSuccess => 'Salvata in galleria';
 
   @override
-  String get shareGuidanceCopyText => 'Tengo i conti delle mie spese con BeeCount: open source, gratis e senza pubblicità! 🐝 Scaricalo: https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => 'Testo copiato';
 
   @override
@@ -3602,9 +3599,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get updateCannotOpenLink => 'Impossibile aprire il link';
-
-  @override
-  String get updateManualVisit => 'Apri a mano nel browser:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
 
   @override
   String get updateNoLocalApkTitle => 'Nessun pacchetto di aggiornamento trovato';
@@ -10944,9 +10938,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get githubHonorTierUnlocked => 'Sbloccato';
-
-  @override
-  String get githubHonorRuleStargazer => 'Metti una stella al repo principale TNT-Likely/BeeCount';
 
   @override
   String get githubHonorRuleBuilder => '≥1 commit o ≥1 PR unita nei 6 repo dell’ecosistema (issue escluse)';
