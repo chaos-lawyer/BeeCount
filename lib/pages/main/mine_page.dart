@@ -1,30 +1,20 @@
 import '../shared/scaffold/widgets/page_scaffold.dart';
-import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/status_pill.dart';
 import '../../l10n/app_localizations.dart';
 import 'mine/widgets/mine_profile.dart';
 import 'mine/bindings/mine_cloud.dart';
-import 'mine/bindings/mine_actions.dart';
-import '../../providers/github_star_provider.dart';
-import '../../providers/app_update_providers.dart';
-import '../../providers/voxpop_poll_providers.dart';
 import '../../services/ai/task_center/ai_task_providers.dart';
 import '../../services/export/share_poster_service.dart';
-import '../../utils/website_urls.dart';
 import '../shared/widgets/feature_dot.dart';
-import '../settings/help_center_page.dart';
-import '../settings/poll_webview_page.dart';
 import '../settings/data_management_page.dart';
 import '../settings/appearance_settings_page.dart';
 import '../settings/smart_billing_page.dart';
 import '../settings/automation_page.dart';
 import '../settings/about_page.dart';
 import '../report/annual_report_page.dart';
-import '../donation/donation_page.dart';
 
 class MinePage extends ConsumerWidget {
   const MinePage({super.key});
@@ -61,40 +51,6 @@ class MinePage extends ConsumerWidget {
                 ]
               ]))
         ]);
-    final stars = ref.watch(githubStarCountProvider).valueOrNull ??
-        githubStarFallbackCount;
-    final pollState = ref.watch(voxPopPollStateProvider);
-    final activePolls = pollState.activePolls();
-    final pendingPolls = pollState.pendingPolls();
-    Widget? pollEntryRow() {
-      if (activePolls.isEmpty) return null;
-      final subtitle = pendingPolls.length > 1
-          ? l.pollEntryPendingMulti(pendingPolls.length)
-          : pendingPolls.length == 1
-              ? pendingPolls.first.title
-              : l.pollEntryAllCompleted;
-      final trailing = pendingPolls.isNotEmpty
-          ? BeeStatusPill(
-              label: pendingPolls.length > 1
-                  ? l.pollBadgePendingCount(pendingPolls.length)
-                  : l.pollBadgeOngoing,
-              tone: BeeTone.warning,
-            )
-          : BeeStatusPill(
-              label: l.pollBadgeVoted,
-              tone: BeeTone.success,
-            );
-      return BeeMenuRow(
-        key: const ValueKey('mine-voxpop-polls'),
-        title: l.pollEntryTitle,
-        subtitle: subtitle,
-        leading: const BeeLineIcon('MessageSquare', size: 19),
-        trailing: trailing,
-        onTap: () => openVoxPopPollEntry(context, ref, activePolls),
-      );
-    }
-
-    final pollRow = pollEntryRow();
     final aiTaskSummary = ref.watch(aiTaskSummaryProvider);
     Widget smartBillingRow() {
       Widget? trailing;
@@ -135,8 +91,7 @@ class MinePage extends ConsumerWidget {
         onTap: () => open(const SmartBillingPage()),
       );
     }
-    // APK 渠道发现新版本时的持久入口；提醒条被关闭后仍然可见。
-    final appUpdate = ref.watch(appUpdateStateProvider).available;
+
     return V4PageScaffold(
         profileHeaderSkin: true,
         backgroundColor: BeeCardTheme.of(context).canvas,
@@ -168,36 +123,10 @@ class MinePage extends ConsumerWidget {
                       highlight: true)
                 ]),
                 group(l.v4MineHelpGroup, [
-                  if (pollRow != null) pollRow,
                   row(l.about, l.aboutDesc, 'Info',
-                      () => open(const AboutPage()),
-                      trailing: appUpdate == null
-                          ? null
-                          : BeeStatusPill(
-                              key: const ValueKey('mine-about-update'),
-                              label: l.updateAvailablePill(appUpdate.version),
-                              tone: BeeTone.warning,
-                              icon: BeeLineIcon('Download',
-                                  size: 12,
-                                  color: beeToneColor(context, BeeTone.warning)))),
-                  row(l.mineHelp, l.mineHelpSubtitle, 'CircleHelp', () async {
-                    if (kHelpCenterInApp) {
-                      open(const HelpCenterPage());
-                    } else {
-                      await tryOpenMineUrl(Uri.parse(
-                          WebsiteUrls.docs(Localizations.localeOf(context))));
-                    }
-                  })
+                      () => open(const AboutPage())),
                 ]),
                 group(l.v4MineSupportGroup, [
-                  if (Platform.isIOS)
-                    row(l.donationTitle, l.donationEntrySubtitle, 'Heart',
-                        () => open(const DonationPage())),
-                  row(
-                      l.mineSupportAuthor,
-                      l.mineSupportAuthorSubtitle(stars.toString()),
-                      'Star',
-                      () => showMineGitHubStarGuide(context)),
                   row(
                       l.annualReportTitle,
                       l.annualReportEntrySubtitle,
@@ -209,18 +138,6 @@ class MinePage extends ConsumerWidget {
                       'Share2',
                       () => SharePosterService.showPosterCarouselPreview(
                           context)),
-                  row(l.mineCopyPromoText, l.mineCopyPromoSubtitle, 'Copy',
-                      () async {
-                    await Clipboard.setData(
-                        ClipboardData(text: l.shareGuidanceCopyText));
-                    if (context.mounted) {
-                      showBeeToast(context, l.shareGuidanceCopied,
-                          tone: BeeTone.success);
-                    }
-                  }),
-                  if (Platform.isIOS)
-                    row(l.mineRateApp, l.mineRateAppSubtitle, 'Star',
-                        () => rateMineApp(context)),
                 ])
               ]))
         ]));

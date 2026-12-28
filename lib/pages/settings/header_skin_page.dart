@@ -2,18 +2,15 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/feature_highlight_providers.dart';
-import '../../providers/github_community_provider.dart';
 import '../../providers/theme_providers.dart';
 import '../../skins/premium_skins.dart';
 import '../../styles/header_skins.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'appearance/bindings/skin_choices.dart';
 import 'appearance/skin_editor.dart';
-import 'appearance/skin_store_actions.dart';
 
 class HeaderSkinPage extends ConsumerStatefulWidget {
   const HeaderSkinPage({super.key});
@@ -61,16 +58,8 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
     }
     final active = activeSkinId(ref.watch(headerSkinProvider), runtime);
     final primary = ref.watch(primaryColorProvider);
-    final community = ref.watch(githubCommunityProvider);
-    final collections = _filter == HeaderSkinFilter.static_
-        ? const <PremiumSkinCollection>[]
-        : runtime.collections.where((pack) => pack.skins.isNotEmpty);
 
-    Widget grid(
-      Iterable<BeeSkinChoice> items, {
-      bool locked = false,
-      bool Function(String id)? isItemLocked,
-    }) =>
+    Widget grid(Iterable<BeeSkinChoice> items) =>
         LayoutBuilder(builder: (_, bounds) {
           final width = (bounds.maxWidth - 10) / 2;
           return Wrap(spacing: 10, runSpacing: 10, children: [
@@ -82,7 +71,6 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
                   key: ValueKey('skin-card-${item.id}'),
                   item: item,
                   selected: item.id == active,
-                  locked: isItemLocked?.call(item.id) ?? locked,
                   onTap: () => showSkinEditor(context, item.id,
                       editingActive: item.id == active),
                 ),
@@ -90,65 +78,14 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
           ]);
         });
 
-    Widget freeGroup(String title, Iterable<String> ids,
-            {bool Function(String id)? isItemLocked}) =>
-        Column(
+    Widget freeGroup(String title, Iterable<String> ids) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BeeSectionLabel(title),
-            grid(
-              ids.map((id) => skinChoice(context, id: id, primary: primary)),
-              isItemLocked: isItemLocked,
-            ),
+            grid(ids.map((id) => skinChoice(context, id: id, primary: primary))),
             const SizedBox(height: 16),
           ],
         );
-
-    Widget paidGroup(PremiumSkinCollection pack) {
-      final theme = Theme.of(context);
-      final owned = runtime.ownsPack(pack.id);
-      final price = runtime.priceForPack(pack.id);
-      final count = pack.skins.length;
-      var caption = owned
-          ? l.skinOwnedCollectionCount(count)
-          : l.skinCollectionCount(count);
-      if (!owned && price != null && runtime.salesEnabledForPack(pack.id)) {
-        caption = '$caption · $price';
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 12,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 2, bottom: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(pack.nameOf(context),
-                        key: ValueKey('skin-collection-${pack.id}'),
-                        style: theme.textTheme.titleSmall),
-                    Text(caption, style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              SkinStoreActions(pack: pack),
-            ],
-          ),
-          grid(
-              pack.skins.map((skin) => BeeSkinChoice(
-                    id: skin.id,
-                    name: premiumSkinName(context, skin),
-                    preview: _VisibleSkinPreview(skin: skin),
-                  )),
-              locked: !owned),
-          const SizedBox(height: 16),
-        ],
-      );
-    }
 
     return V4PageScaffold(
       body: Column(children: [
@@ -174,18 +111,12 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
               children: [
                 if (_filter != HeaderSkinFilter.animated)
                   freeGroup(l.headerSkinGroupBasic, const [kHeaderSkinNone]),
-                for (final group in kHeaderSkinGroupOrder) ...[
+                for (final group in kHeaderSkinGroupOrder)
                   if (_freeInGroup(group).isNotEmpty)
                     freeGroup(
                       skinGroupLabel(l, group),
                       _freeInGroup(group).map((skin) => skin.id),
-                      isItemLocked: group == HeaderSkinGroup.community
-                          ? (id) => !community.isCommunitySkinUnlocked(id)
-                          : null,
                     ),
-                  if (group == HeaderSkinGroup.anniversary)
-                    for (final pack in collections) paidGroup(pack),
-                ],
               ],
             ),
           ),
@@ -200,12 +131,11 @@ class _SkinTile extends StatelessWidget {
     super.key,
     required this.item,
     required this.selected,
-    required this.locked,
     required this.onTap,
   });
 
   final BeeSkinChoice item;
-  final bool selected, locked;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -219,12 +149,9 @@ class _SkinTile extends StatelessWidget {
     final label = [
       item.name,
       if (selected) ...[inUse, edit],
-      if (locked) skinText(context, '未购买，可试穿', 'Locked, preview available'),
     ].join(' · ');
     Widget badge(String title) => DecoratedBox(
           decoration: BoxDecoration(
-              // 整页皮肤启用时 soft 是半透明白（暗色 6%），直接拉满 alpha 会变成
-              // 纯白底配白字。先合成到不透明卡片底色上，无皮肤时 soft 本身不透明、结果不变。
               color: Color.alphaBlend(card.soft, card.overlay),
               borderRadius: BorderRadius.circular(7)),
           child: Padding(
@@ -261,21 +188,11 @@ class _SkinTile extends StatelessWidget {
                       if (item.cornerBadge != null)
                         Positioned(
                             top: 6, left: 6, child: badge(item.cornerBadge!)),
-                      if (selected || locked)
+                      if (selected)
                         Positioned(
                           top: 6,
                           right: 6,
-                          child: selected
-                              ? badge(inUse)
-                              : DecoratedBox(
-                                  decoration: BoxDecoration(
-                                      color: card.overlay,
-                                      shape: BoxShape.circle),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(5),
-                                    child: Icon(Icons.lock_outline, size: 13),
-                                  ),
-                                ),
+                          child: badge(inUse),
                         ),
                     ]),
                   ),
@@ -307,38 +224,6 @@ class _SkinTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Scrolling the catalog or opening an editor suspends off-screen painters.
-class _VisibleSkinPreview extends StatefulWidget {
-  const _VisibleSkinPreview({required this.skin});
-  final PremiumSkin skin;
-
-  @override
-  State<_VisibleSkinPreview> createState() => _VisibleSkinPreviewState();
-}
-
-class _VisibleSkinPreviewState extends State<_VisibleSkinPreview> {
-  bool _visible = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = !MediaQuery.disableAnimationsOf(context) &&
-        ModalRoute.isCurrentOf(context) != false;
-    final child = TickerMode(
-      enabled: enabled && _visible,
-      child: Builder(builder: widget.skin.preview),
-    );
-    if (!enabled) return child;
-    return VisibilityDetector(
-      key: ValueKey('skin-thumbnail-${widget.skin.id}'),
-      onVisibilityChanged: (info) {
-        final visible = info.visibleFraction > 0;
-        if (mounted && visible != _visible) setState(() => _visible = visible);
-      },
-      child: child,
     );
   }
 }

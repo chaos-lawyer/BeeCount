@@ -109,27 +109,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
         cloudCompat.needsNotice &&
         dismissedPairs != null &&
         !dismissedPairs.contains(cloudCompat.dismissPairKey);
-    final appUpdate = ref.watch(appUpdateStateProvider);
-    final updateOffer = widget.onUpdate != null
-        ? appUpdate.offer(Localizations.localeOf(context), current.now)
-        : null;
-    final pollState = ref.watch(voxPopPollStateProvider);
-    // 升级提醒在场时让投票横幅让位，首屏最多只留一条公告型提醒。
-    final bannerPoll = widget.onPoll != null && updateOffer == null
-        ? pollState.homeBannerPoll(current.now)
-        : null;
-    final pendingPollsCount = pollState.pendingPolls(current.now).length;
-    String? pollDetail(VoxPopPoll poll) {
-      if (pendingPollsCount > 1) {
-        return l10n.pollBannerMetaMulti(pendingPollsCount);
-      }
-      final closeAt = poll.closeAt;
-      if (closeAt == null) return l10n.pollBannerMetaLongTerm;
-      final date =
-          DateTime.fromMillisecondsSinceEpoch(closeAt * 1000, isUtc: true);
-      return l10n.pollBannerMetaDeadline(
-          DateFormat.MMMd(l10n.localeName).format(date));
-    }
 
     final aiTaskSummary =
         widget.onAiTasks != null ? ref.watch(aiTaskSummaryProvider) : null;
@@ -196,8 +175,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
 
     final cards = <Widget>[
       AnnualInvitation(
-        blocked:
-            aiTaskBanner != null || showCloudVersion || updateOffer != null,
+        blocked: aiTaskBanner != null || showCloudVersion,
         onClassic: widget.onAnnual,
         now: widget.now,
       ),
@@ -218,29 +196,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
                 .dismiss(cloudCompat.dismissPairKey),
           ),
         ),
-      if (updateOffer != null)
-        _notice(context,
-            key: const ValueKey('home-update-banner'),
-            icon: 'Download',
-            label: l10n.updateNewVersionTitle(updateOffer.manifest.version),
-            detail: updateOffer.notes,
-            // 摘要保持单行，超出用省略号，提醒条高度与标题行数无关
-            detailMaxLines: 1,
-            action: l10n.updateBannerAction,
-            onOpen: () => widget.onUpdate!(updateOffer),
-            onDismiss: () =>
-                unawaited(ref.read(appUpdateStateProvider.notifier).snooze())),
-      if (bannerPoll != null)
-        _notice(context,
-            key: ValueKey('home-poll-banner-${bannerPoll.id}'),
-            icon: 'MessageSquare',
-            label: bannerPoll.title,
-            detail: pollDetail(bannerPoll),
-            action: l10n.pollBannerAction,
-            onOpen: () => widget.onPoll!(bannerPoll),
-            onDismiss: () => unawaited(ref
-                .read(voxPopPollStateProvider.notifier)
-                .dismissBanner(bannerPoll.id))),
       if (monthly)
         _notice(context,
             icon: 'Sparkles',

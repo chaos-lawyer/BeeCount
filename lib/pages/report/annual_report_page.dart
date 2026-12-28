@@ -538,12 +538,6 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
       await precacheImage(const AssetImage('assets/logo2.png'), context);
 
       // Create poster widget
-      final community = ref.read(githubCommunityProvider);
-      final Widget? communityMark = (community.isBound &&
-              community.prefs.showPosterStamp &&
-              community.profile!.hasPosterChopHonor)
-          ? CommunityPosterChop(profile: community.profile!)
-          : null;
       final posterKey = GlobalKey();
       final poster = RepaintBoundary(
         key: posterKey,
@@ -551,7 +545,6 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
           data: data,
           primaryColor: primaryColor,
           monthStartDay: monthStartDay,
-          communityMark: communityMark,
         ),
       );
 
@@ -571,7 +564,6 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
           data: data,
           primaryColor: primaryColor,
           monthStartDay: monthStartDay,
-          communityMark: communityMark,
         ),
       );
     } catch (e) {

@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../providers.dart';
 import '../../../../providers/recording_category_sort_provider.dart';
@@ -96,15 +95,6 @@ class _CloudSharedSyncControlsState
     } finally {
       if (mounted) setState(() => _recheckingVersion = false);
     }
-  }
-
-  Future<void> _openUpgradeGuide(CloudVersionCompatibility compat) async {
-    final lang = Localizations.localeOf(context).languageCode;
-    final url = compat.upgradeTargetIsApp
-        ? kAppReleasesUrl
-        : (lang == 'zh' ? kCloudUpgradeGuideUrlZh : kCloudUpgradeGuideUrlEn);
-    final uri = Uri.parse(url);
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _onRefresh() async {
@@ -277,10 +267,6 @@ class _CloudSharedSyncControlsState
                                 primaryLabel: l10n.cloudVersionRecheckAction,
                                 primaryBusy: _recheckingVersion,
                                 onPrimary: _recheckVersion,
-                                secondaryLabel: compat.upgradeTargetIsCloud
-                                    ? l10n.cloudVersionUpgradeGuideAction
-                                    : l10n.cloudVersionGoUpdateAction,
-                                onSecondary: () => _openUpgradeGuide(compat),
                               ),
                             );
                           }),

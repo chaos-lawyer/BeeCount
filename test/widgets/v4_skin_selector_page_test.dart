@@ -21,7 +21,6 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:visibility_detector/visibility_detector.dart';
 
 class _TestPremiumSkins extends PremiumSkins {
   static const id = 'test-premium', otherId = 'test-new-skin';
@@ -259,9 +258,6 @@ void main() {
       'none',
       'anniversary',
       'anniv_cake',
-      'community_woodblock_lamp',
-      'community_honey_jar',
-      'community_starlit_hive',
       'aurora',
       'mountains',
     ]);
@@ -373,104 +369,34 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('付费皮肤使用同一试穿流程，恢复后才可应用并可切回免费皮肤', (t) async {
-    final runtime = _TestPremiumSkins();
-    container.dispose();
-    container = await makeContainer(premium: runtime);
-    await mount(t);
-    final freeColor = container.read(primaryColorProvider);
-    final loc = l(t);
-    await tapVisible(t, find.text(loc.headerSkinTabStatic));
-    expect(tile(_TestPremiumSkins.id), findsNothing);
-    await tapVisible(t, find.text(loc.headerSkinTabAll));
-    expect(
-        find.byKey(
-            const ValueKey('skin-collection-${_TestPremiumSkins.firstPack}')),
-        findsOneWidget);
-    await tapVisible(t, tile(_TestPremiumSkins.id));
-
-    expect(find.byKey(const ValueKey('official-apply')), findsNothing);
-    await tapVisible(t, find.byKey(const ValueKey('official-buy-pack')));
-    expect(runtime.ownsPack(_TestPremiumSkins.firstPack), isFalse);
-    expect(find.text('等待付款完成，稍后会自动更新'), findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('official-redeem-preview')), findsOneWidget);
-    await tapVisible(t, find.byKey(const ValueKey('official-restore-preview')));
-    expect(runtime.ownsPack(_TestPremiumSkins.firstPack), isTrue);
-    final restoreMessage = find.byKey(const ValueKey('official-store-message'));
-    expect(t.widget<Text>(restoreMessage).data, contains('已恢复购买'));
-    final ok =
-        MaterialLocalizations.of(t.element(restoreMessage)).okButtonLabel;
-    await tapVisible(t, find.text(ok));
-    await tapVisible(t, find.byKey(const ValueKey('official-apply')));
-
-    expect(find.byType(SkinEditor), findsNothing);
-    expect(find.byType(HeaderSkinPage), findsOneWidget);
-    expect(runtime.appearance.skinId, _TestPremiumSkins.id);
-    expect(container.read(displaySkinPrimaryColorProvider),
-        _TestPremiumSkins.accent);
-    expect(container.read(primaryColorProvider), freeColor);
-
-    await tapVisible(t, tile('aurora'));
-    await applyPreview(t, 'aurora');
-    expect(runtime.active, isFalse);
-    expect(runtime.ownsPack(_TestPremiumSkins.firstPack), isTrue);
-    expect(container.read(displaySkinPrimaryColorProvider), freeColor);
-    expect(t.takeException(), isNull);
-  });
-
-  testWidgets('两个合集分别显示价格与权益，只恢复秋日时冬日仍可试穿', (t) async {
-    final runtime = _TestPremiumSkins();
-    await runtime.restore();
-    container.dispose();
-    container = await makeContainer(premium: runtime);
-    await mount(t);
-    expect(find.text('已购 · 1 款'), findsOneWidget);
-    expect(find.text('1 款合集 · ¥18'), findsOneWidget);
-    await tapVisible(t, tile(_TestPremiumSkins.otherId));
-    expect(find.text('解锁 1 款 · ¥18'), findsOneWidget);
-    await tapVisible(t, find.byKey(const ValueKey('skin-preview-expand')));
-    final full = find.byKey(const ValueKey('skin-preview-full'));
-    expect(full, findsOneWidget);
-    await tapVisible(t, find.byKey(const ValueKey('skin-preview-dark')));
-    expect(
-        find.descendant(
-            of: full,
-            matching: find.byKey(const ValueKey(
-                'test-scene-${_TestPremiumSkins.otherId}-dark'))),
-        findsOneWidget);
-    final dock = find.byKey(const ValueKey('skin-preview-dock'));
-    checkTabGeometry(t, dock);
-    expect(
-        find.descendant(
-            of: dock,
-            matching: find.byKey(const ValueKey('test-navigation-artwork'))),
-        findsOneWidget);
-    await tapVisible(t, find.byKey(const ValueKey('skin-preview-close')));
-    await t.pumpAndSettle();
-    await tapVisible(t, find.byKey(const ValueKey('official-buy-pack')));
-    expect(runtime.lastPurchase, _TestPremiumSkins.secondPack);
-    expect(runtime.appearance.skinId, isNull);
-    await tapVisible(t, find.byKey(const ValueKey('official-restore-preview')));
-    final message = find.byKey(const ValueKey('official-store-message'));
-    expect(t.widget<Text>(message).data, contains('可用合集为「第一套」'));
-    expect(t.widget<Text>(message).data, contains('未找到「冬季测试」'));
-    await tapVisible(t,
-        find.text(MaterialLocalizations.of(t.element(message)).okButtonLabel));
-    expect(find.byKey(const ValueKey('official-apply')), findsNothing);
-    runtime.recoverable.add(_TestPremiumSkins.secondPack);
-    await tapVisible(t, find.byKey(const ValueKey('official-restore-preview')));
-    await tapVisible(t,
-        find.text(MaterialLocalizations.of(t.element(message)).okButtonLabel));
-    await tapVisible(t, find.byKey(const ValueKey('official-apply')));
-    expect(runtime.selectedSkin?.id, _TestPremiumSkins.otherId);
-    runtime.recoverable.remove(_TestPremiumSkins.secondPack);
-    await runtime.restore();
-    await t.pumpAndSettle();
-    expect(runtime.selectedSkin, isNull);
-    expect(runtime.ownsPack(_TestPremiumSkins.firstPack), isTrue);
-    expect(t.takeException(), isNull);
-  });
+  for (final owned in [false, true]) {
+    testWidgets('已加载的付费合集不显示购买或试穿入口，已购状态 $owned', (t) async {
+      final runtime = _TestPremiumSkins();
+      if (owned) runtime.grants.add(_TestPremiumSkins.firstPack);
+      container.dispose();
+      container = await makeContainer(premium: runtime);
+      await mount(t);
+      final loc = l(t);
+      for (final tab in [
+        loc.headerSkinTabStatic,
+        loc.headerSkinTabAnimated,
+        loc.headerSkinTabAll,
+      ]) {
+        await tapVisible(t, find.text(tab));
+        for (final pack in runtime.collections) {
+          expect(find.byKey(ValueKey('skin-collection-${pack.id}')), findsNothing);
+          for (final skin in pack.skins) {
+            expect(tile(skin.id), findsNothing);
+          }
+        }
+        expect(find.textContaining('¥'), findsNothing);
+      }
+      expect(tile('aurora'), findsOneWidget);
+      expect(runtime.ownsPack(_TestPremiumSkins.firstPack), owned);
+      expect(runtime.lastPurchase, isNull);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('应用冬日皮肤前后保留原版胶囊尺寸、标签与五个点击区域', (t) async {
     final runtime = _TestPremiumSkins();
@@ -515,61 +441,20 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('窄屏长预览等比缩放真实底栏，五个标签均保留', (t) async {
-    final runtime = _TestPremiumSkins();
-    container.dispose();
-    container = await makeContainer(premium: runtime);
-    await mount(t, compact: true, locale: const Locale('en'));
-    await tapVisible(t, tile(_TestPremiumSkins.otherId));
-    await tapVisible(t, find.byKey(const ValueKey('skin-preview-expand')));
-    final dock = find.byKey(const ValueKey('skin-preview-dock'));
-    checkTabGeometry(t, dock);
-    final capsule = find.descendant(of: dock, matching: find.byType(ClipRRect));
-    final projectedWidth = t.getTopRight(capsule).dx - t.getTopLeft(capsule).dx;
-    expect(projectedWidth, lessThan(t.getSize(capsule).width));
-    final stats = t.widget<LedgerTabBar>(dock).l10n.tabInsights;
-    expect(find.descendant(of: dock, matching: find.text(stats)).hitTestable(),
-        findsOneWidget);
-    await tapVisible(t, find.byKey(const ValueKey('skin-preview-close')));
-    expect(find.byType(SkinEditor), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
-
-  testWidgets('滚入屏幕才开预览时钟，打开试穿和系统减弱动态都暂停', (t) async {
-    final originalInterval =
-        VisibilityDetectorController.instance.updateInterval;
-    VisibilityDetectorController.instance.updateInterval = Duration.zero;
-    addTearDown(() => VisibilityDetectorController.instance.updateInterval =
-        originalInterval);
-    final runtime = _TestPremiumSkins();
-    container.dispose();
-    container = await makeContainer(premium: runtime);
-    await mount(t, compact: true, reduceMotion: false);
-    final id = _TestPremiumSkins.otherId;
-    Future<void> settleVisible() async {
-      await t.pump(const Duration(milliseconds: 350));
-      await t.pump(const Duration(milliseconds: 50));
-    }
-
-    await t.ensureVisible(tile(id));
-    await settleVisible();
-    expect(find.byKey(ValueKey('thumbnail-$id-true')), findsOneWidget);
-    await t.ensureVisible(tile('none'));
-    await settleVisible();
-    expect(find.byKey(ValueKey('thumbnail-$id-false')), findsOneWidget);
-    await t.ensureVisible(tile(id));
-    await settleVisible();
-    await t.tap(tile(id));
-    await settleVisible();
-    expect(find.byKey(ValueKey('thumbnail-$id-false')), findsOneWidget);
-    await t.tap(find.byType(CloseButton));
-    await settleVisible();
-    await mount(t, locale: const Locale('zh', 'TW'));
-    await t.ensureVisible(tile(id));
-    await t.pumpAndSettle();
-    expect(find.text('冬季測試樣本'), findsOneWidget);
-    expect(find.byKey(ValueKey('thumbnail-$id-false')), findsOneWidget);
-  });
+  for (final compact in [false, true]) {
+    testWidgets('内置皮肤在移除商店后仍能预览和取消，窄屏 $compact', (t) async {
+      await mount(t,
+          compact: compact,
+          locale: compact ? const Locale('en') : const Locale('zh', 'TW'));
+      await tapVisible(t, tile('anniv_cake'));
+      expect(find.byType(SkinEditor), findsOneWidget);
+      expect(find.byKey(const ValueKey('official-apply')), findsOneWidget);
+      await tapVisible(t, find.byType(CloseButton));
+      expect(find.byType(SkinEditor), findsNothing);
+      expect(container.read(headerSkinProvider), 'none');
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('原预览实际绑定色、暗底、移除状态栏留白，纯组件回调不写真实偏好', (t) async {
     await mount(t);

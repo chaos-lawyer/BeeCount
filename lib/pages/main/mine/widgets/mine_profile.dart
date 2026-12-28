@@ -14,10 +14,7 @@ import '../../../../services/system/logger_service.dart';
 import '../../../../services/ui/avatar_service.dart';
 import '../../../../providers/avatar_providers.dart';
 import '../../../../providers/sync_providers.dart' as sp;
-import '../../../../services/github/github_community_models.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../settings/github_community_page.dart';
-import '../../../shared/widgets/community_honor_widgets.dart';
 
 /// Profile edits retain the existing avatar, nickname and cloud update services.
 class _EditDisplayNameDialog extends StatefulWidget {
@@ -120,15 +117,6 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
 
   Future<void> _showProfileOptions() async {
     final l10n = AppLocalizations.of(context);
-    final community = ref.read(githubCommunityProvider);
-    final communityProfile = community.isBound ? community.profile : null;
-    final githubSubtitle = communityProfile != null
-        ? [
-            '@${communityProfile.login}',
-            if (communityProfile.primaryTier != GitHubHonorTier.none)
-              communityTierTitle(l10n, communityProfile.primaryTier),
-          ].join(' · ')
-        : l10n.mineProfileBindGitHubSubtitle;
 
     final result = await showDialog<String>(
       context: context,
@@ -152,15 +140,6 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
               title: l10n.mineAvatarFromCamera,
               onTap: () => Navigator.pop(context, 'camera'),
             ),
-            BeeMenuRow(
-              key: const ValueKey('mine-profile-bind-github'),
-              leading: const BeeLineIcon('GitMerge', size: 19),
-              title: communityProfile != null
-                  ? l10n.githubCommunityTitle
-                  : l10n.mineProfileBindGitHub,
-              subtitle: githubSubtitle,
-              onTap: () => Navigator.pop(context, 'github'),
-            ),
             if (_avatarPath != null)
               BeeMenuRow(
                 danger: true,
@@ -183,14 +162,6 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
 
     if (result == 'nickname') {
       await _showEditDisplayName();
-      return;
-    }
-    if (result == 'github') {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const GitHubCommunityPage(),
-        ),
-      );
       return;
     }
 
@@ -332,14 +303,6 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
         ref.watch(currentBalanceProvider(ledgerId)).valueOrNull ?? 0.0;
     final hidden = ref.watch(hideAmountsProvider);
     final name = ref.watch(displayNameProvider);
-    final community = ref.watch(githubCommunityProvider);
-    final communityProfile = community.isBound ? community.profile : null;
-    final activeTier = communityProfile?.primaryTier ?? GitHubHonorTier.none;
-    final showHalo = community.prefs.showHaloAndBadge &&
-        activeTier != GitHubHonorTier.none;
-    final showGreeting = community.prefs.showCustomGreeting &&
-        communityProfile != null &&
-        activeTier != GitHubHonorTier.none;
     final l10n = AppLocalizations.of(context);
     final rawAvatar = showAvatarLoading
         ? const CircularProgressIndicator(strokeWidth: 2)
@@ -355,29 +318,9 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
           editLabel: l10n.mineDisplayNameEditTitle,
           nickname: name.isEmpty ? l10n.appTitle : name,
           greeting: name.isEmpty ? null : _greeting(l10n).text,
-          subtitle: showGreeting
-              ? communityGreetingSubtitle(l10n, communityProfile)
-              : l10n.mineSlogan,
-          clipAvatar: !showHalo,
-          avatar: showHalo
-              ? CommunityAvatarHalo(
-                  tier: activeTier,
-                  size: 48,
-                  avatar: rawAvatar,
-                )
-              : rawAvatar,
-          badge: showHalo
-              ? CommunityHonorBadge(
-                  key: const ValueKey('mine-community-badge'),
-                  tier: activeTier,
-                  compact: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const GitHubCommunityPage(),
-                    ),
-                  ),
-                )
-              : null,
+          subtitle: l10n.mineSlogan,
+          clipAvatar: true,
+          avatar: rawAvatar,
           onEdit: _showEditDisplayName,
           onTap: _showProfileOptions),
       const SizedBox(height: 12),

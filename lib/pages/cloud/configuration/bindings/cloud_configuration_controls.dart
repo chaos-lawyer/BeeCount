@@ -3,7 +3,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
@@ -22,10 +21,6 @@ import '../../../shared/scaffold/widgets/page_scaffold.dart';
 /// Production platform rule; tests may render the iOS choice without invoking iCloud.
 final cloudConfigurationShowICloudProvider =
     Provider<bool>((ref) => !kIsWeb && Platform.isIOS);
-
-// GitHub配置教程链接
-const _kSupabaseGuideUrl =
-    'https://github.com/TNT-Likely/BeeCount/wiki/Supabase-%E4%BA%91%E5%90%8C%E6%AD%A5%E9%85%8D%E7%BD%AE';
 
 class CloudConfigurationControls extends ConsumerStatefulWidget {
   const CloudConfigurationControls({super.key});
@@ -614,10 +609,6 @@ class _CloudConfigurationControlsState
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => _openGuide(_kSupabaseGuideUrl),
-            child: Text(l10n.cloudDetailedTutorial),
-          ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(l10n.commonConfirm),
@@ -1077,18 +1068,6 @@ class _CloudConfigurationControlsState
             )),
       ],
     );
-  }
-
-  Future<void> _openGuide(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (mounted) {
-        showBeeToast(context, AppLocalizations.of(context).cloudCannotOpenLink,
-            tone: BeeTone.error);
-      }
-    }
   }
 
   Future<void> _switchService(CloudBackendType type) async {
