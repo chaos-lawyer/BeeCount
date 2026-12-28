@@ -12343,6 +12343,53 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reimbursementMonthReceived => '本月到账';
 
   @override
+  String get reimbursementBatchUnavailable => '请先升级云端服务再使用批量报销';
+
+  @override
+  String get reimbursementBatchEntry => '批量报销';
+
+  @override
+  String get reimbursementBatchHint => '请选择同币种的垫付账单';
+
+  @override
+  String get reimbursementBatchAccount => '到账账户';
+
+  @override
+  String get reimbursementBatchTime => '到账时间';
+
+  @override
+  String get reimbursementBatchConfirm => '确认到账';
+
+  @override
+  String get reimbursementBatchAmount => '本次到账';
+
+  @override
+  String get reimbursementBatchList => '报销清单';
+
+  @override
+  String reimbursementBatchTitle(int count) {
+    return '报销到账（$count 笔）';
+  }
+
+  @override
+  String get settlementRefundRecord => '退款记录';
+
+  @override
+  String get settlementReimbursementRecord => '报销记录';
+
+  @override
+  String get settlementOriginal => '原账单';
+
+  @override
+  String get settlementMissingOrigin => '原账单不可用';
+
+  @override
+  String get settlementFullyRefunded => '已全额退款';
+
+  @override
+  String get settlementRefunded => '已退';
+
+  @override
   String get reimbursementOrigin => '原垫付账单';
 
   @override
@@ -24823,6 +24870,53 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reimbursementMonthReceived => '本月到帳';
+
+  @override
+  String get reimbursementBatchUnavailable => '請先升級雲端服務再使用批次報銷';
+
+  @override
+  String get reimbursementBatchEntry => '批次報銷';
+
+  @override
+  String get reimbursementBatchHint => '請選擇同幣別的墊付帳單';
+
+  @override
+  String get reimbursementBatchAccount => '到帳帳戶';
+
+  @override
+  String get reimbursementBatchTime => '到帳時間';
+
+  @override
+  String get reimbursementBatchConfirm => '確認到帳';
+
+  @override
+  String get reimbursementBatchAmount => '本次到帳';
+
+  @override
+  String get reimbursementBatchList => '報銷清單';
+
+  @override
+  String reimbursementBatchTitle(int count) {
+    return '報銷到帳（$count 筆）';
+  }
+
+  @override
+  String get settlementRefundRecord => '退款紀錄';
+
+  @override
+  String get settlementReimbursementRecord => '報銷紀錄';
+
+  @override
+  String get settlementOriginal => '原帳單';
+
+  @override
+  String get settlementMissingOrigin => '原帳單無法使用';
+
+  @override
+  String get settlementFullyRefunded => '已全額退款';
+
+  @override
+  String get settlementRefunded => '已退';
 
   @override
   String get reimbursementOrigin => '原墊付帳單';

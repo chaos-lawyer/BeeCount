@@ -127,15 +127,25 @@ class LocalTransactionRepository implements TransactionRepository {
   }
 
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) {
+    // Fetch linked ordinary expenses once for all visible refunds, including
+    // origins from an earlier month. Never resolve the ID in another ledger.
+    final t = db.transactions;
+    final refunded = db.selectOnly(t)
+      ..addColumns([const d.CustomExpression<String>(
+          r"json_extract(financial_details_json, '$.original_transaction_id')")])
+      ..where(t.ledgerId.equals(ledgerId) & t.type.equals('income') &
+          const d.CustomExpression<bool>(
+              r"json_extract(financial_details_json, '$.settlement_kind') = 'refund'"));
     final query = db.select(db.transactions).join(_txJoins())
       ..where(db.transactions.ledgerId.equals(ledgerId) &
+          ((t.type.equals('expense') & t.syncId.isInQuery(refunded)) |
           const d.CustomExpression<bool>(r'''
             ((transactions.type = 'expense'
               AND json_extract(transactions.financial_details_json, '$.reimbursable') = 1)
              OR (transactions.type = 'income'
               AND json_extract(transactions.financial_details_json, '$.settlement_kind')
                 IN ('refund', 'reimbursement_receipt')))
-          '''))
+          ''')))
       ..orderBy([
         d.OrderingTerm.desc(db.transactions.happenedAt),
         d.OrderingTerm.desc(db.transactions.id),

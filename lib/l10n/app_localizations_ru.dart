@@ -12877,6 +12877,53 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reimbursementMonthReceived => 'Received this month';
 
   @override
+  String get reimbursementBatchUnavailable => 'Update your cloud server to use batch reimbursements.';
+
+  @override
+  String get reimbursementBatchEntry => 'Batch reimbursement';
+
+  @override
+  String get reimbursementBatchHint => 'Select advances in one currency';
+
+  @override
+  String get reimbursementBatchAccount => 'Receiving account';
+
+  @override
+  String get reimbursementBatchTime => 'Received at';
+
+  @override
+  String get reimbursementBatchConfirm => 'Confirm receipt';
+
+  @override
+  String get reimbursementBatchAmount => 'Received now';
+
+  @override
+  String get reimbursementBatchList => 'Reimbursement list';
+
+  @override
+  String reimbursementBatchTitle(int count) {
+    return 'Reimbursements ($count)';
+  }
+
+  @override
+  String get settlementRefundRecord => 'Refund record';
+
+  @override
+  String get settlementReimbursementRecord => 'Reimbursement record';
+
+  @override
+  String get settlementOriginal => 'Original expense';
+
+  @override
+  String get settlementMissingOrigin => 'Original expense unavailable';
+
+  @override
+  String get settlementFullyRefunded => 'Fully refunded';
+
+  @override
+  String get settlementRefunded => 'Refunded';
+
+  @override
   String get reimbursementOrigin => 'Original expense';
 
   @override

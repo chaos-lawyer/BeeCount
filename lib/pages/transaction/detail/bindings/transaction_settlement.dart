@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../data/db.dart';
 import '../../../../data/repositories/local/local_repository.dart';
@@ -140,6 +141,13 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
     ),
   );
   if (draft == null || !context.mounted) return;
+  // Separate receipts can share the same second and account. Keep a distinct
+  // identity even when a reimbursement currently contains just one advance.
+  final batchId = kind == 'reimbursement_receipt' &&
+          await ref.read(reimbursementBatchesAvailableProvider.future)
+      ? const Uuid().v4()
+      : null;
+  if (!context.mounted) return;
   final id = draft.accountId;
   final shared = id < 0 && data.ledger.syncId != null
       ? await repo.db
@@ -183,7 +191,9 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
       financialDetailsJson: (debtPayment
               ? FinancialDetails(debtKind: kind, debtOriginId: syncId)
               : FinancialDetails(
-                  settlementKind: kind, originalTransactionId: syncId))
+                  settlementKind: kind,
+                  originalTransactionId: syncId,
+                  reimbursementBatchId: batchId))
           .toStorage(),
     );
   }

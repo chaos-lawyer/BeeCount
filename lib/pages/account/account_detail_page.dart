@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart' as db;
 import '../../l10n/app_localizations.dart';
+import '../../models/financial_amounts.dart';
+import '../../models/reimbursement_batch.dart';
+import '../../providers/reimbursement_provider.dart';
 import 'account_deletion_page.dart';
 import 'detail/bindings/account_detail.dart';
 import 'detail/controllers/account_detail_controller.dart';
@@ -70,6 +73,48 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
     super.dispose();
   }
 
+  ReimbursementRows<db.Transaction> _visibleRows(WidgetRef ref) {
+    // Paging is by transaction. Complete a payment crossing the page boundary
+    // from the shared live receipt index, without advancing the raw offset.
+    if (!c.hasMore || c.rows.isEmpty) {
+      return ReimbursementRows(c.rows, (tx) => tx);
+    }
+    final txs = <int, db.Transaction>{};
+    final books = <int>{};
+    for (final tx in c.rows) {
+      if (tx.type == 'income' &&
+          FinancialDetails.fromStorage(tx.financialDetailsJson)
+                  .settlementKind ==
+              'reimbursement_receipt') {
+        txs[tx.id] = tx;
+        books.add(tx.ledgerId);
+      }
+    }
+    final query = c.query.toLowerCase();
+    for (final book in books) {
+      final receipts = ref.watch(reimbursementActivityProvider(book)
+          .select((activity) => activity.valueOrNull?.receipts));
+      if (receipts == null) continue;
+      final ledger = c.ledgers.where((l) => l.id == book).firstOrNull;
+      for (final row in receipts) {
+        final tx = row.t;
+        if (tx.accountId != c.account.id ||
+            c.start != null && tx.happenedAt.isBefore(c.start!) ||
+            c.endExclusive != null && !tx.happenedAt.isBefore(c.endExclusive!)) {
+          continue;
+        }
+        if (query.isNotEmpty &&
+            ![tx.note, row.category?.name, ledger?.name]
+                .any((v) => v?.toLowerCase().contains(query) == true)) {
+          continue;
+        }
+        txs[tx.id] = tx;
+      }
+    }
+    return ReimbursementRows(c.rows, (tx) => tx,
+        index: ReimbursementBatch.index(txs.values));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -79,8 +124,10 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
     return AnimatedBuilder(
         animation: c,
         builder: (context, _) => Consumer(builder: (context, ref, _) {
-              final metadata = ref.watch(accountRowMetadataProvider(
-                  c.rows.map((t) => t.id).join(',')));
+              final grouped = _visibleRows(ref);
+              final rows = grouped.rows;
+              final metadata = ref.watch(
+                  accountRowMetadataProvider(rows.map((t) => t.id).join(',')));
               final hidden = ref.watch(hideAmountsProvider);
               final valuationStyle =
                   isValuationStyleAccountType(c.account.type);
@@ -130,7 +177,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                 controller: _scroll,
                                 padding:
                                     const EdgeInsets.fromLTRB(17, 4, 17, 28),
-                                itemCount: c.rows.length + 2,
+                                itemCount: rows.length + 2,
                                 itemBuilder: (context, index) {
                                   if (index == 0) {
                                     return Column(
@@ -140,8 +187,8 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                           if (legacyNotice != null &&
                                               c.account.id >= 0) ...[
                                             LegacyValuationNoticeBanner(
-                                              title:
-                                                  l.accountLegacyFlowBannerTitle(
+                                              title: l
+                                                  .accountLegacyFlowBannerTitle(
                                                 legacyNotice.legacyTxCount,
                                                 signedMoney(legacyNotice
                                                     .legacyFlowDelta),
@@ -181,8 +228,8 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                               onEditCreditRule: c.account.id < 0
                                                   ? null
                                                   : () => _perform(_edit),
-                                              initialExpandStatement: widget
-                                                  .initialExpandStatement,
+                                              initialExpandStatement:
+                                                  widget.initialExpandStatement,
                                               actions: Row(children: [
                                                 Expanded(
                                                     child: BeeButton(
@@ -201,20 +248,17 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                 Expanded(
                                                     child: valuationStyle
                                                         ? BeeButton(
-                                                            label:
-                                                                accountReconcileActionLabel(
-                                                                    l,
-                                                                    c.account
-                                                                        .type),
-                                                            icon:
-                                                                const BeeLineIcon(
-                                                                    'PencilLine'),
-                                                            onPressed:
-                                                                c.account.id < 0
-                                                                    ? null
-                                                                    : () =>
-                                                                        _perform(
-                                                                            _reconcile))
+                                                            label: accountReconcileActionLabel(
+                                                                l,
+                                                                c.account.type),
+                                                            icon: const BeeLineIcon(
+                                                                'PencilLine'),
+                                                            onPressed: c.account
+                                                                        .id <
+                                                                    0
+                                                                ? null
+                                                                : () => _perform(
+                                                                    _reconcile))
                                                         : BeeButton(
                                                             label: l
                                                                 .widgetQuickAddLabel,
@@ -223,13 +267,11 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                                     'Plus'),
                                                             onPressed: c.account
                                                                         .hidden ||
-                                                                    c.account
-                                                                            .id <
+                                                                    c.account.id <
                                                                         0
                                                                 ? null
-                                                                : () =>
-                                                                    _perform(
-                                                                        _record)))
+                                                                : () => _perform(
+                                                                    _record)))
                                               ])),
                                           if (c.account.type == 'loan' &&
                                               c.stats.balance > 0.0001) ...[
@@ -257,13 +299,11 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                               onChoose: _period,
                                               previousLabel: c.period == 'all'
                                                   ? null
-                                                  : MaterialLocalizations.of(
-                                                          context)
+                                                  : MaterialLocalizations.of(context)
                                                       .previousMonthTooltip,
                                               nextLabel: c.period == 'all'
                                                   ? null
-                                                  : MaterialLocalizations.of(
-                                                          context)
+                                                  : MaterialLocalizations.of(context)
                                                       .nextMonthTooltip,
                                               onPrevious: () => c.choosePeriod(
                                                   c.period,
@@ -271,18 +311,13 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                       ? DateTime(
                                                           c.anchor.year - 1,
                                                           c.anchor.month)
-                                                      : DateTime(
-                                                          c.anchor.year,
+                                                      : DateTime(c.anchor.year,
                                                           c.anchor.month - 1)),
-                                              onNext: () => c.choosePeriod(
-                                                  c.period,
+                                              onNext: () => c.choosePeriod(c.period,
                                                   date: c.period == 'year'
                                                       ? DateTime(
-                                                          c.anchor.year + 1,
-                                                          c.anchor.month)
-                                                      : DateTime(
-                                                          c.anchor.year,
-                                                          c.anchor.month + 1))),
+                                                          c.anchor.year + 1, c.anchor.month)
+                                                      : DateTime(c.anchor.year, c.anchor.month + 1))),
                                           BeeAccountCashflowCard(
                                               title: l.v4AccountCashflow,
                                               currency: c.account.currency,
@@ -355,8 +390,8 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                   l.categoryDetailSortTimeAsc,
                                                 'amountAsc' =>
                                                   l.categoryDetailSortAmountAsc,
-                                                'amountDesc' => l
-                                                    .categoryDetailSortAmountDesc,
+                                                'amountDesc' =>
+                                                  l.categoryDetailSortAmountDesc,
                                                 _ =>
                                                   l.categoryDetailSortTimeDesc,
                                               }}',
@@ -377,7 +412,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                   order: c.sort)),
                                         ]);
                                   }
-                                  if (index == c.rows.length + 1) {
+                                  if (index == rows.length + 1) {
                                     return Padding(
                                         padding: const EdgeInsets.all(12),
                                         child: c.error != null
@@ -391,15 +426,22 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                 ? const Center(
                                                     child:
                                                         CircularProgressIndicator())
-                                                : c.rows.isEmpty
+                                                : rows.isEmpty
                                                     ? BeeEmptyState(
                                                         title: l
                                                             .accountNoTransactions)
-                                                    : Text(l.accountNoMoreData,
-                                                        textAlign:
-                                                            TextAlign.center));
+                                                    : c.hasMore
+                                                        ? TextButton(
+                                                            onPressed:
+                                                                c.loadMore,
+                                                            child: Text(
+                                                                l.commonMore))
+                                                        : Text(
+                                                            l.accountNoMoreData,
+                                                            textAlign: TextAlign
+                                                                .center));
                                   }
-                                  final t = c.rows[index - 1],
+                                  final t = rows[index - 1],
                                       resources = refs.valueOrNull;
                                   final ledger = resources?.ledgers[t.ledgerId];
                                   final direction =
@@ -420,13 +462,14 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                               top: index == 1
                                                   ? const Radius.circular(22)
                                                   : Radius.zero,
-                                              bottom: index == c.rows.length
+                                              bottom: index == rows.length
                                                   ? const Radius.circular(22)
                                                   : Radius.zero)),
                                       child: Column(children: [
                                         TransactionTileBinding(
                                             key: ValueKey(
                                                 'account-transaction-${t.id}'),
+                                            receiptBatch: grouped.batches[t.id],
                                             row: (
                                               t: t,
                                               category:
@@ -451,7 +494,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                             baseCurrency: ledger?.currency,
                                             transferDirection: direction,
                                             onReturned: _refresh),
-                                        if (index < c.rows.length)
+                                        if (index < rows.length)
                                           const Divider(height: 1, indent: 46)
                                       ]));
                                 }))

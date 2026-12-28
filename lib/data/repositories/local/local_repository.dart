@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' show CloudServiceStore;
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -35,6 +36,8 @@ import 'local_tag_repository.dart';
 import 'local_budget_repository.dart';
 import 'local_attachment_repository.dart';
 import 'local_exchange_rate_repository.dart';
+
+part 'local_reimbursement_batch.dart';
 
 const _balanceSettlementCategoryName = '平账';
 
@@ -1191,6 +1194,15 @@ class LocalRepository extends BaseRepository {
 
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>
       _transactionRepo.watchReimbursementTransactions(ledgerId);
+
+  Future<Transaction?> getSettlementOrigin(int ledgerId, String syncId) async {
+    final rows = await (db.select(db.transactions)
+          ..where((tx) => tx.ledgerId.equals(ledgerId) &
+              tx.syncId.equals(syncId) & tx.type.equals('expense'))
+          ..limit(2))
+        .get();
+    return rows.length == 1 ? rows.single : null;
+  }
 
   Future<List<Transaction>> getSettlementReceipts(Transaction original) async {
     final syncId = original.syncId;

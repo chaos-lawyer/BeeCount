@@ -1,3 +1,4 @@
+import '../../../../models/reimbursement_batch.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -38,7 +39,9 @@ class TagDetailSections extends ConsumerWidget {
     final hide = ref.watch(hideAmountsProvider);
     final accounts =
         ref.watch(accountFeatureEnabledProvider).valueOrNull ?? true;
-    final resource = data.valueOrNull, rows = resource?.rows ?? [];
+    final resource = data.valueOrNull, allRows = resource?.rows ?? [];
+    final grouped = ReimbursementRows(allRows, (row) => row.t);
+    final rows = grouped.rows;
     final totals = stats.valueOrNull;
     final color =
         tagDetailColor(tag.color, Theme.of(context).colorScheme.primary);
@@ -58,21 +61,20 @@ class TagDetailSections extends ConsumerWidget {
             ? '$symbol${number(value)}'
             : '—';
     final categories = {
-      for (final row in rows)
+      for (final row in allRows)
         if (row.category != null) row.category!.id: row.category!
     };
     final breakdownCategories = <int, db.Category>{};
     final breakdown = <int, ({double amount, int count})>{};
-    for (final row in rows) {
+    for (final row in allRows) {
       final category = row.category;
       if (category == null ||
           row.t.type != 'expense' ||
           row.t.excludeFromStats) {
         continue;
       }
-      final parent = category.level == 2
-          ? resource?.categories[category.parentId]
-          : null;
+      final parent =
+          category.level == 2 ? resource?.categories[category.parentId] : null;
       final group = parent ?? category;
       final id = group.id, old = breakdown[group.id];
       breakdownCategories[id] = group;
@@ -86,7 +88,7 @@ class TagDetailSections extends ConsumerWidget {
     final expense =
         breakdown.values.fold(0.0, (sum, part) => sum + part.amount);
     final days = <DateTime, ({double expense, double income})>{};
-    for (final row in rows) {
+    for (final row in allRows) {
       final day = DateUtils.dateOnly(row.t.happenedAt.toLocal()),
           old = days[DateUtils.dateOnly(row.t.happenedAt.toLocal())] ??
               (expense: 0.0, income: 0.0);
@@ -143,21 +145,24 @@ class TagDetailSections extends ConsumerWidget {
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              BeeResourceBreakdown(items: [
-                for (final id in sorted)
-                  BeeResourceBreakdownItem(
-                      id: '$id',
-                      label: CategoryUtils.getDisplayName(
-                          breakdownCategories[id]!.name, context,
-                          kind: breakdownCategories[id]!.kind),
-                      amount: money(breakdown[id]!.amount),
-                      detail: l.tagTransactionCount(breakdown[id]!.count),
-                      fraction: hide || !complete || expense == 0
-                          ? 0
-                          : breakdown[id]!.amount / expense,
-                      icon: RecordingCategoryIcon(
-                          category: breakdownCategories[id]!, size: 18))
-              ], onSelected: (id) => onCategory(breakdownCategories[int.parse(id)]!))
+              BeeResourceBreakdown(
+                  items: [
+                    for (final id in sorted)
+                      BeeResourceBreakdownItem(
+                          id: '$id',
+                          label: CategoryUtils.getDisplayName(
+                              breakdownCategories[id]!.name, context,
+                              kind: breakdownCategories[id]!.kind),
+                          amount: money(breakdown[id]!.amount),
+                          detail: l.tagTransactionCount(breakdown[id]!.count),
+                          fraction: hide || !complete || expense == 0
+                              ? 0
+                              : breakdown[id]!.amount / expense,
+                          icon: RecordingCategoryIcon(
+                              category: breakdownCategories[id]!, size: 18))
+                  ],
+                  onSelected: (id) =>
+                      onCategory(breakdownCategories[int.parse(id)]!))
             ])),
       ],
       const SizedBox(height: 12),
@@ -219,6 +224,7 @@ class TagDetailSections extends ConsumerWidget {
                 TransactionTileBinding(
                     key: ValueKey('tag-transaction-${row.t.id}'),
                     row: row,
+                    receiptBatch: grouped.batches[row.t.id],
                     tags: resource!.tags[row.t.id] ?? const [],
                     attachmentCount: resource.attachments[row.t.id] ?? 0,
                     accountsEnabled: accounts,

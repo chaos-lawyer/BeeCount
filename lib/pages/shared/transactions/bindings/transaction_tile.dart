@@ -1,3 +1,5 @@
+import '../../../../models/reimbursement_batch.dart';
+import '../../../transaction/reimbursement/reimbursement_batch_page.dart';
 import '../../../../models/financial_amounts.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +23,7 @@ class TransactionTileBinding extends ConsumerWidget {
       required this.tags,
       required this.attachmentCount,
       this.batch = false,
+      this.receiptBatch,
       this.selected = false,
       this.onSelect,
       this.fullDate = false,
@@ -35,6 +38,7 @@ class TransactionTileBinding extends ConsumerWidget {
       this.accountsEnabled = true,
       required this.onReturned});
   final SearchTransaction row;
+  final ReimbursementBatch? receiptBatch;
   final List<Tag> tags;
   final int attachmentCount;
   final bool batch,
@@ -55,11 +59,24 @@ class TransactionTileBinding extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = row.t, transfer = row.t.type == 'transfer';
+    final group = receiptBatch;
+    if (group != null && !batch) {
+      return ReimbursementBatchTile(
+        batch: group,
+        baseCurrency: baseCurrency,
+        accountName: accountsEnabled ? row.account?.name : null,
+        ledgerName: ledgerName,
+        alwaysShowCurrency: allLedgers,
+        fullDate: fullDate,
+        horizontalInset: 0,
+        onReturned: onReturned,
+      );
+    }
     final detailsOnly = openDetailsOnTap || allowManagement == false;
     final l = AppLocalizations.of(context);
     final financial = FinancialDetails.fromStorage(t.financialDetailsJson);
-    final isReimbursement = financial.reimbursable ||
-        financial.settlementKind == 'reimbursement_receipt';
+    final isSettlement =
+        financial.reimbursable || financial.settlementKind != null;
     final name =
         CategoryUtils.getDisplayName(row.category?.name, context, kind: t.type);
     Future<void> open(Widget page) async {
@@ -122,7 +139,7 @@ class TransactionTileBinding extends ConsumerWidget {
         onSelectionChanged: onSelect,
         onTap: batch
             ? null
-            : detailsOnly || isReimbursement
+            : detailsOnly || isSettlement
                 ? openDetails
                 : edit,
         onLongPressStart: batch

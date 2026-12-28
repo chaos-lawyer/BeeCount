@@ -1,3 +1,7 @@
+import '../../../models/financial_amounts.dart';
+import '../../../models/reimbursement_batch.dart';
+import '../../transaction/reimbursement/reimbursement_batch_page.dart';
+import '../../transaction/transaction_detail_page.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -45,60 +49,85 @@ class CalendarTransactions extends ConsumerWidget {
                       label: l.v4RecordingRetry,
                       onPressed: () =>
                           ref.invalidate(transactionsByDateProvider(key)))),
-              data: (items) => items.isEmpty
-                  ? BeeEmptyState(title: l.calendarNoTransactions)
-                  : Column(children: [
-                      for (final item in items)
-                        TransactionListItem(
-                            key: ValueKey(item.t.id),
-                            gestureTransaction: item.t,
-                            afterGestureAction: () => ref
-                                .read(calendarRefreshProvider.notifier)
-                                .state++,
-                            icon: getCategoryIconData(
-                                category: item.category,
-                                categoryName: item.category?.name ??
-                                    l.commonUncategorized),
-                            category: item.category,
-                            title: item.t.note?.isNotEmpty == true
-                                ? item.t.note!
-                                : item.t.type == 'transfer'
-                                    ? l.transferTitle
-                                    : item.category?.name ??
-                                        l.commonUncategorized,
-                            categoryName: item.t.type != 'transfer' &&
-                                    item.t.note?.isNotEmpty == true
-                                ? item.category?.name ?? l.commonUncategorized
-                                : null,
-                            amount: item.t.amount,
-                            currencyCode: item.t.currencyCode,
-                            nativeAmount: item.t.nativeAmount,
-                            isExpense: item.t.type == 'expense',
-                            isTransfer: item.t.type == 'transfer',
-                            happenedAt: item.t.happenedAt,
-                            accountName: item.account?.name,
-                            tags: item.tags.isEmpty
-                                ? null
-                                : item.tags
-                                    .map((t) => (
-                                          id: t.id,
-                                          name: t.name,
-                                          color: t.color
-                                        ))
-                                    .toList(),
-                            attachmentCount: item.attachments.length,
-                            excludeFromStats: item.t.excludeFromStats,
-                            excludeFromBudget: item.t.excludeFromBudget,
-                            onTap: () async {
-                              await TransactionEditUtils.editTransaction(
-                                  context, ref, item.t, item.category);
-                              if (context.mounted) {
-                                ref
+              data: (items) {
+                final grouped = ReimbursementRows(items, (row) => row.t);
+                return items.isEmpty
+                    ? BeeEmptyState(title: l.calendarNoTransactions)
+                    : Column(children: [
+                        for (final item in grouped.rows)
+                          if (grouped.batches[item.t.id] case final batch?)
+                            ReimbursementBatchTile(
+                                batch: batch,
+                                accountName: item.account?.name,
+                                onReturned: () => ref
                                     .read(calendarRefreshProvider.notifier)
-                                    .state++;
-                              }
-                            })
-                    ])))
+                                    .state++)
+                          else
+                            TransactionListItem(
+                                key: ValueKey(item.t.id),
+                                gestureTransaction: item.t,
+                                afterGestureAction: () => ref
+                                    .read(calendarRefreshProvider.notifier)
+                                    .state++,
+                                icon: getCategoryIconData(
+                                    category: item.category,
+                                    categoryName: item.category?.name ??
+                                        l.commonUncategorized),
+                                category: item.category,
+                                title: item.t.note?.isNotEmpty == true
+                                    ? item.t.note!
+                                    : item.t.type == 'transfer'
+                                        ? l.transferTitle
+                                        : item.category?.name ??
+                                            l.commonUncategorized,
+                                categoryName: item.t.type != 'transfer' &&
+                                        item.t.note?.isNotEmpty == true
+                                    ? item.category?.name ??
+                                        l.commonUncategorized
+                                    : null,
+                                amount: item.t.amount,
+                                currencyCode: item.t.currencyCode,
+                                nativeAmount: item.t.nativeAmount,
+                                isExpense: item.t.type == 'expense',
+                                isTransfer: item.t.type == 'transfer',
+                                happenedAt: item.t.happenedAt,
+                                accountName: item.account?.name,
+                                tags: item.tags.isEmpty
+                                    ? null
+                                    : item.tags
+                                        .map((t) => (
+                                              id: t.id,
+                                              name: t.name,
+                                              color: t.color
+                                            ))
+                                        .toList(),
+                                attachmentCount: item.attachments.length,
+                                excludeFromStats: item.t.excludeFromStats,
+                                excludeFromBudget: item.t.excludeFromBudget,
+                                onTap: () async {
+                                  final financial =
+                                      FinancialDetails.fromStorage(
+                                          item.t.financialDetailsJson);
+                                  if (financial.settlementKind != null) {
+                                    await Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                TransactionDetailPage(
+                                                    transactionId: item.t.id,
+                                                    ledgerId:
+                                                        item.t.ledgerId)));
+                                  } else {
+                                    await TransactionEditUtils.editTransaction(
+                                        context, ref, item.t, item.category);
+                                  }
+                                  if (context.mounted) {
+                                    ref
+                                        .read(calendarRefreshProvider.notifier)
+                                        .state++;
+                                  }
+                                })
+                      ]);
+              }))
     ]);
   }
 }

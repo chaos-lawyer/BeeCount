@@ -1,5 +1,6 @@
 import 'financial_amounts.dart';
 import 'home_transaction_preview.dart';
+import 'reimbursement_batch.dart';
 
 typedef ReimbursementBalance = ({
   int received,
@@ -15,6 +16,9 @@ class ReimbursementActivity {
       final details = FinancialDetails.fromStorage(row.t.financialDetailsJson);
       if (details.settlementKind == 'reimbursement_receipt') {
         receipts.add(row);
+      }
+      if (row.t.type == 'expense' && row.t.syncId != null) {
+        origins[row.t.syncId!] = row;
       }
       final origin = details.originalTransactionId;
       if (origin != null && details.settlementKind == 'reimbursement_receipt') {
@@ -43,7 +47,10 @@ class ReimbursementActivity {
 
   final advances = <TransactionRowData>[];
   final receipts = <TransactionRowData>[];
+  late final receiptsById = {for (final row in receipts) row.t.id: row};
   final balances = <int, ReimbursementBalance>{};
+  final origins = <String, TransactionRowData>{};
+  late final batches = ReimbursementBatch.index(receipts.map((row) => row.t));
   static int _minor(TransactionRowData row) =>
       (row.t.amount.abs() * 100).round();
 

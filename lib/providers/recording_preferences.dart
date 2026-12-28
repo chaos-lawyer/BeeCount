@@ -106,14 +106,19 @@ class OpenRecordingOnLaunch extends AsyncNotifier<bool> {
   }
 }
 
-final recordingFinancialDetailsAvailableProvider = FutureProvider<bool>((ref) async {
-  const capability = 'recording_financial_details_v1';
-  final config = await ref.watch(activeCloudConfigProvider.future);
-  if (config.type == CloudBackendType.local) return true;
-  if (config.type != CloudBackendType.beecountCloud) return false;
-  final cloud = await ref.watch(beecountCloudProviderInstance.future);
-  if (cloud == null) return false;
-  final info = ref.watch(beecountCloudServerInfoProvider).valueOrNull;
-  if (info != null) return info.capabilities.contains(capability);
-  return (await loadPersistedCloudCapabilities(cloud)).contains(capability);
-});
+final recordingFinancialDetailsAvailableProvider =
+    _localOrCapability('recording_financial_details_v1');
+final reimbursementBatchesAvailableProvider =
+    _localOrCapability('reimbursement_batches_v1');
+
+FutureProvider<bool> _localOrCapability(String capability) =>
+    FutureProvider<bool>((ref) async {
+      final config = await ref.watch(activeCloudConfigProvider.future);
+      if (config.type == CloudBackendType.local) return true;
+      if (config.type != CloudBackendType.beecountCloud) return false;
+      final cloud = await ref.watch(beecountCloudProviderInstance.future);
+      if (cloud == null) return false;
+      final info = ref.watch(beecountCloudServerInfoProvider).valueOrNull;
+      if (info != null) return info.capabilities.contains(capability);
+      return (await loadPersistedCloudCapabilities(cloud)).contains(capability);
+    });

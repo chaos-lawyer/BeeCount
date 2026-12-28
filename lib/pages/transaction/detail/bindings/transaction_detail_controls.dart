@@ -223,7 +223,7 @@ class _TransactionDetailControlsState
         ? tx.note!
         : isTransfer
             ? l.transferTitle
-            : financial.settlementKind == 'reimbursement_receipt'
+            : financial.settlementKind != null
                 ? kindLabel
                 : categoryName;
     // Same sign convention as TransactionListItem, including negative refunds.
@@ -267,18 +267,38 @@ class _TransactionDetailControlsState
     final hasTime = happenedAt.hour != 0 ||
         happenedAt.minute != 0 ||
         happenedAt.second != 0;
-    final original = data.reimbursementOrigin;
+    final original = data.settlementOrigin;
+    final refunded = data.settlementReceipts
+        .where((r) =>
+            FinancialDetails.fromStorage(r.financialDetailsJson)
+                .settlementKind ==
+            'refund')
+        .fold<int>(0, (sum, r) => sum + (r.amount * 100).round());
+    Widget linkedAmount(Transaction row) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (row.note?.trim().isNotEmpty == true)
+            Text(row.note!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          value('${DateFormat('yyyy.MM.dd').format(row.happenedAt.toLocal())} · '
+              '${hidden ? '•••' : formatMoneyCompact(row.amount, trimZeros: false)}'),
+        ]);
     final items = <BeeDetailItem>[
       if (original != null)
         BeeDetailItem(
-          label: l.reimbursementOrigin,
-          value: receiptAmount((original.amount * 100).round()),
+          label: financial.settlementKind == 'refund'
+              ? l.settlementOriginal
+              : l.reimbursementOrigin,
+          value: linkedAmount(original),
           onTap: _busy || widget.previewOnly
               ? null
               : () => _open(TransactionDetailControls(
                   transactionId: original.id, ledgerId: original.ledgerId)),
         ),
-      if (tx.type == 'expense' && (financial.reimbursable || received > 0)) ...[
+      if (financial.settlementKind != null && original == null)
+        BeeDetailItem(
+            label: l.settlementOriginal,
+            value: value(l.settlementMissingOrigin)),
+      if (tx.type == 'expense' &&
+          (financial.reimbursable || data.settlementReceipts.isNotEmpty)) ...[
         BeeDetailItem(
             label: l.recordingTotalReceived, value: receiptAmount(received)),
         BeeDetailItem(
@@ -290,8 +310,12 @@ class _TransactionDetailControlsState
               value: receiptAmount(settlement.excess)),
         for (final receipt in data.settlementReceipts)
           BeeDetailItem(
-              label: DateFormat.yMd().format(receipt.happenedAt.toLocal()),
-              value: receiptAmount((receipt.amount * 100).round()),
+              label: FinancialDetails.fromStorage(receipt.financialDetailsJson)
+                          .settlementKind ==
+                      'refund'
+                  ? l.settlementRefundRecord
+                  : l.settlementReimbursementRecord,
+              value: linkedAmount(receipt),
               onTap: _busy || widget.previewOnly
                   ? null
                   : () => _open(TransactionDetailControls(
@@ -339,7 +363,7 @@ class _TransactionDetailControlsState
                   : 'close_reimbursement'),
         ),
       ],
-      if (!isTransfer)
+      if (!isTransfer && (category != null || financial.settlementKind == null))
         BeeDetailItem(
             label: l.importFieldCategory,
             value: value(
@@ -434,6 +458,12 @@ class _TransactionDetailControlsState
           transactionId: tx.id, initialIndex: index, allowDelete: false)),
       statusLabels: [
         if (financial.reimbursable) l.recordingReimbursement,
+        if (refunded > 0)
+          refunded >= (tx.amount * 100).round()
+              ? l.settlementFullyRefunded
+              : hidden
+                  ? l.tagDefaultRefunded
+                  : '${l.settlementRefunded} ${formatMoneyCompact(refunded / 100, trimZeros: false)}',
         if (tx.excludeFromStats) l.txFlagExcludeFromStats,
         if (tx.excludeFromBudget) l.txFlagExcludeFromBudget
       ],

@@ -22902,6 +22902,96 @@ abstract class AppLocalizations {
   /// **'Received this month'**
   String get reimbursementMonthReceived;
 
+  /// No description provided for @reimbursementBatchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your cloud server to use batch reimbursements.'**
+  String get reimbursementBatchUnavailable;
+
+  /// No description provided for @reimbursementBatchEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch reimbursement'**
+  String get reimbursementBatchEntry;
+
+  /// No description provided for @reimbursementBatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select advances in one currency'**
+  String get reimbursementBatchHint;
+
+  /// No description provided for @reimbursementBatchAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving account'**
+  String get reimbursementBatchAccount;
+
+  /// No description provided for @reimbursementBatchTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Received at'**
+  String get reimbursementBatchTime;
+
+  /// No description provided for @reimbursementBatchConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm receipt'**
+  String get reimbursementBatchConfirm;
+
+  /// No description provided for @reimbursementBatchAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Received now'**
+  String get reimbursementBatchAmount;
+
+  /// No description provided for @reimbursementBatchList.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursement list'**
+  String get reimbursementBatchList;
+
+  /// No description provided for @reimbursementBatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursements ({count})'**
+  String reimbursementBatchTitle(int count);
+
+  /// No description provided for @settlementRefundRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund record'**
+  String get settlementRefundRecord;
+
+  /// No description provided for @settlementReimbursementRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursement record'**
+  String get settlementReimbursementRecord;
+
+  /// No description provided for @settlementOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original expense'**
+  String get settlementOriginal;
+
+  /// No description provided for @settlementMissingOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Original expense unavailable'**
+  String get settlementMissingOrigin;
+
+  /// No description provided for @settlementFullyRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully refunded'**
+  String get settlementFullyRefunded;
+
+  /// No description provided for @settlementRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get settlementRefunded;
+
   /// No description provided for @reimbursementOrigin.
   ///
   /// In en, this message translates to:
