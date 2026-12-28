@@ -97,12 +97,14 @@ class BeeTransactionDetail extends StatelessWidget {
                 fontSize: 16, fontWeight: FontWeight.w600, height: 1.45)),
         const SizedBox(height: 10),
         Center(
-            child: BeeMoney(
-                amount: amount,
-                hidden: hidden,
-                size: 36,
-                color: beeTransactionColor(context, kind,
-                    incomeIsRed: incomeIsRed))),
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: BeeMoney(
+                    amount: amount,
+                    hidden: hidden,
+                    size: 36,
+                    color: beeTransactionColor(context, kind,
+                        incomeIsRed: incomeIsRed)))),
         const SizedBox(height: 6),
         Text('$kindLabel · $currency',
             style: TextStyle(fontSize: 12, color: muted)),

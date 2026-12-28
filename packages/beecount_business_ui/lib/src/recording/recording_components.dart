@@ -162,6 +162,7 @@ class RecordingCompactBar extends StatelessWidget {
     required this.symbol,
     required this.date,
     required this.tools,
+    this.categoryLabel,
     required this.attachment,
     this.currency,
     this.compact = false,
@@ -172,6 +173,7 @@ class RecordingCompactBar extends StatelessWidget {
   });
 
   final String amount, symbol;
+  final String? categoryLabel;
   final bool compact;
   final String? hint;
   final Widget note, date, tools, attachment;
@@ -194,6 +196,7 @@ class RecordingCompactBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
+                if (categoryLabel != null) _SelectedCategory(categoryLabel!),
                 if (currency == null) ...[
                   Text(symbol, style: style?.copyWith(fontSize: 16)),
                   const SizedBox(width: 4),
@@ -277,12 +280,29 @@ class RecordingCompactBar extends StatelessWidget {
       );
 }
 
+class _SelectedCategory extends StatelessWidget {
+  const _SelectedCategory(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 78),
+        child: Tooltip(
+            message: label,
+            child: Text('$label · ',
+                key: const ValueKey('recording-final-category'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall)),
+      );
+}
+
 class RecordingAmountCard extends StatelessWidget {
   const RecordingAmountCard(
       {super.key,
       required this.currency,
       required this.ledger,
       required this.amount,
+      this.categoryLabel,
       this.hint,
       required this.symbol,
       this.recordedAmountHint,
@@ -292,6 +312,7 @@ class RecordingAmountCard extends StatelessWidget {
   final Widget currency;
   final Widget ledger;
   final String amount;
+  final String? categoryLabel;
   final String? hint;
   final String symbol;
   final String? recordedAmountHint;
@@ -308,6 +329,7 @@ class RecordingAmountCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
+              if (categoryLabel != null) _SelectedCategory(categoryLabel!),
               if (!compact) ...[
                 Text(symbol, style: const TextStyle(fontSize: 21)),
                 const SizedBox(width: 6),
@@ -452,6 +474,7 @@ class RecordingCategoryTile extends StatefulWidget {
       required this.icon,
       required this.onTap,
       this.selected = false,
+      this.automatic = false,
       this.expanded = false,
       this.hasChildren = false,
       this.imageIcon = false,
@@ -461,6 +484,7 @@ class RecordingCategoryTile extends StatefulWidget {
   final Widget icon;
   final VoidCallback? onTap;
   final bool selected;
+  final bool automatic;
   final bool expanded;
   final bool hasChildren;
   final bool imageIcon;
@@ -570,7 +594,8 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                 key: ValueKey(reduced),
                 duration: BeeMotion.duration(context, BeeMotion.color),
                 curve: BeeMotion.curve,
-                tween: Tween(end: widget.selected ? 1.0 : 0.0),
+                tween: Tween(
+                    end: widget.selected && !widget.automatic ? 1.0 : 0.0),
                 child: widget.icon,
                 builder: (context, t, icon) => Column(
                   mainAxisSize: MainAxisSize.min,
@@ -587,15 +612,21 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                           color: Color.lerp(soft, colors.primary, t),
                           borderRadius: radius,
                         ),
-                        foregroundDecoration: widget.imageIcon
-                            ? BoxDecoration(
-                                border: Border.all(
-                                  width: 2,
-                                  color: colors.primary.withValues(alpha: t),
-                                ),
-                                borderRadius: radius,
-                              )
-                            : null,
+                        // Keep the same render structure while changing from the
+                        // outlined default to a user selection. Replacing this
+                        // wrapper would remount the animated expansion arrow.
+                        foregroundDecoration: BoxDecoration(
+                          border: Border.all(
+                            width: 2,
+                            color: colors.primary.withValues(
+                                alpha: widget.automatic
+                                    ? .55
+                                    : widget.imageIcon
+                                        ? t
+                                        : 0),
+                          ),
+                          borderRadius: radius,
+                        ),
                         child: Stack(children: [
                           Center(
                             child: IconTheme.merge(
@@ -920,12 +951,13 @@ class RecordingKeypadAction extends StatelessWidget {
     this.buttonKey,
     required this.label,
     required this.onPressed,
+    this.onLongPress,
     this.primary = false,
     this.saving = false,
   });
   final Key? buttonKey;
   final String label;
-  final VoidCallback? onPressed;
+  final VoidCallback? onPressed, onLongPress;
   final bool primary, saving;
 
   @override
@@ -934,33 +966,36 @@ class RecordingKeypadAction extends StatelessWidget {
     final surface = BeeCardTheme.of(context).surface;
     final foreground =
         primary ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
-    return FilledButton(
-      key: buttonKey,
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        backgroundColor: primary ? theme.colorScheme.primary : surface,
-        foregroundColor: foreground,
-        disabledForegroundColor: theme.hintColor,
-        disabledBackgroundColor: primary
-            ? Color.alphaBlend(
-                theme.colorScheme.primary.withValues(alpha: .4), surface)
-            : surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: saving
-          ? SizedBox.square(
-              dimension: 18,
-              child:
-                  CircularProgressIndicator(color: foreground, strokeWidth: 2))
-          : FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: label == '=' ? 24 : 16,
-                    fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
-                  ))),
-    );
+    return GestureDetector(
+        onLongPress: onLongPress,
+        child: FilledButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            backgroundColor: primary ? theme.colorScheme.primary : surface,
+            foregroundColor: foreground,
+            disabledForegroundColor: theme.hintColor,
+            disabledBackgroundColor: primary
+                ? Color.alphaBlend(
+                    theme.colorScheme.primary.withValues(alpha: .4), surface)
+                : surface,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: saving
+              ? SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                      color: foreground, strokeWidth: 2))
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: label == '=' ? 24 : 16,
+                        fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+                      ))),
+        ));
   }
 }

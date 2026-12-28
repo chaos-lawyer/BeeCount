@@ -1,3 +1,4 @@
+import '../../../../models/reporting_postings.dart';
 import '../../../../models/reimbursement_batch.dart';
 import '../../../../providers/reimbursement_provider.dart';
 import '../../../transaction/reimbursement/reimbursement_batch_page.dart';
@@ -17,6 +18,7 @@ import '../../../shared/transactions/transaction_list_item.dart';
 import '../widgets/day_section_header.dart';
 import '../../../../styles/tokens.dart';
 import '../../../../utils/transaction_edit_utils.dart';
+import '../../../../utils/shared_ledger_picker_filter.dart' show canRecordInLedger;
 import '../../../../utils/category_utils.dart';
 import '../../../shared/resources/category_icon_adapter.dart';
 import '../../../transaction/category_detail_page.dart';
@@ -25,6 +27,8 @@ import '../../../transaction/transaction_move.dart';
 import '../../../tag/tag_detail_page.dart';
 import '../../../attachment/attachment_preview_page.dart';
 import '../../../transaction/detail/bindings/transaction_receipt_dialog.dart';
+import '../../../transaction/detail/bindings/transaction_settlement.dart';
+import '../../../../providers/recording_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/attachment_service.dart';
 import '../../../../utils/month_range.dart';
@@ -62,6 +66,7 @@ class TransactionList extends ConsumerStatefulWidget {
   final FlutterListViewController? controller;
   final bool flatSurface;
   final Widget? leading;
+  final DateRange? visiblePeriod;
 
   /// Whether the incoming collection is full. An explicit preview needs full
   /// day totals; its row count must never be used as a ledger/day aggregate.
@@ -84,6 +89,7 @@ class TransactionList extends ConsumerStatefulWidget {
     this.controller,
     this.flatSurface = false,
     this.leading,
+    this.visiblePeriod,
     this.sourceReady = true,
     this.ledgerId,
     this.previewDayTotals,
@@ -126,6 +132,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
         Account? toAccount
       })>? _flatSource;
   Map<int, ReimbursementBatch>? _previewBatches;
+  late ReportingPostings _postings;
+  bool _needsLedgerCurrency = false;
+  DateRange? _flatPeriod;
   final _refunded = <(int, String), int>{};
   Map<int, ReimbursementBatch> _batches = const {};
   int _detailsGeneration = 0;
@@ -177,9 +186,22 @@ class TransactionListState extends ConsumerState<TransactionList> {
             builder: (_) => TransactionDetailPage(
                 transactionId: transaction.id,
                 ledgerId: transaction.ledgerId)));
+      } else if (action == 'edit' && mounted) {
+        switchToStreamMode();
+        await TransactionEditUtils.editTransaction(context, ref, transaction, null);
+      } else if (action == 'refund' && mounted) {
+        switchToStreamMode();
+        await showTransactionRefund(context, ref, transaction);
       } else if (action == 'copy' && mounted) {
         switchToStreamMode();
         await TransactionEditUtils.copyTransaction(context, ref, transaction);
+      } else if (action == 'delete' && mounted) {
+        final repo = ref.read(repositoryProvider);
+        final latest = await repo.getTransactionById(transaction.id);
+        final ledger = await repo.getLedgerById(transaction.ledgerId);
+        if (!mounted || latest != transaction || ledger == null || !canRecordInLedger(ledger)) return;
+        switchToStreamMode();
+        TransactionListItem.scheduleDeletion(context, ref, transaction);
       } else if (action == 'move' && mounted) {
         switchToStreamMode();
         await showTransactionMove(context, ref,
@@ -215,17 +237,35 @@ class TransactionListState extends ConsumerState<TransactionList> {
           ledgers.any((ledger) => canMoveTransactionsBetween(source, ledger));
     }
     if (!mounted || !rowContext.mounted) return null;
+    final linked = TransactionEditUtils.linksToOriginal(transaction);
+    final ledger = await ref.read(repositoryProvider).getLedgerById(transaction.ledgerId);
+    if (!mounted || !rowContext.mounted) return null;
+    final canWrite = ledger != null && canRecordInLedger(ledger);
+    final canRefund = canWrite && supportsExpenseSettlement(transaction) &&
+        await ref.read(recordingFinancialDetailsAvailableProvider.future);
+    if (!mounted || !rowContext.mounted) return null;
     final l = AppLocalizations.of(context);
     return await showBeeContextMenu<String>(context, anchor: anchor, items: [
       BeeMenuAction(
           value: 'detail',
           label: l.v4TransactionDetailTitle,
           icon: const BeeLineIcon('FileText', size: 18)),
-      BeeMenuAction(
+      if (canWrite)
+        BeeMenuAction(
+          value: 'edit',
+          label: l.commonEdit,
+          icon: const Icon(Icons.edit_outlined, size: 18)),
+      if (canWrite || linked)
+        BeeMenuAction(
           value: 'copy',
-          label: l.transactionCopyAction,
-          icon: const BeeLineIcon('Copy', size: 18)),
-      if (canMove)
+          label: linked ? l.settlementViewOriginal : l.transactionCopyAction,
+          icon: Icon(linked ? Icons.link : Icons.copy_outlined, size: 18)),
+      if (canRefund)
+        BeeMenuAction(
+          value: 'refund',
+          label: l.recordingRefund,
+          icon: const Icon(Icons.reply_outlined, size: 18)),
+      if (canWrite && canMove && !linked)
         BeeMenuAction(
             value: 'move',
             label: l.transactionMoveAction,
@@ -234,6 +274,11 @@ class TransactionListState extends ConsumerState<TransactionList> {
           value: 'receipt',
           label: l.transactionReceiptAction,
           icon: const BeeLineIcon('ReceiptText', size: 18)),
+      if (canWrite)
+        BeeMenuAction(
+          value: 'delete',
+          label: l.commonDelete,
+          icon: const BeeLineIcon('Trash2', size: 18)),
     ]);
   }
 
@@ -444,11 +489,14 @@ class TransactionListState extends ConsumerState<TransactionList> {
         ? ref.watch(reimbursementActivityProvider(widget.ledgerId!)
             .select((activity) => activity.valueOrNull?.batches))
         : null;
-    if (identical(_flatSource, transactions) &&
+    if (_flatPeriod == widget.visiblePeriod &&
+        identical(_flatSource, transactions) &&
         identical(_previewBatches, preview)) {
       return;
     }
+    _flatPeriod = widget.visiblePeriod;
     _flatSource = transactions;
+    _postings = ReportingPostings(transactions.map((row) => row.t));
     _previewBatches = preview;
     _batches =
         preview ?? ReimbursementBatch.index(transactions.map((row) => row.t));
@@ -465,7 +513,12 @@ class TransactionListState extends ConsumerState<TransactionList> {
               Account? toAccount
             })>>{};
     _refunded.clear();
+    _needsLedgerCurrency = false;
     for (final item in transactions) {
+      if (item.t.nativeAmount == null &&
+          (item.t.currencyCode?.isNotEmpty ?? false)) {
+        _needsLedgerCurrency = true;
+      }
       final tx = item.t;
       if (tx.type == 'income' && tx.financialDetailsJson != null) {
         final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
@@ -476,6 +529,11 @@ class TransactionListState extends ConsumerState<TransactionList> {
         }
       }
       final dt = item.t.happenedAt.toLocal();
+      final period = widget.visiblePeriod;
+      if (period != null &&
+          (dt.isBefore(period.start) || !dt.isBefore(period.end))) {
+        continue;
+      }
       final key = dateFmt.format(DateTime(dt.year, dt.month, dt.day));
       groups.putIfAbsent(key, () => []).add(item);
     }
@@ -531,6 +589,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
     // 推送,UI 直接读 it.account?.name。
 
     _buildFlatItems();
+    final baseCurrency = _needsLedgerCurrency && !_publishedIsPreview
+        ? ref.watch(currentLedgerCurrencyProvider)
+        : null;
 
     if (_flatItems.isEmpty && widget.leading == null) {
       return _emptyContent(context);
@@ -584,17 +645,21 @@ class TransactionListState extends ConsumerState<TransactionList> {
               receipts = reimbursement?.receipts ?? 0;
             } else {
               for (final it in list) {
+                if (baseCurrency != null &&
+                    ReportingPostings.missingRate(it.t, baseCurrency)) {
+                  continue;
+                }
                 final amount = it.t.nativeAmount ?? it.t.amount;
                 final financial =
                     FinancialDetails.fromStorage(it.t.financialDetailsJson);
                 if (it.t.type == 'income') {
-                  dayIncome += amount;
+                  dayIncome += _postings.net(it.t);
                   if (financial.settlementKind == 'reimbursement_receipt') {
                     receipts += amount;
                   }
                 }
-                if (it.t.type == 'expense') {
-                  dayExpense += amount;
+                if (it.t.type == 'expense' || it.t.type == 'transfer') {
+                  dayExpense += _postings.net(it.t);
                   if (financial.reimbursable) advances += amount;
                 }
               }
@@ -606,8 +671,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
                 if (!isFirst) const SizedBox(height: 4),
                 DaySectionHeader(
                   dateText: dateKey,
-                  income: dayIncome - receipts,
-                  expense: dayExpense - advances,
+                  income: dayIncome,
+                  expense: dayExpense,
                   advances: advances,
                   receipts: receipts,
                   hide: widget.hideAmounts,

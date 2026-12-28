@@ -9,6 +9,9 @@ import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/format_money.dart';
 import '../bindings/analytics_data.dart';
+import 'spending_breakdown.dart';
+import '../../../../data/repositories/local/financial_reporting_sql.dart'
+    show transferFeeCategoryId;
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 
 class AnalyticsRanking extends ConsumerStatefulWidget {
@@ -68,14 +71,27 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
         children.add(item('direct:${e.id}', l.analyticsCategoryUnspecified,
             e.category, e.directTotal));
       }
-      return item('${e.id}', e.name, e.category, e.total, children);
+      return item(
+          '${e.id}',
+          e.id == transferFeeCategoryId ? l.reportTransferFee : e.name,
+          e.category,
+          e.total,
+          children);
     }).toList();
     void detail(String id) {
       const directPrefix = 'direct:';
       final directOnly = id.startsWith(directPrefix);
       final categoryId =
           int.tryParse(directOnly ? id.substring(directPrefix.length) : id);
-      if (categoryId == null) return;
+      if (categoryId == transferFeeCategoryId || categoryId == null) {
+        openSpendingReport(context, ref.read(currentLedgerIdProvider),
+            widget.data.start, widget.data.end,
+            feesOnly: categoryId == transferFeeCategoryId,
+            uncategorized: categoryId == null,
+            income: widget.data.incomeTotal != 0);
+        return;
+      }
+
       final names = <int?, String>{
         for (final e in widget.data.categories) e.id: e.name,
         for (final e in widget.data.categories)
@@ -87,6 +103,7 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
           MaterialPageRoute<void>(
               builder: (_) => CategoryDetailPage(
                   categoryId: categoryId,
+                  fromAnalytics: true,
                   categoryName: name,
                   directOnly: directOnly,
                   startDate: widget.scope == 'all' ? null : widget.data.start,
@@ -152,7 +169,9 @@ class _AnalyticsPieState extends ConsumerState<AnalyticsPie> {
     final entries = <({String name, double total})>[
       for (final category in positive.take(3))
         (
-          name: CategoryUtils.getDisplayName(category.name, context),
+          name: category.id == transferFeeCategoryId
+              ? l.reportTransferFee
+              : CategoryUtils.getDisplayName(category.name, context),
           total: category.total
         ),
       if (positive.length > 3)

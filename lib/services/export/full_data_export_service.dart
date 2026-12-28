@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../../utils/app_localizations_resolver.dart';
 import 'config_export_service.dart' show ConfigExportService;
 import 'transaction_csv_export.dart';
+import 'ledger_backup.dart';
 
 class FullDataExportResult {
   const FullDataExportResult(
@@ -53,6 +54,9 @@ class FullDataExportService {
   final Future<Uint8List?> Function(String)? _downloadAttachment;
   bool _running = false;
 
+  Future<BackupCheck> verify(File file) async =>
+      LedgerBackup.verify(file, await _temporary());
+
   Future<FullDataExportResult> export({AppLocalizations? l10n}) async {
     if (_running) throw StateError('An export is already running');
     _running = true;
@@ -68,11 +72,13 @@ class FullDataExportService {
           await Directory(p.join(contents.path, 'ledgers')).create();
       final repository = LocalRepository(_db);
       final language = l10n ?? resolveAppLocalizations(null);
+      late final Map<String, Object> manifest;
       final (snapshots, categories) = await _db.transaction(() async {
         final snapshot = await _snapshot(ledgers, repository, language);
         final config = await ConfigExportService.exportToYaml(
             repository: repository, portable: true, preferences: prefs);
         await File(p.join(contents.path, 'config.yaml')).writeAsString(config);
+        manifest = await LedgerBackup.snapshot(_db, contents);
         return snapshot;
       });
       final missing = <Map<String, Object?>>[];
@@ -95,6 +101,7 @@ class FullDataExportService {
             ],
         ]);
       }
+      await LedgerBackup.finish(contents, manifest, missing.length);
       final timestamp = DateTime.now()
           .toUtc()
           .toIso8601String()
@@ -335,7 +342,9 @@ class FullDataExportService {
         await zip.addFile(
             entry,
             name,
-            name.endsWith('.csv') || name == 'config.yaml'
+            name.endsWith('.csv') ||
+                    name.endsWith('.json') ||
+                    name == 'config.yaml'
                 ? ZipFileEncoder.GZIP
                 : ZipFileEncoder.STORE);
       }

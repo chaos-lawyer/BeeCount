@@ -207,13 +207,21 @@ class TransactionListItem extends ConsumerWidget {
         ? null
         : '${l10n.reimbursementOutstanding} ${formatMoneyCompact(balance.remaining / 100, trimZeros: false)}';
     final reimbursementStatuses = <String, Color>{};
+    if (isTransfer && financial.fee > 0) {
+      final fee = hidden
+          ? l10n.recordingTransferFee
+          : '${l10n.recordingTransferFee} ${formatMoneyCompact(financial.fee / 100, trimZeros: false)}';
+      reimbursementStatuses[fee] = BeeTokens.textSecondary(context);
+    }
     if (advance && reimbursementColor != null) {
       final status = closed
           ? l10n.reimbursementClosed
           : (balance?.received ?? 0) > 0
               ? l10n.reimbursementPartial
               : l10n.reimbursementUnpaid;
-      reimbursementStatuses[status] = reimbursementColor;
+      if (closed || outstanding == null || (balance?.received ?? 0) > 0) {
+        reimbursementStatuses[status] = reimbursementColor;
+      }
       if (outstanding != null) {
         reimbursementStatuses[outstanding] = reimbursementColor;
       }
@@ -225,6 +233,12 @@ class TransactionListItem extends ConsumerWidget {
               ? l10n.tagDefaultRefunded
               : '${l10n.settlementRefunded} ${formatMoneyCompact(refunded / 100, trimZeros: false)}';
       reimbursementStatuses[label] = BeeTokens.textSecondary(context);
+      final remaining = (amount * 100).round() - refunded;
+      if (!advance && !hidden && remaining > 0) {
+        final actual = formatMoneyCompact(remaining / 100, trimZeros: false);
+        reimbursementStatuses['${l10n.settlementActualExpense} $actual'] =
+            BeeTokens.textSecondary(context);
+      }
     }
     final composed = composeTransactionRowTitle(
         mode: ref.watch(noteDisplayModeProvider),
@@ -312,9 +326,11 @@ class TransactionListItem extends ConsumerWidget {
               (!canDelete || transaction == null))) {
         return null;
       }
+      final linked = action == TransactionGestureAction.copy &&
+          transaction != null && TransactionEditUtils.linksToOriginal(transaction);
       return (
-        label: action.label(l10n),
-        icon: action.icon,
+        label: linked ? l10n.settlementViewOriginal : action.label(l10n),
+        icon: linked ? 'Link' : action.icon,
         destructive: action == TransactionGestureAction.delete,
         onPressed: action == TransactionGestureAction.delete
             ? delete
@@ -329,6 +345,7 @@ class TransactionListItem extends ConsumerWidget {
       _ => () => open(tap),
     };
     final row = BeeTransactionRow(
+      compact: ref.watch(compactJournalProvider).valueOrNull ?? false,
       horizontalInset: horizontalInset,
       title: reimbursementCount != null
           ? l10n.reimbursementBatchTitle(reimbursementCount!)

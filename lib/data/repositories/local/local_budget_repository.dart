@@ -1,4 +1,5 @@
 import 'financial_reporting_sql.dart';
+import '../../../models/financial_amounts.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
@@ -21,8 +22,7 @@ class LocalBudgetRepository implements BudgetRepository {
 
   Future<Ledger?> _budgetLedger(int ledgerId) async {
     try {
-      return await (db.select(db.ledgers)
-            ..where((l) => l.id.equals(ledgerId)))
+      return await (db.select(db.ledgers)..where((l) => l.id.equals(ledgerId)))
           .getSingleOrNull();
     } catch (_) {
       return null;
@@ -45,16 +45,16 @@ class LocalBudgetRepository implements BudgetRepository {
     // 每条新建预算分配一个 UUID,跨设备 LWW 用。syncId 在 DB schema 上允许
     // NULL,只是为了 v22 migration 对老数据兼容;新建走这里永远填。
     return await db.into(db.budgets).insert(
-      BudgetsCompanion.insert(
-        ledgerId: ledgerId,
-        type: d.Value(type),
-        categoryId: d.Value(categoryId),
-        amount: amount,
-        period: d.Value(period),
-        startDay: d.Value(startDay),
-        syncId: d.Value(_uuid.v4()),
-      ),
-    );
+          BudgetsCompanion.insert(
+            ledgerId: ledgerId,
+            type: d.Value(type),
+            categoryId: d.Value(categoryId),
+            amount: amount,
+            period: d.Value(period),
+            startDay: d.Value(startDay),
+            syncId: d.Value(_uuid.v4()),
+          ),
+        );
   }
 
   @override
@@ -77,8 +77,7 @@ class LocalBudgetRepository implements BudgetRepository {
   @override
   Future<void> deleteBudget(int id) async {
     // 先获取预算信息，判断是否为总预算
-    final budget = await (db.select(db.budgets)
-          ..where((b) => b.id.equals(id)))
+    final budget = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
         .getSingleOrNull();
 
     if (budget == null) return;
@@ -98,7 +97,10 @@ class LocalBudgetRepository implements BudgetRepository {
   Future<Budget?> getTotalBudget(int ledgerId) async {
     // 使用 .get() 然后取第一个，避免多条脏数据时报错
     final budgets = await (db.select(db.budgets)
-          ..where((b) => b.ledgerId.equals(ledgerId) & b.type.equals('total') & b.enabled.equals(true))
+          ..where((b) =>
+              b.ledgerId.equals(ledgerId) &
+              b.type.equals('total') &
+              b.enabled.equals(true))
           ..orderBy([(b) => d.OrderingTerm(expression: b.createdAt)]))
         .get();
     return budgets.firstOrNull;
@@ -107,7 +109,10 @@ class LocalBudgetRepository implements BudgetRepository {
   @override
   Future<List<Budget>> getCategoryBudgets(int ledgerId) async {
     return await (db.select(db.budgets)
-          ..where((b) => b.ledgerId.equals(ledgerId) & b.type.equals('category') & b.enabled.equals(true)))
+          ..where((b) =>
+              b.ledgerId.equals(ledgerId) &
+              b.type.equals('category') &
+              b.enabled.equals(true)))
         .get();
   }
 
@@ -181,7 +186,7 @@ class LocalBudgetRepository implements BudgetRepository {
         WHERE ledger_id = ?
           AND type = 'expense'
           AND exclude_from_budget = 0
-          AND $recognizedExpenseSql
+          AND $valuedPostingSql AND $recognizedExpenseSql
           AND happened_at >= ?
           AND happened_at < ?
         ''',
@@ -194,30 +199,8 @@ class LocalBudgetRepository implements BudgetRepository {
       ).getSingle();
       used = _parseDouble(result.data['total']);
     } else {
-      // 分类预算：统计该分类支出（包含子分类）
-      final result = await db.customSelect(
-        '''
-        SELECT COALESCE(SUM($netExpenseSql), 0) as total
-        FROM transactions
-        LEFT JOIN categories c ON transactions.category_id = c.id
-        WHERE transactions.ledger_id = ?
-          AND transactions.type = 'expense'
-          AND transactions.exclude_from_budget = 0
-          AND $recognizedExpenseSql
-          AND transactions.happened_at >= ?
-          AND transactions.happened_at < ?
-          AND (transactions.category_id = ? OR c.parent_id = ?)
-        ''',
-        variables: [
-          d.Variable.withInt(budget.ledgerId),
-          d.Variable.withDateTime(startDate),
-          d.Variable.withDateTime(endDate),
-          d.Variable.withInt(budget.categoryId!),
-          d.Variable.withInt(budget.categoryId!),
-        ],
-        readsFrom: {db.transactions, db.categories},
-      ).getSingle();
-      used = _parseDouble(result.data['total']);
+      final totals = await _categoryTotals(budget.ledgerId, range);
+      used = totals.used[budget.categoryId] ?? 0.0;
     }
 
     return BudgetUsage(used: used, budget: budget.amount);
@@ -229,15 +212,16 @@ class LocalBudgetRepository implements BudgetRepository {
     final startDay = ledger?.monthStartDay ?? 1;
     final period = periodContaining(month, startDay);
     final totalBudget = await getTotalBudget(ledgerId);
-    final totalUsage = totalBudget == null
-        ? null
-        : await _getBudgetUsage(totalBudget, period);
+    final totalUsage =
+        totalBudget == null ? null : await _getBudgetUsage(totalBudget, period);
     final categoryUsages = await _getCategoryBudgetUsages(ledgerId, period);
 
-    // 计算剩余天数(周期跟随账本 monthStartDay,与 getBudgetUsage 同口径)
-    final now = DateTime.now();
-    final endDate = periodContaining(now, startDay).end;
-    final daysRemaining = endDate.difference(now).inDays;
+    // month 是统计锚点。按本地日历含当天计算，避免时分秒、夏令时和设备时钟
+    // 让同一个账期在打开预留后多出一天。
+    final daysRemaining =
+        DateTime.utc(period.end.year, period.end.month, period.end.day)
+            .difference(DateTime.utc(month.year, month.month, month.day))
+            .inDays;
 
     // 计算日均可用
     final remaining = totalUsage?.remaining ?? 0;
@@ -246,7 +230,7 @@ class LocalBudgetRepository implements BudgetRepository {
     return BudgetOverview(
       totalBudget: totalUsage,
       categoryBudgets: categoryUsages,
-      daysRemaining: daysRemaining > 0 ? daysRemaining : 0,
+      daysRemaining: daysRemaining,
       dailyAvailable: dailyAvailable > 0 ? dailyAvailable : 0,
       scope: ledger == null
           ? null
@@ -265,25 +249,125 @@ class LocalBudgetRepository implements BudgetRepository {
         ledgerId, periodContaining(month, ledger?.monthStartDay ?? 1));
   }
 
+  // All budgets in a period share the same aggregates. A split entry is
+  // posted to its parts only; each child rolls up once into its parent.
+  Future<({Map<int, Category> categories, Map<int, double> used})>
+      _categoryTotals(int ledgerId, DateRange period) async {
+    final categories = {
+      for (final c in await db.select(db.categories).get()) c.id: c
+    };
+    final bySync = {
+      for (final c in categories.values)
+        if (c.syncId != null) c.syncId!: c.id
+    };
+    final used = <int, double>{};
+    void add(int? key, double value) {
+      if (key == null) return;
+      used[key] = (used[key] ?? 0) + value;
+      final parent = categories[key]?.parentId;
+      if (parent != null) used[parent] = (used[parent] ?? 0) + value;
+    }
+
+    const criteria = """
+      FROM transactions WHERE ledger_id = ? AND type = 'expense'
+        AND exclude_from_budget = 0 AND $valuedPostingSql AND $recognizedExpenseSql
+        AND happened_at >= ? AND happened_at < ?
+    """;
+    final variables = [
+      d.Variable.withInt(ledgerId),
+      d.Variable.withDateTime(period.start),
+      d.Variable.withDateTime(period.end),
+    ];
+    const split = r"json_extract(financial_details_json, '$.splits')";
+    final groups = await db.customSelect(
+        'SELECT category_id, SUM($netExpenseSql) AS used $criteria AND $split IS NULL GROUP BY category_id',
+        variables: variables,
+        readsFrom: {db.transactions}).get();
+    for (final row in groups) {
+      add(row.readNullable<int>('category_id'), row.read<double>('used'));
+    }
+    final parts = await db.customSelect(
+        'SELECT financial_details_json, COALESCE(native_amount,amount) AS gross, $netExpenseSql AS used $criteria AND $split IS NOT NULL',
+        variables: variables,
+        readsFrom: {db.transactions}).get();
+    for (final row in parts) {
+      final detail = FinancialDetails.fromStorage(
+          row.read<String>('financial_details_json'));
+      final amounts = detail.categoryAmounts(row.read<double>('used'),
+          gross: row.read<double>('gross'));
+      for (final part in amounts.entries) {
+        add(bySync[part.key], part.value);
+      }
+    }
+    return (categories: categories, used: used);
+  }
+
+  /// Match the same postings used by the budget, including post-period
+  /// receipts, and return excluded entries separately for review.
+  Future<List<({Transaction tx, double net, double refunded, bool excluded})>>
+      categoryPostings(BudgetPeriodScope scope, int categoryId) async {
+    final categories = await (db.select(db.categories)
+          ..where(
+              (c) => c.id.equals(categoryId) | c.parentId.equals(categoryId)))
+        .get();
+    final ids = categories.map((c) => c.id).toSet();
+    final keys = categories.map((c) => c.syncId).whereType<String>().toSet();
+    final rows = await db.customSelect("""
+      SELECT *, $netExpenseSql AS posted, ($valuedPostingSql AND $recognizedExpenseSql) AS recognized
+      FROM transactions
+      WHERE ledger_id=? AND type='expense' AND happened_at>=? AND happened_at<?
+      ORDER BY happened_at DESC, id DESC
+    """, variables: [
+      d.Variable.withInt(scope.ledgerId),
+      d.Variable.withDateTime(scope.period.start),
+      d.Variable.withDateTime(scope.period.end),
+    ], readsFrom: {
+      db.transactions
+    }).get();
+    final result =
+        <({Transaction tx, double net, double refunded, bool excluded})>[];
+    for (final row in rows) {
+      final tx = db.transactions.map(row.data);
+      final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+      final paid = tx.nativeAmount ?? tx.amount;
+      final net = row.read<double>('posted');
+      if (details.splits.isEmpty
+          ? !ids.contains(tx.categoryId) &&
+              !keys.contains(tx.categorySyncIdOverride)
+          : !details.splits.any((p) => keys.contains(p.categoryId))) {
+        continue;
+      }
+      double portion(double amount) => details.splits.isEmpty
+          ? amount
+          : details
+              .categoryAmounts(amount, gross: paid)
+              .entries
+              .where((e) => keys.contains(e.key))
+              .fold<double>(0, (a, b) => a + b.value);
+      final used = portion(net);
+      result.add((
+        tx: tx,
+        net: used,
+        refunded: portion(paid) - used,
+        excluded: tx.excludeFromBudget || row.read<int>('recognized') == 0
+      ));
+    }
+    return result;
+  }
+
   Future<List<CategoryBudgetUsage>> _getCategoryBudgetUsages(
     int ledgerId,
     DateRange period,
   ) async {
     final budgets = await getCategoryBudgets(ledgerId);
+    if (budgets.isEmpty) return [];
     final result = <CategoryBudgetUsage>[];
-
+    final totals = await _categoryTotals(ledgerId, period);
     for (final budget in budgets) {
-      if (budget.categoryId == null) continue;
-
-      // 获取分类信息
-      final category = await (db.select(db.categories)
-            ..where((c) => c.id.equals(budget.categoryId!)))
-          .getSingleOrNull();
-
+      final category = totals.categories[budget.categoryId];
       if (category == null) continue;
-
-      // 获取使用情况
-      final usage = await _getBudgetUsage(budget, period);
+      final usage = BudgetUsage(
+          used: totals.used[category.id] ?? 0, budget: budget.amount);
 
       result.add(CategoryBudgetUsage(
         budgetId: budget.id,

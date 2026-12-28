@@ -15,11 +15,36 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
+import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount/services/ai/task_center/ai_task_background_bridge.dart';
 import 'package:beecount/services/ai/task_center/ai_task_media_store.dart';
 import 'package:beecount/services/ai/task_center/ai_task_models.dart';
 import 'package:beecount/services/ai/task_center/ai_task_queue_service.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
+
+class _TestAttachments implements AttachmentService {
+  _TestAttachments(this.repository);
+  final LocalRepository repository;
+  bool fail = false;
+
+  @override
+  Future<TransactionAttachment?> saveAttachment({
+    required int transactionId,
+    required File sourceFile,
+    required int index,
+    bool urgent = false,
+  }) async {
+    if (fail || !await sourceFile.exists()) return null;
+    final id = await repository.createAttachment(
+        transactionId: transactionId,
+        fileName: 'test-$index.png',
+        sortOrder: index);
+    return repository.getAttachmentById(id);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _ProgrammableEngine implements AiExtractionEngine {
   Future<List<BillInfo>> Function(File image)? onImage;
@@ -63,6 +88,7 @@ void main() {
   late AiTaskMediaStore mediaStore;
   late AiTaskQueueService service;
   late int ledgerId;
+  late _TestAttachments attachments;
   late DateTime clock;
 
   setUp(() async {
@@ -84,7 +110,9 @@ void main() {
       persister: BillCreationService(repo),
     );
     mediaStore = AiTaskMediaStore(supportDirectory: () async => tempRoot);
+    attachments = _TestAttachments(repo);
     service = AiTaskQueueService(
+      attachmentService: attachments,
       db: db,
       repository: repo,
       bookkeeper: bookkeeper,
@@ -194,6 +222,8 @@ void main() {
     expect(draft.warnings, contains(AiDraftWarning.missingAccount));
     expect(draft.warnings, contains(AiDraftWarning.possibleDuplicate));
 
+    expect((await service.candidateFor(draft))?.booked?.note, '已有打车');
+    expect(await service.confirmAllPending(), (confirmed: 0, skipped: 1));
     // 确认前交易表仍只有先前那 1 笔
     expect((await db.select(db.transactions).get()).length, 1);
 
@@ -207,6 +237,88 @@ void main() {
 
     final after = await service.getTaskWithDrafts(taskId);
     expect(after!.task.status, AiTaskStatus.confirmed);
+  });
+
+  test('同批候选只默认确认第一笔，忽略另一笔不影响已记流水', () async {
+    engine.onImage = (_) async => [
+          for (final minute in [40, 43])
+            BillInfo(
+              amount: -19.90,
+              type: BillType.expense,
+              category: '餐饮',
+              time: DateTime(2026, 12, 14, 9, minute),
+              note: '同一商户',
+            ),
+        ];
+    final taskId = await service.enqueueImage(
+      originalFile: await makeTempFile('duplicate.jpg', 'image'),
+      sourceType: AiTaskSourceType.screenshot,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['image', 'ai'],
+      reviewBeforeSave: true,
+      autoAddAttachment: false,
+      keepOriginal: false,
+    );
+    final drafts = (await service.waitForTask(taskId))!.pendingDrafts;
+    expect(drafts, hasLength(2));
+    expect(drafts.first.warnings,
+        isNot(contains(AiDraftWarning.possibleDuplicate)));
+    expect(drafts.last.warnings, contains(AiDraftWarning.possibleDuplicate));
+    expect((await service.candidateFor(drafts.last))?.pending?.id,
+        drafts.first.id);
+    expect(await service.confirmTask(taskId), (confirmed: 1, skipped: 1));
+    final remaining =
+        (await service.getTaskWithDrafts(taskId))!.pendingDrafts.single;
+    expect((await service.candidateFor(remaining))?.booked?.note, '同一商户');
+    await service.discardDraft(remaining.id);
+    expect((await service.getTaskWithDrafts(taskId))!.pendingDrafts, isEmpty);
+    expect(await db.select(db.transactions).get(), hasLength(1));
+  });
+
+  test('疑似重复仅补附件，失败保留草稿，重试不会重复记账或重复添票', () async {
+    final time = DateTime(2026, 12, 14, 8, 30);
+    final id = await repo.addTransaction(
+        ledgerId: ledgerId,
+        type: 'expense',
+        amount: 43.50,
+        happenedAt: time,
+        note: '同一小票');
+    engine.onImage = (_) async => [
+          BillInfo(
+              amount: -43.50,
+              type: BillType.expense,
+              category: '餐饮',
+              time: time,
+              note: '同一小票'),
+        ];
+    final taskId = await service.enqueueImage(
+        originalFile: await makeTempFile('duplicate-single.png', 'img'),
+        sourceType: AiTaskSourceType.screenshot,
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['image', 'ai'],
+        reviewBeforeSave: true,
+        autoAddAttachment: false,
+        keepOriginal: false);
+    final draft = (await service.waitForTask(taskId))!.pendingDrafts.single;
+    final booked = (await service.candidateFor(draft))!.booked!;
+    expect(booked.id, id);
+    attachments.fail = true;
+    expect(await service.attachDuplicate(draft, booked), isFalse);
+    expect(
+        (await service.getTaskWithDrafts(taskId))!.pendingDrafts, hasLength(1));
+    attachments.fail = false;
+    expect(await service.attachDuplicate(draft, booked), isTrue);
+    expect(await service.attachDuplicate(draft, booked), isFalse);
+    expect(await db.select(db.transactions).get(), hasLength(1));
+    expect(await repo.getAttachmentsByTransaction(id), hasLength(1));
+    expect(
+        (await service.getTaskWithDrafts(taskId))!
+            .drafts
+            .single
+            .confirmedTransactionId,
+        id);
   });
 
   test('多笔待确认：部分确认 + 外部完整记账页保存回调 + 暂存目录回收', () async {
@@ -272,8 +384,8 @@ void main() {
     final finished = await service.getTaskWithDrafts(taskId);
     expect(finished!.task.status, AiTaskStatus.confirmed);
     expect((await service.protectedMediaTaskIds()), isNot(contains(taskId)));
-    expect(await Directory('${tempRoot.path}/ai_tasks/$taskId').exists(),
-        isFalse);
+    expect(
+        await Directory('${tempRoot.path}/ai_tasks/$taskId').exists(), isFalse);
   });
 
   test('串行执行守卫：同时入队 2 项任务绝不并发推理', () async {

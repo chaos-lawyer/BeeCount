@@ -589,13 +589,22 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
 
   Future<void> _saveReminderSettings(int accountId) async {
     final enabled = _selectedType == 'credit_card' && _reminderEnabled;
+    final repository=ref.read(repositoryProvider);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('cc_reminder_enabled_$accountId', enabled);
     await prefs.setInt('cc_reminder_days_$accountId', _reminderDaysBefore);
 
     // 调度或取消提醒
     if (enabled && _paymentDueDay != null) {
+      CreditCardStatement? statement;
+      try {
+        statement = await repository.getCreditCardStatement(accountId,
+            rule: _billingDayRule);
+      } catch (_) {
+        // A statement read failure must not prevent saving the reminder.
+      }
       await CreditCardReminderService.scheduleReminder(
+        statement: statement,
         accountId: accountId,
         accountName: _nameController.text.trim(),
         paymentDueDay: _paymentDueDay!,

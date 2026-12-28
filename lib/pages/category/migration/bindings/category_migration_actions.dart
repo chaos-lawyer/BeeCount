@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart' as db;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/database_providers.dart';
+import '../../../../providers/statistics_providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../shared/selectors/category_selector_dialog.dart';
 
@@ -108,6 +109,7 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
               CategoryUtils.getDisplayName(from.name, context),
               CategoryUtils.getDisplayName(to.name, context)));
       if (!mounted) return;
+      ref.read(statsRefreshProvider.notifier).state++;
       ref.invalidate(categoriesWithCountProvider);
       Navigator.of(context).pop(true);
     } catch (error) {

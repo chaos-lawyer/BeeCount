@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:intl/intl.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb, listEquals;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +11,10 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'recording_amount_calculator.dart';
+import 'recording_batch.dart';
+import '../../../../utils/category_utils.dart';
 import 'recording_input_sheets.dart';
+import 'expense_allocation.dart';
 import 'recording_category_section.dart';
 import '../../../../data/db.dart';
 import '../../../../data/recording_category_usage.dart';
@@ -315,6 +318,8 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   // The page reads this above Scaffold, which removes handled keyboard insets.
   final double systemKeyboardInset;
   final Widget? categorySection;
+  final RecordingBatch? batch;
+  final PairScope? pairScope;
   final ValueListenable<VoidCallback?>? moreCategoriesFallback;
   final bool canSubmit;
   final bool externalDraftChanged;
@@ -350,6 +355,8 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.cardLayout = false,
     this.systemKeyboardInset = 0,
     this.categorySection,
+    this.batch,
+    this.pairScope,
     this.moreCategoriesFallback,
     this.canSubmit = true,
     this.externalDraftChanged = false,
@@ -373,6 +380,9 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
 
 class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   late FinancialDetails _financial;
+  bool get requiresCurrentKind => _financial.hasAllocations ||
+      _financial.settlementKind != null || _financial.debtKind != null ||
+      _financial.reimbursable;
   late double _initialDisplayAmount;
   late final RecordingAmountCalculator _calc;
   late DateTime _date;
@@ -498,6 +508,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   /// A blank new editor can follow the income/expense default. User choices,
   /// including explicitly choosing no account, remain part of the draft.
   bool applyDefaultAccountIfUntouched(int? accountId) {
+    if (widget.batch?.account == true) return false;
     if (_isSubmitting || _accountChoiceTouched || !mounted) return false;
     if (_selectedAccountId == accountId) return true;
     setState(() {
@@ -961,6 +972,15 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       }
     }
 
+    if (_financial.hasAllocations) {
+      try {
+        _financial.validateAllocations(widget.transactionKind, (total * 100).round());
+      } on ArgumentError {
+        showBeeToast(context, AppLocalizations.of(context).allocationInvalid,
+            tone: BeeTone.warning);
+        return;
+      }
+    }
     setState(() => _isSubmitting = true);
 
     // v30:折本位币快照。外币且汇率无效 → 阻断(L8)。
@@ -1387,6 +1407,59 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Future<void> showRecordingOptions() =>
       _showFlagsDialog(showCategoryPreferences: true);
 
+  bool applyPinnedAccount(Account account) {
+    if (_isSubmitting || !mounted) return false;
+    final changed = account.currency.toUpperCase() != _txCurrency().toUpperCase();
+    if (changed && (_calc.effectiveTotal != 0 || _calc.hasOperator || _financial.hasDetails)) {
+      showBeeToast(context, AppLocalizations.of(context).recordingLedgerCheckFields,
+          tone: BeeTone.warning);
+      return false;
+    }
+    setState(() {
+      _accountChoiceTouched = true;
+      _selectedAccountId = account.id;
+      _selectedAccountCurrency = account.currency.toUpperCase();
+      if (changed) {
+        _pickedCurrency = null;
+        _rateManuallySet = false;
+        _rateStr = null;
+      }
+    });
+    return true;
+  }
+
+  Future<void> _configureBatch() async {
+    final batch = widget.batch;
+    final scope = widget.pairScope;
+    if (batch == null || scope == null || _isSubmitting) return;
+    final l = AppLocalizations.of(context);
+    try {
+      final enabled = ref.read(accountFeatureEnabledProvider).valueOrNull ?? false;
+      final pairs = enabled ? await ref.read(recordingPairsProvider(scope).future) : const <RecordingPair>[];
+      if (!mounted || widget.pairScope != scope) return;
+      final cat = ref.read(recordingCategoriesProvider((ledgerId:scope.ledger, kind:scope.kind)))
+          .valueOrNull?.where((c) => c.id == widget.categoryId).firstOrNull;
+      final account = _selectedAccountId == null ? null :
+          ref.read(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
+      final tags = ref.read(tagsForCurrentLedgerProvider).valueOrNull
+          ?.where((tag) => _selectedTagIds.contains(tag.id)).toList() ?? const <Tag>[];
+      final choice = await chooseBatchFields(context, batch, pairs,
+          cat == null || account == null ? null : (account:account,category:cat),
+          enabled, account?.name, tags);
+      if (choice == null || !mounted || widget.pairScope != scope) return;
+      if (enabled && !listEquals(choice.pairs, pairs)) {
+        await saveRecordingPairs(scope, choice.pairs);
+        if (!mounted || widget.pairScope != scope) return;
+        ref.invalidate(recordingPairsProvider(scope));
+      }
+      setState(() {
+        batch..configured = true..date = choice.date..account = enabled && choice.account..tags = choice.tags;
+      });
+    } catch (_) {
+      if (mounted) showBeeToast(context, l.commonError, tone: BeeTone.error);
+    }
+  }
+
   Future<void> _pickCardAccount() async {
     FocusManager.instance.primaryFocus?.unfocus();
     await showBeeSheet<void>(
@@ -1508,6 +1581,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final attachmentCount =
         savedAttachments.length + _pendingAttachments.length;
     final amount = _calc.cardDisplayText;
+    final categoryLabel = widget.categoryName.isEmpty || widget.transactionKind == 'transfer'
+        ? null : CategoryUtils.getDisplayName(widget.categoryName, context, kind: widget.transactionKind);
+    final batch = widget.batch;
+    final configure = batch == null ? null : _configureBatch;
     Widget meta(String key, String icon, String label, VoidCallback onTap,
             {Widget? child}) =>
         RecordingMetaControl(
@@ -1541,6 +1618,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         return RecordingKeypadAction(
           buttonKey: const ValueKey('recording-save-next'),
           label: l10n.recordingSaveNextShort,
+          onLongPress: configure,
           onPressed: onSaveNext,
         );
       }
@@ -1600,6 +1678,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       if (inlineAmount) {
         final label = _hasTime ? '$dateLabel $timeLabel' : dateLabel;
         return RecordingCompactBar(
+          categoryLabel: categoryLabel,
           note: note,
           amount: amount,
           compact: compact,
@@ -1694,6 +1773,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           final amountCard = inlineAmount
               ? null
               : RecordingAmountCard(
+                  categoryLabel: categoryLabel,
                   compact: compact,
                   singleAuxiliaryRow: singleAuxiliaryRow,
                   currency: _buildCurrencyChip(context),
@@ -1758,6 +1838,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       showSaveNext: widget.allowContinueAdding,
                       saveNextLabel: l10n.v4RecordingSaveNext,
                       onSaveNext: onSaveNext,
+                      onConfigure: configure,
                       onEquals: applyEquals,
                       saving: _isSubmitting,
                       saveLabel: saveLabel,
@@ -1965,7 +2046,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               size: 18,
               color: selected ? colors.primary : colors.onSurfaceVariant),
         );
+    final batch = widget.batch;
+    final account = _selectedAccountId == null ? null :
+        ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
+    final fixed = [
+      if (batch?.account == true) account?.name ?? l.accountNone,
+      if (batch?.tags == true) ...tags.isEmpty ? [l.exportCsvHeaderTags] : tags.map((t) => t.name),
+      if (batch?.date == true) _relativeDateLabel(_date, DateTime.now()),
+    ];
     final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (batch != null && batch.configured && fixed.isNotEmpty)
+        TextButton(key:const ValueKey('recording-lock-batch'),onPressed:_configureBatch,
+            child:Text([l.recordingPinned, ...fixed].join(' · '), style:const TextStyle(fontSize:12))),
       if (!hideTags)
         if (tags.isEmpty)
           tool('recording-tags', l.tagSelectTitle, 'Tag', false, _pickCardTags)
@@ -2005,6 +2097,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           _financial.debtOriginId == null)
         tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
             _financial.debtKind != null, _chooseDebtType),
+      if (financialEnabled && widget.transactionKind == 'expense')
+        tool('recording-allocate', l.allocationTitle, 'Network',
+            _financial.hasAllocations, _editAllocations),
+      if (batch != null && (!batch.configured || fixed.isEmpty))
+        IconButton(key:const ValueKey('recording-lock-batch'),
+          tooltip:l.recordingLockBatch, onPressed:_configureBatch, icon:const Icon(Icons.lock_outline,size:18)),
     ]);
     if (inline) return tools;
     return Align(
@@ -2038,6 +2136,30 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
     if (picked != null && mounted) {
       setState(() => _financial = _financial.copyWith(debtKind: picked));
+    }
+  }
+
+  Future<void> _editAllocations() async {
+    final paid = (_calc.effectiveTotal.abs() * 100).round() - _financial.discount;
+    if (paid <= 0) {
+      showBeeToast(context, AppLocalizations.of(context).allocationInvalid,
+          tone: BeeTone.warning);
+      return;
+    }
+    final ledger = widget.ledgerId;
+    final db = ref.read(databaseProvider);
+    final categories = await db.filterCategoriesForLedger(
+        await ref.read(categoriesProvider.future),
+        await db.loadLedgerPickerContext(ledger),
+        kind: 'expense', topLevelOnly: false);
+    if (!mounted || widget.ledgerId != ledger) return;
+    final result = await showDialog<FinancialDetails>(
+        context: context,
+        builder: (_) => ExpenseAllocationDialog(
+            paid: paid, currency: _txCurrency(),
+            categories: categories, original: _financial));
+    if (mounted && result != null && widget.ledgerId == ledger) {
+      setState(() => _financial = result);
     }
   }
 

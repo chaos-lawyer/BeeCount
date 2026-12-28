@@ -1,3 +1,5 @@
+import 'package:beecount/data/repositories/local/local_transaction_deletion.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -246,5 +248,87 @@ void main() {
             ledgerId: 1, transactionIds: [expense, outside], tagIds: [tag]),
         throwsStateError);
     expect(await snapshot(), before);
+  });
+
+  Future<BatchSelection> selection(List<int> ids) async => BatchSelection(
+      ledger: (await repo.getLedgerById(1))!,
+      selected: [for (final id in ids) (await repo.getTransactionById(id))!],
+      tags: await repo.getTagsForTransactions(ids),
+      attachments: await repo.getAttachmentCountsForTransactions(ids));
+
+  Future<int> linkRefund() async => repo.addTransaction(
+      ledgerId: 1, type: 'income', amount: 5,
+      happenedAt: DateTime(2026, 12, 24),
+      financialDetailsJson: FinancialDetails(settlementKind: 'refund',
+        originalTransactionId: (await repo.getTransactionById(expense))!.syncId
+      ).toStorage());
+
+  test('普通账单与已退款原单两种顺序均不部分删除，只在单独确认后删除可删项', () async {
+    final refund = await linkRefund();
+    final before = await snapshot();
+    for (final ids in [[transfer, expense], [expense, transfer]]) {
+      final preview = await repo.previewBatchDeletion(await selection(ids));
+      expect(preview.blocked, {expense: true});
+      expect(preview.eligible.single.id, transfer);
+      await expectLater(repo.deleteReviewedBatch(preview), throwsA(BatchDeletionIssue.blocked));
+      expect(await snapshot(), before);
+    }
+    final preview = await repo.previewBatchDeletion(await selection([expense, transfer]));
+    expect(await repo.deleteReviewedBatch(preview, onlyEligible: true), isEmpty);
+    expect(await repo.getTransactionById(expense), isNotNull);
+    expect(await repo.getTransactionById(refund), isNotNull);
+    expect(await repo.getTransactionById(transfer), isNull);
+    final changes = (await db.select(db.localChanges).get()).skip((before['changes'] as List).length);
+    expect(changes.map((c) => (c.action, c.entityId, c.ledgerId)), [('delete', transfer, 1)]);
+    expect(changes.single.operationId, isNotEmpty);
+    expect(changes.single.writeMicros, greaterThan(0));
+  });
+
+  test('批删确认后新增跨期退款、标签、更改价格或跨账本选择均失效', () async {
+    await expectLater(repo.previewBatchDeletion(await selection([outside])), throwsA(BatchDeletionIssue.stale));
+    var preview = await repo.previewBatchDeletion(await selection([expense, transfer]));
+    await linkRefund();
+    await expectLater(repo.deleteReviewedBatch(preview), throwsA(BatchDeletionIssue.stale));
+    preview = await repo.previewBatchDeletion(await selection([transfer]));
+    await repo.updateTransactionTags(transactionId: transfer, tagIds: [await repo.createTag(name: '变更')]);
+    await expectLater(repo.deleteReviewedBatch(preview), throwsA(BatchDeletionIssue.stale));
+    preview = await repo.previewBatchDeletion(await selection([transfer]));
+    await db.customStatement('UPDATE transactions SET amount=19 WHERE id=$transfer');
+    final before = await snapshot();
+    await expectLater(repo.deleteReviewedBatch(preview), throwsA(BatchDeletionIssue.stale));
+    expect(await snapshot(), before);
+  });
+
+  test('第二笔同步记录写入失败，所有标签、附件和本地删除均回滚', () async {
+    final preview = await repo.previewBatchDeletion(await selection([expense, transfer]));
+    final before = await snapshot();
+    await db.customStatement("CREATE TRIGGER fail_deletion BEFORE INSERT ON local_changes WHEN NEW.entity_id=$transfer AND NEW.action='delete' BEGIN SELECT RAISE(ABORT,'reject second delete'); END");
+    await expectLater(repo.deleteReviewedBatch(preview), throwsA(isA<Exception>()));
+    expect(await snapshot(), before);
+    await db.customStatement('DROP TRIGGER fail_deletion');
+    expect(await repo.deleteReviewedBatch(preview), {'synthetic.png'});
+    expect(await db.select(db.transactionAttachments).get(), isEmpty);
+    expect(await db.select(db.transactionTags).get(), isEmpty);
+    expect(await repo.getTransactionById(outside), isNotNull);
+  });
+
+  test('批量追加和移除不会抹掉每张票各自的客户标签，替换才覆盖', () async {
+    final first = (await repo.getTagsForTransaction(expense)).single.id;
+    final second = await repo.createTag(name:'客户乙');
+    final common = await repo.createTag(name:'差旅');
+    await repo.updateTransactionTags(transactionId: transfer, tagIds:[second]);
+    final ids = [expense, transfer];
+    for (final mode in BatchTagMode.values) {
+      final snap = await selection(ids);
+      await TransactionBatchBinding(repo, review:snap).replaceTags(
+        ledgerId: 1, transactionIds:ids, tagIds:[common], mode:mode);
+      final changed = await selection(ids);
+      for (final pair in [(expense, first), (transfer, second)]) {
+        expect(changed.tagIds[pair.$1], {
+          if (mode != BatchTagMode.replace) pair.$2,
+          if (mode != BatchTagMode.remove) common,
+        });
+      }
+    }
   });
 }

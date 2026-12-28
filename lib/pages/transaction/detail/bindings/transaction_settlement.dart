@@ -7,6 +7,8 @@ import '../../../../data/db.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../models/financial_amounts.dart';
+import '../../../../providers/theme_providers.dart';
+import '../../../../utils/format_money.dart';
 import '../../../../providers/database_providers.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../services/billing/post_processor.dart';
@@ -62,6 +64,14 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
   final principalRemaining = (tx.amount * 100).round() -
       data.debtPayments
           .fold<int>(0, (sum, row) => sum + (row.amount * 100).round());
+  final refunded = data.settlementReceipts
+      .where((row) =>
+          FinancialDetails.fromStorage(row.financialDetailsJson)
+              .settlementKind ==
+          'refund')
+      .fold<int>(0, (sum, row) => sum + (row.amount * 100).round());
+  final remaining = settleAmount((tx.amount * 100).round(), refunded).remaining;
+  final hidden = ref.read(hideAmountsProvider);
   var input = '';
   int? accountId = debtPayment
       ? (kind == 'repay' ? data.row.toAccount : data.row.account)?.id
@@ -85,6 +95,9 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
             width: 360,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (kind == 'refund')
+                  Text(
+                      '${l.settlementRefundable} ${hidden ? "•••" : formatMoneyCompact(remaining / 100, trimZeros: false)} ${data.currency}'),
                 TextField(
                   autofocus: true,
                   keyboardType:

@@ -1,3 +1,4 @@
+import 'net_worth_change_panel.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +18,9 @@ extension NetWorthRangeDates on NetWorthRange {
     final start = this == NetWorthRange.all
         ? earliest ?? DateTime(now.year, now.month - 11, 1)
         : DateTime(now.year, now.month - months, 1);
-    return (startDate: DateTime(start.year, start.month, 1), endDate: now);
+    // The repository returns end-of-day balances. Request the prior
+    // calendar day as a baseline so day-one movements are included.
+    return (startDate: DateTime(start.year, start.month, 0), endDate: now);
   }
 
   String label(AppLocalizations l) => switch (this) {
@@ -65,9 +68,9 @@ class V4NetWorthTrendContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), theme = Theme.of(context);
-    final monthly = downsampleMonthly(daily),
+    final monthly = downsampleMonthly(daily.skip(1).toList()),
         values = monthly.map(line.pick).toList();
-    final first = values.isEmpty ? 0.0 : values.first,
+    final first = daily.isEmpty ? 0.0 : line.pick(daily.first),
         last = values.isEmpty ? 0.0 : values.last;
     final delta = last - first;
     String amount(double v, {bool signed = false}) => hidden
@@ -93,6 +96,12 @@ class V4NetWorthTrendContent extends StatelessWidget {
                     value:
                         '${delta >= 0 ? '+' : ''}${(delta / first.abs() * 100).toStringAsFixed(1)}%'),
             ]),
+        if (line == NetWorthLine.net && !hidden)
+          Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                  '${l.netWorthTrendLineAssets} ${amount(daily.last.assets - daily.first.assets, signed: true)} · ${l.netWorthTrendLineLiabilities} ${amount(daily.last.liabilities - daily.first.liabilities, signed: true)}',
+                  style: theme.textTheme.bodySmall)),
         const SizedBox(height: 12),
       ],
       BeeAssetChartSection<NetWorthLine>(
@@ -129,6 +138,12 @@ class V4NetWorthTrendContent extends StatelessWidget {
                             minimal: true,
                             isDark: theme.brightness == Brightness.dark,
                           ))))),
+      if (daily.length >= 2 && !hidden && line == NetWorthLine.net)
+        NetWorthChangePanel(
+            baseline: daily.first.date,
+            end: daily.last.date,
+            currency: currency,
+            delta: delta),
       if (multiCurrency)
         Padding(
             padding: const EdgeInsets.only(top: 12),

@@ -32,12 +32,14 @@ class TransactionDetailData {
       required this.tags,
       required this.attachments,
       this.parentCategory,
+      this.splitCategoryNames = const {},
       this.settlementReceipts = const [],
       this.debtPayments = const [],
       this.settlementOrigin});
   final SearchTransaction row;
   final Ledger ledger;
   final Category? parentCategory;
+  final Map<String, String> splitCategoryNames;
   final Transaction? settlementOrigin;
   final List<Tag> tags;
   final List<Transaction> settlementReceipts, debtPayments;
@@ -106,6 +108,14 @@ Future<TransactionDetailData?> loadTransactionDetail(
       ),
       ledger: ledger,
       parentCategory: parent,
+      splitCategoryNames: {
+        for (final part in financial.splits)
+          part.categoryId: categories
+                  .where((c) => c.syncId == part.categoryId)
+                  .firstOrNull
+                  ?.name ??
+              part.categoryName,
+      },
       settlementOrigin: original?.ledgerId == tx.ledgerId &&
               original?.type == 'expense' &&
               original?.syncId == originId

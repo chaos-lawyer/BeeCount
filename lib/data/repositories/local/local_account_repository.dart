@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/financial_amounts.dart';
 import 'dart:typed_data';
 
@@ -1253,82 +1254,9 @@ class LocalAccountRepository implements AccountRepository {
       return null;
     }
 
-    final referenceNow = now ?? DateTime.now();
-    final cycle = resolveLatestCreditBillingCycle(
-      billingDay: account.billingDay!,
-      paymentDueDay: account.paymentDueDay,
-      rule: rule,
-      now: referenceNow,
-    );
-    final todayEndExclusive = DateTime(
-      referenceNow.year,
-      referenceNow.month,
-      referenceNow.day,
-    ).add(const Duration(days: 1));
-
-    final row = await db.customSelect(
-      '''
-      SELECT
-        COUNT(*) AS total_count,
-        COALESCE(SUM(CASE
-          WHEN happened_at < ?2 THEN
-            (CASE
-              WHEN account_id = ?1 AND type = 'income' THEN amount
-              WHEN account_id = ?1 AND type = 'expense' THEN -amount
-              WHEN account_id = ?1 AND type = 'transfer' THEN -($_transferDebitSql)
-              ELSE 0 END) +
-            (CASE
-              WHEN to_account_id = ?1 AND type = 'transfer' THEN amount
-              ELSE 0 END)
-          ELSE 0 END), 0) AS opening_delta,
-        COALESCE(SUM(CASE
-          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'expense'
-          THEN amount ELSE 0 END), 0) AS normal_expense,
-        COALESCE(SUM(CASE
-          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'transfer'
-            AND (to_account_id IS NULL OR to_account_id != ?1)
-          THEN $_transferDebitSql ELSE 0 END), 0) AS cash_out_expense,
-        COALESCE(SUM(CASE
-          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'income'
-          THEN amount ELSE 0 END), 0) AS cycle_refund,
-        COALESCE(SUM(CASE
-          WHEN happened_at >= ?2 AND happened_at < ?3 AND to_account_id = ?1 AND type = 'transfer'
-            AND (account_id IS NULL OR account_id != ?1)
-          THEN amount ELSE 0 END), 0) AS cycle_repayment,
-        COALESCE(SUM(CASE
-          WHEN happened_at >= ?3 AND happened_at < ?4 AND account_id = ?1 AND
-            (type = 'expense' OR (type = 'transfer' AND (to_account_id IS NULL OR to_account_id != ?1)))
-          THEN CASE WHEN type = 'transfer' THEN $_transferDebitSql ELSE amount END ELSE 0 END), 0) AS unbilled_expense
-      FROM transactions
-      WHERE (account_id = ?1 OR to_account_id = ?1)
-        AND NOT (type = 'transfer' AND account_id = ?1 AND to_account_id = ?1)
-        AND $_kExcludeJoinedSharedLedgerSql
-      ''',
-      variables: [
-        d.Variable.withInt(accountId),
-        d.Variable<DateTime>(cycle.start),
-        d.Variable<DateTime>(cycle.endExclusive),
-        d.Variable<DateTime>(todayEndExclusive),
-      ],
-      readsFrom: {db.transactions, db.ledgers},
-    ).getSingle();
-
-    final totalCount = (row.data['total_count'] as num).toInt();
-    if (totalCount == 0) return null;
-
-    return CreditCardStatement(
-      accountId: accountId,
-      cycle: cycle,
-      rule: rule,
-      openingBalance:
-          account.initialBalance + (row.data['opening_delta'] as num).toDouble(),
-      normalExpense: (row.data['normal_expense'] as num).toDouble(),
-      cashOutExpense: (row.data['cash_out_expense'] as num).toDouble(),
-      refund: (row.data['cycle_refund'] as num).toDouble(),
-      repayment: (row.data['cycle_repayment'] as num).toDouble(),
-      unbilledExpense: (row.data['unbilled_expense'] as num).toDouble(),
-      totalTransactionCount: totalCount,
-    );
+    final statements =
+        await _statementsForCards([account], {accountId: rule}, now);
+    return statements[accountId];
   }
 
   @override
@@ -1339,7 +1267,14 @@ class LocalAccountRepository implements AccountRepository {
     final cards = await (db.select(db.accounts)
           ..where((a) => a.type.equals('credit_card') & a.billingDay.isNotNull()))
         .get();
+    return _statementsForCards(cards, rules, now);
+  }
+
+  // The list and detail paths use the same projection, batch and clock.
+  Future<Map<int, CreditCardStatement>> _statementsForCards(List<Account> cards,
+      Map<int, CreditBillingDayRule> rules, DateTime? now) async {
     if (cards.isEmpty) return const {};
+    final prefs = await SharedPreferences.getInstance();
 
     final referenceNow = now ?? DateTime.now();
     final cardIds = cards.map((c) => c.id).toList();
@@ -1348,6 +1283,10 @@ class LocalAccountRepository implements AccountRepository {
 
     final query = db.selectOnly(db.transactions)
       ..addColumns([
+        db.transactions.id,
+        db.transactions.ledgerId,
+        db.transactions.syncId,
+        db.transactions.financialDetailsJson,
         db.transactions.type,
         db.transactions.amount,
         db.transactions.accountId,
@@ -1363,9 +1302,18 @@ class LocalAccountRepository implements AccountRepository {
     final rows = await query.get();
     final byCard = <int, List<CreditCardTxEntry>>{};
     for (final r in rows) {
+      final type = r.read(db.transactions.type)!;
+      final amount = r.read(db.transactions.amount)!;
       final entry = CreditCardTxEntry(
-        type: r.read(db.transactions.type)!,
-        amount: r.read(db.transactions.amount)!,
+        id: r.read(db.transactions.id),
+        ledgerId: r.read(db.transactions.ledgerId),
+        syncId: r.read(db.transactions.syncId),
+        transferDebit: type == 'transfer'
+            ? _transferDebit(
+                amount, r.read(db.transactions.financialDetailsJson))
+            : null,
+        type: type,
+        amount: amount,
         accountId: r.read(db.transactions.accountId),
         toAccountId: r.read(db.transactions.toAccountId),
         happenedAt: r.read(db.transactions.happenedAt)!,
@@ -1386,6 +1334,8 @@ class LocalAccountRepository implements AccountRepository {
       if (txs == null || txs.isEmpty) continue;
       final statement = computeCreditCardStatementFromRows(
         accountId: card.id,
+        accountSyncId: card.syncId,
+        readAppliedMinor: prefs.getInt,
         initialBalance: card.initialBalance,
         billingDay: card.billingDay!,
         paymentDueDay: card.paymentDueDay,

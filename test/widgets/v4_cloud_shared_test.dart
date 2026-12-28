@@ -98,11 +98,13 @@ class _Cloud extends FakeBeeCountCloudProvider {
   @override
   Future<BeeCountCloudMemberStats> fetchMemberStats(
           {required String ledgerId,
+          String basis = "author",
           String scope = 'month',
           String? period,
           int? tzOffsetMinutes}) =>
       httpStorage.fetchMemberStats(
           ledgerId: ledgerId,
+          basis: basis,
           scope: scope,
           period: period,
           tzOffsetMinutes: tzOffsetMinutes);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import 'widgets/calendar_month_view.dart';
+import '../main/analytics/widgets/spending_breakdown.dart';
 import 'bindings/calendar_transactions.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../../providers.dart';
@@ -33,7 +34,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
-          title: l.calendarTitle,
+          title: '${l.calendarTitle} · ${l.reportCalendarMonth}',
           leading: const BackButton(),
           actions: [
             TextButton(
@@ -57,6 +58,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                     onPressed: () =>
                         ref.invalidate(dailyTotalsByMonthProvider(key)))),
             data: (values) => CalendarMonthView(
+                hideAmounts: ref.watch(hideAmountsProvider),
                 incomeLabel: l.homeIncome,
                 expenseLabel: l.homeExpense,
                 incomeColor: beeTransactionColor(
@@ -74,6 +76,17 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                 onPage: _onPageChanged,
                 onMonth: _showMonthJumpPicker,
                 onJump: _jumpToMonth)),
+        if (_selectedDay case final selected?)
+          if (totals.valueOrNull?[calendarDateKey(selected)] case final day?)
+            TextButton(
+                onPressed: () => openSpendingReport(
+                    context,
+                    ledgerId,
+                    DateUtils.dateOnly(selected),
+                    DateTime(selected.year, selected.month, selected.day + 1),
+                    cash: day.$2 == 0),
+                child: Text(
+                    '${l.reportNetExpense} ${ref.watch(hideAmountsProvider) ? '••••' : day.$2.toStringAsFixed(2)} · ${l.reportCashFlow}')),
         if (_selectedDay != null)
           CalendarTransactions(
               ledgerId: ledgerId,

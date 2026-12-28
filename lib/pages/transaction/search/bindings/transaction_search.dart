@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:collection';
+import '../../../../data/repositories/local/local_transaction_deletion.dart';
+import '../../../../models/financial_amounts.dart';
+import '../../../../models/reimbursement_activity.dart';
+import '../../../../utils/month_range.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../data/db.dart';
@@ -15,11 +20,55 @@ typedef SearchTransaction = ({
 
 enum SearchAmountBasis { original, ledger }
 
+enum BatchFlow {
+  expense,
+  refund,
+  income,
+  reimbursement,
+  transfer,
+  fee,
+  discount
+}
+
+/// Gross cash movements in ledger currency. A transfer's principal, charges
+/// and discounts must not be counted as one expense.
+Map<BatchFlow, double> batchFlows(Iterable<Transaction> rows) {
+  final amounts = <BatchFlow, double>{};
+  void add(BatchFlow flow, double amount) =>
+      amounts[flow] = (amounts[flow] ?? 0) + amount;
+  for (final t in rows) {
+    final amount = (t.nativeAmount ?? t.amount).abs();
+    final details = FinancialDetails.fromStorage(t.financialDetailsJson);
+    if (t.type == 'transfer') {
+      add(BatchFlow.transfer, amount);
+      final rate = t.amount == 0 ? 1 : amount / t.amount.abs();
+      if (details.fee != 0) add(BatchFlow.fee, details.fee / 100 * rate);
+      if (details.discount != 0) {
+        add(BatchFlow.discount, details.discount / 100 * rate);
+      }
+    } else if (t.type == 'expense') {
+      add(BatchFlow.expense, amount);
+    } else {
+      add(
+          switch (details.settlementKind) {
+            'refund' => BatchFlow.refund,
+            'reimbursement_receipt' => BatchFlow.reimbursement,
+            _ => BatchFlow.income,
+          },
+          amount);
+    }
+  }
+  return amounts;
+}
+
 @immutable
 class TransactionSearchFilter {
   const TransactionSearchFilter(
       {this.category,
       this.directOnly = false,
+      this.noAttachment = false,
+      this.uncategorized = false,
+      this.pending = false,
       this.accountId,
       this.tagId,
       this.kind,
@@ -28,14 +77,24 @@ class TransactionSearchFilter {
       this.start,
       this.end,
       this.basis = SearchAmountBasis.original});
+  factory TransactionSearchFilter.period(DateTime label, int startDay) {
+    final range = periodForLabel(label.year, label.month, startDay);
+    final end = range.end;
+    return TransactionSearchFilter(
+        start: range.start, end: DateTime(end.year, end.month, end.day - 1));
+  }
+
   final Category? category;
-  final bool directOnly;
+  final bool directOnly, noAttachment, uncategorized, pending;
   final int? accountId, tagId;
   final String? kind;
   final double? minimum, maximum;
   final DateTime? start, end;
   final SearchAmountBasis basis;
   bool get isEmpty =>
+      !noAttachment &&
+      !uncategorized &&
+      !pending &&
       category == null &&
       accountId == null &&
       tagId == null &&
@@ -75,12 +134,31 @@ class TransactionSearchController extends ChangeNotifier {
   Map<int, int> attachments = {};
   List<String> history = [];
   final Set<int> _selected = {};
-  Set<int> get selected => Set.unmodifiable(_selected);
+  Set<int>? _pending;
+  Set<int> get selected => UnmodifiableSetView(_selected);
+  List<Transaction> get selectedRows => [
+        for (final row in results)
+          if (_selected.contains(row.t.id)) row.t
+      ];
+
+  BatchSelection selection(Ledger ledger) => BatchSelection(
+      ledger: ledger,
+      selected: selectedRows,
+      tags: tags,
+      attachments: attachments);
+
+  bool covers(BatchSelection selection) =>
+      !_disposed &&
+      error == null &&
+      !loading &&
+      batch &&
+      ledgerId == selection.ledger.id &&
+      _selected.length == selection.rows.length &&
+      _selected.containsAll(selection.rows.keys) &&
+      selectedRows.every((t) => selection.rows[t.id] == t);
   bool get hasQuery => initialBatch || query.isNotEmpty || !filter.isEmpty;
   double get expense => _total(results.where((r) => r.t.type == 'expense'));
   double get income => _total(results.where((r) => r.t.type == 'income'));
-  double get selectedTotal =>
-      _total(results.where((r) => _selected.contains(r.t.id)));
   double _total(Iterable<SearchTransaction> rows) => rows.fold(
       0, (sum, row) => sum + (row.t.nativeAmount ?? row.t.amount).abs());
 
@@ -121,6 +199,7 @@ class TransactionSearchController extends ChangeNotifier {
       final rowTags = await repository.getTagsForTransactions(ids);
       final counts = await repository.getAttachmentCountsForTransactions(ids);
       if (_disposed || generation != _generation) return;
+      _pending = null;
       tags = rowTags;
       attachments = counts;
       loading = false;
@@ -142,6 +221,7 @@ class TransactionSearchController extends ChangeNotifier {
     if (_disposed) return;
     error = e;
     loading = false;
+    _selected.clear();
     notifyListeners();
   }
 
@@ -199,10 +279,23 @@ class TransactionSearchController extends ChangeNotifier {
     if (_disposed) return;
     final q = query.toLowerCase();
     final f = filter;
+    if (f.pending) {
+      _pending ??= ReimbursementActivity(_all)
+          .balances
+          .entries
+          .where((item) => !item.value.closed)
+          .map((item) => item.key)
+          .toSet();
+    }
     results = !hasQuery
         ? []
         : _all.where((row) {
             final t = row.t, c = row.category;
+            if ((f.noAttachment && (attachments[t.id] ?? 0) != 0) ||
+                (f.uncategorized && (c != null || t.type == 'transfer')) ||
+                (f.pending && !_pending!.contains(t.id))) {
+              return false;
+            }
             if (q.isNotEmpty &&
                 ![
                   t.note ?? '',

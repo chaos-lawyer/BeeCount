@@ -31,13 +31,15 @@ class CloudSharedStatsControls extends ConsumerStatefulWidget {
 
 class _CloudSharedStatsControlsState
     extends ConsumerState<CloudSharedStatsControls> {
+  String _basis = 'author';
   String _scope = 'month'; // month | year | all
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final statsAsync = ref.watch(memberStatsProvider(
-      MemberStatsKey(ledgerId: widget.ledgerExternalId, scope: _scope),
+      MemberStatsKey(
+          ledgerId: widget.ledgerExternalId, basis: _basis, scope: _scope),
     ));
 
     return V4PageScaffold(
@@ -53,7 +55,9 @@ class _CloudSharedStatsControlsState
                 icon: const BeeLineIcon('RefreshCw', size: 21),
                 onPressed: () => ref.invalidate(memberStatsProvider(
                   MemberStatsKey(
-                      ledgerId: widget.ledgerExternalId, scope: _scope),
+                      ledgerId: widget.ledgerExternalId,
+                      basis: _basis,
+                      scope: _scope),
                 )),
               ),
             ],
@@ -70,6 +74,18 @@ class _CloudSharedStatsControlsState
               onChanged: (v) => setState(() => _scope = v),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: BeeSegmented<String>(
+              value: _basis,
+              items: [
+                BeeSegment('author', l10n.allocationAuthor),
+                BeeSegment('payer', l10n.allocationPayer),
+                BeeSegment('share', l10n.allocationShare),
+              ],
+              onChanged: (v) => setState(() => _basis = v),
+            ),
+          ),
           Expanded(
             child: statsAsync.when(
               skipLoadingOnReload: true,
@@ -81,6 +97,7 @@ class _CloudSharedStatsControlsState
                       onPressed: () => ref.invalidate(memberStatsProvider(
                           MemberStatsKey(
                               ledgerId: widget.ledgerExternalId,
+                              basis: _basis,
                               scope: _scope))))),
               data: (stats) => _buildBody(context, stats, l10n),
             ),

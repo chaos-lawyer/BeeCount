@@ -59,3 +59,22 @@ class TransactionGesturePreferences
     state = AsyncData({...state.requireValue, gesture: action});
   }
 }
+
+final compactJournalProvider =
+    AsyncNotifierProvider<CompactJournal, bool>(CompactJournal.new);
+
+class CompactJournal extends AsyncNotifier<bool> {
+  static const _key = 'journal.compact';
+
+  @override
+  Future<bool> build() async =>
+      (await SharedPreferences.getInstance()).getBool(_key) ?? false;
+
+  Future<void> updateDensity(bool compact) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_key, compact)) {
+      throw StateError('Unable to save journal density');
+    }
+    state = AsyncData(compact);
+  }
+}

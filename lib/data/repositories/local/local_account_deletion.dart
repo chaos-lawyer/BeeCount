@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import '../../../cloud/sync/change_tracker.dart';
 import '../../db.dart';
 import '../account_deletion.dart';
+import 'local_transaction_rows.dart';
 
 /// Both methods run inside LocalRepository's SQLite transaction. No network
 /// work or physical attachment cleanup may run before that transaction commits.
@@ -124,29 +125,7 @@ class LocalAccountDeletion {
             where: (t) => t.id.equals(tx.id));
       }
     });
-    final files = <String>{};
-    for (final group in deleted.slices(400)) {
-      final ids = group.map((t) => t.id);
-      final syncIds = group.map((t) => t.syncId).whereType<String>();
-      final names = await (db.selectOnly(db.transactionAttachments)
-            ..addColumns([db.transactionAttachments.fileName])
-            ..where(db.transactionAttachments.transactionId.isIn(ids)))
-          .get();
-      files.addAll(
-          names.map((row) => row.read(db.transactionAttachments.fileName)!));
-      await (db.delete(db.transactionAttachments)
-            ..where((a) => a.transactionId.isIn(ids)))
-          .go();
-      await (db.delete(db.transactionTags)
-            ..where((t) => t.transactionId.isIn(ids)))
-          .go();
-      if (syncIds.isNotEmpty) {
-        await (db.delete(db.transactionTagOverrides)
-              ..where((t) => t.transactionSyncId.isIn(syncIds)))
-            .go();
-      }
-      await (db.delete(db.transactions)..where((t) => t.id.isIn(ids))).go();
-    }
+    final files = await deleteReviewedTransactionRows(db, deleted);
     // Preserve local templates for later editing. Never rewrite a cloud handoff.
     if (current.recurring.isNotEmpty) {
       await (db.update(db.recurringTransactions)

@@ -132,7 +132,7 @@ void main() {
       await t.pumpAndSettle();
       expect(
           repo.requests.any(
-              (r) => r.startDate == DateTime(now.year, now.month - row.$2, 1)),
+              (r) => r.startDate == DateTime(now.year, now.month - row.$2, 0)),
           isTrue);
       expect(
           t
@@ -213,6 +213,32 @@ void main() {
     expect(box.left, greaterThanOrEqualTo(hero.left + 15));
     expect(box.right, lessThanOrEqualTo(hero.right - 15));
     expect(t.takeException(), isNull);
+  });
+  testWidgets('期初取区间前一日，图表保留三个自然月的末值', (t) async {
+    final now = DateTime.now();
+    final id = await repo.createAccount(
+        ledgerId: 1, name: 'cash', initialBalance: 10000);
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 2000,
+        accountId: id,
+        happenedAt: DateTime(now.year, now.month - 2, 1));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 1000,
+        accountId: id,
+        happenedAt: DateTime(now.year, now.month, 1));
+    await open(t);
+    await t.tap(find.text('3个月'));
+    await t.pumpAndSettle();
+    final hero = t.widget<BeeResourceHero>(find.byType(BeeResourceHero));
+    expect(hero.metrics.first.value, '¥10,000');
+    expect(hero.metrics[1].value, contains('3,000'));
+    expect(t.widget<BeeLineChart>(find.byType(BeeLineChart)).values,
+        [12000, 12000, 13000]);
+    await t.pump(const Duration(seconds: 3));
   });
   test('无交易全部范围回退12月', () {
     expect(NetWorthRange.all.dates(null), NetWorthRange.m12.dates(null));

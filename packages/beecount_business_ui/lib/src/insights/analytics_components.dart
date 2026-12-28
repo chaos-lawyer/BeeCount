@@ -15,6 +15,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
       required this.averageLabel,
       required this.average,
       this.onPeriod,
+      this.onTotal,
       this.onView,
       this.views,
       this.selectedView,
@@ -32,7 +33,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
   final String? ledgerLabel, selectedView;
   final List<BeeSegment<String>>? views;
   final ValueChanged<String>? onViewChanged;
-  final VoidCallback? onPeriod, onView, onAverage;
+  final VoidCallback? onPeriod, onView, onAverage, onTotal;
 
   @override
   Widget build(BuildContext context) =>
@@ -149,26 +150,28 @@ class BeeAnalyticsSummary extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11, color: muted)),
                   const SizedBox(height: 3),
-                  Semantics(
-                      label: '$totalLabel $total',
-                      excludeSemantics: true,
-                      child: FittedBox(
-                          alignment: Alignment.centerLeft,
-                          fit: BoxFit.scaleDown,
-                          child: Text.rich(
-                              TextSpan(children: [
-                                if (numberStart > 0)
-                                  TextSpan(
-                                      text: total.substring(0, numberStart),
-                                      style: TextStyle(
-                                          fontSize: compact ? 22 : 24)),
-                                TextSpan(text: total.substring(numberStart))
-                              ]),
-                              style: TextStyle(
-                                  fontSize: heroSize,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.2,
-                                  letterSpacing: -1.0)))),
+                  InkWell(
+                      onTap: onTotal,
+                      child: Semantics(
+                          label: '$totalLabel $total',
+                          excludeSemantics: true,
+                          child: FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: Text.rich(
+                                  TextSpan(children: [
+                                    if (numberStart > 0)
+                                      TextSpan(
+                                          text: total.substring(0, numberStart),
+                                          style: TextStyle(
+                                              fontSize: compact ? 22 : 24)),
+                                    TextSpan(text: total.substring(numberStart))
+                                  ]),
+                                  style: TextStyle(
+                                      fontSize: heroSize,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.2,
+                                      letterSpacing: -1.0))))),
                   SizedBox(height: compact ? 17 : 20),
                   Row(children: [
                     metric(countLabel, count),

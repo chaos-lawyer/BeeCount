@@ -1,3 +1,4 @@
+import 'statement_allocations.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -478,16 +479,18 @@ class _CreditAccountDetailSummaryState
             ? (l.creditStatementPaidOff, BeeTone.success)
             : dueDays == null
                 ? (null, BeeTone.neutral)
-                : dueDays == 0
-                    ? (l.creditStatementDueTodayShort, BeeTone.error)
-                    : (
-                        l.creditStatementDaysLeft(dueDays),
-                        dueDays <= 3
-                            ? BeeTone.error
-                            : dueDays <= 7
-                                ? BeeTone.warning
-                                : BeeTone.neutral,
-                      );
+                : dueDays < 0
+                    ? (l.creditStatementPastDue, BeeTone.error)
+                    : dueDays == 0
+                        ? (l.creditStatementDueTodayShort, BeeTone.error)
+                        : (
+                            l.creditStatementDaysLeft(dueDays),
+                            dueDays <= 3
+                                ? BeeTone.error
+                                : dueDays <= 7
+                                    ? BeeTone.warning
+                                    : BeeTone.neutral,
+                          );
 
         final range = '${md(stmt.cycle.start)} – ${md(stmt.cycle.displayEndDate)}';
         final billingDay = account.billingDay!;
@@ -545,60 +548,73 @@ class _CreditAccountDetailSummaryState
           ),
         ];
 
-        return BeeCreditStatementHeroCard(
-          key: ValueKey('credit-statement-card-${account.id}'),
-          title: account.name,
-          subtitle: subtitle,
-          icon: AccountTypeIcon.forAccount(account, size: 44),
-          heroLabel: l.creditStatementDueTitle,
-          amount: number(stmt.statementDue),
-          prefix: widget.hidden ? '' : widget.symbol,
-          hidden: widget.hidden,
-          onPrivacy: widget.onPrivacy,
-          privacyLabel: widget.hidden ? l.v4AmountsShow : l.v4AmountsHide,
-          badgeLabel: badgeLabel,
-          badgeTone: badgeTone,
-          cycleLabel: range,
-          datesLabel: datesLabel,
-          ruleTagLabel: stmt.rule == CreditBillingDayRule.currentCycle
-              ? l.creditDetailRuleCurrentPill
-              : null,
-          ruleActionLabel:
-              widget.onEditCreditRule == null ? null : l.creditStatementRuleButton,
-          onRuleTap: widget.onEditCreditRule,
-          showBreakdownToggle: true,
-          expanded: _breakdownExpanded,
-          onToggleExpanded: () =>
-              setState(() => _breakdownExpanded = !_breakdownExpanded),
-          expandLabel: l.creditStatementExpandBreakdown,
-          collapseLabel: l.creditStatementCollapseBreakdown,
-          breakdownRows: [
-            carryoverRow,
-            expenseRow,
-            refundRow,
-            repaymentRow,
-          ],
-          totalLabel: l.creditStatementTotalDue,
-          totalValue: money(stmt.statementDue),
-          reconcileRows: reconcileRows,
-          ruleSummaryLabel: l.creditStatementRuleSummaryPrefix,
-          ruleSummaryValue: stmt.rule == CreditBillingDayRule.nextCycle
-              ? l.creditBillingDayRuleNextCycleShort
-              : l.creditBillingDayRuleCurrentCycleShort,
-          ruleModifyLabel:
-              widget.onEditCreditRule == null ? null : l.creditStatementRuleModify,
-          fallbackPromptTitle: account.paymentDueDay == null &&
-                  widget.onEditCreditRule != null
-              ? l.creditDetailPaymentDueMissingTitle
-              : null,
-          fallbackPromptLabel: account.paymentDueDay == null &&
-                  widget.onEditCreditRule != null
-              ? l.creditDetailPaymentDueMissingBody
-              : null,
-          fallbackActionLabel: l.creditDetailSetBillingDayAction,
-          onFallbackAction: widget.onEditCreditRule,
-          disclaimer: l.creditDetailStatementFootnote,
-        );
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BeeCreditStatementHeroCard(
+                key: ValueKey('credit-statement-card-${account.id}'),
+                title: account.name,
+                subtitle: subtitle,
+                icon: AccountTypeIcon.forAccount(account, size: 44),
+                heroLabel: stmt.payments.isEmpty
+                    ? l.creditStatementDueTitle
+                    : l.creditStatementRemaining,
+                amount: number(stmt.remainingDue),
+                prefix: widget.hidden ? '' : widget.symbol,
+                hidden: widget.hidden,
+                onPrivacy: widget.onPrivacy,
+                privacyLabel: widget.hidden ? l.v4AmountsShow : l.v4AmountsHide,
+                badgeLabel: badgeLabel,
+                badgeTone: badgeTone,
+                cycleLabel: range,
+                datesLabel: datesLabel,
+                ruleTagLabel: stmt.rule == CreditBillingDayRule.currentCycle
+                    ? l.creditDetailRuleCurrentPill
+                    : null,
+                ruleActionLabel: widget.onEditCreditRule == null
+                    ? null
+                    : l.creditStatementRuleButton,
+                onRuleTap: widget.onEditCreditRule,
+                showBreakdownToggle: true,
+                expanded: _breakdownExpanded,
+                onToggleExpanded: () =>
+                    setState(() => _breakdownExpanded = !_breakdownExpanded),
+                expandLabel: l.creditStatementExpandBreakdown,
+                collapseLabel: l.creditStatementCollapseBreakdown,
+                breakdownRows: [
+                  carryoverRow,
+                  expenseRow,
+                  refundRow,
+                  repaymentRow,
+                ],
+                totalLabel: stmt.payments.isEmpty
+                    ? l.creditStatementTotalDue
+                    : l.creditStatementIssued,
+                totalValue: money(stmt.statementDue),
+                reconcileRows: reconcileRows,
+                ruleSummaryLabel: l.creditStatementRuleSummaryPrefix,
+                ruleSummaryValue: stmt.rule == CreditBillingDayRule.nextCycle
+                    ? l.creditBillingDayRuleNextCycleShort
+                    : l.creditBillingDayRuleCurrentCycleShort,
+                ruleModifyLabel: widget.onEditCreditRule == null
+                    ? null
+                    : l.creditStatementRuleModify,
+                fallbackPromptTitle: account.paymentDueDay == null &&
+                        widget.onEditCreditRule != null
+                    ? l.creditDetailPaymentDueMissingTitle
+                    : null,
+                fallbackPromptLabel: account.paymentDueDay == null &&
+                        widget.onEditCreditRule != null
+                    ? l.creditDetailPaymentDueMissingBody
+                    : null,
+                fallbackActionLabel: l.creditDetailSetBillingDayAction,
+                onFallbackAction: widget.onEditCreditRule,
+                disclaimer: l.creditDetailStatementFootnote,
+              ),
+              if (stmt.payments.isNotEmpty)
+                StatementAllocations(
+                    statement: stmt, money: money, hidden: widget.hidden),
+            ]);
       }
 
       // 回退态（未设置账单日或暂无历史流水）：无缝回退展示当前欠款唯一 Hero

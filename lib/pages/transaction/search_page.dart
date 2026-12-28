@@ -6,6 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import 'search/bindings/search_results.dart';
+import 'search/bindings/batch_review.dart';
+import 'search/bindings/saved_search.dart';
+import '../../data/repositories/local/local_transaction_deletion.dart';
+import '../../services/attachment_service.dart';
+import '../../services/system/logger_service.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
+import 'transaction_detail_page.dart';
 import 'search/bindings/transaction_batch.dart';
 import 'search/bindings/transaction_search.dart';
 import 'search/bindings/transaction_search_filter.dart';
@@ -44,21 +51,26 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   void _ensureData(int ledgerId, AppLocalizations l) {
-    if (_data?.ledgerId == ledgerId) return;
+    final repo = ref.watch(repositoryProvider);
+    if (_data?.ledgerId == ledgerId && identical(_data?.repository, repo)) {
+      return;
+    }
     _data?.dispose();
     _text.clear();
     _data = TransactionSearchController(
-        repository: ref.read(repositoryProvider),
+        repository: repo,
         ledgerId: ledgerId,
         initialBatch: widget.initialBatchMode,
         categoryLabel: (c) =>
             CategoryUtils.displayName(c?.name, l, kind: c?.kind ?? 'expense'));
     _data!.filter = widget.initialFilter;
-    unawaited(_data!.start());
+    final controller = _data!;
+    final ready = controller.start();
     if (widget.initialOpenFilter && !_openedFilter) {
       _openedFilter = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _filters();
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await ready;
+        if (mounted && identical(_data, controller)) await _filters();
       });
     }
   }
@@ -79,33 +91,66 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (mounted && identical(_data, c) && filter != null) c.applyFilter(filter);
   }
 
-  Future<void> _write(Future<int?> Function() action,
-      String Function(int) success, String Function(String) failure) async {
-    final c = _data!;
-    if (_writing ||
-        (c.batch && c.selected.isEmpty) ||
-        ref.read(currentLedgerIdProvider) != c.ledgerId) {
-      return;
+  BatchSelection? _selection(TransactionSearchController c) {
+    final ledger = ref.read(currentLedgerProvider).valueOrNull;
+    if (ledger == null ||
+        ledger.id != c.ledgerId ||
+        !canRecordInLedger(ledger) ||
+        c.selected.isEmpty ||
+        c.error != null ||
+        _writing) {
+      return null;
     }
+    return c.selection(ledger);
+  }
+
+  bool _unchanged(TransactionSearchController c, BatchSelection selection) =>
+      mounted &&
+      identical(_data, c) &&
+      c.covers(selection) &&
+      identical(c.repository, ref.read(repositoryProvider)) &&
+      ref.read(currentLedgerIdProvider) == c.ledgerId &&
+      ref.read(currentLedgerProvider).valueOrNull == selection.ledger;
+
+  Future<void> _write(BatchSelection selection, Future<int?> Function() action,
+      String Function(int)? success, String Function(String) failure) async {
+    final c = _data!;
+    if (_writing) return;
     setState(() => _writing = true);
     try {
-      final count = await action();
+      final int? count;
+      try {
+        if (!_unchanged(c, selection)) throw BatchDeletionIssue.stale;
+        count = await action();
+      } catch (e) {
+        if (mounted) {
+          final changed = e == BatchDeletionIssue.stale;
+          showBeeToast(
+              context,
+              changed
+                  ? AppLocalizations.of(context).searchBatchScopeChanged
+                  : failure(e.toString()),
+              tone: BeeTone.error);
+          if (changed && identical(c, _data)) {
+            c.afterWrite();
+            await c.refresh();
+          }
+        }
+        return;
+      }
       if (!mounted || count == null) return;
+      // Rebuilding the list and scheduling sync are outside the local commit.
       ref.invalidate(countsForLedgerProvider(c.ledgerId));
       ref.read(statsRefreshProvider.notifier).state++;
       ref.read(budgetRefreshProvider.notifier).state++;
       ref.read(tagListRefreshProvider.notifier).state++;
-      PostProcessor.sync(ref, ledgerId: c.ledgerId);
+      unawaited(PostProcessor.sync(ref, ledgerId: c.ledgerId));
       if (mounted && identical(_data, c)) {
-        if (c.batch) c.afterWrite();
+        c.afterWrite();
         await c.refresh();
-        if (mounted) {
+        if (mounted && success != null) {
           showBeeToast(context, success(count), tone: BeeTone.success);
         }
-      }
-    } catch (e) {
-      if (mounted) {
-        showBeeToast(context, failure(e.toString()), tone: BeeTone.error);
       }
     } finally {
       if (mounted) setState(() => _writing = false);
@@ -113,15 +158,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<void> _note() async {
-    final c = _data!,
-        ids = _data!.selected.toList(),
-        l = AppLocalizations.of(context);
+    final c = _data!, l = AppLocalizations.of(context);
+    final selection = _selection(c);
+    if (selection == null) return;
+    final ids = selection.rows.keys.toList();
     FocusManager.instance.primaryFocus?.unfocus();
     final note = await showDialog<String>(
         context: context, builder: (_) => _BatchNoteDialog(count: ids.length));
     if (!mounted || !identical(c, _data) || note == null) return;
     await _write(
-        () => TransactionBatchBinding(ref.read(repositoryProvider))
+        selection,
+        () => TransactionBatchBinding(c.repository, review: selection)
             .replaceNotes(
                 ledgerId: c.ledgerId, transactionIds: ids, note: note),
         l.searchBatchSetNoteSuccess,
@@ -129,13 +176,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<void> _category() async {
-    final c = _data!,
-        ids = _data!.selected.toList(),
-        l = AppLocalizations.of(context);
-    final kinds = c.results
-        .where((r) => ids.contains(r.t.id))
-        .map((r) => r.t.type)
-        .toSet();
+    final c = _data!, l = AppLocalizations.of(context);
+    final selection = _selection(c);
+    if (selection == null) return;
+    final ids = selection.rows.keys.toList();
+    final kinds = selection.rows.values.map((t) => t.type).toSet();
     if (kinds.contains('transfer') || kinds.length != 1) {
       showBeeToast(
           context,
@@ -152,7 +197,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         ledgerId: c.ledgerId);
     if (!mounted || !identical(c, _data) || category == null) return;
     await _write(
-        () => TransactionBatchBinding(ref.read(repositoryProvider))
+        selection,
+        () => TransactionBatchBinding(c.repository, review: selection)
             .changeCategory(
                 ledgerId: c.ledgerId, transactionIds: ids, category: category),
         l.searchBatchChangeCategorySuccess,
@@ -160,21 +206,53 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<void> _tags() async {
-    final c = _data!,
-        ids = _data!.selected.toList(),
-        l = AppLocalizations.of(context);
-    final initial = ids.isEmpty
-        ? <int>{}
-        : (c.tags[ids.first] ?? []).map((t) => t.id).toSet();
-    for (final id in ids.skip(1)) {
-      initial.retainAll((c.tags[id] ?? []).map((t) => t.id));
-    }
-    final tags =
-        await TagSelector.show(context, selectedTagIds: initial.toList());
+    final c = _data!, l = AppLocalizations.of(context);
+    final selection = _selection(c);
+    if (selection == null) return;
+    final ids = selection.rows.keys.toList();
+    var mode = BatchTagMode.append;
+    final tags = await TagSelector.show(context,
+        extraActions: StatefulBuilder(
+            builder: (context, setMode) => BeeCompactTabs<BatchTagMode>(
+                  value: mode,
+                  onChanged: (next) => setMode(() => mode = next),
+                  items: [
+                    BeeSegment(BatchTagMode.append, l.batchTagAppend),
+                    BeeSegment(BatchTagMode.remove, l.commonRemove),
+                    BeeSegment(BatchTagMode.replace, l.batchTagReplace),
+                  ],
+                )));
     if (!mounted || !identical(c, _data) || tags == null) return;
+    if (tags.isEmpty && mode != BatchTagMode.replace) {
+      showBeeToast(context, l.batchTagChoose, tone: BeeTone.warning);
+      return;
+    }
+    if (mode == BatchTagMode.replace) {
+      final removed = {
+        for (final id in ids)
+          for (final tag in c.tags[id] ?? [])
+            if (!tags.contains(tag.id)) tag.name,
+      };
+      if (removed.isNotEmpty &&
+          !await showBeeConfirm(context,
+              title: l.batchTagReplace,
+              message:
+                  '${l.v4SearchSelected(ids.length)}\n${l.batchTagRemoving}\n${removed.join(' · ')}',
+              confirmLabel: l.batchTagReplace,
+              cancelLabel: l.commonCancel,
+              danger: true)) {
+        return;
+      }
+    }
+    if (!mounted || !identical(c, _data)) return;
     await _write(
-        () => TransactionBatchBinding(ref.read(repositoryProvider)).replaceTags(
-            ledgerId: c.ledgerId, transactionIds: ids, tagIds: tags),
+        selection,
+        () => TransactionBatchBinding(c.repository, review: selection)
+            .replaceTags(
+                ledgerId: c.ledgerId,
+                transactionIds: ids,
+                tagIds: tags,
+                mode: mode),
         (_) => l.v4SearchTagsSaved,
         (error) => '${l.commonError}: $error');
   }
@@ -196,70 +274,72 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<void> _deleteSelected() async {
-    final c = _data!,
-        ids = _data!.selected.toList(),
-        l = AppLocalizations.of(context);
-    final confirmed = await showBeeConfirm(context,
-        title: l.searchBatchDeleteConfirmTitle,
-        message: l.searchBatchDeleteConfirmMessage(ids.length),
-        confirmLabel: l.commonDelete,
-        cancelLabel: l.commonCancel,
-        danger: true);
-    if (confirmed) await _deleteTransactions(c, ids);
+    final c = _data!, l = AppLocalizations.of(context);
+    final selection = _selection(c);
+    final repo = c.repository;
+    if (selection == null || repo is! LocalRepository) return;
+    final scope = batchScope(c, l, selection.ledger.name);
+    BatchDeletionPreview? completed;
+    Set<String> files = {};
+    Future<bool> review(BatchDeletionPreview preview, BatchReviewStage stage) {
+      if (!_unchanged(c, selection)) throw BatchDeletionIssue.stale;
+      return reviewBatchDeletion(context,
+          preview: preview,
+          scope: scope,
+          hidden: ref.read(hideAmountsProvider),
+          stage: stage,
+          onView: (id) => _viewOriginal(id, c.ledgerId));
+    }
+
+    await _write(selection, () async {
+      final preview = await repo.previewBatchDeletion(selection);
+      final subset = preview.blocked.isNotEmpty;
+      if (subset && !await review(preview, BatchReviewStage.blocked)) {
+        return null;
+      }
+      if (!await review(preview, BatchReviewStage.confirm)) return null;
+      if (!_unchanged(c, selection)) throw BatchDeletionIssue.stale;
+      files = await repo.deleteReviewedBatch(preview, onlyEligible: subset);
+      completed = preview;
+      return preview.eligible.length;
+    }, null, (_) => l.searchBatchFailed);
+
+    final preview = completed;
+    if (preview == null || !mounted) return;
+    if (files.isNotEmpty && identical(repo, ref.read(repositoryProvider))) {
+      ref.read(attachmentListRefreshProvider.notifier).state++;
+      unawaited(ref
+          .read(attachmentServiceProvider)
+          .deletePhysicalFilesIfUnreferenced(files)
+          .catchError((_) {
+        logger.warning(
+            'BatchDeletion', 'Could not clean up unreferenced files');
+      }));
+    }
+    if (!identical(_data, c)) return;
+    if (preview.blocked.isEmpty) {
+      showBeeToast(context, l.searchBatchDeleteSuccess(preview.eligible.length),
+          tone: BeeTone.success);
+    } else {
+      await reviewBatchDeletion(context,
+          preview: preview,
+          scope: scope,
+          hidden: ref.read(hideAmountsProvider),
+          stage: BatchReviewStage.result,
+          onView: (id) => _viewOriginal(id, c.ledgerId));
+    }
   }
 
-  Future<void> _deleteTransactions(
-      TransactionSearchController c, List<int> ids) async {
-    if (!mounted || !identical(c, _data)) return;
-    final l = AppLocalizations.of(context);
-    await _write(() async {
-      final repo = ref.read(repositoryProvider);
-      // Check every identity before deleting the first selected row.
-      for (final id in ids) {
-        if ((await repo.getTransactionById(id))?.ledgerId != c.ledgerId) {
-          if (mounted && identical(c, _data)) {
-            showBeeToast(context, l.transactionMoveChanged,
-                tone: BeeTone.warning);
-          }
-          return null;
-        }
-      }
-      for (final id in ids) {
-        await repo.deleteTransaction(id);
-      }
-      return ids.length;
-    }, c.batch ? l.searchBatchDeleteSuccess : (_) => l.ledgersDeleted,
-        c.batch ? l.searchBatchDeleteFailed : (_) => l.ledgersDeleteFailed);
+  void _viewOriginal(int id, int ledgerId) {
+    if (!mounted || ref.read(currentLedgerIdProvider) != ledgerId) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            TransactionDetailPage(transactionId: id, ledgerId: ledgerId)));
   }
 
   List<Widget> _filterChips(TransactionSearchController c, AppLocalizations l) {
     final f = c.filter;
-    final categoryName = CategoryUtils.displayName(f.category?.name, l,
-        kind: f.category?.kind ?? 'expense');
-    final labels = <String, String>{
-      if (f.category != null)
-        'category': f.directOnly
-            ? '$categoryName · ${l.analyticsCategoryUnspecified}'
-            : categoryName,
-      if (f.accountId != null)
-        'account':
-            c.accounts.where((a) => a.id == f.accountId).firstOrNull?.name ??
-                l.exportCsvHeaderAccount,
-      if (f.tagId != null)
-        'tag':
-            c.availableTags.where((t) => t.id == f.tagId).firstOrNull?.name ??
-                l.exportCsvHeaderTags,
-      if (f.kind != null)
-        'kind': f.kind == 'income'
-            ? l.exportTypeIncome
-            : f.kind == 'expense'
-                ? l.exportTypeExpense
-                : l.transferTitle,
-      if (f.minimum != null || f.maximum != null)
-        'amount':
-            '${f.basis == SearchAmountBasis.original ? l.v4SearchOriginalAmount : l.v4SearchLedgerAmount}: ${f.minimum ?? 0} — ${f.maximum ?? '∞'}',
-      if (f.start != null || f.end != null) 'date': l.searchDateFilter,
-    };
+    final labels = searchFilters(c, l);
     return labels.entries
         .map((e) => BeeChoiceChip(
             compact: true,
@@ -275,6 +355,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     tagId: e.key == 'tag' ? null : f.tagId,
                     kind: e.key == 'kind' ? null : f.kind,
                     basis: f.basis,
+                    noAttachment: e.key != 'noAttachment' && f.noAttachment,
+                    uncategorized: e.key != 'uncategorized' && f.uncategorized,
+                    pending: e.key != 'pending' && f.pending,
                     minimum: e.key == 'amount' ? null : f.minimum,
                     maximum: e.key == 'amount' ? null : f.maximum,
                     start: e.key == 'date' ? null : f.start,
@@ -290,6 +373,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _ensureData(ledgerId, l);
     final c = _data!;
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final canWrite =
+        ledger != null && ledger.id == ledgerId && canRecordInLedger(ledger);
     final canMove = ledger != null &&
         isPrivateTransactionMoveLedger(ledger) &&
         ref.watch(transactionMoveAvailableProvider).valueOrNull == true;
@@ -314,7 +399,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                               label: action.$1,
                               icon: BeeLineIcon(action.$2, size: 19),
                               danger: action.$2 == 'Trash2',
-                              onPressed: c.selected.isEmpty ? null : action.$3),
+                              onPressed: !canWrite || c.selected.isEmpty
+                                  ? null
+                                  : action.$3),
                       ]),
                 body: Column(children: [
                   BeePageHeader(
@@ -330,6 +417,26 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                                   }
                                 }),
                       actions: [
+                        if (!c.batch && ledger != null && ledger.id == ledgerId)
+                          IconButton(
+                            tooltip: l.searchViews,
+                            icon:
+                                const Icon(Icons.bookmarks_outlined, size: 20),
+                            onPressed: c.loading || _writing
+                                ? null
+                                : () async {
+                                    final view = await showSavedSearches(
+                                        context, c, ledger);
+                                    if (!mounted ||
+                                        !identical(c, _data) ||
+                                        view == null) {
+                                      return;
+                                    }
+                                    _text.text = view.query;
+                                    c.applyFilter(view.filter);
+                                    c.search(view.query);
+                                  },
+                          ),
                         BeeIconButton(
                             label: c.batch
                                 ? l.searchExitBatchMode

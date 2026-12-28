@@ -27,7 +27,10 @@ class TransactionSearchFilterDialog extends StatefulWidget {
 
 class _FilterState extends State<TransactionSearchFilterDialog> {
   late Category? category = widget.initial.category;
-  late bool directOnly = widget.initial.directOnly;
+  late bool directOnly = widget.initial.directOnly,
+      uncategorized = widget.initial.uncategorized,
+      noAttachment = widget.initial.noAttachment,
+      pending = widget.initial.pending;
   late int? account = widget.initial.accountId, tag = widget.initial.tagId;
   late String? kind = widget.initial.kind;
   late DateTime? start = widget.initial.start, end = widget.initial.end;
@@ -81,6 +84,9 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
         TransactionSearchFilter(
             category: category,
             directOnly: directOnly,
+            noAttachment: noAttachment,
+            uncategorized: uncategorized,
+            pending: pending,
             accountId: account,
             tagId: tag,
             kind: kind,
@@ -141,6 +147,7 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                     if (picked != null && mounted) {
                       setState(() {
                         category = picked;
+                        uncategorized = false;
                         directOnly = false;
                       });
                     }
@@ -217,6 +224,26 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                     'transfer': l.transferTitle
                   },
                   (v) => setState(() => kind = v)),
+              Wrap(spacing: 6, children: [
+                FilterChip(
+                    label: Text(l.searchMissingAttachment),
+                    selected: noAttachment,
+                    onSelected: (v) => setState(() => noAttachment = v)),
+                FilterChip(
+                    label: Text(l.commonUncategorized),
+                    selected: uncategorized,
+                    onSelected: (v) => setState(() {
+                          uncategorized = v;
+                          if (v) {
+                            category = null;
+                            directOnly = false;
+                          }
+                        })),
+                FilterChip(
+                    label: Text(l.reimbursementPending),
+                    selected: pending,
+                    onSelected: (v) => setState(() => pending = v)),
+              ]),
               if (error != null)
                 Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -233,6 +260,7 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                     category = null;
                     directOnly = false;
                     account = null;
+                    uncategorized = noAttachment = pending = false;
                     tag = null;
                     kind = null;
                     start = null;

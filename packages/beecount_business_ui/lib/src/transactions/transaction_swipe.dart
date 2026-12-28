@@ -29,8 +29,17 @@ class TransactionSwipeAction extends StatefulWidget {
 
 class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     with SingleTickerProviderStateMixin {
-  late final _reveal =
-      AnimationController(vsync: this, lowerBound: -1, upperBound: 1, value: 0);
+  late final AnimationController _reveal;
+
+  @override
+  void initState() {
+    super.initState();
+    // Even an untouched list item can be disposed offscreen. Creating its
+    // ticker lazily in dispose would look up an inactive TickerMode.
+    _reveal = AnimationController(
+        vsync: this, lowerBound: -1, upperBound: 1, value: 0);
+  }
+
   static const _shortThreshold = .42;
   bool _busy = false;
   bool _pointerCancelled = false;

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:beecount_ui/beecount_ui.dart';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/recording_category_usage.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
@@ -672,6 +673,134 @@ void main() {
           categories.height, greaterThan((boxes['category']['h'] as num) + 45));
       await capture(tester, 'design-contract-$id');
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  recordingTest('固定账户日期和标签后连续记八笔，组合只预填，退出清空本轮选择', (tester) async {
+    final card =
+        await repo.createAccount(ledgerId: 1, name: '差旅卡', currency: 'CNY');
+    final trip = await repo.createTag(name: '出差', color: '#20A1A1');
+    final date = DateTime(2026, 1, 2);
+    await open(tester,
+        platform: TargetPlatform.android,
+        accountsEnabled: true,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialAccountId: card,
+            initialDate: date,
+            initialTagIds: [trip]));
+    final next = find.byKey(const ValueKey('recording-save-next'));
+    await tester.longPress(next);
+    await tester.pumpAndSettle();
+    for (final action in [
+      'recording-lock-account',
+      'recording-lock-tags',
+      'recording-pin-pair',
+      'recording-lock-save'
+    ]) {
+      await press(tester, action);
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('已固定 · 差旅卡 · 出差'), findsOneWidget);
+    final pair = find.byKey(ValueKey('recording-pair-$foodId-$card'));
+    await tester.tap(pair);
+    await tester.pumpAndSettle();
+    expect(await db.select(db.transactions).get(), isEmpty);
+    for (var i = 1; i <= 8; i++) {
+      final editor =
+          tester.widget<AmountEditorSheet>(find.byType(AmountEditorSheet));
+      expect(editor.initialAccountId, card);
+      expect(editor.initialDate, date);
+      expect(editor.initialTagIds, [trip]);
+      expect(editor.initialPendingAttachments, isNull);
+      expect(editor.initialFinancialDetailsJson, isNull);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+              .data,
+          '0.00');
+      await key(tester, '$i');
+      await press(tester, i == 8 ? 'recording-save' : 'recording-save-next');
+      await tester.pumpAndSettle();
+    }
+    final booked = await db.select(db.transactions).get();
+    expect(booked, hasLength(8));
+    for (final tx in booked) {
+      expect(tx.accountId, card);
+      expect(tx.happenedAt, date);
+      expect((await repo.getTagsForTransaction(tx.id)).single.id, trip);
+    }
+    await tester.tap(find.text('打开记账'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已固定 · 差旅卡'), findsNothing);
+    expect(pair, findsOneWidget);
+  });
+
+  for (final receipt in [false, true]) {
+    recordingTest('编辑备注保留拆分报销状态及无分类退款原单，到账记录 $receipt', (tester) async {
+      final details = receipt
+          ? const FinancialDetails(
+              settlementKind: 'refund', originalTransactionId: 'origin')
+          : const FinancialDetails(
+              reimbursable: true,
+              reimbursementClosed: true,
+              splits: [
+                ExpenseSplit('taxi', '交通', 3500),
+                ExpenseSplit('meal', '餐费', 6500)
+              ],
+              payer: 'A',
+              shares: [
+                (name: 'A', amountMinor: 4000),
+                (name: 'B', amountMinor: 6000)
+              ],
+              refundCategoryId: 'meal');
+      if (receipt) {
+        await repo.addTransaction(
+            ledgerId: 1,
+            type: 'expense',
+            amount: 100,
+            categoryId: foodId,
+            happenedAt: DateTime(2026, 1, 1));
+        await db.customStatement("UPDATE transactions SET sync_id='origin'");
+      }
+      final kind = receipt ? 'income' : 'expense';
+      final amount = receipt ? 30.0 : 100.0;
+      final id = await repo.addTransaction(
+          ledgerId: 1,
+          type: kind,
+          amount: amount,
+          categoryId: receipt ? null : foodId,
+          happenedAt: DateTime(2026, 1, 2),
+          financialDetailsJson: details.toStorage());
+      await open(tester,
+          platform: TargetPlatform.android,
+          financialDetailsEnabled: true,
+          page: TransactionEditorPage(
+              initialKind: kind,
+              quickAdd: true,
+              initialCategoryId: receipt ? null : foodId,
+              initialAmount: amount,
+              editingTransactionId: id,
+              initialFinancialDetailsJson: details.toStorage()));
+      await tester.tap(find.text('转账'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+              .transactionKind,
+          kind);
+      await tester.enterText(
+          find.byKey(const ValueKey('recording-note')), '保留原单');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await press(tester, 'recording-save');
+      await tester.pumpAndSettle();
+      final saved = (await repo.getTransactionById(id))!;
+      expect(saved.note, '保留原单');
+      expect(saved.categoryId, receipt ? null : foodId);
+      expect(saved.financialDetailsJson, details.toStorage());
+      expect(saved.amount, amount);
     });
   }
 

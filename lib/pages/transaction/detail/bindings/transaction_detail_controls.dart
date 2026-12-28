@@ -278,9 +278,33 @@ class _TransactionDetailControlsState
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (row.note?.trim().isNotEmpty == true)
             Text(row.note!, maxLines: 1, overflow: TextOverflow.ellipsis),
-          value('${DateFormat('yyyy.MM.dd').format(row.happenedAt.toLocal())} · '
+          value(
+              '${DateFormat('yyyy.MM.dd').format(row.happenedAt.toLocal())} · '
               '${hidden ? '•••' : formatMoneyCompact(row.amount, trimZeros: false)}'),
         ]);
+    String splitLabel(ExpenseSplit split) =>
+        CategoryUtils.getDisplayName(
+            data.splitCategoryNames[split.categoryId] ?? split.categoryName,
+            context,
+            kind: 'expense');
+    Widget allocationAmounts(Iterable<(String, int)> entries) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final (name, amount) in entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                Expanded(child: Text(name)),
+                const SizedBox(width: 8),
+                Flexible(
+                    child: value(hidden
+                        ? '•••'
+                        : '${formatMoneyCompact(amount / 100, trimZeros: false)} ${data.currency}')),
+              ]),
+            ),
+        ]);
+    final refundTarget = financial.splits
+        .where((part) => part.categoryId == financial.refundCategoryId)
+        .firstOrNull;
     final items = <BeeDetailItem>[
       if (original != null)
         BeeDetailItem(
@@ -300,9 +324,14 @@ class _TransactionDetailControlsState
       if (tx.type == 'expense' &&
           (financial.reimbursable || data.settlementReceipts.isNotEmpty)) ...[
         BeeDetailItem(
-            label: l.recordingTotalReceived, value: receiptAmount(received)),
+            label: financial.reimbursable
+                ? l.recordingTotalReceived
+                : l.settlementRefunded,
+            value: receiptAmount(received)),
         BeeDetailItem(
-            label: l.recordingUnsettled,
+            label: financial.reimbursable && !financial.reimbursementClosed
+                ? l.reimbursementOutstanding
+                : l.settlementActualExpense,
             value: receiptAmount(settlement.remaining)),
         if (settlement.excess > 0)
           BeeDetailItem(
@@ -352,6 +381,34 @@ class _TransactionDetailControlsState
           label: l.recordingReimbursementReceipt,
           onTap: _busy ? null : () => _action('reimbursement_receipt'),
         ),
+        if (!financial.reimbursementClosed &&
+            settlement.remaining > 0 &&
+            received > 0)
+          BeeDetailItem.action(
+            label: l.reimbursementPersonal,
+            onTap: _busy
+                ? null
+                : () async {
+                    final approved = await showDialog<bool>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                        title: Text(l.reimbursementPersonal),
+                        content: receiptAmount(settlement.remaining),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(dialog),
+                              child: Text(l.commonCancel)),
+                          FilledButton(
+                              onPressed: () => Navigator.pop(dialog, true),
+                              child: Text(l.commonConfirm)),
+                        ],
+                      ),
+                    );
+                    if (mounted && approved == true) {
+                      await _action('close_reimbursement');
+                    }
+                  },
+          ),
         BeeDetailItem.action(
           label: financial.reimbursementClosed
               ? l.recordingReimbursementReopen
@@ -362,6 +419,38 @@ class _TransactionDetailControlsState
                   ? 'reopen_reimbursement'
                   : 'close_reimbursement'),
         ),
+      ],
+      if (financial.hasAllocations) ...[
+        BeeDetailItem(
+          label: l.allocationActual,
+          value: receiptAmount((tx.amount.abs() * 100).round()),
+        ),
+        if (financial.splits.isNotEmpty) ...[
+          BeeDetailItem(
+            label: l.allocationSplit,
+            value: allocationAmounts([
+              for (final part in financial.splits)
+                (splitLabel(part), part.amountMinor)
+            ]),
+          ),
+          BeeDetailItem(
+            label: l.allocationPriority,
+            value: value(refundTarget == null
+                ? l.allocationProportional
+                : splitLabel(refundTarget)),
+          ),
+        ],
+        if (financial.payer != null)
+          BeeDetailItem(
+              label: l.allocationPayer, value: value(financial.payer!)),
+        if (financial.shares.isNotEmpty)
+          BeeDetailItem(
+            label: l.allocationShare,
+            value: allocationAmounts([
+              for (final share in financial.shares)
+                (share.name, share.amountMinor),
+            ]),
+          ),
       ],
       if (!isTransfer && (category != null || financial.settlementKind == null))
         BeeDetailItem(
@@ -473,7 +562,7 @@ class _TransactionDetailControlsState
       busy: _busy,
       onCopy: !widget.previewOnly &&
               data.canWrite &&
-              financial.settlementKind == null &&
+              !TransactionEditUtils.linksToOriginal(tx) &&
               ref.watch(currentLedgerIdProvider) == tx.ledgerId
           ? () => _action('copy')
           : null,

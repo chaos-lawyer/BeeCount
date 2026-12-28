@@ -36,23 +36,26 @@ final ledgerMembersProvider = FutureProvider.autoDispose
   return cloud.listMembers(ledgerId: ledgerId);
 });
 
-/// 共享账本成员收支统计 query key — (ledgerId, scope)。
+/// 共享账本成员收支统计 query key — (ledgerId, scope, basis)。
 /// scope 限 'month' / 'year' / 'all',period 暂用默认(当月/当年/全部)。
 class MemberStatsKey {
-  const MemberStatsKey({required this.ledgerId, this.scope = 'month'});
+  const MemberStatsKey(
+      {required this.ledgerId, this.basis = 'author', this.scope = 'month'});
 
   final String ledgerId;
   final String scope;
+  final String basis;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MemberStatsKey &&
           other.ledgerId == ledgerId &&
-          other.scope == scope);
+          other.scope == scope &&
+          other.basis == basis);
 
   @override
-  int get hashCode => Object.hash(ledgerId, scope);
+  int get hashCode => Object.hash(ledgerId, scope, basis);
 }
 
 /// 共享账本成员收支统计 provider。watch sharedResourceRefreshProvider 实现
@@ -69,6 +72,7 @@ final memberStatsProvider = FutureProvider.autoDispose
   return cloud.fetchMemberStats(
     ledgerId: key.ledgerId,
     scope: key.scope,
+    basis: key.basis,
     tzOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
   );
 });

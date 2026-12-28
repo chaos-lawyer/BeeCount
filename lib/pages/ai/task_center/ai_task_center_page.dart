@@ -43,6 +43,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   bool _initialTabResolved = false;
   bool _busy = false;
   final Set<String> _excludedDraftIds = {};
+  final Set<String> _acceptedDuplicates = {};
+  bool _duplicate(AiRecognitionDraft draft) =>
+      draft.warnings.contains(AiDraftWarning.possibleDuplicate);
+  bool _selected(AiRecognitionDraft draft) =>
+      !_excludedDraftIds.contains(draft.id) &&
+      (!_duplicate(draft) || _acceptedDuplicates.contains(draft.id));
   Timer? _elapsedTicker;
 
   @override
@@ -164,7 +170,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                 final selectedPendingDraftIds = <String>{
                   for (final item in pendingItems)
                     for (final d in item.pendingDrafts)
-                      if (!_excludedDraftIds.contains(d.id)) d.id,
+                      if (_selected(d)) d.id,
                 };
 
                 return Column(
@@ -260,7 +266,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     final drafts = item.pendingDrafts;
     final isMulti = drafts.length > 1;
     final selectedIds = drafts
-        .where((d) => !_excludedDraftIds.contains(d.id))
+        .where((d) => _selected(d))
         .map((d) => d.id)
         .toSet();
 
@@ -292,7 +298,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
               item: item,
               draft: drafts[i],
               isMulti: isMulti,
-              selected: !_excludedDraftIds.contains(drafts[i].id),
+              selected: _selected(drafts[i]),
             ),
           ],
           const SizedBox(height: 10),
@@ -350,13 +356,15 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: BeeButton(
-                    label: l.aiTaskActionConfirm,
+                    label: _duplicate(drafts.first) ? l.aiCompareDuplicate : l.aiTaskActionConfirm,
                     icon: const BeeLineIcon('Check', size: 15),
                     kind: BeeButtonKind.primary,
                     compact: true,
                     onPressed: _busy
                         ? null
-                        : () => _confirmSingleDraft(drafts.first.id),
+                        : () => _duplicate(drafts.first)
+                            ? _compareDuplicate(item, drafts.first)
+                            : _confirmSingleDraft(drafts.first.id),
                   ),
                 ),
               ],
@@ -405,7 +413,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     final warnings = draft.warnings;
 
     return Opacity(
-      opacity: selected ? 1.0 : 0.45,
+      opacity: selected || _duplicate(draft) ? 1.0 : 0.65,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -417,8 +425,10 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                   onTap: () => setState(() {
                     if (selected) {
                       _excludedDraftIds.add(draft.id);
+                      _acceptedDuplicates.remove(draft.id);
                     } else {
                       _excludedDraftIds.remove(draft.id);
+                      if (_duplicate(draft)) _acceptedDuplicates.add(draft.id);
                     }
                   }),
                   child: Container(
@@ -548,6 +558,9 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
               ],
             ],
           ),
+          if (isMulti && _duplicate(draft))
+            TextButton(onPressed: _busy ? null : () => _compareDuplicate(item, draft),
+              child: Text(l.aiCompareDuplicate)),
           if (warnings.isNotEmpty) ...[
             const SizedBox(height: 7),
             Padding(
@@ -1205,6 +1218,99 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _compareDuplicate(AiTaskWithDrafts item, AiRecognitionDraft draft) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l = AppLocalizations.of(context);
+    final service = ref.read(aiTaskQueueServiceProvider);
+    try {
+      final repo = ref.read(repositoryProvider);
+      final match = await service.candidateFor(draft);
+      final booked = match?.booked;
+      final other = match?.pending;
+      final account = booked?.accountId == null ? null :
+          await repo.getAccount(booked!.accountId!);
+      final tags = booked == null ? const <Tag>[] : await repo.getTagsForTransaction(booked.id);
+      if (!mounted) return;
+      final hidden = ref.read(hideAmountsProvider);
+      final hasImage = AiTaskSourceType.isImageLike(item.task.sourceType) &&
+          item.task.stagedMediaPath != null && File(item.task.stagedMediaPath!).existsSync();
+      final canAttach = booked != null && hasImage;
+      final original = [
+        if (booked?.recurringId != null) l.recurringTransactionTitle,
+        for (final tag in tags) '#${tag.name}',
+      ].join(' · ');
+      Widget card(String title, double amount, String? currency, DateTime when,
+          String? note, String? accountName) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight:FontWeight.w600)),
+          Text([if (!hidden) '${currency ?? ''} ${formatMoneyCompact(amount, trimZeros:false)}',
+            DateFormat('yyyy-MM-dd HH:mm').format(when.toLocal()),
+            if (accountName != null) accountName,
+            if (note != null) note,
+          ].join('\n')),
+        ],
+      );
+      final choice = await showDialog<String>(context: context,
+        builder: (ctx) => BeeDialog(
+          title: Text(l.aiCompareDuplicate),
+          content: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _sourceTag(ctx,item.task.sourceType),
+            const SizedBox(height:8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (booked != null || other != null) ...[
+                Expanded(child:Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  card(booked != null ? l.aiCompareExisting : l.aiSameBatch,
+                      booked?.amount ?? other!.amount,
+                      booked?.currencyCode ?? other?.currencyCode,
+                      booked?.happenedAt ?? other!.happenedAt,
+                      booked?.note ?? other?.note,
+                      account?.name ?? other?.accountName),
+                  if (original.isNotEmpty) Text(original, style:Theme.of(ctx).textTheme.bodySmall),
+                  if (booked != null)
+                    TextButton(onPressed: () => Navigator.of(ctx).push(MaterialPageRoute<void>(
+                      builder: (_) => TransactionDetailPage(transactionId:booked.id,ledgerId:booked.ledgerId))),
+                      child: Text(l.v4TransactionDetailTitle)),
+                ])),
+                const SizedBox(width:12),
+              ],
+              Expanded(child:Column(crossAxisAlignment: CrossAxisAlignment.start,children:[
+                card(l.aiCompareDraft,draft.amount,draft.currencyCode,draft.happenedAt,draft.note,draft.accountName),
+                if (hasImage && !hidden)
+                  InkWell(onTap: () => AiTaskEditorLauncher.showOriginalImagePreview(ctx,
+                    imagePath:item.task.stagedMediaPath!,caption:AiTaskEditorLauncher.sourceLabel(l,item.task.sourceType)),
+                    child: Image.file(File(item.task.stagedMediaPath!),height:92,
+                      fit:BoxFit.contain,cacheHeight:240,errorBuilder:(_,__,___) => const Icon(Icons.image_not_supported_outlined))),
+              ])),
+            ]),
+            const SizedBox(height:10),
+            if (canAttach)
+              FilledButton(onPressed: () => Navigator.pop(ctx,'attach'), child: Text(l.aiOnlyAttach)),
+            TextButton(onPressed: () => Navigator.pop(ctx,'keep'),
+                child: Text(match == null ? l.aiTaskActionConfirm : l.aiKeepBoth)),
+            TextButton(onPressed: () => Navigator.pop(ctx,'ignore'), child: Text(l.aiIgnoreDuplicate)),
+          ]),
+        ));
+      if (choice == null || !mounted) return;
+      if (choice == 'keep') {
+        await _confirmSingleDraft(draft.id);
+      } else if (choice == 'ignore') {
+        await service.discardDraft(draft.id);
+      } else if (choice == 'attach' && booked != null) {
+        final saved = await service.attachDuplicate(draft,booked);
+        if (mounted) {
+          showBeeToast(context,saved ? l.commonSaved : l.commonError,
+              tone:saved ? BeeTone.success : BeeTone.error);
+        }
+      }
+    } catch (_) {
+      if (mounted) showBeeToast(context, l.commonError, tone:BeeTone.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _confirmSingleDraft(String draftId) async {

@@ -46,6 +46,7 @@ part 'sync_engine_attachments.dart';
 part 'sync_engine_outbox.dart';
 part 'sync_engine_resolvers.dart';
 part 'sync_engine_status.dart';
+part 'sync_engine_conflicts.dart';
 part 'sync_engine_realtime.dart';
 part 'sync_engine_recurring.dart';
 part 'sync_engine_profile.dart';

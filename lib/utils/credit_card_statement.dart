@@ -49,14 +49,15 @@ class CreditBillingCycle {
   /// 本期出账日（如 2026-12-05）。
   final DateTime statementDate;
 
-  /// 下一次还款日（未设还款日时为 null）。
+  /// 这期已出账账单的还款日（未设还款日时为 null）。
   final DateTime? dueDate;
 
-  /// 距下一次还款日天数（0 表示今天是还款日；未设还款日时为 null）。
+  /// 距本期还款日天数（负值表示已过还款日）。
   final int? daysUntilDue;
 
   /// UI 展示的周期结束自然日（含，等于 `endExclusive - 1 天`）。
-  DateTime get displayEndDate => endExclusive.subtract(const Duration(days: 1));
+  DateTime get displayEndDate =>
+      DateTime(endExclusive.year, endExclusive.month, endExclusive.day - 1);
 }
 
 /// 信用卡本期账单派生摘要（纯派生，无 DB Schema 变更）。
@@ -72,6 +73,7 @@ class CreditCardStatement {
     required this.repayment,
     required this.unbilledExpense,
     required this.totalTransactionCount,
+    this.payments = const [],
   });
 
   final int accountId;
@@ -118,8 +120,13 @@ class CreditCardStatement {
     return _cleanZero(raw);
   }
 
-  /// 本期已还清（或无应还金额）。
-  bool get isPaidOff => statementDue <= 0.005;
+  /// Kept separate from statementDue: repayments never rewrite the
+  /// closing snapshot or the next cycle's opening balance.
+  final List<StatementPayment> payments;
+  double get paidAfterStatement => math.min(
+      statementDue, payments.fold<int>(0, (n, p) => n + p.appliedMinor) / 100);
+  double get remainingDue => _cleanZero(statementDue - paidAfterStatement);
+  bool get isPaidOff => remainingDue <= 0.005;
 
   /// 是否包含需要单独标注的取现/转出。
   bool get hasCashOut => cashOutExpense > 0.005;
@@ -130,6 +137,18 @@ class CreditCardStatement {
   static double _cleanZero(double value) => value.abs() < 1e-9 ? 0.0 : value;
 }
 
+/// A local, per-statement attribution. The key includes the financial
+/// identity of the posting, so editing it invalidates old decisions.
+class StatementPayment {
+  const StatementPayment(
+      {required this.entry, required this.key, required this.appliedMinor});
+  final CreditCardTxEntry entry;
+  final String key;
+  final int appliedMinor;
+  int get maximumMinor => (entry.amount * 100).round();
+  int get automaticMinor => entry.type == 'transfer' ? maximumMinor : 0;
+}
+
 /// 轻量流水投影，供批量聚合复用同一纯函数口径。
 class CreditCardTxEntry {
   const CreditCardTxEntry({
@@ -138,6 +157,10 @@ class CreditCardTxEntry {
     required this.accountId,
     required this.toAccountId,
     required this.happenedAt,
+    this.transferDebit,
+    this.id,
+    this.syncId,
+    this.ledgerId,
   });
 
   final String type;
@@ -145,13 +168,18 @@ class CreditCardTxEntry {
   final int? accountId;
   final int? toAccountId;
   final DateTime happenedAt;
+  final double? transferDebit;
+  final int? id, ledgerId;
+  final String? syncId;
+  double get debit => type == 'transfer' ? (transferDebit ?? amount) : amount;
 }
 
 /// 将 `(year, month, day)` 对齐到合法的本地日期：
 /// 支持 `month` 跨年溢出/下溢，且对 29/30/31 遇小月/闰年按当月最后一天夹紧。
 DateTime clampCreditCalendarDay(int year, int month, int day) {
   final firstOfMonth = DateTime(year, month, 1);
-  final daysInMonth = DateTime(firstOfMonth.year, firstOfMonth.month + 1, 0).day;
+  final daysInMonth =
+      DateTime(firstOfMonth.year, firstOfMonth.month + 1, 0).day;
   final clamped = day.clamp(1, daysInMonth);
   return DateTime(firstOfMonth.year, firstOfMonth.month, clamped);
 }
@@ -174,11 +202,13 @@ CreditBillingCycle resolveLatestCreditBillingCycle({
   final DateTime prevBilling;
   if (!today.isBefore(thisMonthBilling)) {
     statementDate = thisMonthBilling;
-    prevBilling = clampCreditCalendarDay(today.year, today.month - 1, billingDay);
+    prevBilling =
+        clampCreditCalendarDay(today.year, today.month - 1, billingDay);
   } else {
     statementDate =
         clampCreditCalendarDay(today.year, today.month - 1, billingDay);
-    prevBilling = clampCreditCalendarDay(today.year, today.month - 2, billingDay);
+    prevBilling =
+        clampCreditCalendarDay(today.year, today.month - 2, billingDay);
   }
 
   final DateTime start;
@@ -190,19 +220,24 @@ CreditBillingCycle resolveLatestCreditBillingCycle({
       endExclusive = statementDate;
     case CreditBillingDayRule.currentCycle:
       // 账单日当天计入本期：等价自然日 (上个账单日, 本账单日]
-      start = prevBilling.add(const Duration(days: 1));
-      endExclusive = statementDate.add(const Duration(days: 1));
+      start =
+          DateTime(prevBilling.year, prevBilling.month, prevBilling.day + 1);
+      endExclusive = DateTime(
+          statementDate.year, statementDate.month, statementDate.day + 1);
   }
 
   DateTime? dueDate;
   int? daysUntilDue;
   if (paymentDueDay != null) {
-    final thisMonthDue =
-        clampCreditCalendarDay(today.year, today.month, paymentDueDay);
-    dueDate = !today.isAfter(thisMonthDue)
-        ? thisMonthDue
-        : clampCreditCalendarDay(today.year, today.month + 1, paymentDueDay);
-    daysUntilDue = math.max(0, dueDate.difference(today).inDays);
+    final sameMonth = clampCreditCalendarDay(
+        statementDate.year, statementDate.month, paymentDueDay);
+    dueDate = sameMonth.isBefore(statementDate)
+        ? clampCreditCalendarDay(
+            statementDate.year, statementDate.month + 1, paymentDueDay)
+        : sameMonth;
+    daysUntilDue = DateTime.utc(dueDate.year, dueDate.month, dueDate.day)
+        .difference(DateTime.utc(today.year, today.month, today.day))
+        .inDays;
   }
 
   return CreditBillingCycle(
@@ -224,6 +259,8 @@ CreditCardStatement? computeCreditCardStatementFromRows({
   int? paymentDueDay,
   required CreditBillingDayRule rule,
   required Iterable<CreditCardTxEntry> transactions,
+  String? accountSyncId,
+  int? Function(String key)? readAppliedMinor,
   required DateTime now,
 }) {
   final cycle = resolveLatestCreditBillingCycle(
@@ -232,9 +269,9 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     rule: rule,
     now: now,
   );
-  final todayEndExclusive =
-      DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+  final todayEndExclusive = DateTime(now.year, now.month, now.day + 1);
 
+  final payments = <StatementPayment>[];
   var totalCount = 0;
   var openingDelta = 0.0;
   var normalExpense = 0.0;
@@ -258,7 +295,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
         if (tx.type == 'income') {
           openingDelta += tx.amount;
         } else if (tx.type == 'expense' || tx.type == 'transfer') {
-          openingDelta -= tx.amount;
+          openingDelta -= tx.debit;
         }
       }
       if (isTo && tx.type == 'transfer') {
@@ -269,7 +306,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
         if (tx.type == 'expense') {
           normalExpense += tx.amount;
         } else if (tx.type == 'transfer') {
-          cashOutExpense += tx.amount;
+          cashOutExpense += tx.debit;
         } else if (tx.type == 'income') {
           refund += tx.amount;
         }
@@ -278,12 +315,39 @@ CreditCardStatement? computeCreditCardStatementFromRows({
       }
     } else if (at.isBefore(todayEndExclusive)) {
       if (isFrom && (tx.type == 'expense' || tx.type == 'transfer')) {
-        unbilledExpense += tx.amount;
+        unbilledExpense += tx.debit;
+      } else if ((isTo && tx.type == 'transfer') ||
+          (isFrom && tx.type == 'income')) {
+        final maximum = (tx.amount * 100).round();
+        if (maximum <= 0) continue;
+        final key = [
+          'cc_applied',
+          accountSyncId ?? accountId,
+          cycle.statementDate.toIso8601String(),
+          rule.storageValue,
+          tx.ledgerId,
+          tx.syncId ?? tx.id,
+          tx.type,
+          tx.accountId,
+          tx.toAccountId,
+          tx.happenedAt.millisecondsSinceEpoch,
+          maximum
+        ].join('/');
+        final custom = readAppliedMinor?.call(key);
+        payments.add(StatementPayment(
+            entry: tx,
+            key: key,
+            appliedMinor: custom != null && custom >= 0 && custom <= maximum
+                ? custom
+                : tx.type == 'transfer'
+                    ? maximum
+                    : 0));
       }
     }
   }
 
   if (totalCount == 0) return null;
+  payments.sort((a, b) => b.entry.happenedAt.compareTo(a.entry.happenedAt));
 
   return CreditCardStatement(
     accountId: accountId,
@@ -296,5 +360,6 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     repayment: repayment,
     unbilledExpense: unbilledExpense,
     totalTransactionCount: totalCount,
+    payments: List.unmodifiable(payments),
   );
 }

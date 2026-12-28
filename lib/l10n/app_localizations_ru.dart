@@ -809,6 +809,52 @@ class AppLocalizationsRu extends AppLocalizations {
   String get searchBatchChangeCategory => 'Изменить категорию';
 
   @override
+  String get reportNetExpense => 'Net spending';
+
+  @override
+  String get reportCashFlow => 'Cash flow';
+
+  @override
+  String get reportSubsequentRefunds => 'Later refunds';
+
+  @override
+  String get reportTransferFee => 'Transfer fees';
+
+  @override
+  String get reportThisPeriod => 'This period only';
+
+  @override
+  String get reportCalendarMonth => 'Calendar month';
+
+  @override
+  String get searchBatchAllHistory => 'All dates';
+
+  @override
+  String get searchBatchBlocked => 'The following entries have linked payments and cannot be deleted. Nothing has been deleted.';
+
+  @override
+  String get searchBatchViewLinked => 'View linked payments';
+
+  @override
+  String get searchBatchViewRefund => 'View linked refunds';
+
+  @override
+  String searchBatchOnlyEligible(int count) {
+    return 'Delete only the $count eligible entries';
+  }
+
+  @override
+  String get searchBatchFailed => 'Deletion failed. No entries were deleted. Check the selection and try again.';
+
+  @override
+  String get searchBatchScopeChanged => 'The entries or selection changed. The action was canceled. Review your selection again.';
+
+  @override
+  String searchBatchDeletedCount(int count, int kept) {
+    return 'Deleted $count entries. Kept $kept linked entries.';
+  }
+
+  @override
   String get searchBatchDeleteConfirmTitle => 'Подтверждение удаления';
 
   @override
@@ -6998,6 +7044,114 @@ class AppLocalizationsRu extends AppLocalizations {
   String get budgetAddTotal => 'Добавить общий бюджет';
 
   @override
+  String get budgetPeriodUnavailable => 'No budget saved for this period';
+
+  @override
+  String get allocationTitle => 'Split expense';
+
+  @override
+  String get allocationSplit => 'Split by category';
+
+  @override
+  String get allocationPayer => 'Paid by';
+
+  @override
+  String get allocationShare => 'Shared by';
+
+  @override
+  String get allocationAuthor => 'Recorded by';
+
+  @override
+  String get allocationActual => 'Paid';
+
+  @override
+  String get allocationProportional => 'Refund proportionally';
+
+  @override
+  String get allocationPriority => 'Refund this category first';
+
+  @override
+  String get allocationRule => 'Each breakdown must equal the amount paid. Only one debit is posted. Identical names are grouped.';
+
+  @override
+  String get allocationInvalid => 'Use unique names and make each breakdown equal the amount paid.';
+
+  @override
+  String get allocationUnassigned => 'Unassigned';
+
+  @override
+  String get backupPurpose => 'CSV is for reading. The ZIP also includes a ledger backup with splits, linked receipts, exchange rates and exclusions. Sign-in credentials, sync queues and AI chats are omitted.';
+
+  @override
+  String get backupVerify => 'Test restore in isolation';
+
+  @override
+  String get backupVerified => 'Checked transactions, balances and receipt links in a temporary database. Your ledgers are unchanged.';
+
+  @override
+  String get backupFailed => 'Test restore failed. Keep your original data.';
+
+  @override
+  String get backupPartial => 'Some files are missing. This backup is incomplete.';
+
+  @override
+  String get conflictReview => 'Review conflicts';
+
+  @override
+  String get conflictSubmitted => 'Submitted';
+
+  @override
+  String get conflictCurrent => 'Current';
+
+  @override
+  String get conflictKeep => 'Keep current version';
+
+  @override
+  String get conflictDraft => 'Keep as a local draft';
+
+  @override
+  String get conflictApply => 'Apply selected fields';
+
+  @override
+  String get conflictHelp => 'Select only the edits to restore. Keep other changes in a local draft.';
+
+  @override
+  String get conflictStale => 'The version changed or has linked payments. Review it again.';
+
+  @override
+  String get conflictDiscard => 'Keep the current version and remove this conflict draft?';
+
+  @override
+  String get conflictMoney => 'Amount';
+
+  @override
+  String get conflictTime => 'Transaction time';
+
+  @override
+  String get conflictNote => 'Note';
+
+  @override
+  String get budgetProjectedExcess => 'Projected overspend';
+
+  @override
+  String get budgetNoPostings => 'No matching expenses this period';
+
+  @override
+  String get budgetReturned => 'Returned';
+
+  @override
+  String get budgetUsageBasis => 'Based on payments less receipts. Pending reimbursements and budget exclusions are omitted. Transfer fees affect net expenses only.';
+
+  @override
+  String get backupVerifiedAt => 'Last test restore';
+
+  @override
+  String get backupMissingList => 'See missing_files.csv in the ZIP for the unavailable files.';
+
+  @override
+  String get backupCheckDetails => 'Restore check details';
+
+  @override
   String get budgetMonthlyBudget => 'Бюджет на месяц';
 
   @override
@@ -8021,13 +8175,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String syncHealthRecentConflicts(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'In the past 7 days, Cloud could not accept $count local edits because of version conflicts.',
-      one: 'In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.',
-    );
-    return '$_temp0';
+    return 'Review recent conflicts and saved drafts ($count)';
   }
 
   @override
@@ -8542,6 +8690,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get netWorthTrendLineLiabilities => 'Всего обязательств';
+
+  @override
+  String get netWorthFlow => 'Net account flows';
+
+  @override
+  String get netWorthTransfers => 'Net transfers incl. fees';
+
+  @override
+  String get netWorthAdjustments => 'Balance adjustment category';
+
+  @override
+  String get netWorthFxChange => 'FX difference on period flows';
+
+  @override
+  String get netWorthRateFallback => 'Missing daily rate, used';
+
+  @override
+  String get netWorthFlowBasis => 'Opening and closing balances use current rates. Flows use saved transaction amounts or same-day rates. The difference at current rates is shown separately. Balance-only edits reset the opening balance.';
+
+  @override
+  String get netWorthExcludedRate => 'Missing rate, excluded';
 
   @override
   String get netWorthTrendMultiCurrencyNote => 'Суммы пересчитаны в основную валюту по текущим курсам. Счета без курса не учтены.';
@@ -11735,7 +11904,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creditStatementRuleModify => 'Edit';
 
   @override
-  String get creditStatementDisclaimer => 'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.';
+  String get creditStatementIssued => 'Statement amount';
+
+  @override
+  String get creditStatementPaidSince => 'Paid since statement';
+
+  @override
+  String get creditStatementRemaining => 'Estimated remaining';
+
+  @override
+  String get creditStatementAllocation => 'Review repayments';
+
+  @override
+  String get creditStatementAllocationHelp => 'Transfers into this card after the statement count by default. Refunds do not. Enter the portion applied to this statement, excluding other cycles and overpayments. Changes stay on this device and leave transactions intact.';
+
+  @override
+  String get creditStatementApplyAmount => 'Applied to statement';
+
+  @override
+  String get creditStatementPastDue => 'Past due date';
+
+  @override
+  String get creditStatementDisclaimer => 'Estimates count transfers into this card after the statement as repayments by default. Check the amount with your bank.';
 
   @override
   String get creditStatementLoadFailed => 'Failed to load statement';
@@ -13065,4 +13255,127 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountGroupsRestoreHint => 'Choose a group to restore. Matching ungrouped accounts will automatically return to it.';
+
+  @override
+  String get batchTagAppend => 'Add';
+
+  @override
+  String get batchTagReplace => 'Replace';
+
+  @override
+  String get batchTagRemoving => 'Existing tags to remove';
+
+  @override
+  String get batchTagChoose => 'Choose tags to add or remove';
+
+  @override
+  String get searchViews => 'Saved filters';
+
+  @override
+  String get searchViewName => 'Filter name';
+
+  @override
+  String get searchMissingAttachment => 'Missing receipt';
+
+  @override
+  String get searchRollingPeriod => 'Current billing period';
+
+  @override
+  String get searchSavedViewMissing => 'A category, account or tag in this filter is unavailable';
+
+  @override
+  String get recordingLockBatch => 'Repeat entry defaults';
+
+  @override
+  String get recordingPinned => 'Pinned';
+
+  @override
+  String get recordingPinCombination => 'Pin category and account';
+
+  @override
+  String get recordingPairLimit => 'Remove one of the three pinned combinations first.';
+
+  @override
+  String get recordingPairSelect => 'Choose a category and an account first';
+
+  @override
+  String get recordingLockHint => 'Reuse these fields until you leave the editor or switch ledgers.';
+
+  @override
+  String get gestureTry => 'Try gestures';
+
+  @override
+  String get gestureSample => 'Sample entry. No data will change.';
+
+  @override
+  String get journalCompactList => 'Compact review mode';
+
+  @override
+  String get recordingKeepLinkedKind => 'Keep the current transaction type to preserve allocations, reimbursements and linked payments.';
+
+  @override
+  String get settlementActualExpense => 'Actual expense';
+
+  @override
+  String get settlementRefundable => 'Refundable balance';
+
+  @override
+  String get settlementViewOriginal => 'View original';
+
+  @override
+  String get reimbursementTrack => 'Claim tracking';
+
+  @override
+  String get reimbursementProject => 'Project';
+
+  @override
+  String get reimbursementParty => 'Handled by';
+
+  @override
+  String get reimbursementSubmitted => 'Submitted';
+
+  @override
+  String get reimbursementUnsubmitted => 'Not submitted';
+
+  @override
+  String get reimbursementOverdue => 'Overdue';
+
+  @override
+  String get reimbursementSubmitDate => 'Submission date';
+
+  @override
+  String get reimbursementExpectedDate => 'Expected payment';
+
+  @override
+  String get reimbursementPersonal => 'Cover the remaining amount personally';
+
+  @override
+  String get reimbursementWaiting => 'Days waiting';
+
+  @override
+  String get reimbursementTrackingHint => 'Tracking is local to this device. Entries without attachments count as missing receipts.';
+
+  @override
+  String get reimbursementNoProject => 'No project';
+
+  @override
+  String get aiCompareExisting => 'Existing entry';
+
+  @override
+  String get aiCompareDraft => 'New receipt';
+
+  @override
+  String get aiKeepBoth => 'Keep both';
+
+  @override
+  String get aiOnlyAttach => 'Attach only';
+
+  @override
+  String get aiIgnoreDuplicate => 'Ignore this entry';
+
+  @override
+  String get aiCompareDuplicate => 'Review duplicates';
+
+  @override
+  String get aiSameBatch => 'Pending in this batch';
 }

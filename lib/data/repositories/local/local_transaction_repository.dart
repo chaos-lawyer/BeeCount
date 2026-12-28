@@ -12,6 +12,7 @@ import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
 import '../transaction_repository.dart';
+import 'financial_reporting_sql.dart';
 import '../../../services/system/logger_service.dart';
 
 typedef _TransactionRow = ({
@@ -1058,7 +1059,10 @@ class LocalTransactionRepository implements TransactionRepository {
     required DateTime end,
   }) async {
     final row = await db.customSelect(
-      'SELECT COUNT(*) AS c FROM transactions WHERE ledger_id = ?1 AND type = ?2 AND happened_at >= ?3 AND happened_at < ?4',
+      '''SELECT COUNT(*) AS c FROM transactions
+      WHERE ledger_id = ?1 AND happened_at >= ?3 AND happened_at < ?4
+        AND (type = ?2 OR (?2 = 'expense' AND $reportingFeeSql))
+        AND ($recognizedPostingSql)''',
       variables: [
         d.Variable<int>(ledgerId),
         d.Variable<String>(type),
@@ -1228,19 +1232,18 @@ class LocalTransactionRepository implements TransactionRepository {
     required DateTime month,
   }) async {
     final startDate = DateTime(month.year, month.month, 1);
-    final endDate = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+    final endDate = DateTime(month.year, month.month + 1);
 
     // SQL 聚合查询
     // Drift 存储 DateTime 为 Unix timestamp（秒），直接使用 strftime
     final query = '''
       SELECT
         strftime('%Y-%m-%d', happened_at, 'unixepoch', 'localtime') as date,
-        SUM(CASE WHEN type = 'income' AND exclude_from_stats = 0 THEN COALESCE(native_amount, amount) ELSE 0 END) as income,
-        SUM(CASE WHEN type = 'expense' AND exclude_from_stats = 0 THEN COALESCE(native_amount, amount) ELSE 0 END) as expense
+        $reportingTotalsSql
       FROM transactions
       WHERE ledger_id = ?
         AND happened_at >= ?
-        AND happened_at <= ?
+        AND happened_at < ?
       GROUP BY date
       ORDER BY date DESC
     ''';

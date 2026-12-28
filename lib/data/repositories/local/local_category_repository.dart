@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' as d;
@@ -8,6 +9,7 @@ import '../../../utils/app_localizations_resolver.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../cloud/sync/change_tracker.dart';
+import '../../../models/financial_amounts.dart';
 import '../../db.dart';
 import '../../category_node.dart';
 import '../../../services/system/logger_service.dart';
@@ -19,6 +21,27 @@ import '../exceptions.dart';
 /// 基于 Drift 数据库实现
 class LocalCategoryRepository implements CategoryRepository {
   static const _uuid = Uuid();
+
+  // The category on the bank posting can also occur in splits. UNION
+  // deduplicates that pair; a family counts a posting once across siblings.
+  static const _links = r'''
+    WITH direct_links(category_id, transaction_id) AS (
+      SELECT category_id, id FROM transactions WHERE category_id IS NOT NULL
+      UNION
+      SELECT c.id, t.id FROM transactions t
+      JOIN json_each(t.financial_details_json, '$.splits') part
+      JOIN categories c ON c.sync_id = json_extract(part.value, '$.category_id')
+      WHERE t.type='expense' AND c.kind='expense'
+    ),
+    family_links(category_id, transaction_id) AS (
+      SELECT * FROM direct_links
+      UNION
+      SELECT c.parent_id, x.transaction_id FROM direct_links x
+      JOIN categories c ON c.id=x.category_id
+      WHERE c.level=2 AND c.parent_id IS NOT NULL
+    )
+  ''';
+
   final BeeDatabase db;
   final ChangeTracker? Function()? trackerGetter;
 
@@ -49,16 +72,16 @@ class LocalCategoryRepository implements CategoryRepository {
       );
     }
     return await db.into(db.categories).insert(
-      CategoriesCompanion.insert(
-        name: name,
-        kind: kind,
-        icon: d.Value(icon),
-        sortOrder: d.Value(sortOrder ?? 0),
-        level: d.Value(level),
-        parentId: d.Value(parentId),
-        syncId: d.Value(syncId ?? _uuid.v4()),
-      ),
-    );
+          CategoriesCompanion.insert(
+            name: name,
+            kind: kind,
+            icon: d.Value(icon),
+            sortOrder: d.Value(sortOrder ?? 0),
+            level: d.Value(level),
+            parentId: d.Value(parentId),
+            syncId: d.Value(syncId ?? _uuid.v4()),
+          ),
+        );
   }
 
   @override
@@ -81,16 +104,16 @@ class LocalCategoryRepository implements CategoryRepository {
       );
     }
     return await db.into(db.categories).insert(
-      CategoriesCompanion.insert(
-        name: name,
-        kind: kind,
-        icon: d.Value(icon),
-        parentId: d.Value(parentId),
-        level: d.Value(2),
-        sortOrder: d.Value(sortOrder ?? 0),
-        syncId: d.Value(syncId ?? _uuid.v4()),
-      ),
-    );
+          CategoriesCompanion.insert(
+            name: name,
+            kind: kind,
+            icon: d.Value(icon),
+            parentId: d.Value(parentId),
+            level: d.Value(2),
+            sortOrder: d.Value(sortOrder ?? 0),
+            syncId: d.Value(syncId ?? _uuid.v4()),
+          ),
+        );
   }
 
   @override
@@ -127,6 +150,13 @@ class LocalCategoryRepository implements CategoryRepository {
             ..orderBy([(c) => d.OrderingTerm.desc(c.level)]))
           .get();
 
+      // A new payment may have arrived since the editor or bulk preview.
+      // Reject the entire operation before recording any deletion events.
+      final used = await _usageCount(categories.map((c) => c.id));
+      if (used != 0) {
+        throw StateError(
+            resolveAppLocalizations(null).categoryCannotDeleteMessage(used));
+      }
       // 分类及其直接子分类各有独立的云端身份。删除与事件一起提交，避免漏同步。
       for (final category in categories) {
         final syncId = category.syncId;
@@ -194,12 +224,12 @@ class LocalCategoryRepository implements CategoryRepository {
         .get();
     if (existing.isNotEmpty) return existing.first.id;
     return db.into(db.categories).insert(CategoriesCompanion.insert(
-      name: name,
-      kind: kind,
-      icon: d.Value(icon),
-      sortOrder: d.Value(sortOrder ?? 0),
-      syncId: d.Value(_uuid.v4()),
-    ));
+          name: name,
+          kind: kind,
+          icon: d.Value(icon),
+          sortOrder: d.Value(sortOrder ?? 0),
+          syncId: d.Value(_uuid.v4()),
+        ));
   }
 
   @override
@@ -212,7 +242,8 @@ class LocalCategoryRepository implements CategoryRepository {
   @override
   Future<List<Category>> getTopLevelCategories(String kind) async {
     return await (db.select(db.categories)
-          ..where((c) => c.kind.equals(kind) & c.level.equals(1) & c.parentId.isNull())
+          ..where((c) =>
+              c.kind.equals(kind) & c.level.equals(1) & c.parentId.isNull())
           ..orderBy([(c) => d.OrderingTerm(expression: c.sortOrder)]))
         .get();
   }
@@ -282,156 +313,165 @@ class LocalCategoryRepository implements CategoryRepository {
     return 0;
   }
 
-  @override
-  Future<int> getTransactionCountByCategory(int categoryId) async {
-    final result = await db.customSelect(
-      'SELECT COUNT(*) AS count FROM transactions WHERE category_id = ?1',
-      variables: [d.Variable.withInt(categoryId)],
-      readsFrom: {db.transactions},
-    ).getSingle();
-
-    final count = result.data['count'];
-    if (count is int) return count;
-    if (count is BigInt) return count.toInt();
-    if (count is num) return count.toInt();
-    return 0;
+  Future<int> _usageCount(Iterable<int> ids,
+      {bool includeChildren = false}) async {
+    final links = includeChildren ? 'family_links' : 'direct_links';
+    final result = await db.customSelect('''
+      $_links
+      SELECT COUNT(DISTINCT transaction_id) AS n FROM $links
+      WHERE category_id IN (SELECT value FROM json_each(?1))
+    ''',
+        variables: [d.Variable.withString(jsonEncode(ids.toList()))],
+        readsFrom: {db.transactions, db.categories}).getSingle();
+    return result.read<int>('n');
   }
 
   @override
+  Future<int> getTransactionCountByCategory(int categoryId,
+          {bool includeChildren = false}) =>
+      _usageCount([categoryId], includeChildren: includeChildren);
+
+  @override
   Future<Map<int, int>> getAllCategoryTransactionCounts() async {
-    final result = await db.customSelect(
-      '''
-      SELECT
-        c.id as category_id,
-        COALESCE(COUNT(t.id), 0) as transaction_count
-      FROM categories c
-      LEFT JOIN transactions t ON c.id = t.category_id
-      GROUP BY c.id
-      ''',
-      readsFrom: {db.categories, db.transactions},
-    ).get();
-
-    final Map<int, int> counts = {};
-    for (final row in result) {
-      final categoryId = row.data['category_id'];
-      final count = row.data['transaction_count'];
-
-      if (categoryId is int) {
-        int countInt = 0;
-        if (count is int) {
-          countInt = count;
-        } else if (count is BigInt) {
-          countInt = count.toInt();
-        } else if (count is num) {
-          countInt = count.toInt();
-        }
-
-        counts[categoryId] = countInt;
-      }
-    }
-
-    return counts;
+    final rows = await db.customSelect('''
+      $_links
+      SELECT c.id, COUNT(x.transaction_id) AS n FROM categories c
+      LEFT JOIN direct_links x ON c.id=x.category_id GROUP BY c.id
+    ''', readsFrom: {db.categories, db.transactions}).get();
+    return {for (final row in rows) row.read<int>('id'): row.read<int>('n')};
   }
 
   @override
   Future<({int totalCount, double totalAmount, double averageAmount})>
       getCategorySummary(int categoryId) async {
-    final result = await db.customSelect(
-      '''
-      SELECT
-        COUNT(*) as count,
-        SUM(CASE WHEN exclude_from_stats = 0 THEN COALESCE(native_amount, amount) ELSE 0 END) as total,
-        AVG(CASE WHEN exclude_from_stats = 0 THEN COALESCE(native_amount, amount) END) as average
-      FROM transactions
-      WHERE category_id = ?1
-      ''',
-      variables: [d.Variable.withInt(categoryId)],
-      readsFrom: {db.transactions},
-    ).getSingle();
-
-    int parseCount(dynamic v) {
-      if (v is int) return v;
-      if (v is BigInt) return v.toInt();
-      if (v is num) return v.toInt();
-      return 0;
+    final category = await getCategoryById(categoryId);
+    final transactions = await getTransactionsByCategory(categoryId);
+    var total = 0.0, count = 0;
+    for (final tx in transactions) {
+      if (tx.excludeFromStats) continue;
+      final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+      final gross = tx.nativeAmount ?? tx.amount;
+      total += details.splits.isEmpty
+          ? gross
+          : details.categoryAmounts(gross, gross: gross)[category?.syncId] ?? 0;
+      count++;
     }
-
-    double parseAmount(dynamic v) {
-      if (v == null) return 0.0;
-      if (v is double) return v;
-      if (v is int) return v.toDouble();
-      if (v is BigInt) return v.toDouble();
-      if (v is num) return v.toDouble();
-      return 0.0;
-    }
-
-    final count = parseCount(result.data['count']);
-    final total = parseAmount(result.data['total']);
-    final average = parseAmount(result.data['average']);
-
     return (
-      totalCount: count,
+      totalCount: transactions.length,
       totalAmount: total,
-      averageAmount: average,
+      averageAmount: count == 0 ? 0.0 : total / count
     );
   }
 
-  @override
-  Future<List<Transaction>> getTransactionsByCategory(int categoryId) async {
-    return await (db.select(db.transactions)
-      ..where((t) => t.categoryId.equals(categoryId))
-      ..orderBy([
-        (t) => d.OrderingTerm(
-          expression: t.happenedAt,
-          mode: d.OrderingMode.desc,
-        )
-      ])).get();
+  d.Selectable<Transaction> transactionsReferencingCategories(List<int> ids,
+      {int? ledgerId, String sortBy = 'time', bool ascending = false}) {
+    final column =
+        sortBy == 'amount' ? 'COALESCE(native_amount,amount)' : 'happened_at';
+    return db.customSelect('''
+      $_links
+      SELECT t.* FROM transactions t
+      WHERE t.id IN (SELECT transaction_id FROM direct_links WHERE category_id IN (SELECT value FROM json_each(?1)))
+      ${ledgerId == null ? '' : 'AND t.ledger_id=?2'}
+      ORDER BY $column ${ascending ? 'ASC' : 'DESC'}
+    ''', variables: [
+      d.Variable.withString(jsonEncode(ids)),
+      if (ledgerId != null) d.Variable.withInt(ledgerId)
+    ], readsFrom: {
+      db.transactions,
+      db.categories
+    }).map((row) => db.transactions.map(row.data));
   }
+
+  @override
+  Future<List<Transaction>> getTransactionsByCategory(int categoryId) =>
+      transactionsReferencingCategories([categoryId]).get();
 
   @override
   Future<List<Transaction>> getTransactionsByCategoryWithSort(
     int categoryId, {
     String sortBy = 'time',
     bool ascending = false,
-  }) async {
-    final query = db.select(db.transactions)..where((t) => t.categoryId.equals(categoryId));
-
-    if (sortBy == 'amount') {
-      query.orderBy([
-        (t) => d.OrderingTerm(
-          // 账本维度「金额排序」按折算值:多币种下 5000 JPY(≈250 CNY)不应
-          // 因原币面值大而排在 300 CNY 之前(与年报 largest 比较同口径)。
-          expression: d.coalesce([t.nativeAmount, t.amount]),
-          mode: ascending ? d.OrderingMode.asc : d.OrderingMode.desc,
-        )
-      ]);
-    } else {
-      query.orderBy([
-        (t) => d.OrderingTerm(
-          expression: t.happenedAt,
-          mode: ascending ? d.OrderingMode.asc : d.OrderingMode.desc,
-        )
-      ]);
-    }
-
-    return await query.get();
-  }
+  }) =>
+      transactionsReferencingCategories([categoryId],
+              sortBy: sortBy, ascending: ascending)
+          .get();
 
   @override
   Future<int> migrateCategory({
     required int fromCategoryId,
     required int toCategoryId,
-  }) async {
-    final beforeCount = await getTransactionCountByCategory(fromCategoryId);
+  }) =>
+      db.transaction(() async {
+        final source = await getCategoryById(fromCategoryId);
+        final target = await getCategoryById(toCategoryId);
+        if (source == null ||
+            target == null ||
+            source.kind != target.kind ||
+            source.id == target.id) {
+          throw StateError(
+              resolveAppLocalizations(null).categoryMigrationCannotMessage);
+        }
+        return (await _movePostings(source, target)).length;
+      });
 
+  /// Move both the bank-row reference and allocations in the same transaction.
+  /// If the destination already appears, add integer minor units and collapse
+  /// the final single allocation to an ordinary, unsplit transaction.
+  Future<Set<int>> _movePostings(Category source, Category target) async {
+    final rows = await getTransactionsByCategory(source.id);
+    if (rows.isEmpty) return {};
     await (db.update(db.transactions)
-      ..where((t) => t.categoryId.equals(fromCategoryId))).write(
-      TransactionsCompanion(
-        categoryId: d.Value(toCategoryId),
-      ),
-    );
-
-    return beforeCount;
+          ..where((t) => t.categoryId.equals(source.id)))
+        .write(TransactionsCompanion(categoryId: d.Value(target.id)));
+    final sourceKey = source.syncId, targetKey = target.syncId;
+    for (final tx in rows) {
+      if (sourceKey == null || tx.financialDetailsJson == null) continue;
+      final data = jsonDecode(tx.financialDetailsJson!) as Map<String, dynamic>;
+      final parts = (data['splits'] as List?)?.cast<Map<String, dynamic>>();
+      if (parts == null || !parts.any((p) => p['category_id'] == sourceKey)) {
+        continue;
+      }
+      if (targetKey == null || targetKey.isEmpty) {
+        throw StateError(
+            resolveAppLocalizations(null).categoryMigrationCannotMessage);
+      }
+      final merged = <String, Map<String, dynamic>>{};
+      for (final part in parts) {
+        final key = part['category_id'] == sourceKey
+            ? targetKey
+            : part['category_id'] as String;
+        if (key == targetKey) {
+          part['category_id'] = key;
+          part['category_name'] = target.name;
+        }
+        final existing = merged[key];
+        if (existing == null) {
+          merged[key] = part;
+        } else {
+          existing['amount_minor'] =
+              (existing['amount_minor'] as int) + (part['amount_minor'] as int);
+        }
+      }
+      if (data['refund_category_id'] == sourceKey) {
+        data['refund_category_id'] = targetKey;
+      }
+      if (merged.length == 1) {
+        data.remove('splits');
+        data.remove('refund_category_id');
+      } else {
+        data['splits'] = merged.values.toList();
+      }
+      final raw = jsonEncode(data);
+      final details = FinancialDetails.fromStorage(raw);
+      details.validateAllocations(tx.type, (tx.amount * 100).round());
+      await (db.update(db.transactions)..where((t) => t.id.equals(tx.id)))
+          .write(TransactionsCompanion(
+        categoryId:
+            merged.length == 1 ? d.Value(target.id) : const d.Value.absent(),
+        financialDetailsJson: d.Value(details.hasDetails ? raw : null),
+      ));
+    }
+    return {for (final row in rows) row.id};
   }
 
   @override
@@ -445,7 +485,15 @@ class LocalCategoryRepository implements CategoryRepository {
             ..where((c) => c.id.equals(fromCategoryId)))
           .getSingle();
 
-      int migratedTransactions = 0;
+      final target = await getCategoryById(toCategoryId);
+      if (target == null ||
+          target.kind != fromCategory.kind ||
+          fromCategoryId == toCategoryId ||
+          target.parentId == fromCategoryId) {
+        throw StateError(
+            resolveAppLocalizations(null).categoryMigrationCannotMessage);
+      }
+      final migratedTransactions = <int>{};
       int migratedSubCategories = 0;
 
       if (fromCategory.level == 1) {
@@ -464,18 +512,17 @@ class LocalCategoryRepository implements CategoryRepository {
 
             if (existingSub != null) {
               // 合并到已有的同名子分类
-              final count = await (db.update(db.transactions)
-                    ..where((t) => t.categoryId.equals(sub.id)))
-                  .write(TransactionsCompanion(
-                categoryId: d.Value(existingSub.id),
-              ));
-              migratedTransactions += count;
+              migratedTransactions
+                  .addAll(await _movePostings(sub, existingSub));
 
               // 删除源子分类
-              await (db.delete(db.categories)..where((c) => c.id.equals(sub.id))).go();
+              await (db.delete(db.categories)
+                    ..where((c) => c.id.equals(sub.id)))
+                  .go();
             } else {
               // 将子分类移动到新的父分类下
-              await (db.update(db.categories)..where((c) => c.id.equals(sub.id)))
+              await (db.update(db.categories)
+                    ..where((c) => c.id.equals(sub.id)))
                   .write(CategoriesCompanion(
                 parentId: d.Value(toCategoryId),
               ));
@@ -483,26 +530,10 @@ class LocalCategoryRepository implements CategoryRepository {
             }
           }
         }
-
-        // 迁移一级分类自身的交易
-        final directCount = await (db.update(db.transactions)
-              ..where((t) => t.categoryId.equals(fromCategoryId)))
-            .write(TransactionsCompanion(
-          categoryId: d.Value(toCategoryId),
-        ));
-        migratedTransactions += directCount;
-      } else {
-        // 二级分类：直接迁移交易
-        final count = await (db.update(db.transactions)
-              ..where((t) => t.categoryId.equals(fromCategoryId)))
-            .write(TransactionsCompanion(
-          categoryId: d.Value(toCategoryId),
-        ));
-        migratedTransactions = count;
       }
-
+      migratedTransactions.addAll(await _movePostings(fromCategory, target));
       return (
-        migratedTransactions: migratedTransactions,
+        migratedTransactions: migratedTransactions.length,
         migratedSubCategories: migratedSubCategories,
       );
     });
@@ -513,12 +544,18 @@ class LocalCategoryRepository implements CategoryRepository {
     required int fromCategoryId,
     required int toCategoryId,
   }) async {
-    final transactionCount = await getTransactionCountByCategory(fromCategoryId);
+    final transactionCount =
+        await getTransactionCountByCategory(fromCategoryId);
 
     final targetCategory = await (db.select(db.categories)
-      ..where((c) => c.id.equals(toCategoryId))).getSingleOrNull();
+          ..where((c) => c.id.equals(toCategoryId)))
+        .getSingleOrNull();
 
-    final canMigrate = transactionCount > 0 && targetCategory != null && fromCategoryId != toCategoryId;
+    final source = await getCategoryById(fromCategoryId);
+    final canMigrate = transactionCount > 0 &&
+        targetCategory != null &&
+        source?.kind == targetCategory.kind &&
+        fromCategoryId != toCategoryId;
 
     return (transactionCount: transactionCount, canMigrate: canMigrate);
   }
@@ -530,9 +567,8 @@ class LocalCategoryRepository implements CategoryRepository {
     final tracker = trackerGetter?.call();
     await db.transaction(() async {
       final ids = updates.map((u) => u.id).toSet().toList();
-      final existingRows = await (db.select(db.categories)
-            ..where((c) => c.id.isIn(ids)))
-          .get();
+      final existingRows =
+          await (db.select(db.categories)..where((c) => c.id.isIn(ids))).get();
       final byId = {for (final row in existingRows) row.id: row};
 
       for (final update in updates) {
@@ -580,9 +616,8 @@ class LocalCategoryRepository implements CategoryRepository {
     if (categoryId < 0) {
       return _watchSharedCategoryBySyntheticId(categoryId);
     }
-    return (db.select(db.categories)
-      ..where((c) => c.id.equals(categoryId))
-    ).watchSingleOrNull();
+    return (db.select(db.categories)..where((c) => c.id.equals(categoryId)))
+        .watchSingleOrNull();
   }
 
   /// SharedLedgerCategories 表变化时 re-emit。用 tableUpdates 监听 + 每次
@@ -638,26 +673,14 @@ class LocalCategoryRepository implements CategoryRepository {
   }
 
   @override
-  Stream<List<Transaction>> watchTransactionsByCategory(int categoryId, {int? ledgerId}) {
+  Stream<List<Transaction>> watchTransactionsByCategory(int categoryId,
+      {int? ledgerId}) {
     // §7 共享账本:负 id 表 SharedLedger 分类 — 走 categorySyncIdOverride 过滤。
     if (categoryId < 0) {
       return _watchTxByCategorySyntheticId(categoryId, ledgerId);
     }
-    final query = db.select(db.transactions)
-      ..where((t) => t.categoryId.equals(categoryId));
-
-    if (ledgerId != null) {
-      query.where((t) => t.ledgerId.equals(ledgerId));
-    }
-
-    query.orderBy([
-      (t) => d.OrderingTerm(
-        expression: t.happenedAt,
-        mode: d.OrderingMode.desc,
-      )
-    ]);
-
-    return query.watch();
+    return transactionsReferencingCategories([categoryId], ledgerId: ledgerId)
+        .watch();
   }
 
   Stream<List<Transaction>> _watchTxByCategorySyntheticId(
@@ -699,10 +722,12 @@ class LocalCategoryRepository implements CategoryRepository {
     ctrl.onListen = () {
       emit();
       // 监听 tx 表变化(新增/删除 tx)+ SharedLedgerCategories(分类被删/重命名)
-      sub = db.tableUpdates(d.TableUpdateQuery.onAllTables([
-        db.transactions,
-        db.sharedLedgerCategories,
-      ])).listen((_) => emit());
+      sub = db
+          .tableUpdates(d.TableUpdateQuery.onAllTables([
+            db.transactions,
+            db.sharedLedgerCategories,
+          ]))
+          .listen((_) => emit());
     };
     ctrl.onCancel = () async {
       await sub?.cancel();
@@ -712,98 +737,56 @@ class LocalCategoryRepository implements CategoryRepository {
 
   @override
   Stream<List<Category>> watchCategoryWithSubs(int categoryId) {
-    return db.customSelect(
-      '''
+    return db
+        .customSelect(
+          '''
       SELECT * FROM categories
       WHERE id = ? OR parent_id = ?
       ORDER BY level, sort_order
       ''',
-      variables: [d.Variable.withInt(categoryId), d.Variable.withInt(categoryId)],
-      readsFrom: {db.categories},
-    ).watch().map((rows) {
-      return rows.map((row) {
-        return Category(
-          id: row.read<int>('id'),
-          name: row.read<String>('name'),
-          kind: row.read<String>('kind'),
-          icon: row.read<String?>('icon'),
-          sortOrder: row.read<int>('sort_order'),
-          parentId: row.read<int?>('parent_id'),
-          level: row.read<int>('level'),
-          iconType: row.read<String?>('icon_type') ?? 'material',
-          customIconPath: row.read<String?>('custom_icon_path'),
-          communityIconId: row.read<String?>('community_icon_id'),
-        );
-      }).toList();
-    });
+          variables: [
+            d.Variable.withInt(categoryId),
+            d.Variable.withInt(categoryId)
+          ],
+          readsFrom: {db.categories},
+        )
+        .watch()
+        .map((rows) {
+          return rows.map((row) {
+            return Category(
+              id: row.read<int>('id'),
+              name: row.read<String>('name'),
+              kind: row.read<String>('kind'),
+              icon: row.read<String?>('icon'),
+              sortOrder: row.read<int>('sort_order'),
+              parentId: row.read<int?>('parent_id'),
+              level: row.read<int>('level'),
+              iconType: row.read<String?>('icon_type') ?? 'material',
+              customIconPath: row.read<String?>('custom_icon_path'),
+              communityIconId: row.read<String?>('community_icon_id'),
+            );
+          }).toList();
+        });
   }
 
   @override
-  Stream<List<({Category category, int transactionCount})>> watchCategoriesWithCount() async* {
-    await for (final rows in db.customSelect(
-      '''
-      SELECT
-        c.id as category_id,
-        c.name as category_name,
-        c.kind as category_kind,
-        c.icon as category_icon,
-        c.sort_order as category_sort_order,
-        c.parent_id as category_parent_id,
-        c.level as category_level,
-        c.icon_type as category_icon_type,
-        c.custom_icon_path as category_custom_icon_path,
-        c.community_icon_id as category_community_icon_id,
-        COALESCE(COUNT(t.id), 0) as transaction_count
-      FROM categories c
-      LEFT JOIN transactions t ON t.category_id = c.id
+  Stream<List<({Category category, int transactionCount})>>
+      watchCategoriesWithCount() async* {
+    final query = db.customSelect('''
+      $_links
+      SELECT c.*,COUNT(x.transaction_id) AS transaction_count
+      FROM categories c LEFT JOIN family_links x ON c.id=x.category_id
       WHERE c.kind != 'transfer'
-      GROUP BY c.id, c.name, c.kind, c.icon, c.sort_order, c.parent_id, c.level, c.icon_type, c.custom_icon_path, c.community_icon_id
-      ORDER BY c.sort_order
-      ''',
-      readsFrom: {db.categories, db.transactions},
-    ).watch()) {
-      final startTime = DateTime.now();
-      final results = <({Category category, int transactionCount})>[];
-      final categoryMap = <int, ({Category category, int directCount})>{};
-
-      // 第一遍：构建分类映射，记录直接交易数
-      for (final row in rows) {
-        final category = Category(
-          id: row.read<int>('category_id'),
-          name: row.read<String>('category_name'),
-          kind: row.read<String>('category_kind'),
-          icon: row.read<String?>('category_icon'),
-          sortOrder: row.read<int>('category_sort_order'),
-          parentId: row.read<int?>('category_parent_id'),
-          level: row.read<int>('category_level'),
-          iconType: row.read<String?>('category_icon_type') ?? 'material',
-          customIconPath: row.read<String?>('category_custom_icon_path'),
-          communityIconId: row.read<String?>('category_community_icon_id'),
-        );
-        final directCount = row.read<int>('transaction_count');
-        categoryMap[category.id] = (category: category, directCount: directCount);
-      }
-
-      // 第二遍：O(C) 按 parentId 累加子分类交易数（避免 O(C²) 嵌套扫描）
-      final childCountByParent = <int, int>{};
-      for (final entry in categoryMap.values) {
-        final parentId = entry.category.parentId;
-        if (entry.category.level == 2 && parentId != null) {
-          childCountByParent[parentId] =
-              (childCountByParent[parentId] ?? 0) + entry.directCount;
-        }
-      }
-      for (final entry in categoryMap.values) {
-        final category = entry.category;
-        final totalCount = entry.directCount +
-            (category.level == 1 ? (childCountByParent[category.id] ?? 0) : 0);
-        results.add((category: category, transactionCount: totalCount));
-      }
-
-      final totalTime = DateTime.now().difference(startTime);
-      logger.debug('CategoryQuery', '分类数据查询完成，耗时: ${totalTime.inMilliseconds}ms, 返回${results.length}条记录');
-
-      yield results;
+      GROUP BY c.id ORDER BY c.sort_order
+    ''', readsFrom: {db.categories, db.transactions});
+    await for (final rows in query.watch()) {
+      yield [
+        for (final row in rows)
+          (
+            category: db.categories.map(row.data),
+            transactionCount: row.read<int>('transaction_count')
+          )
+      ];
     }
   }
 
@@ -848,7 +831,8 @@ class LocalCategoryRepository implements CategoryRepository {
   }
 
   @override
-  Future<void> batchInsertCategories(List<CategoriesCompanion> categories) async {
+  Future<void> batchInsertCategories(
+      List<CategoriesCompanion> categories) async {
     await db.batch((batch) {
       batch.insertAll(db.categories, categories);
     });
@@ -920,15 +904,16 @@ class LocalCategoryRepository implements CategoryRepository {
     // 不存在则创建（理论上seed时已创建，这里是兜底逻辑）
     logger.warning('LocalCategoryRepository', '转账分类不存在，正在创建...');
     final id = await db.into(db.categories).insert(
-      CategoriesCompanion.insert(
-        name: resolveAppLocalizations(null).appLinkTypeTransfer, // 兜底创建（seed 通常已建）
-        kind: 'transfer',
-        icon: const d.Value('swap_horiz'),
-        sortOrder: const d.Value(-1),
-        level: const d.Value(1),
-        syncId: d.Value(_uuid.v4()),
-      ),
-    );
+          CategoriesCompanion.insert(
+            name: resolveAppLocalizations(null)
+                .appLinkTypeTransfer, // 兜底创建（seed 通常已建）
+            kind: 'transfer',
+            icon: const d.Value('swap_horiz'),
+            sortOrder: const d.Value(-1),
+            level: const d.Value(1),
+            syncId: d.Value(_uuid.v4()),
+          ),
+        );
 
     final created = await getCategoryById(id);
     return created!;

@@ -21,6 +21,7 @@ class BeeTransactionRow extends StatelessWidget {
       this.subtitle,
       this.happenedAt,
       this.showTime = false,
+      this.compact = false,
       this.amountColor,
       this.horizontalInset,
       this.incomeIsRed = true,
@@ -69,7 +70,7 @@ class BeeTransactionRow extends StatelessWidget {
 
   /// Containers that already provide list gutters can align rows to headers.
   final double? horizontalInset;
-  final bool showTime, showFullDate, incomeIsRed;
+  final bool showTime, showFullDate, incomeIsRed, compact;
   final ValueChanged<BeeTagData>? onTagTap;
   final VoidCallback? onMoreTagsTap, onAttachmentTap, onMoreFieldsTap;
   final Widget icon;
@@ -231,7 +232,7 @@ class BeeTransactionRow extends StatelessWidget {
     double measure(String text, TextStyle textStyle) =>
         spanWidth(TextSpan(text: text, style: textStyle));
     final time = formatBeeTransactionTimestamp(happenedAt,
-        showTime: showTime, showFullDate: showFullDate);
+        showTime: showTime || compact, showFullDate: showFullDate);
     final account = _account?.isNotEmpty == true ? _account : null;
     double tagWidth(BeeTagData tag, {bool capped = true}) => capped
         ? math.min(84, measure(tag.label, smallStyle) + 10)
@@ -484,26 +485,86 @@ class BeeTransactionRow extends StatelessWidget {
                             : icon))));
       }
 
-      final lines = Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 0; i < plan.lines.length; i++)
-          if (plan.lines[i].isNotEmpty) ...[
-            if (i > 0) const SizedBox(height: 3),
-            line(plan.lines[i], i),
-          ],
-      ]);
-      return Padding(
-          padding: EdgeInsets.symmetric(horizontal: plan.inset, vertical: 9),
-          child: plan.wide
-              ? Stack(children: [
-                  lines,
-                  PositionedDirectional(
-                      start: 0, top: 0, child: categoryTarget())
+      // In review mode reserve the same clock column even when the bill
+      // has no time. Keep the amount and status flush right. When space runs
+      // out use the normal measured plan with its existing field disclosure.
+      final clockWidth = compact
+          ? measure(showFullDate ? '8888-88-88 88:88' : '88:88:88',
+                      timestampStyle)
+                  .ceilToDouble() +
+              6
+          : 0.0;
+      final available = constraints.maxWidth - plan.inset * 2 - 46;
+      final statusWidth = metrics.statuses.fold(0.0, (s, w) => s + w + 5);
+      final review = compact &&
+          !plan.wide &&
+          plan.folded.isEmpty &&
+          clockWidth + metrics.minimumTitle + metrics.amount + 8 <= available &&
+          statusWidth + (account == null ? 0 : 80) <= available;
+      final extras = review
+          ? plan.lines
+              .expand((line) => line)
+              .where((id) =>
+                  !const {'title', 'time', 'account', 'amount'}.contains(id) &&
+                  !id.startsWith('status-'))
+              .toList()
+          : const <String>[];
+      final lines = review
+          ? Column(
+              key: const ValueKey('transaction-review'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                  Row(children: [
+                    SizedBox(
+                        width: clockWidth,
+                        child: time == null ? null : token('time')),
+                    Expanded(child: token('title')),
+                    const SizedBox(width: 5),
+                    token('amount'),
+                  ]),
+                  if (account != null || statusLabels.isNotEmpty)
+                    Row(children: [
+                      Expanded(
+                          child: account == null
+                              ? const SizedBox.shrink()
+                              : token('account')),
+                      for (var i = 0; i < statusLabels.length; i++) ...[
+                        const SizedBox(width: 5),
+                        status('status-$i'),
+                      ],
+                    ]),
+                  if (extras.isNotEmpty)
+                    Wrap(
+                        spacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [for (final id in extras) token(id)]),
                 ])
-              : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  SizedBox(width: 36, child: categoryTarget()),
-                  const SizedBox(width: 10),
-                  Expanded(child: lines)
-                ]));
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < plan.lines.length; i++)
+                if (plan.lines[i].isNotEmpty) ...[
+                  if (i > 0) SizedBox(height: compact ? 1 : 3),
+                  line(plan.lines[i], i),
+                ],
+            ]);
+      return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: plan.inset, vertical: compact ? 5 : 9),
+              child: plan.wide
+                  ? Stack(children: [
+                      lines,
+                      PositionedDirectional(
+                          start: 0, top: 0, child: categoryTarget())
+                    ])
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                          SizedBox(width: 36, child: categoryTarget()),
+                          const SizedBox(width: 10),
+                          Expanded(child: lines)
+                        ])));
     });
     final row = Material(
         color: selected == true

@@ -13,11 +13,15 @@ class HomeJournalFrame extends ConsumerStatefulWidget {
       this.childBuilder,
       this.scrollBuilder,
       this.initialPreview,
+      this.periodOnly = false,
+      this.onTogglePeriod,
       required this.onCalendar,
       required this.onFilter,
       required this.onBatch})
       : assert(child != null || childBuilder != null || scrollBuilder != null);
   final Widget? child;
+  final bool periodOnly;
+  final VoidCallback? onTogglePeriod;
   final HomeTransactionPreview? initialPreview;
   final Widget Function(ValueChanged<HomeTransactionPreview> onPreviewReady)?
       childBuilder;
@@ -80,8 +84,10 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
     }
     final count = _displayCount ?? 0;
     final heading = BeeTransactionStreamHeader(
-        title: l10n.v4HomeAllTransactions,
-        count: l10n.tagTransactionCount(count),
+        title: widget.periodOnly
+            ? l10n.reportThisPeriod
+            : l10n.v4HomeAllTransactions,
+        count: widget.periodOnly ? '' : l10n.tagTransactionCount(count),
         actions: [
           BeeIconButton(
               label: l10n.calendarTitle,
@@ -108,7 +114,28 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
                   borderRadius:
                       const BorderRadius.vertical(top: Radius.circular(22)),
                   padding: const EdgeInsets.fromLTRB(15, 4, 15, 0),
-                  child: heading)),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        heading,
+                        if (widget.onTogglePeriod != null)
+                          Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: widget.onTogglePeriod,
+                                style: TextButton.styleFrom(
+                                    minimumSize: const Size(44, 36),
+                                    padding: EdgeInsets.zero),
+                                icon: Icon(
+                                    widget.periodOnly
+                                        ? Icons.list
+                                        : Icons.filter_alt_outlined,
+                                    size: 16),
+                                label: Text(widget.periodOnly
+                                    ? l10n.v4HomeAllTransactions
+                                    : l10n.reportThisPeriod),
+                              ))
+                      ]))),
           _onPreviewReady);
     }
     return Padding(

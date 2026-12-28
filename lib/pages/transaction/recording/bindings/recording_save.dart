@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show ValueChanged;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
+import '../../../../models/financial_amounts.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
@@ -20,7 +21,8 @@ import 'transfer_inline_accounts.dart';
 Future<void> persistRecordingDraft(
   WidgetRef ref, {
   required int ledgerId,
-  required Category category,
+  required Category? category,
+  ({String? original})? expectedFinancialDetails,
   required String kind,
   required AmountEditorResult result,
   required int? editingId,
@@ -33,7 +35,10 @@ Future<void> persistRecordingDraft(
   }
   final available = await ref.read(
       recordingCategoriesProvider((ledgerId: ledgerId, kind: kind)).future);
-  if (!available.any((entry) => entry.id == c.id)) {
+  final details = FinancialDetails.fromStorage(res.financialDetailsJson);
+  if (c == null
+      ? editingId == null || kind != 'income' || details.settlementKind == null
+      : !available.any((entry) => entry.id == c.id)) {
     throw StateError('Selected category is no longer available');
   }
   final repo = ref.read(repositoryProvider);
@@ -56,9 +61,9 @@ Future<void> persistRecordingDraft(
   // §7 v25:Category 是来自 SharedLedger* 的 synthetic (id<0)时,
   // categoryId 留 null,override 走 syncId。同理对 account/toAccount。
   // res.accountId 可能也是 synthetic(Account picker 用同一规则)。
-  final isSyntheticCategory = c.id < 0;
+  final isSyntheticCategory = c != null && c.id < 0;
   final isSyntheticAccount = res.accountId != null && res.accountId! < 0;
-  final categoryIdForWrite = isSyntheticCategory ? null : c.id;
+  final categoryIdForWrite = isSyntheticCategory ? null : c?.id;
   // synthetic / picker 返 null 时账户 id 写 null。
   // addTransaction 的 accountId 是 int?(直接传 null 即写 null);
   // updateTransaction 的 accountId 是 dynamic,dart null 被解释成
@@ -70,12 +75,25 @@ Future<void> persistRecordingDraft(
   final accountOverride = isSyntheticAccount
       ? await _resolveSyncIdByAccountId(ref, res.accountId!, ledgerId)
       : null;
-  if (isSyntheticAccount && repo is LocalRepository && accountOverride == null) {
+  if (isSyntheticAccount &&
+      repo is LocalRepository &&
+      accountOverride == null) {
     throw StateError('Selected shared account is no longer available');
   }
   if (editingId != null) {
     transactionId = editingId;
-    await _editExisting(ref, ledgerId, editingId, () async {
+    await _editExisting(ref, ledgerId, editingId, kind, (live) async {
+      final previous = FinancialDetails.fromStorage(live.financialDetailsJson);
+      if ((expectedFinancialDetails != null &&
+              live.financialDetailsJson != expectedFinancialDetails.original) ||
+          previous.settlementKind != details.settlementKind ||
+          previous.originalTransactionId != details.originalTransactionId ||
+          previous.reimbursementBatchId != details.reimbursementBatchId ||
+          (c == null &&
+              (live.categoryId != null ||
+                  live.categorySyncIdOverride != null))) {
+        throw StateError('The financial details changed while editing');
+      }
       await repo.updateTransaction(
         id: editingId,
         type: kind,
@@ -190,7 +208,7 @@ Future<void> persistTransferDraft(
         transactionId: transactionId, result: result, editing: false);
   } else {
     transactionId = editingId;
-    await _editExisting(ref, ledgerId, transactionId, () async {
+    await _editExisting(ref, ledgerId, transactionId, 'transfer', (_) async {
       await repo.updateTransaction(
         id: transactionId,
         type: 'transfer',
@@ -225,15 +243,27 @@ Future<void> persistTransferDraft(
 
 /// A synced move can land while the editor is open. Keep the identity check,
 /// financial update and its tags/attachments within the same SQLite transaction.
-Future<void> _editExisting(
-    WidgetRef ref, int ledgerId, int id, Future<void> Function() update) {
+Future<void> _editExisting(WidgetRef ref, int ledgerId, int id, String kind,
+    Future<void> Function(Transaction) update) {
   final repo = ref.read(repositoryProvider);
   Future<void> checkedUpdate() async {
     final live = await repo.getTransactionById(id);
     if (live == null || live.ledgerId != ledgerId) {
       throw StateError('The entry is no longer in this ledger');
     }
-    await update();
+    if (live.type != kind) {
+      final details = FinancialDetails.fromStorage(live.financialDetailsJson);
+      if (details.hasAllocations ||
+          details.reimbursable ||
+          details.settlementKind != null ||
+          details.debtKind != null ||
+          (repo is LocalRepository &&
+              live.type == 'expense' &&
+              (await repo.getSettlementReceipts(live)).isNotEmpty)) {
+        throw StateError('The linked transaction must retain its type');
+      }
+    }
+    await update(live);
   }
 
   return repo is LocalRepository

@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/repositories/budget_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../budget_edit_page.dart';
+import 'budget_postings.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
 import '../../../../providers/budget_reserve_provider.dart';
-import '../../../../services/data/recurring_transaction_service.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/month_range.dart';
 import '../../../category/editor/bindings/category_line_icon_names.dart';
@@ -77,11 +77,7 @@ class BudgetOverviewContent extends ConsumerWidget {
     final details = enabled ? ref.watch(budgetReserveDetailsProvider) : null;
     final reserve = details?.total;
     final disposable = reserve == null ? null : total.remaining - reserve;
-    final now = ref.watch(budgetDayProvider);
-    final days = enabled && reserve != null
-        ? RecurringTransactionService.calendarDaysBetween(
-            periodContaining(now, ledger.monthStartDay).end, now)
-        : overview.daysRemaining;
+    final days = overview.daysRemaining;
     final daily = !enabled
         ? overview.dailyAvailable
         : disposable == null
@@ -98,12 +94,9 @@ class BudgetOverviewContent extends ConsumerWidget {
           used: used,
           remainingLabel: l.budgetRemaining,
           remaining: remaining,
-          daysLabel: reserve != null
-              ? l.budgetReserveDays(days)
-              : l.budgetDaysRemaining(days),
-          dailyLabel: l.budgetDailyAvailable(daily == null
-              ? '—'
-              : '$symbol${daily.toStringAsFixed(enabled ? 2 : 0)}'),
+          daysLabel: l.budgetReserveDays(days),
+          dailyLabel: l.budgetDailyAvailable(
+              daily == null ? '—' : '$symbol${daily.toStringAsFixed(2)}'),
           footer: !enabled
               ? null
               : reserve == null || disposable == null
@@ -159,25 +152,36 @@ class BudgetOverviewContent extends ConsumerWidget {
                           child: Text(l.commonAdd))
                   ])),
               for (final item in overview.categoryBudgets)
-                BeeBudgetCategoryRow(
-                    name: CategoryUtils.getDisplayName(
-                        item.categoryName, context),
-                    amounts:
-                        '$symbol${item.usage.used.toStringAsFixed(0)} / $symbol${item.usage.budget.toStringAsFixed(0)}',
-                    percent: '${(item.usage.rate * 100).toStringAsFixed(0)}%',
-                    progress: item.usage.rate,
-                    tone: budgetTone(item.usage),
-                    icon: item.category == null
-                        ? BeeLineIcon(
-                            categoryLineIconNames[item.categoryIcon] ??
-                                'Shapes',
-                            size: 20)
-                        : RecordingCategoryIcon(
-                            category: item.category!, size: 20),
-                    onTap: canEdit
-                        ? () => openBudgetEditor(context, ref,
-                            budgetId: item.budgetId)
-                        : null)
+                Row(children: [
+                  Expanded(
+                      child: BeeBudgetCategoryRow(
+                          name: CategoryUtils.getDisplayName(
+                              item.categoryName, context),
+                          amounts:
+                              '$symbol${item.usage.used.toStringAsFixed(2)} / $symbol${item.usage.budget.toStringAsFixed(2)}',
+                          percent:
+                              '${(item.usage.rate * 100).toStringAsFixed(0)}%',
+                          progress: item.usage.rate,
+                          tone: budgetTone(item.usage),
+                          icon: item.category == null
+                              ? BeeLineIcon(
+                                  categoryLineIconNames[item.categoryIcon] ??
+                                      'Shapes',
+                                  size: 20)
+                              : RecordingCategoryIcon(
+                                  category: item.category!, size: 20),
+                          onTap: overview.scope == null
+                              ? null
+                              : () => openBudgetPostings(context, ref, item,
+                                  overview.scope!, symbol, days))),
+                  if (canEdit)
+                    IconButton(
+                        key: ValueKey('budget-edit-${item.budgetId}'),
+                        tooltip: l.commonEdit,
+                        onPressed: () => openBudgetEditor(context, ref,
+                            budgetId: item.budgetId),
+                        icon: const Icon(Icons.edit_outlined, size: 18)),
+                ])
             ]))
       ],
       if (showHomeSetting) ...[

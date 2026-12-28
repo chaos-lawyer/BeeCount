@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../services/export/full_data_export_service.dart';
+import '../../services/export/ledger_backup.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 
 final fullDataExportServiceProvider = Provider<FullDataExportService>((ref) {
@@ -50,6 +51,34 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
   String? _error;
   bool _generating = false;
   bool _sharing = false;
+  bool _verifying = false;
+  BackupCheck? _verification;
+
+  Future<void> _verify() async {
+    if (_result == null || _verifying || _sharing) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _verifying = true;
+      _verification = null;
+      _error = null;
+    });
+    try {
+      final result =
+          await ref.read(fullDataExportServiceProvider).verify(_result!.file);
+      if (mounted) {
+        setState(() {
+          _verification = result;
+          if (result.missing > 0) {
+            _error = '${l10n.backupPartial} ${l10n.backupMissingList}';
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = l10n.backupFailed);
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
 
   Future<void> _generate() async {
     if (_generating || _sharing) return;
@@ -57,6 +86,7 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
       _generating = true;
       _error = null;
       _result = null;
+      _verification = null;
     });
     try {
       final result = await ref.read(fullDataExportServiceProvider).export(
@@ -133,6 +163,8 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
               ]),
             ),
             const SizedBox(height: 14),
+            Text(l10n.backupPurpose),
+            const SizedBox(height: 8),
             Text(l10n.fullDataExportPrivacy,
                 style: TextStyle(
                     color: colors.onSurfaceVariant, fontSize: 12, height: 1.5)),
@@ -157,6 +189,29 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
                                 style:
                                     TextStyle(color: colors.onSurfaceVariant)),
                           ),
+                        if (_verification case final check?) ...[
+                          Text(l10n.backupVerified),
+                          Text(
+                              '${l10n.backupVerifiedAt} · ${check.verifiedAt.toString().split(".").first}'),
+                          ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              title: Text(l10n.backupCheckDetails),
+                              children: [
+                                for (final ledger in check.ledgers)
+                                  ListTile(
+                                      title: Text(
+                                          '${ledger.name} · ${l10n.syncHealthRowTx} ${ledger.count}'),
+                                      subtitle: Text(
+                                          '${l10n.settlementRefundRecord} ${ledger.refunds} · ${l10n.settlementReimbursementRecord} ${ledger.reimbursements}')),
+                                for (final account in check.balances)
+                                  ListTile(
+                                      title: Text(account.name),
+                                      subtitle: Text(ref
+                                              .watch(hideAmountsProvider)
+                                          ? '••••'
+                                          : '${l10n.accountBalance} · ${account.currency} ${(account.minor / 100).toStringAsFixed(2)}')),
+                              ]),
+                        ],
                         if (_error case final error?)
                           Text(error, style: TextStyle(color: colors.error)),
                       ]),
@@ -170,13 +225,24 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
                   : result != null
                       ? l10n.fullDataExportShare
                       : l10n.fullDataExportGenerate,
-              onPressed: result != null ? _share : _generate,
+              onPressed: _verifying
+                  ? null
+                  : result != null
+                      ? _share
+                      : _generate,
               loading: _generating || _sharing,
             ),
             if (result != null)
               BeeButton(
+                label: l10n.backupVerify,
+                loading: _verifying,
+                onPressed: _sharing ? null : _verify,
+                kind: BeeButtonKind.quiet,
+              ),
+            if (result != null)
+              BeeButton(
                 label: l10n.fullDataExportAgain,
-                onPressed: _sharing ? null : _generate,
+                onPressed: _sharing || _verifying ? null : _generate,
                 kind: BeeButtonKind.quiet,
               ),
           ]),

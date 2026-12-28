@@ -30,16 +30,47 @@ const feeInLedgerCurrencySql =
     " * $_nativeRate";
 
 
+// A transfer principal is never a spending posting. The fee has no
+// persisted category and is projected into its own read-only category.
+const transferFeeCategoryId = 0;
+const reportingFeeSql = "type = 'transfer' AND $feeInLedgerCurrencySql > 0";
+// Never label foreign face value as ledger currency when the snapshot is
+// missing. Explicit conversions (also an explicit 1:1) are left untouched.
+const valuedPostingSql = """
+  (transactions.native_amount IS NOT NULL
+    OR COALESCE(transactions.currency_code, '') = ''
+    OR UPPER(transactions.currency_code) = UPPER(COALESCE(
+      (SELECT currency FROM ledgers WHERE id = transactions.ledger_id), 'CNY')))
+  """;
 const recognizedPostingSql = """
-  (exclude_from_stats = 0 AND (type != 'expense' OR $recognizedExpenseSql))
-  OR (type = 'income' AND $_receiptOrigin IS NOT NULL AND $settlementExcessSql > 0)
+  $valuedPostingSql AND (
+  (exclude_from_stats = 0 AND (type != 'expense' OR $recognizedExpenseSql)
+    AND (type != 'income' OR $_receiptOrigin IS NULL))
+  OR (type = 'income' AND $_receiptOrigin IS NOT NULL AND $settlementExcessSql > 0))
   """;
 
 const reportingAmountSql = """
   CASE
     WHEN type = 'income' AND $_receiptOrigin IS NOT NULL THEN $settlementExcessSql
     WHEN type = 'expense' THEN $netExpenseSql
+    WHEN type = 'transfer' THEN $feeInLedgerCurrencySql
     ELSE COALESCE(native_amount, amount)
   END
   """;
-const receiptOriginSql = _receiptOrigin;
+
+/// Canonical ledger-currency totals for date groups, calendar and summary.
+/// Check settlement receipts first because their principal is excluded from
+/// statistics but an overpayment belongs to the actual day of receipt.
+const reportingTotalsSql = """
+  COALESCE(SUM(CASE
+    WHEN NOT $valuedPostingSql THEN 0
+    WHEN type = 'income' AND $_receiptOrigin IS NOT NULL THEN $settlementExcessSql
+    WHEN type = 'income' AND exclude_from_stats = 0 THEN COALESCE(native_amount, amount)
+    ELSE 0 END), 0) AS income,
+  COALESCE(SUM(CASE
+    WHEN NOT $valuedPostingSql THEN 0
+    WHEN exclude_from_stats = 1 THEN 0
+    WHEN type = 'expense' AND $recognizedExpenseSql THEN $netExpenseSql
+    WHEN type = 'transfer' THEN $feeInLedgerCurrencySql
+    ELSE 0 END), 0) AS expense
+  """;

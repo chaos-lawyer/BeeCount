@@ -30,6 +30,7 @@ import 'local_category_repository.dart';
 import 'local_account_repository.dart';
 import 'local_account_deletion.dart';
 import 'local_statistics_repository.dart';
+import 'financial_reporting_sql.dart';
 import 'local_recurring_transaction_repository.dart';
 import 'local_ai_repository.dart';
 import 'local_tag_repository.dart';
@@ -433,6 +434,7 @@ class LocalRepository extends BaseRepository {
     );
     return db.transaction(() async {
       final financial = FinancialDetails.fromStorage(financialDetailsJson);
+      financial.validateAllocations(type, (amount * 100).round());
       final debtOrigin = financial.debtOriginId;
       if (debtOrigin != null) {
         final origin = await (db.select(db.transactions)
@@ -557,6 +559,10 @@ class LocalRepository extends BaseRepository {
   }) async {
     return db.transaction(() async {
       final old = await _transactionRepo.getTransactionById(id);
+      FinancialDetails.fromStorage(writeFinancialDetails
+              ? financialDetailsJson
+              : old?.financialDetailsJson)
+          .validateAllocations(type, (amount * 100).round());
       // v30 联动兜底(与 Cloud merge/mutator 的 L14 同规则):调用方不传两字段时——
       //   a) 账户变了(如转账换账户对,transfer_form 不传币种)→ 币种应跟随新
       //      账户,按新币种重新解析+折算(审查发现:原只联动 amount,换账户后
@@ -821,7 +827,7 @@ class LocalRepository extends BaseRepository {
       'LEFT JOIN accounts a ON a.id = t.account_id '
       'WHERE t.ledger_id = ?1 '
       "AND UPPER(COALESCE(t.currency_code, a.currency, ?2)) != ?2 "
-      'AND t.native_amount = t.amount',
+      'AND (t.native_amount IS NULL OR t.native_amount = t.amount)',
       variables: [d.Variable.withInt(ledgerId), d.Variable.withString(base)],
       readsFrom: {db.transactions, db.accounts},
     ).getSingle();
@@ -990,53 +996,56 @@ class LocalRepository extends BaseRepository {
           'SELECT COUNT(*) AS count FROM transactions WHERE ledger_id = ?',
           variables: [d.Variable.withInt(ledgerId)],
           readsFrom: {db.transactions}).getSingle();
-      final days = <String, DateTime>{};
-      for (final row in recent) {
-        final date = row.t.happenedAt.toLocal();
-        final day = DateTime(date.year, date.month, date.day);
-        days[day.toIso8601String().substring(0, 10)] = day;
-      }
       final totals = <String, TransactionDayTotals>{};
+      final reported = <String, TransactionDayTotals>{};
       final reimbursements = <String, ReimbursementDayTotals>{};
-      for (final entry in days.entries) {
-        final start = entry.value;
-        final end = DateTime(start.year, start.month, start.day + 1);
-        // Match the existing journal day header: exclude flags do not filter
-        // these totals, transfers do not contribute, refunds keep their sign.
-        final total = await db.customSelect(r'''
-          SELECT
-            COALESCE(SUM(CASE WHEN type = 'income'
-              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-            COALESCE(SUM(CASE WHEN type = 'expense'
-              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense,
-            COALESCE(SUM(CASE WHEN type = 'expense'
-              AND json_extract(financial_details_json, '$.reimbursable') = 1
-              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS advances,
-            COALESCE(SUM(CASE WHEN type = 'income'
-              AND json_extract(financial_details_json, '$.settlement_kind') = 'reimbursement_receipt'
-              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS receipts
+      if (recent.isNotEmpty) {
+        // Contiguous newest rows span a bounded set of days. Include the
+        // complete oldest day, even when the preview ends halfway through it.
+        final oldest = recent.last.t.happenedAt.toLocal();
+        final newest = recent.first.t.happenedAt.toLocal();
+        final days = await db.customSelect('''
+          SELECT strftime('%Y-%m-%d', happened_at, 'unixepoch', 'localtime') AS day,
+            $reportingTotalsSql,
+            SUM(CASE WHEN type = 'income'
+              THEN COALESCE(native_amount, amount) ELSE 0 END) AS inflow,
+            SUM(CASE WHEN type = 'expense'
+              THEN COALESCE(native_amount, amount) ELSE 0 END) AS outflow,
+            SUM(CASE WHEN type = 'expense' AND $valuedPostingSql
+              AND json_extract(financial_details_json, '\$.reimbursable') = 1
+              THEN COALESCE(native_amount, amount) ELSE 0 END) AS advances,
+            SUM(CASE WHEN type = 'income' AND $valuedPostingSql
+              AND json_extract(financial_details_json, '\$.settlement_kind') = 'reimbursement_receipt'
+              THEN COALESCE(native_amount, amount) ELSE 0 END) AS receipts
           FROM transactions
           WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
+          GROUP BY day
           ''', variables: [
           d.Variable.withInt(ledgerId),
-          d.Variable.withDateTime(start),
-          d.Variable.withDateTime(end),
-        ], readsFrom: {
-          db.transactions
-        }).getSingle();
-        totals[entry.key] = (
-          income: total.read<double>('income'),
-          expense: total.read<double>('expense'),
-        );
-        reimbursements[entry.key] = (
-          advances: total.read<double>('advances'),
-          receipts: total.read<double>('receipts'),
-        );
+          d.Variable.withDateTime(DateTime(oldest.year, oldest.month, oldest.day)),
+          d.Variable.withDateTime(DateTime(newest.year, newest.month, newest.day + 1)),
+        ], readsFrom: {db.transactions}).get();
+        for (final total in days) {
+          final key = total.read<String>('day');
+          totals[key] = (
+            income: total.read<double>('inflow'),
+            expense: total.read<double>('outflow'),
+          );
+          reported[key] = (
+            income: total.read<double>('income'),
+            expense: total.read<double>('expense'),
+          );
+          reimbursements[key] = (
+            advances: total.read<double>('advances'),
+            receipts: total.read<double>('receipts'),
+          );
+        }
       }
       return HomeTransactionPreview(
           ledgerId: ledgerId,
           totalCount: count.read<int>('count'),
           dayTotals: Map.unmodifiable(totals),
+          reportedDayTotals: Map.unmodifiable(reported),
           reimbursementDayTotals: Map.unmodifiable(reimbursements),
           rows: List.unmodifiable(recent.map((row) => (
                 t: row.t,
@@ -1610,8 +1619,10 @@ class LocalRepository extends BaseRepository {
       _categoryRepo.getSubCategoryCount(categoryId);
 
   @override
-  Future<int> getTransactionCountByCategory(int categoryId) =>
-      _categoryRepo.getTransactionCountByCategory(categoryId);
+  Future<int> getTransactionCountByCategory(int categoryId,
+          {bool includeChildren = false}) =>
+      _categoryRepo.getTransactionCountByCategory(categoryId,
+          includeChildren: includeChildren);
 
   @override
   Future<Map<int, int>> getAllCategoryTransactionCounts() =>
@@ -1649,9 +1660,8 @@ class LocalRepository extends BaseRepository {
     }
     return db.transaction(() async {
       // 预查受影响的交易,迁移完后逐条登记 update change。
-      final affected = await (db.select(db.transactions)
-            ..where((t) => t.categoryId.equals(fromCategoryId)))
-          .get();
+      final affected = await _categoryRepo
+          .transactionsReferencingCategories([fromCategoryId]).get();
       final n = await _categoryRepo.migrateCategory(
         fromCategoryId: fromCategoryId,
         toCategoryId: toCategoryId,
@@ -1696,9 +1706,8 @@ class LocalRepository extends BaseRepository {
         fromCategoryId,
         ...subCategories.map((s) => s.id),
       ];
-      final affectedTxs = await (db.select(db.transactions)
-            ..where((t) => t.categoryId.isIn(affectedCategoryIds)))
-          .get();
+      final affectedTxs = await _categoryRepo
+          .transactionsReferencingCategories(affectedCategoryIds).get();
 
       final result = await _categoryRepo.migrateCategoryTransactions(
         fromCategoryId: fromCategoryId,
@@ -2671,8 +2680,10 @@ class LocalRepository extends BaseRepository {
     required int ledgerId,
     required String type,
     required int year,
+    DateTime? endExclusive,
   }) =>
       _statisticsRepo.totalsByMonth(
+        endExclusive: endExclusive,
         ledgerId: ledgerId,
         type: type,
         year: year,
@@ -2682,8 +2693,10 @@ class LocalRepository extends BaseRepository {
   Future<List<({int year, double total})>> totalsByYearSeries({
     required int ledgerId,
     required String type,
+    DateTime? endExclusive,
   }) =>
       _statisticsRepo.totalsByYearSeries(
+        endExclusive: endExclusive,
         ledgerId: ledgerId,
         type: type,
       );

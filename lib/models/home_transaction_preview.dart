@@ -31,11 +31,14 @@ class HomeTransactionPreview {
     required this.dayTotals,
     required this.totalCount,
     this.reimbursementDayTotals = const {},
+    this.reportedDayTotals = const {},
   });
 
   final int ledgerId;
   final List<TransactionDisplayItem> rows;
   final Map<String, TransactionDayTotals> dayTotals;
+  /// Raw journal totals remain available to cash-flow consumers.
+  final Map<String, TransactionDayTotals> reportedDayTotals;
   final Map<String, ReimbursementDayTotals> reimbursementDayTotals;
   final int totalCount;
 }

@@ -247,6 +247,15 @@ void main() {
     await idle(tester);
     await touch(tester, find.text(l(tester).categoryCustomIconTapToChange));
     await touch(tester, find.text(l(tester).commonSave));
+    // Real file I/O may outlast the first few frames under parallel load.
+    // Keep driving the save route before issuing a read that would wait on
+    // its database transaction in the widget test's fake clock.
+    for (var i = 0;
+        i < 20 && find.byType(CategoryEditPage).evaluate().isNotEmpty;
+        i++) {
+      await idle(tester);
+    }
+    expect(find.byType(CategoryEditPage), findsNothing);
     final saved = (await repo.getCategoryById(id))!;
     expect(saved.id, initial.id);
     expect(saved.syncId, initial.syncId);
@@ -313,8 +322,7 @@ void main() {
     await tracker.markPushed(
         (await tracker.getUnpushedChanges()).map((c) => c.id).toList());
     await open(
-        tester,
-        CategoryEditPage(kind: 'expense', category: emptyParent));
+        tester, CategoryEditPage(kind: 'expense', category: emptyParent));
     await touch(tester, find.text(strings.categoryDeleteTitle));
     await tester.tap(find.text(strings.commonCancel));
     await idle(tester);
