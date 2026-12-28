@@ -7,6 +7,7 @@ import '../../providers.dart';
 import '../../data/db.dart' as db;
 import '../../data/repositories/local/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import 'account_deletion_page.dart';
 import '../../services/billing/post_processor.dart';
 import '../../utils/currencies.dart';
 import '../../utils/account_type_utils.dart';

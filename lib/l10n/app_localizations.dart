@@ -8598,6 +8598,90 @@ abstract class AppLocalizations {
   /// **'This account has {count} related transactions. After deletion, account information in transaction records will be cleared. Confirm deletion?'**
   String accountDeleteWarningMessage(int count);
 
+  /// No description provided for @accountDeleteReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked transactions'**
+  String get accountDeleteReview;
+
+  /// No description provided for @accountDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another account in the same currency or delete each transaction with this account.'**
+  String get accountDeleteHint;
+
+  /// No description provided for @accountDeletePending.
+  ///
+  /// In en, this message translates to:
+  /// **'{pending} of {total} left'**
+  String accountDeletePending(int pending, int total);
+
+  /// No description provided for @accountDeleteBulkMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move remaining'**
+  String get accountDeleteBulkMove;
+
+  /// No description provided for @accountDeleteBulkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only eligible transactions will move. Review any remaining ones individually.'**
+  String get accountDeleteBulkHint;
+
+  /// No description provided for @accountDeletePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose action'**
+  String get accountDeletePick;
+
+  /// No description provided for @accountDeleteWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete with account'**
+  String get accountDeleteWith;
+
+  /// No description provided for @accountDeleteMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to {name}'**
+  String accountDeleteMove(String name);
+
+  /// No description provided for @accountDeleteNoTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible account in this currency. Both sides of a transfer must be different.'**
+  String get accountDeleteNoTarget;
+
+  /// No description provided for @accountDeleteSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”? Transactions to move: {moves}. Transactions to delete: {deletions}. This cannot be undone.'**
+  String accountDeleteSummary(String name, int moves, int deletions);
+
+  /// No description provided for @accountDeleteRecurring.
+  ///
+  /// In en, this message translates to:
+  /// **'Local recurring templates referencing this account will be paused and kept for editing ({count}).'**
+  String accountDeleteRecurring(int count);
+
+  /// No description provided for @accountDeleteStale.
+  ///
+  /// In en, this message translates to:
+  /// **'An account or transaction changed. Please review again.'**
+  String get accountDeleteStale;
+
+  /// No description provided for @accountDeleteReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Some linked transactions belong to a shared ledger you cannot modify. This account cannot be deleted.'**
+  String get accountDeleteReadOnly;
+
+  /// No description provided for @accountDeletePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse linked refunds, reimbursements or debt payments first, or mark them for deletion here too.'**
+  String get accountDeletePayment;
+
   /// No description provided for @accountDeleteConfirm.
   ///
   /// In en, this message translates to:

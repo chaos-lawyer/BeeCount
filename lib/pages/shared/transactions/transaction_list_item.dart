@@ -22,6 +22,17 @@ import '../../transaction/detail/bindings/transaction_settlement.dart';
 import '../../../providers/recording_preferences.dart';
 
 class TransactionListItem extends ConsumerWidget {
+  static void scheduleDeletion(
+      BuildContext context, WidgetRef ref, db.Transaction transaction) {
+    final l10n = AppLocalizations.of(context);
+    ref.read(transactionSwipeDeletionProvider.notifier).schedule(transaction,
+        onFailure: () {
+      if (context.mounted) {
+        showBeeToast(context, l10n.ledgersDeleteFailed, tone: BeeTone.error);
+      }
+    });
+  }
+
   final IconData icon;
   final db.Category? category; // 可选的分类对象，用于显示自定义图标
   final String title;
@@ -248,12 +259,7 @@ class TransactionListItem extends ConsumerWidget {
 
     Future<void> delete() async {
       if (transaction == null || !canDelete) return;
-      ref.read(transactionSwipeDeletionProvider.notifier).schedule(transaction,
-          onFailure: () {
-        if (context.mounted) {
-          showBeeToast(context, l10n.ledgersDeleteFailed, tone: BeeTone.error);
-        }
-      });
+      scheduleDeletion(context, ref, transaction);
     }
 
     final legacyDirection = Directionality.of(context) == TextDirection.ltr

@@ -1,3 +1,7 @@
+import 'package:beecount/cloud/sync_service.dart';
+import 'package:beecount/providers/sync_providers.dart';
+import 'package:beecount/providers/transaction_swipe_deletion.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +18,7 @@ void main() {
   for (final incoming in [true, false]) {
     testWidgets('${incoming ? '信用卡转入' : '银行卡转出'}还款显示方向、中性色和转账标题，筛选不影响统计',
         (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final db = BeeDatabase.forTesting(NativeDatabase.memory());
       final repo = LocalRepository(db);
       addTearDown(db.close);
@@ -43,6 +48,8 @@ void main() {
       final accountId = incoming ? card : bank;
       await tester.pumpWidget(ProviderScope(
           overrides: [
+            databaseProvider.overrideWithValue(db),
+            syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
             repositoryProvider.overrideWithValue(repo),
             currentLedgerIdProvider.overrideWith((ref) => ledgerId),
           ],
@@ -100,6 +107,28 @@ void main() {
       await filter(l.accountAllFlows);
       expect(row, findsOneWidget);
       expect(await repo.getAccountBalance(accountId), incoming ? 0 : 865);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.longPress(row);
+      await tester.pumpAndSettle();
+      expect(find.text(l.commonEdit), findsOneWidget);
+      await tester.tap(find.text(l.commonDelete).hitTestable());
+      await tester.pumpAndSettle();
+      final undo = find.byKey(ValueKey('undo-transaction-$txId'));
+      expect(undo, findsOneWidget);
+      await tester.tap(undo);
+      await tester.pump(transactionUndoDuration);
+      await tester.pumpAndSettle();
+      expect(await repo.getTransactionById(txId), isNotNull);
+      await tester.drag(row, const Offset(-230, 0));
+      await tester.pumpAndSettle();
+      expect(undo, findsOneWidget);
+      await tester.pump(transactionUndoDuration);
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+      expect(await repo.getTransactionById(txId), isNull);
+      expect(await repo.getAccountBalance(bank), 1000);
+      expect(await repo.getAccountBalance(card), -135);
       await tester.pumpWidget(const SizedBox());
       // 清理生产 logger 的延迟落盘任务和 drift 的取消订阅定时器。
       await tester.pump(const Duration(seconds: 3));

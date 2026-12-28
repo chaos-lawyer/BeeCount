@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart' as db;
 import '../../l10n/app_localizations.dart';
+import 'account_deletion_page.dart';
 import 'detail/bindings/account_detail.dart';
 import 'detail/controllers/account_detail_controller.dart';
 import 'detail/widgets/account_detail_sections.dart';
@@ -17,6 +18,7 @@ import '../../services/billing/post_processor.dart';
 import '../../utils/account_type_utils.dart';
 import '../../utils/currencies.dart';
 import '../../utils/format_money.dart';
+import '../../utils/shared_ledger_picker_filter.dart' show canRecordInLedger;
 import '../transaction/transaction_editor_page.dart';
 import 'account_edit_page.dart';
 
@@ -399,6 +401,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                   }
                                   final t = c.rows[index - 1],
                                       resources = refs.valueOrNull;
+                                  final ledger = resources?.ledgers[t.ledgerId];
                                   final direction =
                                       t.accountId == c.account.id &&
                                               t.toAccountId != c.account.id
@@ -442,10 +445,10 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                 0,
                                             fullDate: true,
                                             allLedgers: true,
-                                            ledgerName: resources
-                                                ?.ledgers[t.ledgerId]?.name,
-                                            baseCurrency: resources
-                                                ?.ledgers[t.ledgerId]?.currency,
+                                            allowManagement: ledger != null &&
+                                                canRecordInLedger(ledger),
+                                            ledgerName: ledger?.name,
+                                            baseCurrency: ledger?.currency,
                                             transferDirection: direction,
                                             onReturned: _refresh),
                                         if (index < c.rows.length)

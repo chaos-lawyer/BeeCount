@@ -4551,6 +4551,56 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get accountDeleteReview => '处理关联交易';
+
+  @override
+  String get accountDeleteHint => '请为每笔交易选择其他同币种账户，或选择一并删除。';
+
+  @override
+  String accountDeletePending(int pending, int total) {
+    return '待处理 $pending / $total';
+  }
+
+  @override
+  String get accountDeleteBulkMove => '批量移动未处理项';
+
+  @override
+  String get accountDeleteBulkHint => '仅移动符合条件的交易，无法移动的仍需单独处理。';
+
+  @override
+  String get accountDeletePick => '选择处理方式';
+
+  @override
+  String get accountDeleteWith => '一并删除';
+
+  @override
+  String accountDeleteMove(String name) {
+    return '移至 $name';
+  }
+
+  @override
+  String get accountDeleteNoTarget => '没有可用的同币种账户，转账不能转入原账户。';
+
+  @override
+  String accountDeleteSummary(String name, int moves, int deletions) {
+    return '删除「$name」并移动 $moves 笔、删除 $deletions 笔交易？此操作无法撤销。';
+  }
+
+  @override
+  String accountDeleteRecurring(int count) {
+    return '将停用 $count 个关联的本地周期模板，保留模板供重新设置。';
+  }
+
+  @override
+  String get accountDeleteStale => '账户或交易已有变动，请重新核对。';
+
+  @override
+  String get accountDeleteReadOnly => '关联交易中有无法修改的共享账本交易，不能删除此账户。';
+
+  @override
+  String get accountDeletePayment => '请先撤销关联的退款、报销或还款，或在列表中将它们也标记为删除。';
+
+  @override
   String get accountDeleteConfirm => '确认删除该账户吗？';
 
   @override
@@ -16981,6 +17031,56 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String accountDeleteWarningMessage(int count) {
     return '該帳戶有 $count 筆關聯交易，刪除後交易記錄中的帳戶信息將被清空。確認刪除嗎？';
   }
+
+  @override
+  String get accountDeleteReview => '處理關聯交易';
+
+  @override
+  String get accountDeleteHint => '請為每筆交易選擇其他同幣別帳戶，或選擇一併刪除。';
+
+  @override
+  String accountDeletePending(int pending, int total) {
+    return '待處理 $pending / $total';
+  }
+
+  @override
+  String get accountDeleteBulkMove => '批次移動未處理項目';
+
+  @override
+  String get accountDeleteBulkHint => '僅移動符合條件的交易，無法移動的仍需單獨處理。';
+
+  @override
+  String get accountDeletePick => '選擇處理方式';
+
+  @override
+  String get accountDeleteWith => '一併刪除';
+
+  @override
+  String accountDeleteMove(String name) {
+    return '移至 $name';
+  }
+
+  @override
+  String get accountDeleteNoTarget => '沒有可用的同幣別帳戶，轉帳不能轉入原帳戶。';
+
+  @override
+  String accountDeleteSummary(String name, int moves, int deletions) {
+    return '刪除「$name」並移動 $moves 筆、刪除 $deletions 筆交易？此操作無法復原。';
+  }
+
+  @override
+  String accountDeleteRecurring(int count) {
+    return '將停用 $count 個關聯的本機週期範本，保留範本供重新設定。';
+  }
+
+  @override
+  String get accountDeleteStale => '帳戶或交易已有變動，請重新核對。';
+
+  @override
+  String get accountDeleteReadOnly => '關聯交易中有無法修改的共享帳本交易，不能刪除此帳戶。';
+
+  @override
+  String get accountDeletePayment => '請先撤銷關聯的退款、報銷或還款，或在清單中將它們也標記為刪除。';
 
   @override
   String get accountDeleteConfirm => '確認刪除該帳戶嗎？';

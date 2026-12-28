@@ -10,6 +10,8 @@ import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/shared_ledger_picker_filter.dart'
+    show canRecordInLedger;
 import '../bindings/category_detail.dart';
 import '../../../shared/currency/bindings/detail_currency_notice.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
@@ -253,6 +255,7 @@ class CategoryDetailSections extends ConsumerWidget {
           final first =
               i == 0 || DateUtils.dateOnly(rows[i - 1].t.happenedAt) != date;
           final totals = days[date]!;
+          final ledger = c.ledgers[row.t.ledgerId];
           return Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
@@ -281,10 +284,10 @@ class CategoryDetailSections extends ConsumerWidget {
                     accountsEnabled: accounts,
                     allLedgers: allLedgers,
                     allowCategoryNavigation: row.category?.id != c.categoryId,
-                    ledgerName:
-                        allLedgers ? c.ledgers[row.t.ledgerId]?.name : null,
-                    baseCurrency: c.ledgers[row.t.ledgerId]?.currency,
-                    canDelete: true,
+                    ledgerName: allLedgers ? ledger?.name : null,
+                    baseCurrency: ledger?.currency,
+                    allowManagement:
+                        ledger != null && canRecordInLedger(ledger),
                     onReturned: () => unawaited(c.refreshResources())),
                 if (i < rows.length - 1) const Divider(height: 1, indent: 46),
               ]));

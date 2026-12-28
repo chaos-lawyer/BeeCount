@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
@@ -164,6 +165,69 @@ class ChangeTracker {
         ledgerId: after.ledgerId,
         action: 'update',
         payloadJson: jsonEncode(patch));
+  }
+
+  /// All rows come from a validated review in one write transaction. Preserve
+  /// each ledger and the ordering of linked payments. A relation-only patch
+  /// also preserves unrelated edits received on a different device.
+  Future<void> recordAccountDeletionTransactions(
+      int sourceId, List<Transaction> rows, Map<int, Account> targets) async {
+    final table = db.localChanges;
+    final latestWrite = table.writeMicros.max();
+    for (final part in rows.slices(400)) {
+      final syncIds = part.map((t) => t.syncId).whereType<String>();
+      if (syncIds.isEmpty) continue;
+      final history = await (db.selectOnly(table)
+            ..addColumns([table.entitySyncId, latestWrite])
+            ..where(table.entityType.equals('transaction') &
+                table.entitySyncId.isIn(syncIds))
+            ..groupBy([table.entitySyncId]))
+          .get();
+      final last = {
+        for (final row in history)
+          row.read(table.entitySyncId)!: row.read(latestWrite) ?? 0,
+      };
+      await db.batch((batch) {
+        for (final tx in part) {
+          final id = tx.syncId;
+          if (id == null) continue;
+          final target = targets[tx.id];
+          if (target != null && (target.syncId?.isEmpty ?? true)) {
+            throw StateError('Destination is missing its sync ID');
+          }
+          final patch = target == null
+              ? null
+              : {
+                  if (tx.accountId == sourceId) ...{
+                    'accountId': target.syncId,
+                    'accountName': target.name,
+                    if (tx.type == 'transfer') ...{
+                      'fromAccountId': target.syncId,
+                      'fromAccountName': target.name,
+                    },
+                  },
+                  if (tx.toAccountId == sourceId) ...{
+                    'toAccountId': target.syncId,
+                    'toAccountName': target.name,
+                  },
+                };
+          final now = DateTime.now().microsecondsSinceEpoch;
+          final previous = last[id] ?? 0;
+          batch.insert(
+              table,
+              LocalChangesCompanion.insert(
+                  entityType: 'transaction',
+                  entityId: tx.id,
+                  entitySyncId: id,
+                  ledgerId: tx.ledgerId,
+                  action: target == null ? 'delete' : 'update',
+                  payloadJson:
+                      d.Value(patch == null ? null : jsonEncode(patch)),
+                  operationId: d.Value(const Uuid().v4()),
+                  writeMicros: d.Value(now > previous ? now : previous + 1)));
+        }
+      });
+    }
   }
 
   Future<void> recordTransactionAttachments(int transactionId) async {

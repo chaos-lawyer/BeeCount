@@ -6,6 +6,7 @@ import '../data/db.dart';
 import '../data/repositories/local/local_repository.dart';
 import '../services/billing/post_processor.dart';
 import '../services/system/logger_service.dart';
+import '../utils/shared_ledger_picker_filter.dart' show canRecordInLedger;
 import 'budget_providers.dart';
 import 'database_providers.dart';
 import 'statistics_providers.dart';
@@ -65,8 +66,15 @@ class TransactionSwipeDeletion
       Future<void> deleteMatchingTransaction() async {
         final current = await repo.getTransactionById(id);
         if (current == null) return;
-        if (current.ledgerId != ledgerId || current.syncId != expected.syncId) {
-          throw StateError('Transaction scope changed');
+        // A second device or an account migration may have changed this row
+        // while deletion was still undoable. Never erase the newer version.
+        if (current != expected) {
+          throw StateError('Transaction changed before deletion');
+        }
+        // Permissions can change during the undo window.
+        final ledger = await repo.getLedgerById(ledgerId);
+        if (ledger == null || !canRecordInLedger(ledger)) {
+          throw StateError('Ledger is no longer writable');
         }
         await repo.deleteTransaction(id);
       }

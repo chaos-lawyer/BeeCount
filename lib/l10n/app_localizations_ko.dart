@@ -4563,6 +4563,56 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get accountDeleteReview => 'Linked transactions';
+
+  @override
+  String get accountDeleteHint => 'Choose another account in the same currency or delete each transaction with this account.';
+
+  @override
+  String accountDeletePending(int pending, int total) {
+    return '$pending of $total left';
+  }
+
+  @override
+  String get accountDeleteBulkMove => 'Move remaining';
+
+  @override
+  String get accountDeleteBulkHint => 'Only eligible transactions will move. Review any remaining ones individually.';
+
+  @override
+  String get accountDeletePick => 'Choose action';
+
+  @override
+  String get accountDeleteWith => 'Delete with account';
+
+  @override
+  String accountDeleteMove(String name) {
+    return 'Move to $name';
+  }
+
+  @override
+  String get accountDeleteNoTarget => 'No eligible account in this currency. Both sides of a transfer must be different.';
+
+  @override
+  String accountDeleteSummary(String name, int moves, int deletions) {
+    return 'Delete “$name”? Transactions to move: $moves. Transactions to delete: $deletions. This cannot be undone.';
+  }
+
+  @override
+  String accountDeleteRecurring(int count) {
+    return 'Local recurring templates referencing this account will be paused and kept for editing ($count).';
+  }
+
+  @override
+  String get accountDeleteStale => 'An account or transaction changed. Please review again.';
+
+  @override
+  String get accountDeleteReadOnly => 'Some linked transactions belong to a shared ledger you cannot modify. This account cannot be deleted.';
+
+  @override
+  String get accountDeletePayment => 'Reverse linked refunds, reimbursements or debt payments first, or mark them for deletion here too.';
+
+  @override
   String get accountDeleteConfirm => '이 계정을 삭제하시겠습니까?';
 
   @override

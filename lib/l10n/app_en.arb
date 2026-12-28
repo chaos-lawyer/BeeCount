@@ -2181,6 +2181,57 @@
       }
     }
   },
+  "accountDeleteReview": "Linked transactions",
+  "accountDeleteHint": "Choose another account in the same currency or delete each transaction with this account.",
+  "accountDeletePending": "{pending} of {total} left",
+  "@accountDeletePending": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteBulkMove": "Move remaining",
+  "accountDeleteBulkHint": "Only eligible transactions will move. Review any remaining ones individually.",
+  "accountDeletePick": "Choose action",
+  "accountDeleteWith": "Delete with account",
+  "accountDeleteMove": "Move to {name}",
+  "@accountDeleteMove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleteNoTarget": "No eligible account in this currency. Both sides of a transfer must be different.",
+  "accountDeleteSummary": "Delete “{name}”? Transactions to move: {moves}. Transactions to delete: {deletions}. This cannot be undone.",
+  "@accountDeleteSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "moves": {
+        "type": "int"
+      },
+      "deletions": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteRecurring": "Local recurring templates referencing this account will be paused and kept for editing ({count}).",
+  "@accountDeleteRecurring": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteStale": "An account or transaction changed. Please review again.",
+  "accountDeleteReadOnly": "Some linked transactions belong to a shared ledger you cannot modify. This account cannot be deleted.",
+  "accountDeletePayment": "Reverse linked refunds, reimbursements or debt payments first, or mark them for deletion here too.",
   "accountDeleteConfirm": "Confirm to delete this account?",
   "accountSelectTitle": "Select Account",
   "accountNone": "No Account",
