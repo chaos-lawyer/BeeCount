@@ -230,6 +230,81 @@ void main() {
     });
   }
 
+  recordingTest('安卓新建默认选中首个一级分类，空白退出无需确认，输入金额即可保存', (tester) async {
+    await open(tester, platform: TargetPlatform.android);
+    final first = find.byKey(ValueKey('recording-category-$foodId'));
+    expect(tester.widget<RecordingCategoryTile>(first).selected, isTrue);
+    expect(find.byType(RecordingSubcategoryGrid), findsNothing);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('打开记账'), findsOneWidget);
+
+    await tester.tap(find.text('打开记账'));
+    await tester.pumpAndSettle();
+    await key(tester, '8');
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    final row = (await db.select(db.transactions).get()).single;
+    expect(row.categoryId, foodId);
+    expect(row.amount, 8);
+  });
+
+  recordingTest('安卓默认分类按本账本的使用次数排序，换账本重新选取', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers (id,name,currency) VALUES(2,'家庭账本','CNY')");
+    final shopping =
+        (await repo.getAllCategories()).singleWhere((c) => c.name == '购物');
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 1,
+        categoryId: shopping.id,
+        happenedAt: DateTime(2026));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        RecordingCategorySortPreference.preferenceKey, 'count');
+
+    await open(tester, platform: TargetPlatform.android);
+    int? selected() => tester
+        .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+        .categoryId;
+    expect(selected(), shopping.id);
+    await tester.tap(find.text('日常生活'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('家庭账本'));
+    await tester.pumpAndSettle();
+    expect(selected(), foodId);
+  });
+
+  recordingTest('安卓新建保留入口预填的二级分类', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android,
+        page: TransactionEditorPage(
+            initialKind: 'expense', initialCategoryId: lunchId));
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .categoryId,
+        lunchId);
+  });
+
+  recordingTest('安卓无可用分类时不能提交，分类加载后自动选中', (tester) async {
+    await db.customStatement("DELETE FROM categories WHERE kind = 'income'");
+    await open(tester,
+        platform: TargetPlatform.android,
+        page: const TransactionEditorPage(initialKind: 'income'));
+    await key(tester, '1');
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    final id = await repo.createCategory(name: '年终奖', kind: 'income');
+    final editor = find.byType(AmountEditorSheet);
+    final container = ProviderScope.containerOf(tester.element(editor));
+    container.read(syncGenerationProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, id);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+  });
+
   for (final kind in ['expense', 'income']) {
     recordingTest('$kind 父类可直接保存，切换父子与折叠保留选中项', (tester) async {
       final parent = kind == 'expense' ? foodId : incomeId;
@@ -657,7 +732,11 @@ void main() {
         '32.00');
     await tester.tap(find.text('收入'));
     await tester.pumpAndSettle();
-    await category(tester, incomeId);
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .categoryId,
+        incomeId);
     await press(tester, 'recording-save');
     await tester.pumpAndSettle();
     final saved = (await db.select(db.transactions).get()).single;
@@ -916,7 +995,7 @@ void main() {
     await press(tester, 'recording-save-next');
     await tester.pumpAndSettle();
     expect(parents().take(3), ['餐饮', '购物', '交通']);
-    expect(tester.widget<AmountEditorSheet>(editor).categoryId, isNull);
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, foodId);
     await capture(tester, 'category-sort-next');
     final transactions = await db.select(db.transactions).get();
     final saved = transactions.singleWhere((tx) => tx.note == '分类排序前的草稿');
@@ -1292,6 +1371,11 @@ void main() {
         "INSERT INTO shared_ledger_categories (ledger_sync_id, sync_id, name, kind, icon, level, parent_sync_id, sort_order, updated_at) VALUES ('shared-1', 'child', '共享午餐', 'expense', 'restaurant', 2, 'parent', 1, 1792713600)");
     await open(tester);
     expect(find.text('餐饮'), findsNothing);
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .categorySyncId,
+        'parent');
     await category(tester, syntheticIdForSyncId('parent'));
     expect(find.text('共享午餐'), findsOneWidget);
     await category(tester, syntheticIdForSyncId('child'));
