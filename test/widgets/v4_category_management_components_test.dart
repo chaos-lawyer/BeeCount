@@ -6,6 +6,40 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('二级分类点按编辑，拖动把手仅改变顺序', (tester) async {
+    String? edited;
+    (int, int)? moved;
+    await tester.pumpWidget(MaterialApp(
+        theme: beeTheme(),
+        home: Scaffold(
+            body: BeeCategoryChildrenGrid(
+                emptyLabel: '无二级分类',
+                reorderLabel: '拖动排序',
+                items: const [
+                  BeeManagedCategory(
+                      id: 'a', name: '咖啡', icon: Icon(Icons.coffee), detail: '2笔'),
+                  BeeManagedCategory(
+                      id: 'b', name: '奶茶', icon: Icon(Icons.local_drink), detail: '3笔'),
+                ],
+                onEdit: (id) => edited = id,
+                onReorder: (from, to) => moved = (from, to)))));
+    await tester.tap(find.text('咖啡'));
+    expect(edited, 'a');
+    expect(moved, isNull);
+    edited = null;
+    final grip = find.byKey(const ValueKey('subcategory-reorder-a'));
+    final drag = await tester.startGesture(tester.getCenter(grip));
+    await tester.pump(const Duration(milliseconds: 20));
+    for (var step = 0; step < 10; step++) {
+      await drag.moveBy(const Offset(0, 12));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(moved, (0, 2));
+    expect(edited, isNull);
+  });
+
   testWidgets('把手可见且立即拖动，长按名称不触发排序', (tester) async {
     var reordered = 0;
     await tester.pumpWidget(MaterialApp(
