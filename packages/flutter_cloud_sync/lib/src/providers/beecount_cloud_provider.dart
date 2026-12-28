@@ -733,6 +733,7 @@ class BeeCountCloudProvider implements CloudProvider {
 
   Future<BeeCountCloudMemberStats> fetchMemberStats({
     required String ledgerId,
+    String basis = 'author',
     String scope = 'month',
     String? period,
     int? tzOffsetMinutes,
@@ -742,6 +743,7 @@ class BeeCountCloudProvider implements CloudProvider {
       throw CloudConfigurationException('BeeCount Cloud storage is not initialized.');
     }
     return storage.fetchMemberStats(
+      basis: basis,
       ledgerId: ledgerId,
       scope: scope,
       period: period,
@@ -3035,11 +3037,13 @@ class BeeCountCloudStorageService implements CloudStorageService {
   /// scope: month / year / all;period 可选(YYYY-MM 或 YYYY)。
   Future<BeeCountCloudMemberStats> fetchMemberStats({
     required String ledgerId,
+    String basis = 'author',
     String scope = 'month',
     String? period,
     int? tzOffsetMinutes,
   }) async {
     final qp = <String, String>{
+      if (basis != 'author') 'basis': basis,
       'scope': scope,
       if (period != null && period.isNotEmpty) 'period': period,
       if (tzOffsetMinutes != null) 'tz_offset_minutes': '$tzOffsetMinutes',

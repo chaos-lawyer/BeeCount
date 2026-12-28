@@ -26,6 +26,7 @@ class CalendarMonthView extends StatelessWidget {
       required this.onPage,
       required this.onMonth,
       required this.onJump,
+      this.hideAmounts = false,
       this.incomeColor,
       this.expenseColor,
       this.incomeLabel = '+',
@@ -38,6 +39,7 @@ class CalendarMonthView extends StatelessWidget {
   final VoidCallback onMonth;
   final Color? incomeColor, expenseColor;
   final String incomeLabel, expenseLabel;
+  final bool hideAmounts;
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
@@ -48,14 +50,23 @@ class CalendarMonthView extends StatelessWidget {
       final (income, expense) = totals[calendarDateKey(day)] ?? (0.0, 0.0);
       return BeeCalendarDayCell(
           day: '${day.day}',
-          semanticLabel:
-              '${DateFormat.yMd(locale).format(day)} +${income.toStringAsFixed(2)} -${expense.toStringAsFixed(2)}',
+          semanticLabel: hideAmounts
+              ? DateFormat.yMd(locale).format(day)
+              : '${DateFormat.yMd(locale).format(day)} +${income.toStringAsFixed(2)} -${expense.toStringAsFixed(2)}',
           expenseColor: expenseColor ??
               beeTransactionColor(context, BeeTransactionKind.expense),
           incomeColor: incomeColor ??
               beeTransactionColor(context, BeeTransactionKind.income),
-          expense: expense > 0 ? calendarCompactAmount(expense, '-') : null,
-          income: income > 0 ? calendarCompactAmount(income, '+') : null,
+          expense: hideAmounts
+              ? null
+              : expense > 0
+                  ? calendarCompactAmount(expense, '-')
+                  : null,
+          income: hideAmounts
+              ? null
+              : income > 0
+                  ? calendarCompactAmount(income, '+')
+                  : null,
           selected: isSameDay(day, selectedDay),
           today: isSameDay(day, DateTime.now()),
           outside: outside);
@@ -106,9 +117,18 @@ class CalendarMonthView extends StatelessWidget {
                     }
                     return IgnorePointer(
                         child: Semantics(
-                            label:
-                                '${DateFormat.yMd(locale).format(day)} $incomeLabel ${value.$1.toStringAsFixed(2)} $expenseLabel ${value.$2.toStringAsFixed(2)}',
-                            child: const SizedBox.expand()));
+                            label: hideAmounts
+                                ? DateFormat.yMd(locale).format(day)
+                                : '${DateFormat.yMd(locale).format(day)} $incomeLabel ${value.$1.toStringAsFixed(2)} $expenseLabel ${value.$2.toStringAsFixed(2)}',
+                            child: hideAmounts || value.$1 == 0 && value.$2 == 0
+                                ? Align(
+                                    alignment: const Alignment(0, 0.65),
+                                    child: Icon(Icons.circle,
+                                        size: 5,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary))
+                                : const SizedBox.expand()));
                   },
                   defaultBuilder: cell,
                   todayBuilder: cell,

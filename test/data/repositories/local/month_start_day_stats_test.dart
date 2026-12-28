@@ -137,6 +137,9 @@ void main() {
 
     final overview = await repo.getBudgetOverview(lid, now);
     final periodEnd = DateTime(periodStart.year, periodStart.month + 1, day);
-    expect(overview.daysRemaining, periodEnd.difference(now).inDays);
+    // 包含今天，按日历日期计数，不舍弃未满 24 小时的当天。
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final end = DateTime.utc(periodEnd.year, periodEnd.month, periodEnd.day);
+    expect(overview.daysRemaining, end.difference(today).inDays);
   });
 }

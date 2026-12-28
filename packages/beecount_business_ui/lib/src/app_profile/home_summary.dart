@@ -23,6 +23,7 @@ class BeeSummaryCard extends StatelessWidget {
       this.background,
       this.hidden = false,
       this.onContextTap,
+      this.onAmountTap,
       this.onPrivacyTap,
       this.privacyLabel});
   final String title, amount, incomeLabel, income, expenseLabel, expense;
@@ -30,7 +31,7 @@ class BeeSummaryCard extends StatelessWidget {
   final Widget? budget, background, budgetIndicator;
   final BeeHomeSummaryStyle style;
   final bool hidden;
-  final VoidCallback? onContextTap, onPrivacyTap;
+  final VoidCallback? onContextTap, onPrivacyTap, onAmountTap;
   @override
   Widget build(BuildContext context) => switch (style) {
         BeeHomeSummaryStyle.full => _full(context),
@@ -95,12 +96,14 @@ class BeeSummaryCard extends StatelessWidget {
         const SizedBox(height: 6),
         Align(
             alignment: Alignment.centerLeft,
-            child: BeeMoney(
-                amount: amount,
-                prefix: prefix,
-                hidden: hidden,
-                size: 36,
-                lineHeight: 1.3)),
+            child: InkWell(
+                onTap: onAmountTap,
+                child: BeeMoney(
+                    amount: amount,
+                    prefix: prefix,
+                    hidden: hidden,
+                    size: 36,
+                    lineHeight: 1.3))),
         const SizedBox(height: 17),
         Row(children: [
           Expanded(
@@ -186,14 +189,16 @@ class BeeSummaryCard extends StatelessWidget {
                           height: 1.5,
                           color: Theme.of(context).hintColor)),
                 const SizedBox(height: 5),
-                BeeMoney(
-                    amount: amount,
-                    prefix: prefix,
-                    hidden: hidden,
-                    size: 34,
-                    prefixSize: 16,
-                    lineHeight: 1.3,
-                    alignment: Alignment.centerLeft)
+                InkWell(
+                    onTap: onAmountTap,
+                    child: BeeMoney(
+                        amount: amount,
+                        prefix: prefix,
+                        hidden: hidden,
+                        size: 34,
+                        prefixSize: 16,
+                        lineHeight: 1.3,
+                        alignment: Alignment.centerLeft))
               ])),
           if (budgetIndicator != null) ...[
             const SizedBox(width: 13),
@@ -287,13 +292,17 @@ class _SlidingSummaryState extends State<_SlidingSummary> {
                                   height: 1.4,
                                   color: theme.hintColor)),
                           const SizedBox(height: 2),
-                          BeeMoney(
-                              amount: metric.amount,
-                              prefix: card.prefix,
-                              hidden: card.hidden,
-                              size: size,
-                              lineHeight: 1.2,
-                              alignment: Alignment.centerLeft),
+                          InkWell(
+                              onTap: metric == metrics.first
+                                  ? card.onAmountTap
+                                  : null,
+                              child: BeeMoney(
+                                  amount: metric.amount,
+                                  prefix: card.prefix,
+                                  hidden: card.hidden,
+                                  size: size,
+                                  lineHeight: 1.2,
+                                  alignment: Alignment.centerLeft)),
                         ]),
                 ])),
         ConstrainedBox(

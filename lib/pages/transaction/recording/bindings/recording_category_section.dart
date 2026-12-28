@@ -127,6 +127,8 @@ class RecordingCategorySection extends ConsumerStatefulWidget {
       required this.draft,
       required this.selectedId,
       required this.onSelected,
+      this.automatic = false,
+      this.shortcuts,
       this.preferredColumns = 4,
       this.moreInDetails,
       this.showAll = false});
@@ -136,6 +138,8 @@ class RecordingCategorySection extends ConsumerStatefulWidget {
   final int? selectedId;
   final ValueChanged<Category> onSelected;
   final int preferredColumns;
+  final bool automatic;
+  final Widget? shortcuts;
   final ValueNotifier<VoidCallback?>? moreInDetails;
   final bool showAll;
 
@@ -444,6 +448,7 @@ class _RecordingCategorySectionState
         key: ValueKey('recording-category-${category.id}'),
         label: label(category),
         selected: selected,
+        automatic: widget.automatic && selected,
         hasChildren: hasChildren,
         expanded: showChildren && expandedParent?.id == category.id,
         imageIcon: category.iconType == 'custom',
@@ -566,6 +571,13 @@ class _RecordingCategorySectionState
     }
     final padding = EdgeInsets.symmetric(
         horizontal: horizontalPadding, vertical: verticalPadding);
+    if (bound &&
+        widget.shortcuts != null &&
+        !narrow &&
+        !showChildren &&
+        height >= 2 * rowHeight + 48) {
+      rows.insert(0, SizedBox(height: 48, child: widget.shortcuts));
+    }
     if (bound) {
       return _categorySurface(
         padding: EdgeInsets.zero,
@@ -714,6 +726,19 @@ class _ChildViewport extends StatefulWidget {
 class _ChildViewportState extends State<_ChildViewport>
     with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController(keepScrollOffset: false);
+  bool _above = false, _below = false;
+  void _updateEdges(ScrollMetrics metrics) {
+    final top = metrics.extentBefore > 1, bottom = metrics.extentAfter > 1;
+    if (top == _above && bottom == _below) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          _above = top;
+          _below = bottom;
+        });
+      }
+    });
+  }
 
   // Keep the expanded row's nested scroll offset when the parent list moves.
   @override
@@ -734,11 +759,34 @@ class _ChildViewportState extends State<_ChildViewport>
       child: Scrollbar(
         controller: _scroll,
         thumbVisibility: true,
-        child: SingleChildScrollView(
-          key: const ValueKey('recording-subcategories-scroll'),
-          controller: _scroll,
-          child: widget.child,
-        ),
+        child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (n) {
+              _updateEdges(n.metrics);
+              return false;
+            },
+            child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  _updateEdges(n.metrics);
+                  return false;
+                },
+                child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (bounds) => LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, .075, .925, 1],
+                          colors: [
+                            _above ? Colors.transparent : Colors.black,
+                            Colors.black,
+                            Colors.black,
+                            _below ? Colors.transparent : Colors.black
+                          ],
+                        ).createShader(bounds),
+                    child: SingleChildScrollView(
+                      key: const ValueKey('recording-subcategories-scroll'),
+                      controller: _scroll,
+                      child: widget.child,
+                    )))),
       ),
     );
   }

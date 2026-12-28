@@ -109,30 +109,34 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
   if (scope == 'month') {
     final range = periodForLabel(selMonth.year, selMonth.month, sd);
     start = range.start;
-    // 「当前周期」判定用周期标签，不能用自然月相等(6月5日属5月周期)
     final nowLabel = labelForDate(now, sd);
     final isCurrentPeriod =
         selMonth.year == nowLabel.year && selMonth.month == nowLabel.month;
-    // 当前周期：只到今天；历史周期：到周期末
-    end = isCurrentPeriod ? today.add(const Duration(days: 1)) : range.end;
+    end = isCurrentPeriod
+        ? DateTime(today.year, today.month, today.day + 1)
+        : range.end;
   } else if (scope == 'year') {
     final range = yearRangeFor(selMonth.year, sd);
     start = range.start;
     // 当前年度周期：只到今天；历史：到年度周期末
     final isCurrentYear = !now.isBefore(range.start) && now.isBefore(range.end);
-    end = isCurrentYear ? today.add(const Duration(days: 1)) : range.end;
+    end = isCurrentYear
+        ? DateTime(today.year, today.month, today.day + 1)
+        : range.end;
   } else if (scope == 'custom') {
     final r = customRange ?? defaultCustomRange(clock: now);
     final rawStart = DateTime(r.start.year, r.start.month, r.start.day);
     final rawEnd = DateTime(r.end.year, r.end.month, r.end.day);
     final endInclusive = rawEnd.isAfter(today) ? today : rawEnd;
     start = rawStart.isAfter(endInclusive) ? endInclusive : rawStart;
-    end = endInclusive.add(const Duration(days: 1));
-    elapsedDays = endInclusive.difference(start).inDays + 1;
+    end = DateTime(endInclusive.year, endInclusive.month, endInclusive.day + 1);
+    elapsedDays = DateTime.utc(end.year, end.month, end.day)
+        .difference(DateTime.utc(start.year, start.month, start.day))
+        .inDays;
     customBucket = customRangeBucket(start, endInclusive);
   } else {
     start = DateTime(1970, 1, 1);
-    end = today.add(const Duration(days: 1));
+    end = DateTime(today.year, today.month, today.day + 1);
   }
 
   Future<dynamic> seriesFor(String flow) {
@@ -142,7 +146,10 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
     }
     if (scope == 'year') {
       return repo.totalsByMonth(
-          ledgerId: ledgerId, type: flow, year: selMonth.year);
+          ledgerId: ledgerId,
+          type: flow,
+          year: selMonth.year,
+          endExclusive: end);
     }
     if (scope == 'custom') {
       return switch (customBucket) {
@@ -154,7 +161,8 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
             ledgerId: ledgerId, type: flow, start: start, end: end),
       };
     }
-    return repo.totalsByYearSeries(ledgerId: ledgerId, type: flow);
+    return repo.totalsByYearSeries(
+        ledgerId: ledgerId, type: flow, endExclusive: end);
   }
 
   // 按视角获取序列
@@ -189,9 +197,7 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
     txCount = list[2] as int;
     sum = catData.fold<double>(0, (a, b) => a + b.total);
   }
-  final rawValues = analyticsSeriesValues(seriesRaw);
-  final empty = txCount == 0 ||
-      (sum == 0 && (rawValues.isEmpty || rawValues.every((v) => v == 0)));
+  final empty = txCount == 0;
   if (scope == 'year' && seriesRaw is List<({DateTime month, double total})>) {
     final label = labelForDate(now, sd);
     if (selMonth.year == label.year) {

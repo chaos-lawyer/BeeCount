@@ -26,6 +26,7 @@ import '../../shared/transactions/transaction_list_item.dart';
 import '../transaction_detail_page.dart';
 import 'reimbursement_batch_entry.dart';
 import 'reimbursement_batch_page.dart';
+import 'reimbursement_tracking.dart';
 
 String _summaryAmounts(
     Map<String, double> amounts, String currency, bool hidden) {
@@ -60,6 +61,10 @@ class HomeReimbursementEntry extends ConsumerWidget {
     final received =
         activity?.receivedBetween(period.start, period.end, currency);
 
+    final empty = outstanding != null &&
+        received != null &&
+        outstanding.values.every((v) => v == 0) &&
+        received.values.every((v) => v == 0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
       child: Material(
@@ -71,7 +76,8 @@ class HomeReimbursementEntry extends ConsumerWidget {
           iconColor: BeeTokens.textSecondary(context),
           leading: const Icon(Icons.receipt_long_outlined),
           title: Text(l.recordingReimbursement),
-          subtitle: outstanding == null || received == null
+          dense: empty,
+          subtitle: empty || outstanding == null || received == null
               ? null
               : Text(
                   '${l.reimbursementOutstanding} ${_summaryAmounts(outstanding, currency, hidden)}\n'
@@ -99,6 +105,8 @@ class ReimbursementPage extends ConsumerStatefulWidget {
 class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
   _ReimbursementTab _tab = _ReimbursementTab.pending;
   String _query = '';
+  FollowUpFilter _filter = FollowUpFilter.all;
+  String? _project;
   final _selection = <int, PendingReimbursement>{};
   bool _selecting = false;
 
@@ -180,13 +188,42 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
     final values = activity.valueOrNull;
     final monthFormat =
         DateFormat.yMMMM(Localizations.localeOf(context).toString());
-    final rows = switch (_tab) {
+    final now = DateTime.now();
+    final followUps =
+        ref.watch(reimbursementFollowUps(widget.ledgerId)).valueOrNull;
+    ReimbursementFollowUp entry(TransactionRowData row) =>
+        followUps?[row.t.id] ?? const ReimbursementFollowUp();
+    final projects = <String, ({int count, int missing})>{};
+    final pendingTab = _tab == _ReimbursementTab.pending;
+    final raw = switch (_tab) {
       _ReimbursementTab.receipts => values?.receipts,
       _ReimbursementTab.pending || _ReimbursementTab.closed => values?.advances
           .where((row) =>
               values.balances[row.t.id]!.closed ==
               (_tab == _ReimbursementTab.closed)),
     };
+    final rows = raw?.toList();
+    if (pendingTab && rows != null && values != null) {
+      // Stable grouping keeps the repository's newest-first order within each bucket.
+      final overdue = <TransactionRowData>[], regular = <TransactionRowData>[];
+      for (final row in rows) {
+        final item = entry(row);
+        final prior = projects[item.project] ?? (count: 0, missing: 0);
+        projects[item.project] = (
+          count: prior.count + 1,
+          missing: prior.missing + (item.missing ? 1 : 0)
+        );
+        if (_project != null && _project != item.project) continue;
+        if (!item.matches(_filter, values.balances[row.t.id]!.received, now)) {
+          continue;
+        }
+        (item.overdue(now) ? overdue : regular).add(row);
+      }
+      rows
+        ..clear()
+        ..addAll(overdue)
+        ..addAll(regular);
+    }
     final items = <({DateTime? month, TransactionRowData? row})>[];
     final shown = <ReimbursementBatch>{};
     final dateFormat =
@@ -223,6 +260,8 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
       return [
         row.t.note ?? '',
         row.account?.name ?? '',
+        entry(row).project,
+        entry(row).party,
         category,
         dateFormat.format(row.t.happenedAt.toLocal()),
         if (!hidden) row.t.amount.toStringAsFixed(2),
@@ -360,10 +399,39 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
                 decoration: InputDecoration(
                   isDense: true,
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: !selecting && pendingTab && followUps != null
+                      ? FollowUpActions(
+                          project: _project,
+                          filter: _filter,
+                          projects: projects,
+                          onChange: (filter, project) => setState(() {
+                            _filter = filter;
+                            _project = project;
+                          }),
+                        )
+                      : null,
                   hintText: l.commonSearch,
                 ),
               ),
             ),
+            if (pendingTab &&
+                !selecting &&
+                (_filter != FollowUpFilter.all || _project != null))
+              Wrap(spacing: 8, children: [
+                if (_filter != FollowUpFilter.all)
+                  InputChip(
+                      label: Text(_filter.title(l)),
+                      onDeleted: () =>
+                          setState(() => _filter = FollowUpFilter.all)),
+                if (_project != null)
+                  InputChip(
+                      label: Text(
+                          _project!.isEmpty
+                              ? l.reimbursementNoProject
+                              : _project!,
+                          overflow: TextOverflow.ellipsis),
+                      onDeleted: () => setState(() => _project = null)),
+              ]),
             Expanded(
               child: values == null
                   ? Center(
@@ -420,7 +488,27 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
                                                 canSelect(row),
                                                 hidden)
                                             : _ReimbursementRow(
-                                                row: row, currency: currency),
+                                                row: row,
+                                                currency: currency,
+                                                tracking: pendingTab
+                                                    ? (followUps?[row.t.id])
+                                                    : null,
+                                                onFollowUp: pendingTab &&
+                                                        ledger != null &&
+                                                        ledger.id ==
+                                                            widget.ledgerId &&
+                                                        row.t.syncId
+                                                                ?.isNotEmpty ==
+                                                            true &&
+                                                        followUps?[row.t.id] !=
+                                                            null
+                                                    ? () => followUp(
+                                                        context,
+                                                        ref,
+                                                        ledger,
+                                                        row.t,
+                                                        entry(row))
+                                                    : null),
                               ),
                             );
                           },
@@ -454,7 +542,14 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
 }
 
 class _ReimbursementRow extends StatelessWidget {
-  const _ReimbursementRow({required this.row, required this.currency});
+  const _ReimbursementRow(
+      {required this.row,
+      required this.currency,
+      this.tracking,
+      this.onFollowUp});
+
+  final ReimbursementFollowUp? tracking;
+  final VoidCallback? onFollowUp;
 
   final TransactionRowData row;
   final String currency;
@@ -465,7 +560,7 @@ class _ReimbursementRow extends StatelessWidget {
     final categoryName = CategoryUtils.getDisplayName(
         row.category?.name, context,
         kind: transaction.type);
-    return TransactionListItem(
+    final body = TransactionListItem(
       reimbursementTransaction: transaction,
       icon: getCategoryIconData(
           category: row.category, categoryName: categoryName),
@@ -485,5 +580,42 @@ class _ReimbursementRow extends StatelessWidget {
             transactionId: transaction.id, ledgerId: transaction.ledgerId),
       )),
     );
+    final item = tracking;
+    if (item == null) return body;
+    final l = AppLocalizations.of(context);
+    final now = DateTime.now();
+    final overdue = item.overdue(now);
+    final text = [
+      if (item.project.isNotEmpty) item.project,
+      if (item.party.isNotEmpty) item.party,
+      if (overdue) l.reimbursementOverdue,
+      item.submitted == null
+          ? l.reimbursementUnsubmitted
+          : l.reimbursementSubmitted,
+      '${l.reimbursementWaiting} ${item.waiting(now, transaction.happenedAt)}',
+      if (item.expected != null)
+        '${l.reimbursementExpectedDate} ${DateFormat.yMd().format(item.expected!)}',
+      if (item.missing) l.searchMissingAttachment,
+    ].join(' · ');
+    return Column(children: [
+      body,
+      InkWell(
+          onTap: onFollowUp,
+          child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 3, 12, 9),
+              child: Row(children: [
+                Expanded(
+                    child: Text(text,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: overdue
+                                ? Theme.of(context).colorScheme.error
+                                : null))),
+                if (onFollowUp != null)
+                  Tooltip(
+                      message: l.reimbursementTrack,
+                      child:
+                          const Icon(Icons.edit_calendar_outlined, size: 20)),
+              ]))),
+    ]);
   }
 }

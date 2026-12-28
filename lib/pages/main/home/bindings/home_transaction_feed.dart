@@ -10,6 +10,7 @@ import '../../../../models/home_transaction_preview.dart';
 import '../../../../providers/database_providers.dart';
 import '../../../../providers/home_startup_preview_provider.dart';
 import 'transaction_list.dart';
+import '../../../../utils/month_range.dart';
 
 /// First publish a bounded, complete preview. Only then start the full query,
 /// so its decoding and relationship reads cannot block the first useful frame.
@@ -25,9 +26,11 @@ class HomeTransactionFeed extends ConsumerStatefulWidget {
     this.onPreviewReady,
     this.startupPreview,
     this.leading,
+    this.visiblePeriod,
   });
 
   final int ledgerId;
+  final DateRange? visiblePeriod;
   final bool hideAmounts;
   final GlobalKey<TransactionListState> listKey;
   final FlutterListViewController controller;
@@ -188,11 +191,15 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
     }
     return TransactionList(
         key: widget.listKey,
+        visiblePeriod: widget.visiblePeriod,
         ledgerId: widget.ledgerId,
         transactions: _fullRows ??
             (preview?.totalCount == 0 ? const <TransactionRowData>[] : null),
         transactionsWithDetails: preview?.rows ?? const [],
-        previewDayTotals: preview?.dayTotals,
+        previewDayTotals:
+            preview != null && preview.reportedDayTotals.isNotEmpty
+                ? preview.reportedDayTotals
+                : preview?.dayTotals,
         previewReimbursementTotals: preview?.reimbursementDayTotals,
         sourceReady: _fullRows != null || preview?.totalCount == 0,
         sourceLoading: _sourceLoading,

@@ -174,12 +174,13 @@ class RecordingActions extends StatelessWidget {
       required this.onSave,
       this.saveNextLabel,
       this.onSaveNext,
+      this.onConfigure,
       this.showSaveNext = false,
       this.saving = false});
   final String saveLabel;
   final String? saveNextLabel;
   final VoidCallback onEquals;
-  final VoidCallback? onSave, onSaveNext;
+  final VoidCallback? onSave, onSaveNext, onConfigure;
   final bool showSaveNext, saving;
   @override
   Widget build(BuildContext context) {
@@ -207,13 +208,15 @@ class RecordingActions extends StatelessWidget {
       if (showSaveNext) ...[
         Expanded(
             flex: 100,
-            child: action(
-                'recording-save-next',
-                Text(saveNextLabel ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12)),
-                onSaveNext)),
+            child: GestureDetector(
+                onLongPress: onConfigure,
+                child: action(
+                    'recording-save-next',
+                    Text(saveNextLabel ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                    onSaveNext))),
         const SizedBox(width: 6)
       ],
       Expanded(

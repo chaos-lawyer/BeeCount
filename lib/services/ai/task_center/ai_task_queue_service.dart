@@ -13,6 +13,7 @@ import '../../../ai/providers/ai_provider_manager.dart';
 import '../../../data/db.dart';
 import '../../../data/repositories/base_repository.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/shared_ledger_picker_filter.dart' show canRecordInLedger;
 import '../../attachment_service.dart';
 import '../../system/logger_service.dart';
 import '../ai_bookkeeper.dart';
@@ -916,12 +917,14 @@ class AiTaskQueueService {
     for (var i = 0; i < resolvedDrafts.length; i++) {
       final d = resolvedDrafts[i];
       final warnings = List<String>.of(d.warnings);
-      if (await _hasPossibleDuplicate(
+      if (await _possibleDuplicate(
         ledgerId: d.ledgerId,
         type: d.type,
         amount: d.amount,
         happenedAt: d.happenedAt,
-      )) {
+        currency:d.currencyCode, accountId:d.accountId, toAccountId:d.toAccountId,
+        note:d.note, taskId:task.id, index:i,
+      ) != null) {
         warnings.add(AiDraftWarning.possibleDuplicate);
       }
       await _db.into(_db.aiRecognitionDrafts).insert(
@@ -965,26 +968,92 @@ class AiTaskQueueService {
     await _finishAndNotify(task);
   }
 
-  /// 检查目标账本前后 ±10 分钟内是否已有同金额同方向的正式交易。
-  Future<bool> _hasPossibleDuplicate({
-    required int ledgerId,
-    required String type,
-    required double amount,
-    required DateTime happenedAt,
+  /// Filter by currency and known account first. Merchant text can differ
+  /// between a bank notification and a receipt, so use it to rank candidates.
+  Future<({Transaction? booked, AiRecognitionDraft? pending})?> _possibleDuplicate({
+    required int ledgerId, required String type, required double amount,
+    required DateTime happenedAt, required String? currency,
+    required int? accountId, required int? toAccountId, required String? note,
+    required String taskId, required int index,
   }) async {
+    final start = happenedAt.subtract(const Duration(minutes: 10));
+    final end = happenedAt.add(const Duration(minutes: 10));
+    final base = (await _repo.getLedgerById(ledgerId))?.currency ?? 'CNY';
+    String code(String? value) => (value?.isNotEmpty == true ? value! : base).toUpperCase();
+    bool matches(double value, String? unit, int? account, int? to) =>
+        (value - amount).abs() < 0.005 && code(unit) == code(currency) &&
+        (accountId == null || account == null || account == accountId) &&
+        (toAccountId == null || to == null || to == toAccountId);
+    String merchant(String? value) =>
+        (value ?? '').toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    int score(Transaction t) =>
+        (note?.isNotEmpty == true && merchant(t.note) == merchant(note) ? 2 : 0) +
+        (t.accountId != null && accountId == t.accountId ? 1 : 0);
+    final nearby = await (_db.select(_db.transactions)
+          ..where((t) => t.ledgerId.equals(ledgerId) & t.type.equals(type) &
+              t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerOrEqualValue(end)))
+        .get();
+    final candidates = nearby.where((t) =>
+        matches(t.amount, t.currencyCode, t.accountId, t.toAccountId)).toList()
+      ..sort((a,b) {
+        final byScore = score(b).compareTo(score(a));
+        if (byScore != 0) return byScore;
+        return a.happenedAt.difference(happenedAt).abs().compareTo(
+            b.happenedAt.difference(happenedAt).abs());
+      });
+    if (candidates.isNotEmpty) return (booked:candidates.first, pending:null);
+    if (index > 0) {
+      final earlier = await (_db.select(_db.aiRecognitionDrafts)
+        ..where((t) => t.taskId.equals(taskId) & t.sortIndex.isSmallerThanValue(index) &
+            t.status.equals(AiDraftStatus.pending) & t.ledgerId.equals(ledgerId) &
+            t.type.equals(type) & t.happenedAt.isBiggerOrEqualValue(start) &
+            t.happenedAt.isSmallerOrEqualValue(end))).get();
+      for (final d in earlier) {
+        if (matches(d.amount,d.currencyCode,d.accountId,d.toAccountId)) {
+          return (booked:null,pending:d);
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<({Transaction? booked, AiRecognitionDraft? pending})?> candidateFor(
+      AiRecognitionDraft d) => _possibleDuplicate(
+        ledgerId:d.ledgerId, type:d.type, amount:d.amount, happenedAt:d.happenedAt,
+        currency:d.currencyCode, accountId:d.accountId, toAccountId:d.toAccountId,
+        note:d.note, taskId:d.taskId, index:d.sortIndex);
+
+  /// Claim just this draft. A failed attachment stays in the review queue.
+  Future<bool> attachDuplicate(AiRecognitionDraft draft, Transaction reviewed) async {
+    final service = _attachmentService;
+    if (service == null || draft.ledgerId != reviewed.ledgerId) return false;
+    final claimed = await (_db.update(_db.aiRecognitionDrafts)
+          ..where((d) => d.id.equals(draft.id) & d.status.equals(AiDraftStatus.pending)))
+        .write(const AiRecognitionDraftsCompanion(status: Value(AiDraftStatus.confirming)));
+    if (claimed != 1) return false;
+    var done = false;
     try {
-      final start = happenedAt.subtract(const Duration(minutes: 10));
-      final end = happenedAt.add(const Duration(minutes: 10));
-      final nearby = await (_db.select(_db.transactions)
-            ..where((t) =>
-                t.ledgerId.equals(ledgerId) &
-                t.type.equals(type) &
-                t.happenedAt.isBiggerOrEqualValue(start) &
-                t.happenedAt.isSmallerOrEqualValue(end)))
-          .get();
-      return nearby.any((t) => (t.amount - amount).abs() < 0.005);
-    } catch (_) {
-      return false;
+      final task = await getTaskWithDrafts(draft.taskId);
+      final path = task?.task.stagedMediaPath;
+      final ledger = await _repo.getLedgerById(draft.ledgerId);
+      if (task == null || !AiTaskSourceType.isImageLike(task.task.sourceType) ||
+          path == null || !await File(path).exists() || ledger == null ||
+          !canRecordInLedger(ledger) || (await candidateFor(draft))?.booked != reviewed) {
+        return false;
+      }
+      final attachments = await _repo.getAttachmentsByTransaction(reviewed.id);
+      final saved = await service.saveAttachment(transactionId:reviewed.id,
+          sourceFile:File(path), index:attachments.length);
+      if (saved == null) return false;
+      await (_db.update(_db.aiRecognitionDrafts)..where((d) => d.id.equals(draft.id)))
+          .write(AiRecognitionDraftsCompanion(status:const Value(AiDraftStatus.confirmed),
+              confirmedTransactionId:Value(reviewed.id)));
+      done = true;
+      await _syncParentStatusAfterDraftChange(draft.taskId);
+      await _onAfterPersist?.call(draft.ledgerId, tags:false, attachments:true);
+      return true;
+    } finally {
+      if (!done) await _revertConfirming(draft.id);
     }
   }
 
@@ -1100,6 +1169,18 @@ class AiTaskQueueService {
     var skipped = 0;
     for (final draft in item.pendingDrafts) {
       if (onlyDraftIds != null && !onlyDraftIds.contains(draft.id)) continue;
+      final flagged = draft.warnings.contains(AiDraftWarning.possibleDuplicate);
+      if ((flagged && onlyDraftIds == null) ||
+          (!flagged && await candidateFor(draft) != null)) {
+        if (!flagged) {
+          await (_db.update(_db.aiRecognitionDrafts)
+            ..where((d) => d.id.equals(draft.id) & d.status.equals(AiDraftStatus.pending)))
+            .write(AiRecognitionDraftsCompanion(warningsJson: Value(
+                jsonEncode([...draft.warnings, AiDraftWarning.possibleDuplicate]))));
+        }
+        skipped++;
+        continue;
+      }
       final txId = await confirmDraft(draft.id);
       if (txId != null) {
         confirmed++;
@@ -1232,7 +1313,7 @@ class AiTaskQueueService {
         .getSingleOrNull();
     if (draft == null) return;
     await (_db.update(_db.aiRecognitionDrafts)
-          ..where((d) => d.id.equals(draftId)))
+          ..where((d) => d.id.equals(draftId) & d.status.equals(AiDraftStatus.pending)))
         .write(const AiRecognitionDraftsCompanion(
       status: Value(AiDraftStatus.discarded),
     ));

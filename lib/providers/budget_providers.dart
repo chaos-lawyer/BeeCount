@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/db.dart';
 import '../data/repositories/budget_repository.dart';
 import '../providers.dart';
+import '../utils/month_range.dart';
 
 /// 首页预算卡片显示开关（持久化）
 const _budgetCardEnabledKey = 'home_budget_card_enabled';
@@ -68,8 +69,18 @@ final budgetOverviewProvider = FutureProvider<BudgetOverview?>((ref) async {
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
-  ref.watch(budgetDayProvider);
-  return repo.getBudgetOverview(ledgerId, ref.watch(budgetClockProvider)());
+  ref.watch(currentMonthStartDayProvider);
+  return repo.getBudgetOverview(ledgerId, ref.watch(budgetDayProvider));
+});
+
+/// 当前预算配置不保存往期额度。首页切换账期或账本时禁止沿用其他周期的余额。
+final homeBudgetInScopeProvider = Provider<bool>((ref) {
+  final scope = ref.watch(budgetOverviewProvider).valueOrNull?.scope;
+  if (scope == null) return true;
+  final month = ref.watch(selectedMonthProvider);
+  return scope.ledgerId == ref.watch(currentLedgerIdProvider) &&
+      scope.period == periodForLabel(
+          month.year, month.month, ref.watch(currentMonthStartDayProvider));
 });
 
 /// 分类预算列表

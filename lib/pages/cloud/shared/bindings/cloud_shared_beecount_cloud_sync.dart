@@ -14,6 +14,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/cloud_shared.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 import 'cloud_shared_user.dart';
+import 'conflict_review.dart';
 import '../../../../styles/tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../cloud/sync/sync_engine.dart';
@@ -213,7 +214,9 @@ class _CloudSharedSyncControlsState
     });
     ref.listen(cloudSharedUserProvider, (previous, next) {
       if (previous?.hasValue == true && next.hasValue &&
-          previous?.valueOrNull?.id != next.valueOrNull?.id) resetReport();
+          previous?.valueOrNull?.id != next.valueOrNull?.id) {
+        resetReport();
+      }
     });
     return V4PageScaffold(
         body: Column(children: [
@@ -567,8 +570,14 @@ class _CloudSharedSyncControlsState
 
   Widget _recentConflictHint(BuildContext context, int count) => Padding(
         padding: const EdgeInsets.only(top: 4),
-        child: Text(AppLocalizations.of(context).syncHealthRecentConflicts(count),
-            style: TextStyle(fontSize: 12, color: BeeTokens.textSecondary(context))),
+        child: TextButton.icon(
+          onPressed: () async {
+            await openConflictReview(context,ref);
+            if (mounted) await _onRefresh();
+          },
+          icon: const Icon(Icons.compare_arrows, size: 17),
+          label: Text(AppLocalizations.of(context).syncHealthRecentConflicts(count)),
+        ),
       );
 
   Widget _groupHeader(BuildContext context, String text) {

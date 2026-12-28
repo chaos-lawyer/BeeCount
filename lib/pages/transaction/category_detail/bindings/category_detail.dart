@@ -1,3 +1,6 @@
+import 'package:drift/drift.dart' as drift;
+import '../../../../models/financial_amounts.dart';
+import '../../../../models/reporting_postings.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import '../../../../data/db.dart';
@@ -21,6 +24,7 @@ class CategoryDetailController extends ChangeNotifier {
       this.initialStart,
       this.initialEnd,
       this.initialDirectOnly = false,
+      this.fromAnalytics = false,
       DateTime? now})
       : summaryLedgerId = summaryLedgerId ?? ledgerId,
         _requestedDirectOnly = initialDirectOnly,
@@ -49,7 +53,7 @@ class CategoryDetailController extends ChangeNotifier {
   bool get summaryComplete => currencyProjection?.complete ?? false;
   String? get summaryCurrency => currencyProjection?.targetCurrency;
   final DateTime? initialStart, initialEnd;
-  final bool initialDirectOnly;
+  final bool initialDirectOnly, fromAnalytics;
   bool _requestedDirectOnly, _directOnly;
   bool get directOnly => _directOnly;
   DateTime anchor;
@@ -57,6 +61,7 @@ class CategoryDetailController extends ChangeNotifier {
   CategoryDetailSort sort = CategoryDetailSort.timeDesc;
   Category? category, parent;
   List<Category> children = [];
+  Map<String, Category> _bySync = {};
   List<SearchTransaction> rows = [], _all = [];
   Map<int, List<Tag>> tags = {};
   Map<int, int> attachments = {};
@@ -105,6 +110,10 @@ class CategoryDetailController extends ChangeNotifier {
     final currencyContext = await loadDetailCurrencyContext(repository,
         targetLedgerId: summaryLedgerId, sourceLedgers: books);
     if (_disposed || generation != _resourceGeneration) return false;
+    _bySync = {
+      for (final c in categories)
+        if (c.syncId != null) c.syncId!: c
+    };
     parent = categories.where((c) => c.id == category?.parentId).firstOrNull;
     children = categories
         .where((c) => c.parentId == categoryId && c.kind == category?.kind)
@@ -186,12 +195,77 @@ class CategoryDetailController extends ChangeNotifier {
               (scope.end == null || r.t.happenedAt.isBefore(scope.end!)))
           .toList();
       final family = {categoryId, ...children.map((c) => c.id)};
-      final familyRows =
-          inRange.where((row) => family.contains(row.category?.id)).toList();
+      // Index before narrowing to the selected period. Each bank posting
+      // remains one row even when several of its allocations are in scope.
+      final index =
+          fromAnalytics ? ReportingPostings(_all.map((r) => r.t)) : null;
       final showDirectOnly = _requestedDirectOnly;
-      final selected = showDirectOnly
-          ? familyRows.where((row) => row.category?.id == categoryId).toList()
-          : familyRows;
+      final selected = <SearchTransaction>[];
+      final parts = <int, Map<int, double>>{};
+      final scoped = <Transaction>[];
+      final denominatorRows = <Transaction>[];
+      Transaction projected(Transaction tx, double native) {
+        final gross = tx.nativeAmount ?? tx.amount;
+        return tx.copyWith(
+            amount: gross == 0 ? 0 : tx.amount * native / gross,
+            nativeAmount: drift.Value(tx.nativeAmount == null ? null : native));
+      }
+
+      for (final row in inRange) {
+        final tx = row.t;
+        final transferView = category?.kind == 'transfer';
+        if (index != null && !transferView &&
+            (ReportingPostings.missingRate(tx, ledgers[tx.ledgerId]?.currency ?? 'CNY') ||
+                index.amount(tx) == null)) {
+          continue;
+        }
+        if (tx.type != category?.kind &&
+            !(fromAnalytics &&
+                category?.kind == 'expense' &&
+                tx.type == 'transfer')) {
+          continue;
+        }
+        final net = transferView || index == null
+            ? (tx.nativeAmount ?? tx.amount)
+            : index.net(tx);
+        final detail = FinancialDetails.fromStorage(tx.financialDetailsJson);
+        final allocations = tx.type == 'expense'
+            ? detail.categoryAmounts(net, gross: tx.nativeAmount ?? tx.amount)
+            : const <String, double>{};
+        final matches = <int, double>{};
+        var base = 0.0;
+        var inDenominator = false;
+        void include(Category? c, double value) {
+          final id = c?.id;
+          final related = family.contains(id);
+          if (showDirectOnly
+              ? related
+              : parent == null ||
+                  id == parent!.id ||
+                  c?.parentId == parent!.id) {
+            base += value;
+            inDenominator = true;
+          }
+          if (related && id != null && (!showDirectOnly || id == categoryId)) {
+            matches[id] = value;
+          }
+        }
+
+        if (allocations.isEmpty) {
+          include(tx.type == 'transfer' && !transferView ? null : row.category,
+              net);
+        } else {
+          for (final part in allocations.entries) {
+            include(_bySync[part.key], part.value);
+          }
+        }
+        if (inDenominator) denominatorRows.add(projected(tx, base));
+        if (matches.isEmpty) continue;
+        selected.add(row);
+        parts[tx.id] = matches;
+        scoped.add(projected(
+            tx, matches.values.fold<double>(0, (v, item) => v + item)));
+      }
       final ids = selected.map((r) => r.t.id).toList();
       final rowTags = await repository.getTagsForTransactions(ids);
       final counts = await repository.getAttachmentCountsForTransactions(ids);
@@ -210,23 +284,13 @@ class CategoryDetailController extends ChangeNotifier {
       attachments = counts;
       count = selected.length;
       final currency = _currencyContext!;
-      final converted = projectDetailCurrencyTransactions(
-          currency, selected.map((row) => row.t));
+      final converted = projectDetailCurrencyTransactions(currency, scoped);
       currencyProjection = converted;
       amount = converted.total(selected.map((row) => row.t)) ?? 0;
       average = count == 0 ? 0 : amount / count;
-      final denominator = showDirectOnly
-          ? familyRows
-          : parent == null
-              ? inRange.where((row) => row.t.type == category?.kind)
-              : inRange.where((row) =>
-                  row.category?.id == parent!.id ||
-                  row.category?.parentId == parent!.id);
-      final denominatorRows = denominator.toList();
-      final denominatorProjection = projectDetailCurrencyTransactions(
-          currency, denominatorRows.map((row) => row.t));
-      final base =
-          denominatorProjection.total(denominatorRows.map((row) => row.t));
+      final denominatorProjection =
+          projectDetailCurrencyTransactions(currency, denominatorRows);
+      final base = denominatorProjection.total(denominatorRows);
       shareComplete =
           converted.complete && denominatorProjection.complete && base != null;
       share = shareComplete && base != 0 ? amount / base! : 0;
@@ -236,14 +300,19 @@ class CategoryDetailController extends ChangeNotifier {
       directCount = 0;
       final buckets = <DateTime, double>{};
       for (final row in selected) {
-        final id = row.category!.id;
         final value = converted.amounts[row.t.id] ?? 0;
-        if (id == categoryId) {
-          directCount++;
-          directAmount += value;
-        } else {
-          childCounts.update(id, (count) => count + 1, ifAbsent: () => 1);
-          childAmounts.update(id, (total) => total + value, ifAbsent: () => value);
+        final matched = parts[row.t.id]!;
+        final total = matched.values.fold<double>(0, (a, b) => a + b);
+        for (final part in matched.entries) {
+          final id = part.key;
+          final share = total == 0 ? 0.0 : value * (part.value / total);
+          if (id == categoryId) {
+            directCount++;
+            directAmount += share;
+          } else {
+            childCounts.update(id, (count) => count + 1, ifAbsent: () => 1);
+            childAmounts.update(id, (v) => v + share, ifAbsent: () => share);
+          }
         }
         final date = row.t.happenedAt;
         final key = period == CategoryDetailPeriod.month

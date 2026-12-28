@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
@@ -584,6 +585,83 @@ void main() {
     expect(detail(t).onEdit, isNull);
     expect(detail(t).onCopy, isNull);
     expect(detail(t).onReceipt, isNotNull);
+  });
+
+  scenario('拆分、付款人和个人分摊均只读，隐藏金额同时遮住各项金额', (t) async {
+    await seed(amount: 100);
+    final data = const FinancialDetails(
+        splits: [
+          ExpenseSplit('taxi', 'Taxi', 3500),
+          ExpenseSplit('meal', 'Meal', 6500)
+        ],
+        refundCategoryId: 'meal',
+        payer: 'Alice',
+        shares: [
+          (name: 'Alice', amountMinor: 4000),
+          (name: 'Bob', amountMinor: 6000)
+        ]).toStorage();
+    await db.customStatement(
+        'UPDATE transactions SET financial_details_json=? WHERE id=1', [data]);
+    final meal = await repo.createCategory(
+        name: 'Meal', kind: 'expense', syncId: 'meal');
+    await repo.updateCategory(meal, name: 'Meal renamed');
+    await open(t);
+    final items = detail(t).items;
+    for (final label in [
+      l.allocationActual,
+      l.allocationSplit,
+      l.allocationPriority,
+      l.allocationPayer,
+      l.allocationShare
+    ]) {
+      expect(items.singleWhere((item) => item.label == label).onTap, isNull);
+    }
+    expect(find.text('Taxi'), findsOneWidget);
+    expect(find.text('Meal'), findsNothing);
+    expect(find.text('Meal renamed'), findsNWidgets(2));
+    expect(find.text('Alice'), findsNWidgets(2));
+    expect(find.text('Bob'), findsOneWidget);
+    for (final amount in ['35.00 USD', '65.00 USD', '40.00 USD', '60.00 USD']) {
+      expect(find.text(amount), findsOneWidget);
+    }
+    final container =
+        ProviderScope.containerOf(t.element(find.byType(BeeTransactionDetail)));
+    container.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(find.text('35.00 USD'), findsNothing);
+    expect(find.text('60.00 USD'), findsNothing);
+    expect((await repo.getTransactionById(1))!.financialDetailsJson, data);
+  });
+
+  scenario('普通退款分开显示已退与实际支出，到账记录不能复制', (t) async {
+    await seed(amount: 100, native: 100, currency: 'CNY');
+    await seed(
+        id: 2,
+        type: 'income',
+        amount: 30,
+        native: 30,
+        currency: 'CNY',
+        note: 'QA refund');
+    await db.customStatement(
+        'UPDATE transactions SET financial_details_json=? WHERE id=2',
+        ['{"settlement_kind":"refund","original_transaction_id":"qa-tx-1"}']);
+    await open(t);
+    expect(find.text(l.settlementActualExpense), findsOneWidget);
+    expect(find.text('70.00'), findsOneWidget);
+    expect(find.text(l.reimbursementOutstanding), findsNothing);
+    await t.ensureVisible(find.text(l.recordingRefund));
+    await t.tap(find.text(l.recordingRefund));
+    await t.pumpAndSettle();
+    expect(
+        find.textContaining('${l.settlementRefundable} 70.00'), findsOneWidget);
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpAndSettle();
+    await open(t, id: 2);
+    expect(detail(t).onCopy, isNull);
+    expect(find.text(l.settlementOriginal), findsOneWidget);
+    expect(await db.select(db.transactions).get(), hasLength(2));
   });
 
   scenario('首页长按保留复制小票并新增详情，点击分类仍走分类页', (t) async {

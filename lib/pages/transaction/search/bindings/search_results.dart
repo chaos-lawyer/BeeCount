@@ -10,6 +10,7 @@ import '../../../../utils/currencies.dart';
 import '../../../../utils/format_money.dart';
 import '../../../shared/transactions/bindings/transaction_tile.dart';
 import 'transaction_search.dart';
+import 'batch_review.dart';
 
 /// Lazy rows retain the original list's behavior for large ledgers.
 class SearchResults extends ConsumerWidget {
@@ -49,13 +50,13 @@ class SearchResults extends ConsumerWidget {
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-                '${ledger?.name ?? ''} · ${l.searchResultsCount(c.results.length)}',
+                '${batchScope(c, l, ledger?.name ?? '')} · ${l.searchResultsCount(c.results.length)}',
                 style: TextStyle(
                     fontSize: 11, color: Theme.of(context).hintColor))),
         BeeBatchSelection(
             label: l.v4SearchSelected(c.selected.length),
-            total:
-                '${l.v4RecordingConvertedLabel(ledger?.currency ?? 'CNY')} ${money(c.selectedTotal)}',
+            total: batchAmounts(
+                c.selectedRows, l, ledger?.currency ?? 'CNY', hidden),
             actions: [
               for (final a in [
                 (
@@ -75,7 +76,8 @@ class SearchResults extends ConsumerWidget {
             ]),
       ] else if (c.hasQuery)
         BeeSearchSummary(
-            title: l.searchResultsCount(c.results.length),
+            title:
+                '${l.searchResultsCount(c.results.length)} · ${l.reportCashFlow}',
             expenseLabel: l.searchSummaryExpense,
             expense: money(c.expense),
             incomeLabel: l.searchSummaryIncome,

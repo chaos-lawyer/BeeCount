@@ -1506,6 +1506,90 @@ abstract class AppLocalizations {
   /// **'Change Category'**
   String get searchBatchChangeCategory;
 
+  /// No description provided for @reportNetExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Net spending'**
+  String get reportNetExpense;
+
+  /// No description provided for @reportCashFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash flow'**
+  String get reportCashFlow;
+
+  /// No description provided for @reportSubsequentRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Later refunds'**
+  String get reportSubsequentRefunds;
+
+  /// No description provided for @reportTransferFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer fees'**
+  String get reportTransferFee;
+
+  /// No description provided for @reportThisPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'This period only'**
+  String get reportThisPeriod;
+
+  /// No description provided for @reportCalendarMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar month'**
+  String get reportCalendarMonth;
+
+  /// No description provided for @searchBatchAllHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'All dates'**
+  String get searchBatchAllHistory;
+
+  /// No description provided for @searchBatchBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The following entries have linked payments and cannot be deleted. Nothing has been deleted.'**
+  String get searchBatchBlocked;
+
+  /// No description provided for @searchBatchViewLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'View linked payments'**
+  String get searchBatchViewLinked;
+
+  /// No description provided for @searchBatchViewRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'View linked refunds'**
+  String get searchBatchViewRefund;
+
+  /// No description provided for @searchBatchOnlyEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete only the {count} eligible entries'**
+  String searchBatchOnlyEligible(int count);
+
+  /// No description provided for @searchBatchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion failed. No entries were deleted. Check the selection and try again.'**
+  String get searchBatchFailed;
+
+  /// No description provided for @searchBatchScopeChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The entries or selection changed. The action was canceled. Review your selection again.'**
+  String get searchBatchScopeChanged;
+
+  /// No description provided for @searchBatchDeletedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} entries. Kept {kept} linked entries.'**
+  String searchBatchDeletedCount(int count, int kept);
+
   /// No description provided for @searchBatchDeleteConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -12816,6 +12900,222 @@ abstract class AppLocalizations {
   /// **'Add Total Budget'**
   String get budgetAddTotal;
 
+  /// No description provided for @budgetPeriodUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No budget saved for this period'**
+  String get budgetPeriodUnavailable;
+
+  /// No description provided for @allocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split expense'**
+  String get allocationTitle;
+
+  /// No description provided for @allocationSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by category'**
+  String get allocationSplit;
+
+  /// No description provided for @allocationPayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get allocationPayer;
+
+  /// No description provided for @allocationShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by'**
+  String get allocationShare;
+
+  /// No description provided for @allocationAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by'**
+  String get allocationAuthor;
+
+  /// No description provided for @allocationActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get allocationActual;
+
+  /// No description provided for @allocationProportional.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund proportionally'**
+  String get allocationProportional;
+
+  /// No description provided for @allocationPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund this category first'**
+  String get allocationPriority;
+
+  /// No description provided for @allocationRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Each breakdown must equal the amount paid. Only one debit is posted. Identical names are grouped.'**
+  String get allocationRule;
+
+  /// No description provided for @allocationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use unique names and make each breakdown equal the amount paid.'**
+  String get allocationInvalid;
+
+  /// No description provided for @allocationUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassigned'**
+  String get allocationUnassigned;
+
+  /// No description provided for @backupPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV is for reading. The ZIP also includes a ledger backup with splits, linked receipts, exchange rates and exclusions. Sign-in credentials, sync queues and AI chats are omitted.'**
+  String get backupPurpose;
+
+  /// No description provided for @backupVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Test restore in isolation'**
+  String get backupVerify;
+
+  /// No description provided for @backupVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked transactions, balances and receipt links in a temporary database. Your ledgers are unchanged.'**
+  String get backupVerified;
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test restore failed. Keep your original data.'**
+  String get backupFailed;
+
+  /// No description provided for @backupPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some files are missing. This backup is incomplete.'**
+  String get backupPartial;
+
+  /// No description provided for @conflictReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review conflicts'**
+  String get conflictReview;
+
+  /// No description provided for @conflictSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted'**
+  String get conflictSubmitted;
+
+  /// No description provided for @conflictCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get conflictCurrent;
+
+  /// No description provided for @conflictKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current version'**
+  String get conflictKeep;
+
+  /// No description provided for @conflictDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as a local draft'**
+  String get conflictDraft;
+
+  /// No description provided for @conflictApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply selected fields'**
+  String get conflictApply;
+
+  /// No description provided for @conflictHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Select only the edits to restore. Keep other changes in a local draft.'**
+  String get conflictHelp;
+
+  /// No description provided for @conflictStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The version changed or has linked payments. Review it again.'**
+  String get conflictStale;
+
+  /// No description provided for @conflictDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the current version and remove this conflict draft?'**
+  String get conflictDiscard;
+
+  /// No description provided for @conflictMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get conflictMoney;
+
+  /// No description provided for @conflictTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction time'**
+  String get conflictTime;
+
+  /// No description provided for @conflictNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get conflictNote;
+
+  /// No description provided for @budgetProjectedExcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Projected overspend'**
+  String get budgetProjectedExcess;
+
+  /// No description provided for @budgetNoPostings.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching expenses this period'**
+  String get budgetNoPostings;
+
+  /// No description provided for @budgetReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned'**
+  String get budgetReturned;
+
+  /// No description provided for @budgetUsageBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on payments less receipts. Pending reimbursements and budget exclusions are omitted. Transfer fees affect net expenses only.'**
+  String get budgetUsageBasis;
+
+  /// No description provided for @backupVerifiedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last test restore'**
+  String get backupVerifiedAt;
+
+  /// No description provided for @backupMissingList.
+  ///
+  /// In en, this message translates to:
+  /// **'See missing_files.csv in the ZIP for the unavailable files.'**
+  String get backupMissingList;
+
+  /// No description provided for @backupCheckDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore check details'**
+  String get backupCheckDetails;
+
   /// No description provided for @budgetMonthlyBudget.
   ///
   /// In en, this message translates to:
@@ -14631,7 +14931,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncHealthRecentConflicts.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.} other{In the past 7 days, Cloud could not accept {count} local edits because of version conflicts.}}'**
+  /// **'Review recent conflicts and saved drafts ({count})'**
   String syncHealthRecentConflicts(int count);
 
   /// No description provided for @syncHealthValue.
@@ -15419,6 +15719,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Total Liabilities'**
   String get netWorthTrendLineLiabilities;
+
+  /// No description provided for @netWorthFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Net account flows'**
+  String get netWorthFlow;
+
+  /// No description provided for @netWorthTransfers.
+  ///
+  /// In en, this message translates to:
+  /// **'Net transfers incl. fees'**
+  String get netWorthTransfers;
+
+  /// No description provided for @netWorthAdjustments.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance adjustment category'**
+  String get netWorthAdjustments;
+
+  /// No description provided for @netWorthFxChange.
+  ///
+  /// In en, this message translates to:
+  /// **'FX difference on period flows'**
+  String get netWorthFxChange;
+
+  /// No description provided for @netWorthRateFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing daily rate, used'**
+  String get netWorthRateFallback;
+
+  /// No description provided for @netWorthFlowBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening and closing balances use current rates. Flows use saved transaction amounts or same-day rates. The difference at current rates is shown separately. Balance-only edits reset the opening balance.'**
+  String get netWorthFlowBasis;
+
+  /// No description provided for @netWorthExcludedRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing rate, excluded'**
+  String get netWorthExcludedRate;
 
   /// No description provided for @netWorthTrendMultiCurrencyNote.
   ///
@@ -20862,10 +21204,52 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get creditStatementRuleModify;
 
+  /// No description provided for @creditStatementIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement amount'**
+  String get creditStatementIssued;
+
+  /// No description provided for @creditStatementPaidSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid since statement'**
+  String get creditStatementPaidSince;
+
+  /// No description provided for @creditStatementRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated remaining'**
+  String get creditStatementRemaining;
+
+  /// No description provided for @creditStatementAllocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Review repayments'**
+  String get creditStatementAllocation;
+
+  /// No description provided for @creditStatementAllocationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfers into this card after the statement count by default. Refunds do not. Enter the portion applied to this statement, excluding other cycles and overpayments. Changes stay on this device and leave transactions intact.'**
+  String get creditStatementAllocationHelp;
+
+  /// No description provided for @creditStatementApplyAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied to statement'**
+  String get creditStatementApplyAmount;
+
+  /// No description provided for @creditStatementPastDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Past due date'**
+  String get creditStatementPastDue;
+
   /// No description provided for @creditStatementDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.'**
+  /// **'Estimates count transfers into this card after the statement as repayments by default. Check the amount with your bank.'**
   String get creditStatementDisclaimer;
 
   /// No description provided for @creditStatementLoadFailed.
@@ -23273,6 +23657,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a group to restore. Matching ungrouped accounts will automatically return to it.'**
   String get accountGroupsRestoreHint;
+
+  /// No description provided for @batchTagAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get batchTagAppend;
+
+  /// No description provided for @batchTagReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get batchTagReplace;
+
+  /// No description provided for @batchTagRemoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing tags to remove'**
+  String get batchTagRemoving;
+
+  /// No description provided for @batchTagChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose tags to add or remove'**
+  String get batchTagChoose;
+
+  /// No description provided for @searchViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved filters'**
+  String get searchViews;
+
+  /// No description provided for @searchViewName.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter name'**
+  String get searchViewName;
+
+  /// No description provided for @searchMissingAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing receipt'**
+  String get searchMissingAttachment;
+
+  /// No description provided for @searchRollingPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Current billing period'**
+  String get searchRollingPeriod;
+
+  /// No description provided for @searchSavedViewMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A category, account or tag in this filter is unavailable'**
+  String get searchSavedViewMissing;
+
+  /// No description provided for @recordingLockBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat entry defaults'**
+  String get recordingLockBatch;
+
+  /// No description provided for @recordingPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get recordingPinned;
+
+  /// No description provided for @recordingPinCombination.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin category and account'**
+  String get recordingPinCombination;
+
+  /// No description provided for @recordingPairLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove one of the three pinned combinations first.'**
+  String get recordingPairLimit;
+
+  /// No description provided for @recordingPairSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category and an account first'**
+  String get recordingPairSelect;
+
+  /// No description provided for @recordingLockHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse these fields until you leave the editor or switch ledgers.'**
+  String get recordingLockHint;
+
+  /// No description provided for @gestureTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try gestures'**
+  String get gestureTry;
+
+  /// No description provided for @gestureSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample entry. No data will change.'**
+  String get gestureSample;
+
+  /// No description provided for @journalCompactList.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact review mode'**
+  String get journalCompactList;
+
+  /// No description provided for @recordingKeepLinkedKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the current transaction type to preserve allocations, reimbursements and linked payments.'**
+  String get recordingKeepLinkedKind;
+
+  /// No description provided for @settlementActualExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual expense'**
+  String get settlementActualExpense;
+
+  /// No description provided for @settlementRefundable.
+  ///
+  /// In en, this message translates to:
+  /// **'Refundable balance'**
+  String get settlementRefundable;
+
+  /// No description provided for @settlementViewOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'View original'**
+  String get settlementViewOriginal;
+
+  /// No description provided for @reimbursementTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim tracking'**
+  String get reimbursementTrack;
+
+  /// No description provided for @reimbursementProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get reimbursementProject;
+
+  /// No description provided for @reimbursementParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Handled by'**
+  String get reimbursementParty;
+
+  /// No description provided for @reimbursementSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted'**
+  String get reimbursementSubmitted;
+
+  /// No description provided for @reimbursementUnsubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not submitted'**
+  String get reimbursementUnsubmitted;
+
+  /// No description provided for @reimbursementOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get reimbursementOverdue;
+
+  /// No description provided for @reimbursementSubmitDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission date'**
+  String get reimbursementSubmitDate;
+
+  /// No description provided for @reimbursementExpectedDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected payment'**
+  String get reimbursementExpectedDate;
+
+  /// No description provided for @reimbursementPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover the remaining amount personally'**
+  String get reimbursementPersonal;
+
+  /// No description provided for @reimbursementWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Days waiting'**
+  String get reimbursementWaiting;
+
+  /// No description provided for @reimbursementTrackingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking is local to this device. Entries without attachments count as missing receipts.'**
+  String get reimbursementTrackingHint;
+
+  /// No description provided for @reimbursementNoProject.
+  ///
+  /// In en, this message translates to:
+  /// **'No project'**
+  String get reimbursementNoProject;
+
+  /// No description provided for @aiCompareExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing entry'**
+  String get aiCompareExisting;
+
+  /// No description provided for @aiCompareDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'New receipt'**
+  String get aiCompareDraft;
+
+  /// No description provided for @aiKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get aiKeepBoth;
+
+  /// No description provided for @aiOnlyAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach only'**
+  String get aiOnlyAttach;
+
+  /// No description provided for @aiIgnoreDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore this entry'**
+  String get aiIgnoreDuplicate;
+
+  /// No description provided for @aiCompareDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Review duplicates'**
+  String get aiCompareDuplicate;
+
+  /// No description provided for @aiSameBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending in this batch'**
+  String get aiSameBatch;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

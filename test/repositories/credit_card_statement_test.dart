@@ -1,3 +1,5 @@
+import 'package:beecount/providers/credit_card_reminder_providers.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/utils/credit_card_statement.dart';
@@ -24,6 +26,66 @@ void main() {
   });
 
   tearDown(() async => db.close());
+
+  test('转出扣手续费，转入仅计本金，退款手动归属，逾期不滚动到下期', () async {
+    final card = await repo.createAccount(
+        ledgerId: 1,
+        name: 'A',
+        type: 'credit_card',
+        billingDay: 5,
+        paymentDueDay: 23);
+    final card2 = await repo.createAccount(
+        ledgerId: 1,
+        name: 'B',
+        type: 'credit_card',
+        billingDay: 5,
+        paymentDueDay: 23,
+        initialBalance: -1000);
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'transfer',
+        amount: 100,
+        accountId: card,
+        toAccountId: card2,
+        happenedAt: DateTime(2026, 11, 30),
+        financialDetailsJson:
+            const FinancialDetails(fee: 200, discount: 50).toStorage());
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 50,
+        accountId: card,
+        happenedAt: DateTime(2026, 12, 12));
+    final now = DateTime(2026, 12, 25);
+    final batch = await repo.getAllCreditCardStatements(now: now);
+    expect(batch[card]!.statementDue, 101.5);
+    expect(batch[card]!.remainingDue, 101.5);
+    expect(batch[card]!.cycle.daysUntilDue, -2);
+    expect(batch[card2]!.repayment, 100);
+    expect(batch[card2]!.statementDue, 900);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(batch[card]!.payments.single.key, 5000);
+    final revised = (await repo.getCreditCardStatement(card, now: now))!;
+    expect(revised.statementDue, 101.5);
+    expect(revised.remainingDue, 51.5);
+    expect(
+        (await repo.getAllCreditCardStatements(now: now))[card]!.remainingDue,
+        51.5);
+    await db.customStatement(
+        "UPDATE transactions SET amount=60 WHERE type='income'");
+    expect((await repo.getCreditCardStatement(card, now: now))!.remainingDue,
+        101.5);
+  });
+  test('还款提醒按实际月末夹紧，提前天数按日历跨月', () {
+    expect(
+        CreditCardReminderService.nextReminderDate(
+            paymentDueDay: 31, daysBefore: 2, now: DateTime(2026, 2, 1)),
+        DateTime(2026, 2, 26, 10));
+    expect(
+        CreditCardReminderService.nextReminderDate(
+            paymentDueDay: 1, daysBefore: 3, now: DateTime(2026, 12, 10)),
+        DateTime(2026, 12, 29, 10));
+  });
 
   group('账期边界与纯函数计算', () {
     test('默认口径（账单日当天计入下期）与切换口径（计入本期）边界精确切分', () {
@@ -320,6 +382,22 @@ void main() {
       expect(stmt.repayment, 0.0);
       // -200 (期初溢缴) + 1100 (本期消费) = 900
       expect(stmt.statementDue, closeTo(900.0, 1e-6));
+      expect(stmt.paidAfterStatement, 500);
+      expect(stmt.remainingDue, 400);
+      final due = stmt.cycle.dueDate!;
+      expect(
+          CreditCardReminderService.nextReminderDate(
+              paymentDueDay: due.day, daysBefore: 3, now: now, statement: stmt),
+          DateTime(due.year, due.month, due.day - 3, 10));
+      final list = (await repo.getAllCreditCardStatements(now: now))[card]!;
+      expect(list.remainingDue, 400);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(stmt.payments.single.key, 30000);
+      expect((await repo.getCreditCardStatement(card, now: now))!.remainingDue,
+          600);
+      expect(
+          (await repo.getAllCreditCardStatements(now: now))[card]!.remainingDue,
+          600);
       expect(stmt.unbilledExpense, 0.0);
 
       // 周期内再还 1000 -> 超额还清，本期应还钳制为 0
@@ -334,6 +412,10 @@ void main() {
       final paid = (await repo.getCreditCardStatement(card, now: now))!;
       expect(paid.statementDue, 0.0);
       expect(paid.isPaidOff, isTrue);
+      expect(
+          CreditCardReminderService.nextReminderDate(
+              paymentDueDay: due.day, daysBefore: 3, now: now, statement: paid),
+          DateTime(due.year, due.month + 1, due.day - 3, 10));
 
       final batchPaid = await repo.getAllCreditCardStatements(now: now);
       expect(batchPaid[card]!.statementDue, 0.0);

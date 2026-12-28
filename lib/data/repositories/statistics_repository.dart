@@ -38,12 +38,14 @@ abstract class StatisticsRepository {
     required int ledgerId,
     required String type,
     required int year,
+    DateTime? endExclusive,
   });
 
   /// 按年统计（所有年份，指定类型）
   Future<List<({int year, double total})>> totalsByYearSeries({
     required int ledgerId,
     required String type,
+    DateTime? endExclusive,
   });
 
   /// 按自然月统计（指定任意半开时间范围 [start, end) 和类型）

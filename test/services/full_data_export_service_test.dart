@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:beecount/services/export/ledger_backup.dart';
 
 import 'package:archive/archive.dart';
 import 'package:beecount/ai/providers/ai_constants.dart';
@@ -123,7 +124,22 @@ void main() {
     String textAt(String entry) =>
         utf8.decode(archive.findFile(entry)!.content as List<int>);
     expect(archive.files.map((file) => p.extension(file.name)).toSet(),
-        {'.csv', '.png', '.yaml'});
+        {'.csv', '.png', '.yaml', '.json'});
+    final verified = await LedgerBackup.verify(result.file, result.file.parent);
+    expect(verified.transactions, 504);
+    expect(verified.missing, 1);
+    expect(verified.ledgers.map((item) => item.count),
+        unorderedEquals([0, 1, 503]));
+    expect(verified.balances.single.name, 'QA Bank');
+    final corrupted = File(p.join(result.file.parent.path, 'corrupted.zip'));
+    final tampered = ZipDecoder().decodeBytes(await result.file.readAsBytes());
+    tampered.addFile(
+        ArchiveFile('backup/transactions-0.json', 2, utf8.encode('[]')));
+    await corrupted.writeAsBytes(ZipEncoder().encode(tampered)!);
+    await expectLater(LedgerBackup.verify(corrupted, result.file.parent),
+        throwsFormatException);
+    await corrupted.delete();
+    expect(result.file.parent.listSync(), hasLength(1));
     final yaml = textAt('config.yaml');
     final config = AppConfig.fromYaml(loadYaml(yaml) as Map);
     expect(config.ledgers!.items.map((ledger) => ledger.name).toSet(),

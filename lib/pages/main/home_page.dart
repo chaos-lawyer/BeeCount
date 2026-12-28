@@ -17,6 +17,7 @@ import 'home/widgets/home_header.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import 'home/bindings/transaction_list.dart';
 import '../transaction/search_page.dart';
+import '../transaction/search/bindings/transaction_search.dart';
 import '../ai/ai_chat_page.dart';
 import '../ai/task_center/ai_task_center_page.dart';
 import '../../l10n/app_localizations.dart';
@@ -49,6 +50,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   final _headerProgress = ValueNotifier<double>(0);
   bool _headerUpdateScheduled = false;
   bool _isJumping = false;
+  bool _periodOnly = false;
   final GlobalKey<TransactionListState> _transactionListKey =
       GlobalKey<TransactionListState>();
 
@@ -152,7 +154,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   // 更新当前月份
   void _updateCurrentMonth() {
-    if (_isJumping || !mounted || _visibleHeaders.isEmpty) return;
+    if (_periodOnly || _isJumping || !mounted || _visibleHeaders.isEmpty) {
+      return;
+    }
 
     try {
       // 获取最顶部的可见日期头部（按日期排序，取最新的）
@@ -198,17 +202,25 @@ class _HomePageState extends ConsumerState<HomePage> {
       ref.read(selectedMonthProvider.notifier).state = targetMonth;
 
       // 使用FlutterListView的精准跳转
-      await _jumpToTargetMonth(targetMonth);
+      if (_periodOnly) {
+        _transactionListKey.currentState?.jumpToTop();
+      } else {
+        await _jumpToTargetMonth(targetMonth);
+      }
     }
   }
 
   void _openJournalSearch({bool batch = false, bool filters = false}) {
     _transactionListKey.currentState?.switchToStreamMode();
+    final scope = _periodOnly || batch || filters
+        ? TransactionSearchFilter.period(ref.read(selectedMonthProvider),
+            ref.read(currentMonthStartDayProvider))
+        : const TransactionSearchFilter();
     Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => SearchPage(
-                initialBatchMode: batch, initialOpenFilter: filters)));
+                initialBatchMode: batch, initialFilter: scope, initialOpenFilter: filters)));
   }
 
   void _openHomeTool(String value) {
@@ -310,6 +322,11 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     }
 
+    final periodMonth = _periodOnly ? ref.watch(selectedMonthProvider) : null;
+    final visiblePeriod = periodMonth == null
+        ? null
+        : periodForLabel(periodMonth.year, periodMonth.month,
+            ref.watch(currentMonthStartDayProvider));
     final overview = NotificationListener<SizeChangedLayoutNotification>(
         onNotification: (_) {
           _scheduleHeaderUpdate();
@@ -325,6 +342,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onLedgerTap: openLedger,
                   onMonthTap: _handleDateSelection,
                   actions: const [])),
+          HomeSubsequentRefunds(ledgerId: ledgerId),
           HomeReimbursementEntry(ledgerId: ledgerId),
           HomeReminders(
               onMonthly: (month) =>
@@ -367,12 +385,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                 },
                 child: HomeJournalFrame(
                     initialPreview: initialPreview?.preview,
+                    periodOnly: _periodOnly,
+                    onTogglePeriod: () {
+                      _visibleHeaders.clear();
+                      _debounceTimer?.cancel();
+                      setState(() => _periodOnly = !_periodOnly);
+                      _transactionListKey.currentState?.jumpToTop();
+                    },
                     onCalendar: () => _openHomeTool('calendar'),
                     onFilter: () => _openJournalSearch(filters: true),
                     onBatch: () => _openJournalSearch(batch: true),
                     scrollBuilder: (heading, onPreviewReady) =>
                         HomeTransactionFeed(
                             startupPreview: initialPreview,
+                            visiblePeriod: visiblePeriod,
                             onPreviewReady: onPreviewReady,
                             ledgerId: ledgerId,
                             hideAmounts: hide,

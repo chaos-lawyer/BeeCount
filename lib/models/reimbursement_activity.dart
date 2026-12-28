@@ -21,6 +21,9 @@ class ReimbursementActivity {
         origins[row.t.syncId!] = row;
       }
       final origin = details.originalTransactionId;
+      if (origin != null && details.settlementKind == 'refund') {
+        refunds.add((origin: origin, at: row.t.happenedAt));
+      }
       if (origin != null && details.settlementKind == 'reimbursement_receipt') {
         reimbursedByOrigin.update(origin, (value) => value + _minor(row),
             ifAbsent: () => _minor(row));
@@ -43,6 +46,25 @@ class ReimbursementActivity {
         closed: details.reimbursementClosed || remaining == 0,
       );
     }
+  }
+
+  final refunds = <({String origin, DateTime at})>[];
+
+  int subsequentRefunds(DateTime start, DateTime end) {
+    var count = 0;
+    for (final refund in refunds) {
+      if (refund.at.isBefore(end)) continue;
+      final tx = origins[refund.origin]?.t;
+      if (tx == null ||
+          tx.excludeFromStats ||
+          tx.happenedAt.isBefore(start) ||
+          !tx.happenedAt.isBefore(end)) {
+        continue;
+      }
+      final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+      if (!details.reimbursable || details.reimbursementClosed) count++;
+    }
+    return count;
   }
 
   final advances = <TransactionRowData>[];

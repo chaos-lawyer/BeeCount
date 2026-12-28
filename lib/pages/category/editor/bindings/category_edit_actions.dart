@@ -264,6 +264,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
 
   void _refresh() {
     ref.read(categoryListRefreshProvider.notifier).state++;
+    ref.read(statsRefreshProvider.notifier).state++;
     ref.invalidate(categoriesProvider);
     if (widget.kind == 'transfer') ref.invalidate(transferCategoryProvider);
     final ledgerId = ref.read(currentLedgerIdProvider);
@@ -275,12 +276,8 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
     setState(() => _busy = true);
     final l = AppLocalizations.of(context), repo = ref.read(repositoryProvider);
     try {
-      var count = await repo.getTransactionCountByCategory(widget.category!.id);
-      if (widget.category!.level == 1) {
-        for (final c in await repo.getSubCategories(widget.category!.id)) {
-          count += await repo.getTransactionCountByCategory(c.id);
-        }
-      }
+      final count = await repo.getTransactionCountByCategory(
+          widget.category!.id, includeChildren: widget.category!.level == 1);
       if (!mounted) return;
       if (count > 0) {
         await _message(

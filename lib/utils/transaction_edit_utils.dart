@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db.dart';
+import '../models/financial_amounts.dart';
+import '../pages/transaction/transaction_detail_page.dart';
 import '../pages/transaction/transaction_editor_page.dart';
 import '../data/repositories/local/local_repository.dart';
 import '../providers/database_providers.dart';
@@ -9,6 +11,40 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'shared_ledger_picker_filter.dart' show syntheticIdForSyncId;
 
 class TransactionEditUtils {
+  static bool linksToOriginal(Transaction transaction) {
+    final details =
+        FinancialDetails.fromStorage(transaction.financialDetailsJson);
+    return details.settlementKind != null || details.debtOriginId != null;
+  }
+
+  static Future<void> viewOriginal(
+      BuildContext context, WidgetRef ref, Transaction transaction) async {
+    final details =
+        FinancialDetails.fromStorage(transaction.financialDetailsJson);
+    final repo = ref.read(repositoryProvider);
+    final key = details.originalTransactionId ?? details.debtOriginId;
+    final original = key == null || key.isEmpty
+        ? null
+        : repo is LocalRepository && details.settlementKind != null
+            ? await repo.getSettlementOrigin(transaction.ledgerId, key)
+            : await repo.getTransactionBySyncId(key);
+    if (!context.mounted) return;
+    if (original == null ||
+        original.id == transaction.id ||
+        original.ledgerId != transaction.ledgerId) {
+      showBeeToast(
+          context, AppLocalizations.of(context).settlementMissingOrigin,
+          tone: BeeTone.warning);
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TransactionDetailPage(
+        transactionId: original.id,
+        ledgerId: original.ledgerId,
+      ),
+    ));
+  }
+
   static Future<void> copyTransaction(
     BuildContext context,
     WidgetRef ref,
@@ -35,6 +71,21 @@ class TransactionEditUtils {
     final repo = ref.read(repositoryProvider);
     final source =
         asCopy ? await repo.getTransactionById(transaction.id) : transaction;
+    if (!context.mounted) return;
+    if (asCopy &&
+        source != null &&
+        (source.ledgerId != transaction.ledgerId ||
+            source.syncId != transaction.syncId ||
+            (linksToOriginal(transaction) && !linksToOriginal(source)))) {
+      showBeeToast(
+          context, AppLocalizations.of(context).transactionCopyUnavailable,
+          tone: BeeTone.warning);
+      return;
+    }
+    if (asCopy && source != null && linksToOriginal(source)) {
+      await viewOriginal(context, ref, source);
+      return;
+    }
     transaction = source ?? transaction;
     final ledger = await repo.getLedgerById(transaction.ledgerId);
     if (!context.mounted) return;

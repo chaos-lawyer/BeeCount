@@ -688,16 +688,18 @@ class AccountCardBinding extends ConsumerWidget {
           ? (l.creditStatementPaidOff, BeeTone.success)
           : dueDays == null
               ? (null, BeeTone.neutral)
-              : dueDays == 0
-                  ? (l.creditStatementDueTodayShort, BeeTone.error)
-                  : (
-                      l.creditStatementDaysLeft(dueDays),
-                      dueDays <= 3
-                          ? BeeTone.error
-                          : dueDays <= 7
-                              ? BeeTone.warning
-                              : BeeTone.neutral,
-                    );
+              : dueDays < 0
+                  ? (l.creditStatementPastDue, BeeTone.error)
+                  : dueDays == 0
+                      ? (l.creditStatementDueTodayShort, BeeTone.error)
+                      : (
+                          l.creditStatementDaysLeft(dueDays),
+                          dueDays <= 3
+                              ? BeeTone.error
+                              : dueDays <= 7
+                                  ? BeeTone.warning
+                                  : BeeTone.neutral,
+                        );
       final datesLabel = stmt.cycle.dueDate != null
           ? l.creditStatementDatesShort(
               md(stmt.cycle.statementDate),
@@ -705,11 +707,13 @@ class AccountCardBinding extends ConsumerWidget {
             )
           : l.creditStatementBillDateOnly(md(stmt.cycle.statementDate));
       final statementAmount = compactMoney
-          ? amount(stmt.statementDue)
-          : '${getCurrencySymbol(account.currency)}${formatMoneyCompact(stmt.statementDue, trimZeros: false)}';
+          ? amount(stmt.remainingDue)
+          : '${getCurrencySymbol(account.currency)}${formatMoneyCompact(stmt.remainingDue, trimZeros: false)}';
       statementBanner = BeeCreditStatementBanner(
         key: ValueKey('credit-statement-banner-${account.id}'),
-        label: l.creditStatementDueTitle,
+        label: stmt.payments.isEmpty
+            ? l.creditStatementDueTitle
+            : l.creditStatementRemaining,
         amount: statementAmount,
         hidden: hidden,
         badgeLabel: badgeLabel,

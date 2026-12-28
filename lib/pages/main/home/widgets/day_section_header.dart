@@ -75,7 +75,7 @@ class DaySectionHeader extends ConsumerWidget {
             date: dateText,
             totals: [
               if (shouldHide == false && fmt(expense).isNotEmpty)
-                '${l10n.homeExpense} ${fmt(expense)}',
+                '${l10n.reportNetExpense} ${fmt(expense)}',
               if (shouldHide == false && fmt(income).isNotEmpty)
                 '${l10n.homeIncome} ${fmt(income)}',
               if (shouldHide == false && fmt(advances).isNotEmpty)

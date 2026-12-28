@@ -785,6 +785,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchBatchChangeCategory => '调整分类';
 
   @override
+  String get reportNetExpense => '净支出';
+
+  @override
+  String get reportCashFlow => '资金流水';
+
+  @override
+  String get reportSubsequentRefunds => '后续退款';
+
+  @override
+  String get reportTransferFee => '转账手续费';
+
+  @override
+  String get reportThisPeriod => '只看本期';
+
+  @override
+  String get reportCalendarMonth => '自然月';
+
+  @override
+  String get searchBatchAllHistory => '全部历史';
+
+  @override
+  String get searchBatchBlocked => '以下账单有关联款项，暂不能删除。本次尚未删除任何账单。';
+
+  @override
+  String get searchBatchViewLinked => '查看关联款项';
+
+  @override
+  String get searchBatchViewRefund => '查看关联退款';
+
+  @override
+  String searchBatchOnlyEligible(int count) {
+    return '仅删除 $count 笔可删记录';
+  }
+
+  @override
+  String get searchBatchFailed => '删除失败，未删除任何账单。请检查后重试。';
+
+  @override
+  String get searchBatchScopeChanged => '账单或选择范围已变更，本次操作已取消。请重新核对。';
+
+  @override
+  String searchBatchDeletedCount(int count, int kept) {
+    return '已删除 $count 笔，保留关联账单 $kept 笔';
+  }
+
+  @override
   String get searchBatchDeleteConfirmTitle => '确认删除';
 
   @override
@@ -6762,6 +6808,114 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetAddTotal => '添加总预算';
 
   @override
+  String get budgetPeriodUnavailable => '当期未保存预算';
+
+  @override
+  String get allocationTitle => '分类与分摊';
+
+  @override
+  String get allocationSplit => '拆分分类';
+
+  @override
+  String get allocationPayer => '付款人';
+
+  @override
+  String get allocationShare => '承担人';
+
+  @override
+  String get allocationAuthor => '记账人';
+
+  @override
+  String get allocationActual => '实付';
+
+  @override
+  String get allocationProportional => '退款按比例分配';
+
+  @override
+  String get allocationPriority => '退款优先冲减';
+
+  @override
+  String get allocationRule => '各组金额须分别等于实付，账户只扣款一次。相同姓名合并统计。';
+
+  @override
+  String get allocationInvalid => '请检查分类和分摊，名称不能重复，各组合计须等于实付。';
+
+  @override
+  String get allocationUnassigned => '未指定';
+
+  @override
+  String get backupPurpose => 'CSV 适合阅读。ZIP 另含账本备份，保留拆分、回款关系、历史汇率和排除标记。备份不含登录凭据、同步队列或 AI 对话。';
+
+  @override
+  String get backupVerify => '隔离试恢复';
+
+  @override
+  String get backupVerified => '试恢复已核对交易、账户余额和回款关联。当前账本未改变。';
+
+  @override
+  String get backupFailed => '试恢复未通过，请保留原数据。';
+
+  @override
+  String get backupPartial => '有文件缺失，此备份不完整。';
+
+  @override
+  String get conflictReview => '核对同步冲突';
+
+  @override
+  String get conflictSubmitted => '本机提交';
+
+  @override
+  String get conflictCurrent => '当前版本';
+
+  @override
+  String get conflictKeep => '保留当前版本';
+
+  @override
+  String get conflictDraft => '保留为本地草稿';
+
+  @override
+  String get conflictApply => '重新应用勾选项';
+
+  @override
+  String get conflictHelp => '只勾选要找回的字段。其他差异可保留在草稿中。';
+
+  @override
+  String get conflictStale => '版本已变化或有关联款项，请重新核对。';
+
+  @override
+  String get conflictDiscard => '确认保留当前版本并移除此冲突草稿？';
+
+  @override
+  String get conflictMoney => '金额';
+
+  @override
+  String get conflictTime => '记账时间';
+
+  @override
+  String get conflictNote => '备注';
+
+  @override
+  String get budgetProjectedExcess => '按当前速度预计超支';
+
+  @override
+  String get budgetNoPostings => '本期没有相关支出';
+
+  @override
+  String get budgetReturned => '已退回';
+
+  @override
+  String get budgetUsageBasis => '按实付扣除回款，另排除待报销和不计预算的支出。转账手续费计入净支出，不占预算。';
+
+  @override
+  String get backupVerifiedAt => '最近试恢复';
+
+  @override
+  String get backupMissingList => '缺失文件见压缩包中的 missing_files.csv。';
+
+  @override
+  String get backupCheckDetails => '试恢复明细';
+
+  @override
   String get budgetMonthlyBudget => '本月预算';
 
   @override
@@ -7721,7 +7875,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String syncHealthRecentConflicts(int count) {
-    return '过去 7 天有 $count 项本地更改因版本冲突未被云端接受。';
+    return '有 $count 项近期冲突或已保留的草稿，点此核对。';
   }
 
   @override
@@ -8188,6 +8342,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get netWorthTrendLineLiabilities => '总负债';
+
+  @override
+  String get netWorthFlow => '账户净收支';
+
+  @override
+  String get netWorthTransfers => '转账净影响（含费用）';
+
+  @override
+  String get netWorthAdjustments => '平账分类';
+
+  @override
+  String get netWorthFxChange => '期间流水汇兑差额';
+
+  @override
+  String get netWorthRateFallback => '无当日汇率，采用';
+
+  @override
+  String get netWorthFlowBasis => '期初、期末按当前汇率计算。流水优先按交易快照或当日汇率折算，与当前估值之差单列。仅修改余额会重算期初。';
+
+  @override
+  String get netWorthExcludedRate => '缺少汇率，未计入';
 
   @override
   String get netWorthTrendMultiCurrencyNote => '按当前汇率折算为主币种；缺少汇率的账户暂不计入。';
@@ -11201,7 +11376,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditStatementRuleModify => '修改';
 
   @override
-  String get creditStatementDisclaimer => '按已记流水与设定账单日估算，账单日后的消费与还款计入下期，实际应还以银行为准。';
+  String get creditStatementIssued => '出账金额';
+
+  @override
+  String get creditStatementPaidSince => '出账后已还';
+
+  @override
+  String get creditStatementRemaining => '预计待还';
+
+  @override
+  String get creditStatementAllocation => '核对还款归属';
+
+  @override
+  String get creditStatementAllocationHelp => '出账后转入本卡的款项默认抵扣本期，退款默认不抵扣。可修改每笔计入本期的金额，跨期或溢缴部分填 0 或扣除后填写。仅保存在本机，不修改原账单。';
+
+  @override
+  String get creditStatementApplyAmount => '计入本期';
+
+  @override
+  String get creditStatementPastDue => '已过还款日';
+
+  @override
+  String get creditStatementDisclaimer => '按账单日与已记流水估算，出账后转入本卡的款项默认计入已还，实际应还以银行为准。';
 
   @override
   String get creditStatementLoadFailed => '本期账单加载失败';
@@ -12531,6 +12727,129 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountGroupsRestoreHint => '选择要恢复的分组。对应的未分组账户将自动归回。';
+
+  @override
+  String get batchTagAppend => '追加';
+
+  @override
+  String get batchTagReplace => '替换';
+
+  @override
+  String get batchTagRemoving => '将移除以下原有标签';
+
+  @override
+  String get batchTagChoose => '请选择要添加或移除的标签';
+
+  @override
+  String get searchViews => '常用筛选';
+
+  @override
+  String get searchViewName => '筛选名称';
+
+  @override
+  String get searchMissingAttachment => '未附票据';
+
+  @override
+  String get searchRollingPeriod => '跟随当前账期';
+
+  @override
+  String get searchSavedViewMissing => '筛选关联的分类、账户或标签已失效';
+
+  @override
+  String get recordingLockBatch => '连续记账固定项';
+
+  @override
+  String get recordingPinned => '已固定';
+
+  @override
+  String get recordingPinCombination => '固定分类和账户';
+
+  @override
+  String get recordingPairLimit => '最多固定三个组合，请先移除一个。';
+
+  @override
+  String get recordingPairSelect => '请先选择分类和账户';
+
+  @override
+  String get recordingLockHint => '本轮再记时沿用，退出或切换账本自动清除。';
+
+  @override
+  String get gestureTry => '试一试手势';
+
+  @override
+  String get gestureSample => '测试账单，不会修改数据';
+
+  @override
+  String get journalCompactList => '紧凑核对模式';
+
+  @override
+  String get recordingKeepLinkedKind => '为保留拆分、报销或关联流水，请保留当前收支类型。';
+
+  @override
+  String get settlementActualExpense => '实际支出';
+
+  @override
+  String get settlementRefundable => '剩余可退';
+
+  @override
+  String get settlementViewOriginal => '查看原单';
+
+  @override
+  String get reimbursementTrack => '报销跟进';
+
+  @override
+  String get reimbursementProject => '报销项目';
+
+  @override
+  String get reimbursementParty => '经办方';
+
+  @override
+  String get reimbursementSubmitted => '已提交';
+
+  @override
+  String get reimbursementUnsubmitted => '未提交';
+
+  @override
+  String get reimbursementOverdue => '逾期';
+
+  @override
+  String get reimbursementSubmitDate => '提交日';
+
+  @override
+  String get reimbursementExpectedDate => '预计到账日';
+
+  @override
+  String get reimbursementPersonal => '差额转为个人承担';
+
+  @override
+  String get reimbursementWaiting => '等待天数';
+
+  @override
+  String get reimbursementTrackingHint => '跟进信息仅保存在本机，未附票据按缺少附件统计。';
+
+  @override
+  String get reimbursementNoProject => '未分项目';
+
+  @override
+  String get aiCompareExisting => '已记账单';
+
+  @override
+  String get aiCompareDraft => '本次识别';
+
+  @override
+  String get aiKeepBoth => '保留两笔';
+
+  @override
+  String get aiOnlyAttach => '仅补附件';
+
+  @override
+  String get aiIgnoreDuplicate => '忽略此笔';
+
+  @override
+  String get aiCompareDuplicate => '核对疑似重复';
+
+  @override
+  String get aiSameBatch => '同批待确认';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -13312,6 +13631,52 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get searchBatchChangeCategory => '調整分類';
+
+  @override
+  String get reportNetExpense => '淨支出';
+
+  @override
+  String get reportCashFlow => '資金流水';
+
+  @override
+  String get reportSubsequentRefunds => '後續退款';
+
+  @override
+  String get reportTransferFee => '轉帳手續費';
+
+  @override
+  String get reportThisPeriod => '只看本期';
+
+  @override
+  String get reportCalendarMonth => '自然月';
+
+  @override
+  String get searchBatchAllHistory => '全部歷史';
+
+  @override
+  String get searchBatchBlocked => '以下帳單有關聯款項，暫不能刪除。本次尚未刪除任何帳單。';
+
+  @override
+  String get searchBatchViewLinked => '查看關聯款項';
+
+  @override
+  String get searchBatchViewRefund => '查看關聯退款';
+
+  @override
+  String searchBatchOnlyEligible(int count) {
+    return '僅刪除 $count 筆可刪記錄';
+  }
+
+  @override
+  String get searchBatchFailed => '刪除失敗，未刪除任何帳單。請檢查後重試。';
+
+  @override
+  String get searchBatchScopeChanged => '帳單或選擇範圍已變更，本次操作已取消。請重新核對。';
+
+  @override
+  String searchBatchDeletedCount(int count, int kept) {
+    return '已刪除 $count 筆，保留關聯帳單 $kept 筆';
+  }
 
   @override
   String get searchBatchDeleteConfirmTitle => '確認刪除';
@@ -19291,6 +19656,114 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get budgetAddTotal => '新增總預算';
 
   @override
+  String get budgetPeriodUnavailable => '當期未儲存預算';
+
+  @override
+  String get allocationTitle => '分類與分攤';
+
+  @override
+  String get allocationSplit => '拆分分類';
+
+  @override
+  String get allocationPayer => '付款人';
+
+  @override
+  String get allocationShare => '承擔人';
+
+  @override
+  String get allocationAuthor => '記帳人';
+
+  @override
+  String get allocationActual => '實付';
+
+  @override
+  String get allocationProportional => '退款按比例分配';
+
+  @override
+  String get allocationPriority => '退款優先沖減';
+
+  @override
+  String get allocationRule => '各組金額須分別等於實付，帳戶只扣款一次。相同姓名合併統計。';
+
+  @override
+  String get allocationInvalid => '請檢查分類和分攤，名稱不能重複，各組合計須等於實付。';
+
+  @override
+  String get allocationUnassigned => '未指定';
+
+  @override
+  String get backupPurpose => 'CSV 適合閱讀。ZIP 另含帳本備份，保留拆分、回款關係、歷史匯率和排除標記。備份不含登入憑據、同步佇列或 AI 對話。';
+
+  @override
+  String get backupVerify => '隔離試還原';
+
+  @override
+  String get backupVerified => '試還原已核對交易、帳戶餘額和回款關聯。目前帳本未改變。';
+
+  @override
+  String get backupFailed => '試還原未通過，請保留原資料。';
+
+  @override
+  String get backupPartial => '有檔案缺失，此備份不完整。';
+
+  @override
+  String get conflictReview => '核對同步衝突';
+
+  @override
+  String get conflictSubmitted => '本機提交';
+
+  @override
+  String get conflictCurrent => '目前版本';
+
+  @override
+  String get conflictKeep => '保留目前版本';
+
+  @override
+  String get conflictDraft => '保留為本機草稿';
+
+  @override
+  String get conflictApply => '重新套用勾選項';
+
+  @override
+  String get conflictHelp => '只勾選要找回的欄位。其他差異可保留在草稿中。';
+
+  @override
+  String get conflictStale => '版本已變更或有關聯款項，請重新核對。';
+
+  @override
+  String get conflictDiscard => '確認保留目前版本並移除此衝突草稿？';
+
+  @override
+  String get conflictMoney => '金額';
+
+  @override
+  String get conflictTime => '記帳時間';
+
+  @override
+  String get conflictNote => '備註';
+
+  @override
+  String get budgetProjectedExcess => '按目前速度預計超支';
+
+  @override
+  String get budgetNoPostings => '本期沒有相關支出';
+
+  @override
+  String get budgetReturned => '已退回';
+
+  @override
+  String get budgetUsageBasis => '按實付扣除回款，另排除待報銷和不計預算的支出。轉帳手續費計入淨支出，不佔預算。';
+
+  @override
+  String get backupVerifiedAt => '最近試還原';
+
+  @override
+  String get backupMissingList => '缺失檔案見壓縮檔中的 missing_files.csv。';
+
+  @override
+  String get backupCheckDetails => '試還原明細';
+
+  @override
   String get budgetMonthlyBudget => '本月預算';
 
   @override
@@ -20250,7 +20723,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String syncHealthRecentConflicts(int count) {
-    return '過去 7 天有 $count 項本機變更因版本衝突未獲雲端接受。';
+    return '有 $count 項近期衝突或已保留的草稿，點此核對。';
   }
 
   @override
@@ -20717,6 +21190,27 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get netWorthTrendLineLiabilities => '總負債';
+
+  @override
+  String get netWorthFlow => '帳戶淨收支';
+
+  @override
+  String get netWorthTransfers => '轉帳淨影響（含費用）';
+
+  @override
+  String get netWorthAdjustments => '平帳分類';
+
+  @override
+  String get netWorthFxChange => '期間流水匯兌差額';
+
+  @override
+  String get netWorthRateFallback => '無當日匯率，採用';
+
+  @override
+  String get netWorthFlowBasis => '期初、期末按目前匯率計算。流水優先按交易快照或當日匯率折算，與目前估值之差單列。僅修改餘額會重算期初。';
+
+  @override
+  String get netWorthExcludedRate => '缺少匯率，未計入';
 
   @override
   String get netWorthTrendMultiCurrencyNote => '歷史淨值為各幣種原值相加,未折算';
@@ -23730,7 +24224,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get creditStatementRuleModify => '修改';
 
   @override
-  String get creditStatementDisclaimer => '依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。';
+  String get creditStatementIssued => '出帳金額';
+
+  @override
+  String get creditStatementPaidSince => '出帳後已還';
+
+  @override
+  String get creditStatementRemaining => '預計待還';
+
+  @override
+  String get creditStatementAllocation => '核對還款歸屬';
+
+  @override
+  String get creditStatementAllocationHelp => '出帳後轉入本卡的款項預設抵扣本期，退款預設不抵扣。可修改每筆計入本期的金額，跨期或溢繳部分填 0 或扣除後填寫。僅儲存在本機，不修改原帳單。';
+
+  @override
+  String get creditStatementApplyAmount => '計入本期';
+
+  @override
+  String get creditStatementPastDue => '已過還款日';
+
+  @override
+  String get creditStatementDisclaimer => '依結帳日與已記流水估算，出帳後轉入本卡的款項預設計入已還，實際應還以銀行為準。';
 
   @override
   String get creditStatementLoadFailed => '本期帳單載入失敗';
@@ -25060,4 +25575,127 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountGroupsRestoreHint => '選擇要恢復的分組。對應的未分組帳戶將自動歸回。';
+
+  @override
+  String get batchTagAppend => '追加';
+
+  @override
+  String get batchTagReplace => '取代';
+
+  @override
+  String get batchTagRemoving => '將移除以下原有標籤';
+
+  @override
+  String get batchTagChoose => '請選擇要新增或移除的標籤';
+
+  @override
+  String get searchViews => '常用篩選';
+
+  @override
+  String get searchViewName => '篩選名稱';
+
+  @override
+  String get searchMissingAttachment => '未附票據';
+
+  @override
+  String get searchRollingPeriod => '跟隨目前帳期';
+
+  @override
+  String get searchSavedViewMissing => '篩選關聯的分類、帳戶或標籤已失效';
+
+  @override
+  String get recordingLockBatch => '連續記帳固定項';
+
+  @override
+  String get recordingPinned => '已固定';
+
+  @override
+  String get recordingPinCombination => '固定分類和帳戶';
+
+  @override
+  String get recordingPairLimit => '最多固定三個組合，請先移除一個。';
+
+  @override
+  String get recordingPairSelect => '請先選擇分類和帳戶';
+
+  @override
+  String get recordingLockHint => '本輪再記時沿用，退出或切換帳本自動清除。';
+
+  @override
+  String get gestureTry => '試一試手勢';
+
+  @override
+  String get gestureSample => '測試帳單，不會修改資料';
+
+  @override
+  String get journalCompactList => '緊湊核對模式';
+
+  @override
+  String get recordingKeepLinkedKind => '為保留拆分、報銷或關聯流水，請保留目前收支類型。';
+
+  @override
+  String get settlementActualExpense => '實際支出';
+
+  @override
+  String get settlementRefundable => '剩餘可退';
+
+  @override
+  String get settlementViewOriginal => '查看原單';
+
+  @override
+  String get reimbursementTrack => '報銷跟進';
+
+  @override
+  String get reimbursementProject => '報銷專案';
+
+  @override
+  String get reimbursementParty => '經辦方';
+
+  @override
+  String get reimbursementSubmitted => '已提交';
+
+  @override
+  String get reimbursementUnsubmitted => '未提交';
+
+  @override
+  String get reimbursementOverdue => '逾期';
+
+  @override
+  String get reimbursementSubmitDate => '提交日';
+
+  @override
+  String get reimbursementExpectedDate => '預計到帳日';
+
+  @override
+  String get reimbursementPersonal => '差額轉為個人承擔';
+
+  @override
+  String get reimbursementWaiting => '等待天數';
+
+  @override
+  String get reimbursementTrackingHint => '跟進資訊僅儲存在本機，未附票據按缺少附件統計。';
+
+  @override
+  String get reimbursementNoProject => '未分專案';
+
+  @override
+  String get aiCompareExisting => '已記帳單';
+
+  @override
+  String get aiCompareDraft => '本次辨識';
+
+  @override
+  String get aiKeepBoth => '保留兩筆';
+
+  @override
+  String get aiOnlyAttach => '僅補附件';
+
+  @override
+  String get aiIgnoreDuplicate => '忽略此筆';
+
+  @override
+  String get aiCompareDuplicate => '核對疑似重複';
+
+  @override
+  String get aiSameBatch => '同批待確認';
 }

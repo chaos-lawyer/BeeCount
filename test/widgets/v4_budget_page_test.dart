@@ -167,7 +167,7 @@ void main() {
     final cat =
         t.widget<BeeBudgetCategoryRow>(find.byType(BeeBudgetCategoryRow));
     expect(cat.percent, '215%');
-    expect(cat.amounts, '\$215 / \$100');
+    expect(cat.amounts, '\$215.20 / \$100.00');
     expect(cat.onTap, isNotNull);
     expect(await tx(), before);
     await close(t);
@@ -248,6 +248,47 @@ void main() {
   },
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));
+
+  test('剩余天数按锚点的自然日计算，跨年、闰月和最后一天均包含当天', () async {
+    for (final (day, expected) in [
+      (DateTime(2026, 12, 28, 23, 59), 11),
+      (DateTime(2027, 1, 7, 12), 1),
+      (DateTime(2027, 1, 8), 31),
+      (DateTime(2028, 2, 8, 23), 29),
+    ]) {
+      final result = await repo.getBudgetOverview(1, day);
+      expect(result.daysRemaining, expected);
+    }
+  });
+
+  test('历史月份与自定义账期切换时不套用当前预算', () async {
+    nowForBudget = DateTime(2027, 1, 5);
+    await c.read(currentLedgerProvider.future);
+    await c.read(budgetOverviewProvider.future);
+    c.read(selectedMonthProvider.notifier).state = DateTime(2026, 12);
+    expect(c.read(homeBudgetInScopeProvider), isTrue);
+    c.read(selectedMonthProvider.notifier).state = DateTime(2027, 1);
+    expect(c.read(homeBudgetInScopeProvider), isFalse);
+  });
+
+  testWidgets('余额430且预留为零，12月28日两种状态都是四天和107.50', (t) async {
+    nowForBudget = DateTime(2026, 12, 28, 15);
+    await db.customStatement('UPDATE ledgers SET month_start_day=1 WHERE id=1');
+    await db.customStatement('DELETE FROM transactions');
+    await repo.updateBudget(total, amount: 430);
+    await open(t);
+    final card = find.byType(BeeBudgetOverview);
+    for (final enabled in [false, true]) {
+      if (enabled) {
+        await t.tap(find.text('预留本期周期支出'));
+        await ready(t, find.text('可支配'));
+      }
+      final summary = t.widget<BeeBudgetOverview>(card);
+      expect(summary.daysLabel, l(t).budgetReserveDays(4));
+      expect(summary.dailyLabel, l(t).budgetDailyAvailable('\$107.50'));
+    }
+    await close(t);
+  });
 
   testWidgets('预留不可用时保留原剩余天数，日均不显示虚假可用金额', (t) async {
     final now = DateTime.now();
@@ -471,6 +512,11 @@ void main() {
     await t.ensureVisible(find.byType(BeeBudgetCategoryRow));
     await t.pump();
     await t.tap(find.byType(BeeBudgetCategoryRow));
+    await ready(t,find.text(strings.budgetUsageBasis));
+    await ready(t,find.textContaining(strings.txFlagExcludeFromBudget));
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(ValueKey('budget-edit-$category')));
     await ready(t, find.byType(BudgetEditPage));
     expect(t.widget<BudgetEditPage>(find.byType(BudgetEditPage)).budget!.id,
         category);
@@ -485,7 +531,8 @@ void main() {
         isNull);
     expect(
         t.widget<BeeBudgetCategoryRow>(find.byType(BeeBudgetCategoryRow)).onTap,
-        isNull);
+        isNotNull);
+    expect(find.byKey(ValueKey('budget-edit-$category')), findsNothing);
     expect(find.text(l(t).budgetShowOnHome), findsOneWidget);
     expect(find.text(l(t).budgetReserveToggle), findsOneWidget);
     await close(t);

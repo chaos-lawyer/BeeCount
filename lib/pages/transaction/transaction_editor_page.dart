@@ -11,12 +11,14 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../data/db.dart';
+import '../../models/financial_amounts.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
 import 'recording/bindings/amount_editor_sheet.dart';
 import 'recording/bindings/transfer_form.dart';
 import 'recording/bindings/recording_category_section.dart';
 import 'recording/bindings/recording_save.dart';
+import 'recording/bindings/recording_batch.dart';
 import 'recording/bindings/transfer_inline_accounts.dart';
 
 /// 交易编辑器页面
@@ -133,6 +135,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   // Only explicit choices and prefills count as user input. Derive the
   // default at render time so it follows the current ledger and sort order.
   Category? _cardCategory;
+  RecordingBatch _batch = RecordingBatch();
 
   bool get _useDefaultCategory =>
       Theme.of(context).platform == TargetPlatform.android &&
@@ -152,6 +155,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   (int?, int?) _transferAccounts = (null, null);
   final _categoriesBeforeTransfer = <int, Category>{};
   bool _cardReady = false;
+  bool _hasLinkedReceipts = false;
   bool _cardStarted = false;
   bool _cardInitFailed = false;
   bool _cardSaving = false;
@@ -259,6 +263,15 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
           (!_androidRecording || widget.initialCurrencyCode == null);
       final repo = ref.read(repositoryProvider);
       final initialId = widget.initialCategoryId;
+      final editingId = widget.editingTransactionId;
+      if (editingId != null &&
+          widget.initialKind == 'expense' &&
+          repo is LocalRepository) {
+        final original = await repo.getTransactionById(editingId);
+        _hasLinkedReceipts = original != null &&
+            (await repo.getSettlementReceipts(original)).isNotEmpty;
+        if (!mounted) return;
+      }
       Category? category;
       if (initialId != null) {
         category = initialId < 0 && repo is LocalRepository
@@ -306,6 +319,29 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         (_cardReady && kind != 'transfer' && _useDefaultCategory
             ? ref.watch(firstRecordingCategoryProvider(categoryDraft))
             : null);
+    final allowBatch = kind != 'transfer' &&
+        !widget.isCopy &&
+        widget.editingTransactionId == null &&
+        widget.onTransactionSaved == null;
+    final ledger = allowBatch
+        ? ref.watch(ledgerByIdProvider(_cardLedgerId)).valueOrNull
+        : null;
+    final pairScope = ledger == null
+        ? null
+        : (ledger: ledger.id, syncId: ledger.syncId, kind: kind);
+    final pairs = pairScope == null ||
+            ref.watch(accountFeatureEnabledProvider).valueOrNull != true
+        ? const <RecordingPair>[]
+        : ref.watch(recordingPairsProvider(pairScope)).valueOrNull ??
+            const <RecordingPair>[];
+    // Settlement receipts are intentionally created without a category.
+    // Editing their note or tags must not require classifying them as income.
+    final linkedReceipt = widget.editingTransactionId != null &&
+        kind == 'income' &&
+        widget.initialCategoryId == null &&
+        FinancialDetails.fromStorage(widget.initialFinancialDetailsJson)
+                .settlementKind !=
+            null;
     final pendingCategory = kind != 'transfer' &&
         category == null &&
         ref.watch(orderedRecordingCategoriesProvider(categoryDraft)
@@ -456,7 +492,44 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 categorySyncId: (category?.id ?? 0) < 0
                                     ? category?.syncId
                                     : null,
+                                batch: allowBatch ? _batch : null,
+                                pairScope: pairScope,
                                 categorySection: RecordingCategorySection(
+                                    automatic: _cardCategory == null &&
+                                        category != null,
+                                    shortcuts: pairs.isEmpty
+                                        ? null
+                                        : Row(children: [
+                                            for (final pair in pairs)
+                                              Expanded(
+                                                  child: TextButton(
+                                                key: ValueKey(
+                                                    'recording-pair-${pair.category.id}-${pair.account.id}'),
+                                                onPressed: () {
+                                                  if (_cardSaving ||
+                                                      _updatingAccount ||
+                                                      _cardLedgerId !=
+                                                          pairScope?.ledger ||
+                                                      _cardEditorKey
+                                                              .currentState
+                                                              ?.applyPinnedAccount(
+                                                                  pair.account) !=
+                                                          true) {
+                                                    return;
+                                                  }
+                                                  setState(() {
+                                                    _cardCategory =
+                                                        pair.category;
+                                                    _cardDirty = true;
+                                                  });
+                                                },
+                                                child: Text(
+                                                    pairLabel(context, pair),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis),
+                                              )),
+                                          ]),
                                     draft: categoryDraft,
                                     preferredColumns: preferredColumns,
                                     selectedId: category?.id,
@@ -467,7 +540,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                         })),
                                 moreCategoriesFallback: _moreCategoriesFallback,
                                 canSubmit:
-                                    category != null && !_updatingAccount,
+                                    (category != null || linkedReceipt) &&
+                                        !_updatingAccount,
                                 blockedSubmitLabel:
                                     pendingCategory || _updatingAccount
                                         ? l10n.commonSave
@@ -481,8 +555,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 initialNote:
                                     _cardReset ? null : widget.initialNote,
                                 initialAccountId: _cardInitialAccountId,
-                                initialTagIds:
-                                    _cardReset ? null : widget.initialTagIds,
+                                initialTagIds: _cardReset
+                                    ? _batch.retained
+                                    : widget.initialTagIds,
                                 initialPendingAttachments: _cardReset
                                     ? null
                                     : widget.initialAttachments,
@@ -510,7 +585,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 onSubmit: (result) async {
                                   if (typeRequest != _typeRequest ||
                                       categoryDraft.ledgerId != _cardLedgerId ||
-                                      category == null ||
+                                      (category == null && !linkedReceipt) ||
                                       _cardSaving ||
                                       _updatingAccount) {
                                     return;
@@ -624,6 +699,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
       _moreCategoriesFallback.value = null;
       setState(() {
         _cardLedgerId = ledgerId;
+        _batch = RecordingBatch();
         _categoriesBeforeTransfer.clear();
         _transferAccounts = (null, null);
         if (android) {
@@ -714,6 +790,17 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   Future<void> _changeType(int index, {bool swipe = false}) async {
     if (!_canChangeType || _selectedType == index) {
       _settleType(_selectedType);
+      return;
+    }
+    final active = _selectedType == 2
+        ? _transferEditorKey.currentState?.amountEditor
+        : _cardEditorKey.currentState;
+    if (_hasLinkedReceipts || active?.requiresCurrentKind == true) {
+      _typeDragging = false;
+      _settleType(_selectedType);
+      showBeeToast(
+          context, AppLocalizations.of(context).recordingKeepLinkedKind,
+          tone: BeeTone.warning);
       return;
     }
     _typeDragging = false;
@@ -816,7 +903,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   }
 
   Future<void> _saveTransaction(
-    Category c,
+    Category? c,
     String kind,
     AmountEditorResult res, {
     required int targetLedgerId,
@@ -828,7 +915,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         kind: kind,
         result: res,
         editingId: widget.editingTransactionId ?? _retryTransactionId,
-        onCreated: (id) {
+        expectedFinancialDetails: widget.editingTransactionId == null
+            ? null
+            : (original: widget.initialFinancialDetailsJson,), onCreated: (id) {
       _retryTransactionId = id;
       createdTxId = id;
     });
@@ -839,7 +928,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         savedTxId,
         kind: kind,
         amount: res.amount,
-        categoryName: c.name,
+        categoryName: c?.name,
         accountId: res.accountId,
         note: res.note,
         ledgerId: targetLedgerId,
@@ -852,9 +941,14 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     }
     _retryTransactionId = null;
     recordingSaveFeedback();
-    if (res.continueAdding && mounted && _androidRecording) {
-      _cardInitialAccountId =
-          await defaultRecordingAccount(ref, kind, targetLedgerId);
+    if (res.continueAdding && mounted) {
+      _batch.carry(res.tagIds);
+      if (_batch.account) {
+        _cardInitialAccountId = res.accountId;
+      } else if (_androidRecording || _batch.configured) {
+        _cardInitialAccountId =
+            await defaultRecordingAccount(ref, kind, targetLedgerId);
+      }
     }
     if (res.continueAdding && mounted) {
       setState(() {
@@ -866,7 +960,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         _cardCategory = null;
         _cardDirty = false;
         _retryTransactionId = null;
-        _cardInitialDate = DateUtils.dateOnly(res.date);
+        _cardInitialDate =
+            DateUtils.dateOnly(_batch.date ? res.date : DateTime.now());
       });
     }
     if (!res.continueAdding && mounted && Navigator.of(context).canPop()) {

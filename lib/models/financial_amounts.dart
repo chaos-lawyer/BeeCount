@@ -1,7 +1,22 @@
 import 'dart:convert';
 
+class ExpenseSplit {
+  final String categoryId;
+  final String categoryName;
+  final int amountMinor;
+  const ExpenseSplit(this.categoryId, this.categoryName, this.amountMinor);
+}
+
+typedef ExpenseShare = ({String name, int amountMinor});
+
+/// Allocations only change reporting. The transaction remains the sole
+/// account posting and the sole bank-statement match.
 class FinancialDetails {
   const FinancialDetails({
+    this.splits = const [],
+    this.refundCategoryId,
+    this.payer,
+    this.shares = const [],
     this.reimbursable = false,
     this.discount = 0,
     this.fee = 0,
@@ -18,6 +33,20 @@ class FinancialDetails {
     if (raw == null) return const FinancialDetails();
     final data = jsonDecode(raw) as Map<String, dynamic>;
     return FinancialDetails(
+      splits: [
+        for (final part in data['splits'] as List? ?? const [])
+          ExpenseSplit(part['category_id'] as String,
+              part['category_name'] as String, part['amount_minor'] as int)
+      ],
+      refundCategoryId: data['refund_category_id'] as String?,
+      payer: data['payer'] as String?,
+      shares: [
+        for (final part in data['shares'] as List? ?? const [])
+          (
+            name: part['name'] as String,
+            amountMinor: part['amount_minor'] as int
+          )
+      ],
       reimbursable: data['reimbursable'] == true,
       discount: data['discount_minor'] as int? ?? 0,
       fee: data['fee_minor'] as int? ?? 0,
@@ -37,7 +66,76 @@ class FinancialDetails {
   final String? reimbursementBatchId;
   final bool reimbursementClosed;
 
+  final List<ExpenseSplit> splits;
+  final String? refundCategoryId;
+  final String? payer;
+  final List<ExpenseShare> shares;
+
+  bool get hasAllocations =>
+      splits.isNotEmpty || shares.isNotEmpty || payer != null;
+
+  void validateAllocations(String kind, int paid) {
+    if (!hasAllocations && refundCategoryId == null) return;
+    final ids = splits.map((p) => p.categoryId).toSet();
+    if (kind != 'expense' ||
+        paid <= 0 ||
+        paid > 9007199254740991 ||
+        splits.length == 1 ||
+        splits.length > 50 ||
+        shares.length > 50 ||
+        ids.length != splits.length ||
+        splits.any((p) =>
+            p.categoryId.trim().isEmpty ||
+            p.categoryName.trim().isEmpty ||
+            p.amountMinor <= 0) ||
+        (refundCategoryId != null && !ids.contains(refundCategoryId)) ||
+        (splits.isNotEmpty &&
+            splits.fold<int>(0, (a, b) => a + b.amountMinor) != paid) ||
+        (payer != null && (payer!.trim().isEmpty || payer!.length > 80)) ||
+        shares.any((p) =>
+            p.name.trim().isEmpty ||
+            p.name.length > 80 ||
+            p.amountMinor <= 0) ||
+        shares.map((p) => p.name.trim()).toSet().length != shares.length ||
+        (shares.isNotEmpty &&
+            shares.fold<int>(0, (a, b) => a + b.amountMinor) != paid)) {
+      throw ArgumentError('Invalid expense allocation');
+    }
+  }
+
+  /// Pass the original ledger amount when converting a foreign-currency refund.
+  /// Use cumulative rounding so a one-cent residual is never counted twice.
+  Map<String, double> categoryAmounts(double net, {double? gross}) {
+    if (splits.isEmpty) return const {};
+    final total = splits.fold<int>(0, (a, b) => a + b.amountMinor);
+    final base = gross ?? total / 100;
+    final refund =
+        base > 0 ? (total * (1 - net / base)).round().clamp(0, total) : 0;
+    final weights = [
+      for (final part in splits)
+        (part.amountMinor - (part.categoryId == refundCategoryId ? refund : 0))
+            .clamp(0, part.amountMinor)
+            .toInt()
+    ];
+    final remaining = weights.fold<int>(0, (a, b) => a + b);
+    var prev = 0.0;
+    var cumulative = 0;
+    final result = <String, double>{};
+    for (var i = 0; i < splits.length; i++) {
+      cumulative += weights[i];
+      final current = cumulative == remaining
+          ? net
+          : ((net * 100 * cumulative / remaining + 0.500000001).floor() / 100)
+              .clamp(prev, net)
+              .toDouble();
+      result[splits[i].categoryId] = current - prev;
+      prev = current;
+    }
+    return result;
+  }
+
   bool get hasDetails =>
+      hasAllocations ||
       reimbursable ||
       discount != 0 ||
       fee != 0 ||
@@ -45,6 +143,10 @@ class FinancialDetails {
       debtKind != null;
 
   FinancialDetails copyWith({
+    List<ExpenseSplit>? splits,
+    List<ExpenseShare>? shares,
+    String? payer,
+    String? refundCategoryId,
     bool? reimbursable,
     int? discount,
     int? fee,
@@ -53,6 +155,12 @@ class FinancialDetails {
     String? debtKind,
   }) =>
       FinancialDetails(
+        splits: splits ?? this.splits,
+        shares: shares ?? this.shares,
+        payer: payer == '' ? null : payer ?? this.payer,
+        refundCategoryId: refundCategoryId == ''
+            ? null
+            : refundCategoryId ?? this.refundCategoryId,
         reimbursable: reimbursable ?? this.reimbursable,
         discount: discount ?? this.discount,
         fee: fee ?? this.fee,
@@ -69,6 +177,22 @@ class FinancialDetails {
 
   String? toStorage() => hasDetails
       ? jsonEncode({
+          if (splits.isNotEmpty)
+            'splits': [
+              for (final p in splits)
+                {
+                  'category_id': p.categoryId,
+                  'category_name': p.categoryName,
+                  'amount_minor': p.amountMinor
+                }
+            ],
+          if (refundCategoryId != null) 'refund_category_id': refundCategoryId,
+          if (payer != null) 'payer': payer,
+          if (shares.isNotEmpty)
+            'shares': [
+              for (final p in shares)
+                {'name': p.name, 'amount_minor': p.amountMinor}
+            ],
           'reimbursable': reimbursable,
           'discount_minor': discount,
           'fee_minor': fee,

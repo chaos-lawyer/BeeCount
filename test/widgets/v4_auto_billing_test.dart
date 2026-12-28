@@ -426,7 +426,7 @@ void main() {
     await finish(tester);
   });
   testWidgets(
-      'iOS import errors restore actions and tutorial opens only its own adapter',
+      'iOS import errors allow retry and the removed external tutorial stays hidden',
       (tester) async {
     final actions = FakeIOSActions()..error = StateError('QA URL');
     await tester
@@ -438,12 +438,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<BeeButton>(button).onPressed, isNotNull);
     actions.error = null;
-    final tutorial = find.byKey(const ValueKey('auto-billing-tutorial'));
-    await reveal(tester, tutorial);
-    await tester.tap(tutorial);
+    expect(find.byType(BeeAutoBillingTutorialCard), findsNothing);
+    await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(actions.imports, 1);
-    expect(actions.tutorials, 1);
+    expect(actions.imports, 2);
+    expect(actions.tutorials, 0);
     await finish(tester);
   });
   testWidgets(

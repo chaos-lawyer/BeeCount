@@ -25,7 +25,7 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  testWidgets('真实 Theme 动画切换更新平台状态栏，保留表单状态且不写导航栏', (t) async {
+  testWidgets('真实 Theme 动画切换更新平台状态栏，保留表单状态且透明导航栏随主题切换', (t) async {
     final mode = ValueNotifier(ThemeMode.light);
     addTearDown(mode.dispose);
     await t.pumpWidget(ValueListenableBuilder<ThemeMode>(
@@ -39,6 +39,7 @@ void main() {
     await t.pump();
     expect(calls, isNotEmpty);
     expect(calls.last['statusBarIconBrightness'], 'Brightness.dark');
+    expect(calls.last['systemNavigationBarIconBrightness'], 'Brightness.dark');
     expect(calls.last['statusBarBrightness'], 'Brightness.light');
     expect(calls.last['statusBarColor'], 0);
     await t.enterText(find.byType(TextField), '保留未提交备注');
@@ -48,15 +49,11 @@ void main() {
     expect(calls.last['statusBarIconBrightness'], 'Brightness.light');
     expect(calls.last['statusBarBrightness'], 'Brightness.dark');
     expect(find.text('保留未提交备注'), findsOneWidget);
-    for (final name in [
-      'systemNavigationBarColor',
-      'systemNavigationBarDividerColor',
-      'systemNavigationBarIconBrightness',
-      'systemNavigationBarContrastEnforced',
-      'systemStatusBarContrastEnforced'
-    ]) {
-      expect(calls.last[name], isNull, reason: '$name 不应被全局包装重设');
-    }
+    expect(calls.last['systemNavigationBarColor'], 0);
+    expect(calls.last['systemNavigationBarDividerColor'], 0);
+    expect(calls.last['systemNavigationBarIconBrightness'], 'Brightness.light');
+    expect(calls.last['systemNavigationBarContrastEnforced'], false);
+    expect(calls.last['systemStatusBarContrastEnforced'], isNull);
     mode.value = ThemeMode.light;
     await t.pump();
     await t.pump(const Duration(milliseconds: 250));

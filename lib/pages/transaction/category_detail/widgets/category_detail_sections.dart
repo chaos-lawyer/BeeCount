@@ -289,6 +289,18 @@ class CategoryDetailSections extends ConsumerWidget {
                         if (!complete || totals.income != 0)
                           '${l.searchSummaryIncome} ${money(totals.income)}'
                       ]),
+                if (c.fromAnalytics &&
+                    category.kind == 'expense' &&
+                    complete &&
+                    ((c.currencyProjection!.amounts[row.t.id] ?? 0) -
+                                (row.t.nativeAmount ?? row.t.amount))
+                            .abs() >=
+                        0.005)
+                  Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                          '${l.reportNetExpense} · ${name(category)} ${money(c.currencyProjection!.amounts[row.t.id] ?? 0)}',
+                          style: Theme.of(context).textTheme.bodySmall)),
                 TransactionTileBinding(
                     key: ValueKey('category-transaction-${row.t.id}'),
                     row: row,

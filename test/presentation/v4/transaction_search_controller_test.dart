@@ -2,6 +2,7 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/pages/transaction/search/bindings/transaction_search.dart';
 import 'package:drift/native.dart';
+import 'package:beecount/pages/transaction/search/bindings/saved_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -69,6 +70,25 @@ void main() {
     c.dispose();
     await db.close();
   });
+  test('动态视图跨年按自定义账期滚动且账户失效不能扩大范围', () {
+    c.applyFilter(
+        TransactionSearchFilter(accountId: account, noAttachment: true));
+    expect(c.results.single.t.id, transfer);
+    final saved = encodeSearch(c, true);
+    final dec = resolveSearch(saved, c, 16, DateTime(2026, 12, 15))!;
+    expect(dec.filter.start, DateTime(2026, 11, 16));
+    expect(dec.filter.end, DateTime(2026, 12, 15));
+    final jan = resolveSearch(saved, c, 16, DateTime(2027, 1, 1))!;
+    expect(jan.filter.start, DateTime(2026, 12, 16));
+    expect(jan.filter.end, DateTime(2027, 1, 15));
+    expect(jan.filter.noAttachment, isTrue);
+    expect(jan.filter.accountId, account);
+    expect(
+        resolveSearch(
+            {...saved, 'account': 'unavailable'}, c, 16, DateTime(2027, 1, 1)),
+        isNull);
+  });
+
   test('普通搜索保留空输入提示，直接批量只加载当前账本', () async {
     expect(c.results, isEmpty);
     expect(c.tags[foreign]!.single.id, tag);
@@ -124,7 +144,8 @@ void main() {
     c.toggleBatch();
     c.selectAll();
     expect(c.selected, {foreign, transfer});
-    expect(c.selectedTotal, 93.2);
+    expect(batchFlows(c.selectedRows),
+        {BatchFlow.expense: 85.2, BatchFlow.transfer: 8});
     c.invert();
     expect(c.selected, isEmpty);
     c.toggle(foreign);

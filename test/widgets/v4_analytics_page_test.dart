@@ -1,3 +1,7 @@
+import 'package:beecount/pages/main/analytics/widgets/category_changes_panel.dart';
+import 'package:beecount/pages/main/analytics/bindings/category_changes.dart';
+import 'package:beecount/pages/transaction/category_detail_page.dart';
+import 'package:beecount/pages/transaction/transaction_detail_page.dart';
 import 'dart:async';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
@@ -125,10 +129,76 @@ void main() {
     await t.pump(const Duration(seconds: 2));
   }
 
+  test('自定义月比较相同已过天数，贡献排行含归零类与新增类，结余反向计支出', () {
+    final periods = comparisonPeriods('month',
+        (start: DateTime(2026, 12, 20), end: DateTime(2027, 1, 1)), 20);
+    expect(periods.previous,
+        (start: DateTime(2026, 11, 20), end: DateTime(2026, 12, 2)));
+    AnalyticsCategory item(int id, double value) => (
+          id: id,
+          name: 'test$id',
+          icon: null,
+          category: null,
+          total: value,
+          directTotal: value,
+          subCategories: []
+        );
+    final changes = largestCategoryChanges({
+      'expense': [item(1, 80), item(2, 90)]
+    }, {
+      'expense': [item(2, 70), item(3, 35), item(4, 15)]
+    }, balance: true);
+    expect(changes.map((item) => item.id), [1, 3, 2]);
+    expect(changes.map((item) => item.contribution), [80, -35, 20]);
+  });
+
+  testWidgets('分类贡献按来源账期进入明细，返回后仍在原图表', (t) async {
+    final previous = DateTime(month.year, month.month - 1, 1, 12);
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        categoryId: parent,
+        happenedAt: previous,
+        amount: 30);
+    await open(t);
+    final change = find.descendant(
+        of: find.byType(CategoryChangesPanel), matching: find.byType(ListTile));
+    await ready(t, change);
+    await t.ensureVisible(change.first);
+    await t.tap(change.first);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(ListTile).last);
+    await t.pumpAndSettle();
+    expect(
+        t.widget<CategoryDetailPage>(find.byType(CategoryDetailPage)).startDate,
+        DateTime(previous.year, previous.month));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(CategoryChangesPanel), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('总额可切资金流水，转账本金单列，点付款行可达原单', (t) async {
+    await open(t);
+    final summary =
+        t.widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary));
+    summary.onTotal!();
+    await ready(t, find.text('资金流水'));
+    await t.tap(find.text('资金流水'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('转账 ↔'), findsOneWidget);
+    await t.tap(find.text('净支出').last);
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('原币快照'));
+    await t.pumpAndSettle();
+    expect(find.byType(TransactionDetailPage), findsOneWidget);
+    await close(t);
+  });
+
   test('真实仓库本币快照/排除规则/父子聚合不变', () async {
     final d = await load('month', 'expense');
     expect(d.total, closeTo(95.2, 1e-8));
-    expect(d.count, 3);
+    expect(d.count, 2); // 不计收支的行也不参与笔数。
     expect(d.categories, hasLength(1));
     expect(d.categories.single.id, parent);
     expect(d.categories.single.subCategories.single.id, child);
@@ -144,7 +214,7 @@ void main() {
       expect(e.total, closeTo(95.2, 1e-8));
       expect(i.total, 12000);
       expect(b.total, closeTo(11904.8, 1e-8));
-      expect(b.count, 4);
+      expect(b.count, 3);
       expect(b.empty, false);
       expect(b.values.fold(0.0, (a, b) => a + b), closeTo(11904.8, 1e-8));
       expect(e.average, e.total / e.values.length);
@@ -397,7 +467,7 @@ void main() {
     expect(find.textContaining('12,000', findRichText: true), findsNothing);
     await close(t);
   });
-  testWidgets('均线提示沿用实际趋势序列，不把旧汇总查询误作同口径', (t) async {
+  testWidgets('均线、趋势与区间汇总都截止到今天，排除未来日期', (t) async {
     final future =
         DateTime(now.year, now.month, 16, 12).millisecondsSinceEpoch ~/ 1000;
     await db.customStatement(
@@ -410,7 +480,7 @@ void main() {
         startDay: 1,
         clock: DateTime(now.year, now.month, 15));
     expect(data.total, closeTo(95.2, 1e-8));
-    expect(data.values.reduce((a, b) => a + b), closeTo(145.2, 1e-8));
+    expect(data.values.reduce((a, b) => a + b), closeTo(95.2, 1e-8));
     await t.pumpWidget(UncontrolledProviderScope(
         container: c,
         child: MaterialApp(
@@ -431,8 +501,8 @@ void main() {
     await t.pump();
     await t.tap(find.byKey(const ValueKey('column-average-label')));
     await ready(t, find.byType(BeeDialog));
-    expect(find.textContaining('145.2 ÷'), findsOneWidget);
-    expect(find.textContaining('95.2 ÷'), findsNothing);
+    expect(find.textContaining('145.2 ÷'), findsNothing);
+    expect(find.textContaining('95.2 ÷'), findsOneWidget);
     expect((await db.select(db.transactions).get()).length, 6);
     await close(t);
   });
@@ -453,10 +523,10 @@ void main() {
         expect(
             actual.data.count,
             label == 'Expense'
-                ? 3
+                ? 2
                 : label == 'Income'
                     ? 1
-                    : 4);
+                    : 3);
         if (label == 'Balance') {
           expect(actual.data.incomeTotal, 12000);
           expect(actual.data.expenseTotal, closeTo(95.2, 1e-8));
@@ -471,7 +541,7 @@ void main() {
     expect(t.takeException(), isNull);
     expect(
         t.widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary)).count,
-        '3');
+        '2');
     await t.drag(
         find.byType(SingleChildScrollView).last, const Offset(0, -600));
     await t.pump();

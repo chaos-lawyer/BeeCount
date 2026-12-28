@@ -171,7 +171,14 @@ class ChangeTracker {
   /// each ledger and the ordering of linked payments. A relation-only patch
   /// also preserves unrelated edits received on a different device.
   Future<void> recordAccountDeletionTransactions(
-      int sourceId, List<Transaction> rows, Map<int, Account> targets) async {
+      int sourceId, List<Transaction> rows, Map<int, Account> targets) =>
+      _recordReviewedTransactions(rows, sourceId: sourceId, targets: targets);
+
+  Future<void> recordTransactionDeletions(List<Transaction> rows) =>
+      _recordReviewedTransactions(rows);
+
+  Future<void> _recordReviewedTransactions(List<Transaction> rows,
+      {int? sourceId, Map<int, Account> targets = const {}}) async {
     final table = db.localChanges;
     final latestWrite = table.writeMicros.max();
     for (final part in rows.slices(400)) {
@@ -364,7 +371,9 @@ class ChangeTracker {
     final cutoff = DateTime.now().subtract(retention);
     final count = await (db.delete(db.localChanges)
           ..where((c) =>
-              c.pushedAt.isNotNull() & c.pushedAt.isSmallerThanValue(cutoff)))
+              c.pushedAt.isNotNull() & c.pushedAt.isSmallerThanValue(cutoff) &
+              const d.CustomExpression<bool>(
+                  r"CASE WHEN json_valid(wire_json) THEN coalesce(json_extract(wire_json, '$.saved'), 0) != 1 ELSE 1 END")))
         .go();
     if (count > 0) {
       logger.info('ChangeTracker', '清理 $count 条已推送的旧变更');

@@ -12,11 +12,15 @@ import '../tag_edit_page.dart';
 /// Real ledger resources, LRU ordering, creation permissions and draft binding.
 class TagSelector extends ConsumerStatefulWidget {
   const TagSelector(
-      {super.key, this.selectedTagIds = const [], this.onConfirm});
+      {super.key,
+      this.selectedTagIds = const [],
+      this.onConfirm,
+      this.extraActions});
   final List<int> selectedTagIds;
+  final Widget? extraActions;
   final ValueChanged<List<int>>? onConfirm;
   static Future<List<int>?> show(BuildContext context,
-          {List<int> selectedTagIds = const []}) =>
+          {List<int> selectedTagIds = const [], Widget? extraActions}) =>
       showModalBottomSheet<List<int>>(
           context: context,
           isScrollControlled: true,
@@ -24,7 +28,8 @@ class TagSelector extends ConsumerStatefulWidget {
           backgroundColor: BeeCardTheme.of(context).overlay,
           shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-          builder: (_) => TagSelector(selectedTagIds: selectedTagIds));
+          builder: (_) => TagSelector(
+              selectedTagIds: selectedTagIds, extraActions: extraActions));
   @override
   ConsumerState<TagSelector> createState() => _TagSelectorState();
 }
@@ -121,14 +126,17 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
               onCreate: canCreate ? _createNewTag : null,
               createLabel: l10n.tagSelectCreateNew,
               footer: canCreate
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(l10n.tagSelectOwnerManaged,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).hintColor))),
+                  ? widget.extraActions
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (widget.extraActions != null) widget.extraActions!,
+                      Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(l10n.tagSelectOwnerManaged,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).hintColor))),
+                    ]),
             )));
   }
 

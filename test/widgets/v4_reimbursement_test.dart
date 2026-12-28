@@ -14,10 +14,31 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:beecount/pages/transaction/reimbursement/reimbursement_tracking.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
+  test('按提交日计等待天数，预计到账当日未逾期，发票缺口始终按实际附件重算', () {
+    final record = ReimbursementFollowUp(
+        project: '差旅',
+        party: '财务',
+        submitted: DateTime(2026, 12, 26),
+        expected: DateTime(2026, 12, 31));
+    final next = ReimbursementFollowUp.read(record.encode(), true);
+    final now = DateTime(2027, 1, 1, 1);
+    expect(next.overdue(DateTime(2026, 12, 31, 23)), isFalse);
+    expect(next.matches(FollowUpFilter.overdue, 15000, now), isTrue);
+    expect(next.matches(FollowUpFilter.partial, 15000, now), isTrue);
+    expect(next.matches(FollowUpFilter.submitted, 0, now), isTrue);
+    expect(next.matches(FollowUpFilter.unsubmitted, 0, now), isFalse);
+    expect(next.waiting(now, DateTime(2026, 12, 1)), 6);
+    expect(next.missing, isTrue);
+    expect(ReimbursementFollowUp.read(next.encode(), false).missing, isFalse);
+    expect(next.project, '差旅');
+    expect(next.party, '财务');
+  });
+
   late BeeDatabase db;
   late LocalRepository repo;
   final originDate = DateTime(2026, 11, 28);

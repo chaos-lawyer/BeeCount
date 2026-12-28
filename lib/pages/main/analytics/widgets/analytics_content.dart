@@ -9,7 +9,9 @@ import '../../../../providers.dart';
 import '../../../../utils/format_money.dart';
 import '../bindings/analytics_data.dart';
 import 'analytics_ranking.dart';
+import 'category_changes_panel.dart';
 import 'analytics_trend.dart';
+import 'spending_breakdown.dart';
 
 class AnalyticsContent extends ConsumerWidget {
   const AnalyticsContent(
@@ -44,7 +46,7 @@ class AnalyticsContent extends ConsumerWidget {
             ref.watch(ledgerUnconvertedForeignTxCountProvider).valueOrNull ?? 0,
         foreign = ref.watch(ledgerForeignTxCountProvider).valueOrNull ?? 0;
     final customEndInclusive =
-        data.end.subtract(const Duration(days: 1));
+        DateTime(data.end.year, data.end.month, data.end.day - 1);
     final period = scope == 'all'
         ? l.analyticsAllYears
         : scope == 'year'
@@ -52,8 +54,11 @@ class AnalyticsContent extends ConsumerWidget {
             : scope == 'custom'
                 ? formatCustomRangeLabel(data.start, customEndInclusive)
                 : DateFormat.yMMM(l.localeName).format(month);
+    final rangeLabel = scope == 'month' || scope == 'year'
+        ? formatCustomRangeLabel(data.start, customEndInclusive)
+        : null;
     final label = type == 'expense'
-        ? l.homeExpense
+        ? l.reportNetExpense
         : type == 'income'
             ? l.homeIncome
             : l.homeBalance;
@@ -81,8 +86,7 @@ class AnalyticsContent extends ConsumerWidget {
         : chartSeriesIsYear
             ? l.v4InsightsBucketYear
             : l.v4InsightsBucketDay;
-    final avgDenom =
-        scope == 'custom' ? data.elapsedDays : data.values.length;
+    final avgDenom = scope == 'custom' ? data.elapsedDays : data.values.length;
     final avgTotal = scope == 'custom'
         ? data.total
         : data.values.fold<double>(0, (sum, value) => sum + value);
@@ -161,6 +165,11 @@ class AnalyticsContent extends ConsumerWidget {
           period: period,
           viewLabel: label,
           onPeriod: onPeriod,
+          onTotal: type != 'balance'
+              ? () => openSpendingReport(context,
+                  ref.read(currentLedgerIdProvider), data.start, data.end,
+                  income: type == 'income')
+              : null,
           views: [
             BeeSegment('expense', l.homeExpense),
             BeeSegment('income', l.homeIncome),
@@ -177,7 +186,12 @@ class AnalyticsContent extends ConsumerWidget {
                   if (ledger?.name.isNotEmpty ?? false) ledger!.name,
                   l.v4InsightsCustomSpanDays(data.elapsedDays),
                 ].join(' · ')
-              : ledger?.name,
+              : rangeLabel == null
+                  ? ledger?.name
+                  : [
+                      rangeLabel,
+                      if (ledger?.name.isNotEmpty == true) ledger!.name
+                    ].join(' · '),
           total: money(data.total),
           countLabel: l.sharePosterRecordCount,
           count: '${data.count}',
@@ -217,6 +231,7 @@ class AnalyticsContent extends ConsumerWidget {
             onAverage: average,
             onPrevious: onPrevious,
             onNext: onNext),
+        CategoryChangesPanel(type: type, scope: scope, data: data),
         if (type == 'balance')
           card(
               l.v4InsightsBalanceComposition,

@@ -24,11 +24,27 @@ class BeeDetailList extends StatelessWidget {
     final label = Text(item.label,
         style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor));
     if (item.value == null) return label;
-    return Row(children: [
-      SizedBox(width: 60, child: label),
-      Expanded(
-          child: Align(alignment: Alignment.centerRight, child: item.value)),
-    ]);
+    return LayoutBuilder(builder: (context, box) {
+      final measure = TextPainter(
+        text: TextSpan(text: item.label, style: label.style),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout();
+      final width = measure.width.ceilToDouble().clamp(60.0, double.infinity);
+      measure.dispose();
+      final value =
+          Align(alignment: AlignmentDirectional.centerEnd, child: item.value);
+      if (box.maxWidth < 270 || width > box.maxWidth * .38) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [label, const SizedBox(height: 4), value],
+        );
+      }
+      return Row(children: [
+        SizedBox(width: width + 10, child: label),
+        Expanded(child: value),
+      ]);
+    });
   }
 
   @override

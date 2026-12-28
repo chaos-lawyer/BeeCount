@@ -326,7 +326,7 @@ void main() {
       expect(find.text('下一期'), findsNothing);
 
       // 点击日均说明验证自定义日均文案
-      await t.tap(find.text('日均支出'));
+      await t.tap(find.text('日均净支出'));
       await t.pumpAndSettle();
       expect(find.textContaining('自定义区间内截至今天已发生的天数'), findsOneWidget);
       await t.tap(find.text('知道了'));

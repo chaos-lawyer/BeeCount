@@ -54,7 +54,12 @@ void main() {
     final row = find.byType(TransactionListItem, skipOffstage: false);
     await tester.longPress(row);
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<String>), findsNWidgets(3));
+    // The original actions and their gesture equivalents remain reachable
+    // even when the user's swipe preferences turn off all shortcuts.
+    final entries = tester
+        .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>));
+    expect(entries.map((option) => option.value),
+        ['detail', 'edit', 'copy', 'refund', 'receipt', 'delete']);
     expect(find.text('账单详情'), findsOneWidget);
     expect(find.text('生成小票'), findsOneWidget);
     await tester.runAsync(() async {

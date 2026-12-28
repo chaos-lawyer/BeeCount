@@ -29,17 +29,9 @@ extension SyncEngineHealthChecks on SyncEngine {
 
   Future<int> _countRecentConflicts(int ledgerId, String scope) async {
     if (scope.isEmpty) return 0;
-    final now = DateTime.now();
     final row = await db.customSelect(
-      r'''SELECT count(*) AS count FROM local_changes
-          WHERE ledger_id IN (0, ?) AND receipt_scope = ?
-            AND pushed_at BETWEEN ? AND ? AND confirmed_change_id IS NOT NULL
-            AND CASE WHEN json_valid(wire_json) THEN
-              json_extract(wire_json, '$.scope') = receipt_scope
-              AND json_type(wire_json, '$.conflict') IS NOT NULL END''',
-      variables: [d.Variable.withInt(ledgerId), d.Variable.withString(scope),
-        d.Variable.withDateTime(now.subtract(const Duration(days: 7))),
-        d.Variable.withDateTime(now)],
+      'SELECT count(*) AS count FROM local_changes WHERE $_conflictPredicate',
+      variables: _conflictVariables(ledgerId,scope),
       readsFrom: {db.localChanges},
     ).getSingle();
     return row.read<int>('count');

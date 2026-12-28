@@ -91,7 +91,8 @@ abstract class CategoryRepository {
   Future<int> getSubCategoryCount(int categoryId);
 
   /// 获取分类下的交易数量
-  Future<int> getTransactionCountByCategory(int categoryId);
+  Future<int> getTransactionCountByCategory(int categoryId,
+      {bool includeChildren = false});
 
   /// 批量获取所有分类的交易数量
   Future<Map<int, int>> getAllCategoryTransactionCounts();

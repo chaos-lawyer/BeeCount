@@ -110,6 +110,51 @@ void main() {
     expect(ports[2], isNot(ports[1]));
   });
 
+  test('reapply only a conflicting note without reverting the winning amount',
+      () async {
+    final id = await add('note-conflict', 25);
+    await repo.updateTransaction(
+        id: id, type: 'expense', amount: 25, note: '本机备注');
+    provider.pushFakeLedgerSnapshot(ledgerId: 'ledger-test');
+    provider.send = (changes) async {
+      expect(changes.single['entity_sync_id'], 'note-conflict');
+      return const BeeCountCloudPushResult([
+        BeeCountCloudPushItem('conflict',
+            reason: 'lww',
+            changeId: 10,
+            winner: BeeCountCloudSyncChange(
+                changeId: 10,
+                ledgerId: 'ledger-test',
+                entityType: 'transaction',
+                entitySyncId: 'note-conflict',
+                action: 'upsert',
+                payload: {
+                  'type': 'expense',
+                  'amount': 29,
+                  'note': '另一台设备',
+                  'happenedAt': '2026-01-01T00:00:00Z'
+                })),
+      ]);
+    };
+    final result = await engine.sync(ledgerId: '$ledgerId');
+    expect(result.conflicts, 1);
+    final row = (await engine.recentConflicts(ledgerId)).single;
+    final preview = await engine.reviewConflict(ledgerId, row.id);
+    expect(preview.applicable, {'note'});
+    expect(preview.current['note'], '另一台设备');
+    expect(preview.submitted['note'], '本机备注');
+    await expectLater(
+        engine.resolveConflict(ledgerId, preview, fields: {'amount'}),
+        throwsStateError);
+    await engine.resolveConflict(ledgerId, preview, fields: {'note'});
+    final restored = (await db.select(db.transactions).get()).single;
+    expect(restored.note, '本机备注');
+    expect(restored.amount, 29);
+    expect(restored.happenedAt.toUtc(), DateTime.utc(2026));
+    expect((await tracker.getUnpushedChanges()).single.entitySyncId,
+        'note-conflict');
+  });
+
   test('mixed receipts acknowledge only accepted or reconciled operations',
       () async {
     final t1 = await add('one', 1);
@@ -154,6 +199,25 @@ void main() {
           ..where((r) => r.entitySyncId.equals('two')))
         .getSingle();
     expect(jsonDecode(loser.wireJson!)['change']['payload']['amount'], 35);
+    expect(await engine.recentConflicts(ledgerId + 1), isEmpty);
+    final row = (await engine.recentConflicts(ledgerId)).single;
+    final review = await engine.reviewConflict(ledgerId, row.id);
+    expect(review.applicable, {'amount'});
+    expect(review.current['amount'], 22);
+    await engine.resolveConflict(ledgerId, review, saveDraft: true);
+    await tracker.cleanupPushedChanges(retention: const Duration(days: -1));
+    final draft = await engine.reviewConflict(ledgerId, row.id);
+    expect(draft.saved, isTrue);
+    await edit(t2, 24);
+    await expectLater(
+        engine.resolveConflict(ledgerId, draft, fields: {'amount'}),
+        throwsStateError);
+    expect((await repo.getTransactionById(t2))!.amount, 24);
+    final fresh = await engine.reviewConflict(ledgerId, row.id);
+    await engine.resolveConflict(ledgerId, fresh, fields: {'amount'});
+    expect((await repo.getTransactionById(t2))!.amount, 35);
+    expect(await engine.recentConflicts(ledgerId), isEmpty);
+    expect((await tracker.getUnpushedChanges()).last.entitySyncId, 'two');
   });
 
   test(

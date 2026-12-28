@@ -31,12 +31,13 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
       this.endDate,
       this.periodLabel,
       this.directOnly = false,
+      this.fromAnalytics = false,
       this.allLedgers = false});
   final int categoryId;
   final String categoryName;
   final DateTime? startDate, endDate;
   final String? periodLabel;
-  final bool allLedgers, directOnly;
+  final bool allLedgers, directOnly, fromAnalytics;
   @override
   ConsumerState<CategoryDetailPage> createState() => _CategoryDetailState();
 }
@@ -55,6 +56,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         _data!.ledgerId == ledgerId &&
         _data!.categoryId == widget.categoryId &&
         _data!.initialDirectOnly == widget.directOnly &&
+        _data!.fromAnalytics == widget.fromAnalytics &&
         _data!.initialStart == widget.startDate &&
         _data!.initialEnd == widget.endDate) {
       unawaited(_data!.setSummaryLedger(summaryLedgerId));
@@ -67,6 +69,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         ledgerId: ledgerId,
         summaryLedgerId: summaryLedgerId,
         initialDirectOnly: widget.directOnly,
+        fromAnalytics: widget.fromAnalytics,
         initialStart: widget.startDate,
         initialEnd: widget.endDate)
       ..sort = ref.read(categoryDetailSortProvider(widget.categoryId));
@@ -140,6 +143,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         MaterialPageRoute<void>(
             builder: (_) => CategoryDetailPage(
                 categoryId: child.id,
+                fromAnalytics: widget.fromAnalytics,
                 categoryName: CategoryUtils.getDisplayName(child.name, context,
                     kind: child.kind),
                 allLedgers: widget.allLedgers,

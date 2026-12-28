@@ -98,6 +98,7 @@ void main() {
           {Brightness brightness = Brightness.light, double scale = 1}) =>
       ProviderScope(
           overrides: [
+            currentAppVersionProvider.overrideWith((ref) async => '4.0.0'),
             activeCloudConfigProvider.overrideWith((ref) async => active),
             beecountCloudConfigProvider.overrideWith(
                 (ref) async => configs[CloudBackendType.beecountCloud]),

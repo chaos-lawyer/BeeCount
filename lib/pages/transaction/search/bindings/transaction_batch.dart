@@ -1,19 +1,29 @@
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../data/repositories/local/local_repository.dart';
+import '../../../../data/repositories/local/local_transaction_deletion.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import '../../../../utils/shared_ledger_picker_filter.dart';
+
+enum BatchTagMode { append, remove, replace }
 
 /// Financial values and relationships are deliberately absent from these writes.
 /// The UI owns confirmation and selection; the binding rechecks scope at commit.
 class TransactionBatchBinding {
-  const TransactionBatchBinding(this.repository);
+  const TransactionBatchBinding(this.repository, {this.review});
+  final BatchSelection? review;
   final BaseRepository repository;
 
   Future<int> replaceTags(
       {required int ledgerId,
       required Iterable<int> transactionIds,
-      required Iterable<int> tagIds}) async {
+      required Iterable<int> tagIds,
+      BatchTagMode mode = BatchTagMode.replace}) async {
     final ids = tagIds.toSet();
+    if (mode != BatchTagMode.replace && (ids.isEmpty || review == null)) {
+      throw StateError(
+          'Appending or removing tags requires a reviewed selection');
+    }
     final repo = repository;
     var available = await repo.getAllTags();
     if (repo is LocalRepository) {
@@ -35,8 +45,20 @@ class TransactionBatchBinding {
                 'Shared tags require a synchronized transaction identity');
           }
         },
-        update: (transaction) => repo.updateTransactionTags(
-            transactionId: transaction.id, tagIds: ids.toList()));
+        update: (transaction) async {
+          final previous = review?.tagIds[transaction.id];
+          final next = switch (mode) {
+            BatchTagMode.append => previous!.union(ids),
+            BatchTagMode.remove => previous!.difference(ids),
+            BatchTagMode.replace => ids,
+          };
+          if (previous != null && setEquals(previous, next)) return;
+          if (next.any((id) => !byId.containsKey(id))) {
+            throw BatchDeletionIssue.stale;
+          }
+          await repo.updateTransactionTags(
+              transactionId: transaction.id, tagIds: next.toList());
+        });
   }
 
   Future<int> replaceNotes({
@@ -77,14 +99,26 @@ class TransactionBatchBinding {
   }) async {
     final ids = transactionIds.toSet();
     if (ids.isEmpty) return 0;
+    final repo = repository;
     Future<int> run() async {
       final transactions = <Transaction>[];
-      for (final id in ids) {
-        final transaction = await repository.getTransactionById(id);
-        if (transaction == null || transaction.ledgerId != ledgerId) {
-          throw StateError('Batch selection changed or crossed ledger scope');
+      final snapshot = review;
+      if (snapshot != null) {
+        if (repo is! LocalRepository ||
+            snapshot.ledger.id != ledgerId ||
+            !setEquals(ids, snapshot.rows.keys.toSet())) {
+          throw BatchDeletionIssue.stale;
         }
-        transactions.add(transaction);
+        await snapshot.validate(repo);
+        transactions.addAll(snapshot.rows.values);
+      } else {
+        for (final id in ids) {
+          final transaction = await repository.getTransactionById(id);
+          if (transaction == null || transaction.ledgerId != ledgerId) {
+            throw StateError('Batch selection changed or crossed ledger scope');
+          }
+          transactions.add(transaction);
+        }
       }
       validate?.call(transactions);
       if (category != null) {
@@ -96,7 +130,6 @@ class TransactionBatchBinding {
         var available = (await repository.getAllCategories())
             .where((c) => c.kind == category.kind)
             .toList();
-        final repo = repository;
         if (repo is LocalRepository) {
           final scope = await repo.db.loadLedgerPickerContext(ledgerId);
           available = await repo.db.filterCategoriesForLedger(available, scope,
@@ -113,7 +146,6 @@ class TransactionBatchBinding {
       return transactions.length;
     }
 
-    final repo = repository;
     return repo is LocalRepository ? repo.db.transaction(run) : run();
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/appearance/bindings/page_skin_composition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../providers/reimbursement_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../../../../providers.dart';
@@ -9,6 +10,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../../utils/format_money.dart';
 import 'home_budget_summary.dart';
+import '../../analytics/widgets/spending_breakdown.dart';
+import '../../../../utils/month_range.dart';
 import 'home_budget_indicator.dart';
 import '../../../../utils/format_utils.dart';
 import '../../../../utils/currencies.dart';
@@ -71,9 +74,14 @@ class HomeOverview extends ConsumerWidget {
     ref.watch(homeSummaryPreferenceInitProvider);
     final style = ref.watch(homeSummaryStyleProvider);
     final fullSummary = style == BeeHomeSummaryStyle.full;
+    final showBudget = ref.watch(homeBudgetCardEnabledProvider);
+    final budgetInScope = showBudget && ref.watch(homeBudgetInScopeProvider);
     final id = ref.watch(currentLedgerIdProvider);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
     final month = ref.watch(selectedMonthProvider);
+    final startDay = ref.watch(currentMonthStartDayProvider);
+    final range = periodForLabel(month.year, month.month, startDay);
+    final rangeLabel = periodRangeText(month.year, month.month, startDay);
     final params = (ledgerId: id, month: month);
     ref.watch(monthlyTotalsProvider(params));
     final (income, expense) =
@@ -100,13 +108,15 @@ class HomeOverview extends ConsumerWidget {
       BeeSummaryCard(
         style: style,
         budgetIndicator:
-            !fullSummary && ref.watch(homeBudgetCardEnabledProvider)
+            !fullSummary && budgetInScope
                 ? HomeBudgetIndicator(
                     diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
                 : null,
         title:
-            '${l10n.homeYear(month.year)} ${l10n.homeMonth('${month.month}')}${jumping ? ' …' : ''}',
-        amountLabel: l10n.v4HomeMonthExpense,
+            '${l10n.homeYear(month.year)} ${l10n.homeMonth('${month.month}')}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
+        amountLabel: l10n.reportNetExpense,
+        onAmountTap: () =>
+            openSpendingReport(context, id, range.start, range.end),
         amount: amount(expense),
         prefix: getCurrencySymbol(currency),
         currencyLabel: fullSummary
@@ -122,12 +132,47 @@ class HomeOverview extends ConsumerWidget {
         onPrivacyTap: () =>
             ref.read(hideAmountsProvider.notifier).state = !hidden,
         budget: fullSummary &&
-                ref.watch(homeBudgetCardEnabledProvider) &&
+                budgetInScope &&
                 ref.watch(budgetOverviewProvider).valueOrNull?.totalBudget !=
                     null
             ? const HomeBudgetSummary()
             : null,
       ),
+      if (showBudget && !budgetInScope &&
+          ref.watch(budgetOverviewProvider).asData?.value?.totalBudget != null)
+        Text(l10n.budgetPeriodUnavailable,
+            style: Theme.of(context).textTheme.bodySmall),
     ]);
+  }
+}
+
+/// Share the journal's settlement stream. Summary-only surfaces must not
+/// subscribe to a full journal of related transactions.
+class HomeSubsequentRefunds extends ConsumerWidget {
+  const HomeSubsequentRefunds({super.key, required this.ledgerId});
+  final int ledgerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    if (ledger == null || ledger.id != ledgerId) return const SizedBox.shrink();
+    final month = ref.watch(selectedMonthProvider);
+    final range = periodForLabel(month.year, month.month, ledger.monthStartDay);
+    final later = ref.watch(reimbursementActivityProvider(ledgerId).select(
+        (activity) =>
+            activity.valueOrNull?.subsequentRefunds(range.start, range.end) ??
+            0));
+    if (later == 0) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 17),
+        child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () =>
+                  openSpendingReport(context, ledgerId, range.start, range.end),
+              icon: const Icon(Icons.undo, size: 16),
+              label: Text('${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
+            )));
   }
 }

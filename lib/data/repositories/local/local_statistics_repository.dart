@@ -5,6 +5,7 @@ import '../../../utils/month_range.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../statistics_repository.dart';
+import '../../../models/financial_amounts.dart';
 import 'financial_reporting_sql.dart';
 
 const _recognizedPosting = d.CustomExpression<bool>('($recognizedPostingSql)');
@@ -17,6 +18,11 @@ class LocalStatisticsRepository implements StatisticsRepository {
 
   LocalStatisticsRepository(this.db);
 
+  d.Expression<bool> _matchesType(String type) => type == 'expense'
+      ? db.transactions.type.equals(type) |
+          const d.CustomExpression<bool>('($reportingFeeSql)')
+      : db.transactions.type.equals(type);
+
   @override
   Future<List<({int? id, String name, String? icon, double total})>> totalsByCategory({
     required int ledgerId,
@@ -24,48 +30,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
     required DateTime start,
     required DateTime end,
   }) async {
-    final q = (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
-              _recognizedPosting &
-              t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
-        .join([
-      d.leftOuterJoin(db.categories,
-          db.categories.id.equalsExp(db.transactions.categoryId)),
-    ])..addColumns([_reportingAmount]);
-    final rows = await q.get();
-    final shared = await _loadSharedCategoriesForLedger(ledgerId);
-    final map = <int?, double>{};
-    final names = <int?, String>{};
-    final icons = <int?, String?>{};
-    for (final r in rows) {
-      final amount = r.read(_reportingAmount) ?? 0;
-      final t = r.readTable(db.transactions);
-      final c = r.readTableOrNull(db.categories);
-      int? id = c?.id;
-      String name = c?.name ?? resolveAppLocalizations(null).commonUncategorized;
-      String? icon = c?.icon;
-      // §7 共享账本:Editor 写的 tx categoryId 为空,但 categorySyncIdOverride
-      // 指向 Owner 的分类 syncId — 查 SharedLedgerCategories 兜底。
-      if (c == null && t.categorySyncIdOverride != null) {
-        final s = shared[t.categorySyncIdOverride!];
-        if (s != null) {
-          id = syntheticIdForSyncId(s.syncId);
-          name = s.name;
-          icon = s.icon;
-        }
-      }
-      names[id] = name;
-      icons[id] = icon;
-      map.update(id, (v) => v + amount,
-          ifAbsent: () => amount);
-    }
-    final list = map.entries
-        .map((e) => (id: e.key, name: names[e.key] ?? resolveAppLocalizations(null).commonUncategorized, icon: icons[e.key], total: e.value))
-        .toList()
-      ..sort((a, b) => b.total.compareTo(a.total));
-    return list;
+    final rows = await totalsByCategoryWithHierarchy(
+        ledgerId: ledgerId, type: type, start: start, end: end);
+    return [for (final r in rows) (id: r.id, name: r.name, icon: r.icon, total: r.total)];
   }
 
   /// 加载当前账本的 SharedLedger 分类索引(by syncId)。单人账本返回空 map,
@@ -123,7 +90,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final q = (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
+              _matchesType(type) &
               _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
         .join([
@@ -136,13 +103,63 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final map = <int?, double>{};
     final categoryInfo = <int?, ({String name, String? icon, int? parentId, int level})>{};
 
+    // Resolve every split category at once, including renamed and shared rows.
+    final splits = <int, FinancialDetails>{};
+    final keys = <String>{};
+    for (final row in rows) {
+      final tx = row.readTable(db.transactions);
+      if (tx.type != 'expense' || tx.financialDetailsJson == null) continue;
+      final detail = FinancialDetails.fromStorage(tx.financialDetailsJson);
+      if (detail.splits.isEmpty) continue;
+      splits[tx.id] = detail;
+      keys.addAll(detail.splits.map((part) => part.categoryId));
+    }
+    final localCategories = <String, Category>{};
+    if (keys.isNotEmpty) {
+      final categories = await (db.select(db.categories)
+            ..where((c) => c.kind.equals('expense')))
+          .get();
+      for (final category in categories) {
+        if (keys.contains(category.syncId)) {
+          localCategories[category.syncId!] = category;
+        }
+      }
+    }
+
     for (final r in rows) {
       final amount = r.read(_reportingAmount) ?? 0;
       final t = r.readTable(db.transactions);
       final c = r.readTableOrNull(db.categories);
       int? id = c?.id;
 
-      if (c != null) {
+      final detail = splits[t.id];
+      if (detail != null) {
+        final amounts = detail.categoryAmounts(amount, gross: t.nativeAmount ?? t.amount);
+        for (final part in detail.splits) {
+          final local = localCategories[part.categoryId];
+          final remote = shared[part.categoryId];
+          final key = local?.id ?? syntheticIdForSyncId(part.categoryId);
+          final parent = remote?.parentSyncId;
+          categoryInfo[key] = (
+            name: local?.name ?? remote?.name ?? part.categoryName,
+            icon: local?.icon ?? remote?.icon,
+            parentId: local?.parentId ?? (parent == null || parent.isEmpty ? null : syntheticIdForSyncId(parent)),
+            level: local?.level ?? remote?.level ?? 1,
+          );
+          map[key] = (map[key] ?? 0) + amounts[part.categoryId]!;
+        }
+        continue;
+      }
+
+      if (t.type == 'transfer' && type == 'expense') {
+        id = transferFeeCategoryId;
+        categoryInfo[id] = (
+          name: resolveAppLocalizations(null).reportTransferFee,
+          icon: null,
+          parentId: null,
+          level: 1,
+        );
+      } else if (c != null) {
         categoryInfo[id] = (
           name: c.name,
           icon: c.icon,
@@ -208,7 +225,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final rows = await (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
+              _matchesType(type) &
               _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
         .join([])
@@ -227,7 +244,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final result = <({DateTime day, double total})>[];
     for (DateTime d = DateTime(start.year, start.month, start.day);
         d.isBefore(end);
-        d = d.add(const Duration(days: 1))) {
+        d = DateTime(d.year,d.month,d.day+1)) {
       result.add((day: d, total: map[d] ?? 0));
     }
     return result;
@@ -238,16 +255,20 @@ class LocalStatisticsRepository implements StatisticsRepository {
     required int ledgerId,
     required String type,
     required int year,
+    DateTime? endExclusive,
   }) async {
     final sd = await _monthStartDayOf(ledgerId);
     final yr = yearRangeFor(year, sd);
+    final cutoff = endExclusive != null && endExclusive.isBefore(yr.end)
+        ? endExclusive
+        : yr.end;
     final rows = await (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
+              _matchesType(type) &
               _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(yr.start) &
-              t.happenedAt.isSmallerThanValue(yr.end)))
+              t.happenedAt.isSmallerThanValue(cutoff)))
         .join([])
         .withReportingAmount()
         .get();
@@ -271,12 +292,14 @@ class LocalStatisticsRepository implements StatisticsRepository {
   Future<List<({int year, double total})>> totalsByYearSeries({
     required int ledgerId,
     required String type,
+    DateTime? endExclusive,
   }) async {
     final rows = await (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
-              _recognizedPosting))
+              _matchesType(type) &
+              _recognizedPosting &
+              (endExclusive==null ? const d.Constant(true) : t.happenedAt.isSmallerThanValue(endExclusive))))
         .join([])
         .withReportingAmount()
         .get();
@@ -311,7 +334,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final rows = await (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
+              _matchesType(type) &
               _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) &
               t.happenedAt.isSmallerThanValue(end)))
@@ -350,7 +373,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final rows = await (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(ledgerId) &
-              t.type.equals(type) &
+              _matchesType(type) &
               _recognizedPosting &
               t.happenedAt.isBiggerOrEqualValue(start) &
               t.happenedAt.isSmallerThanValue(end)))
@@ -382,16 +405,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
     // 使用 SQL 聚合查询，比查出全部数据再累加快得多
     final result = await db.customSelect(
       '''
-      SELECT
-        COALESCE(SUM(CASE
-          WHEN type = 'income' AND $receiptOriginSql IS NOT NULL THEN $settlementExcessSql
-          WHEN type = 'income' AND exclude_from_stats = 0 THEN COALESCE(native_amount, amount)
-          ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE
-          WHEN exclude_from_stats = 1 THEN 0
-          WHEN type = 'expense' AND $recognizedExpenseSql THEN $netExpenseSql
-          WHEN type = 'transfer' THEN $feeInLedgerCurrencySql
-          ELSE 0 END), 0) AS expense
+      SELECT $reportingTotalsSql
       FROM transactions
       WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
       ''',
