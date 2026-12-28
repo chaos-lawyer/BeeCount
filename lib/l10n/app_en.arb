@@ -2181,6 +2181,57 @@
       }
     }
   },
+  "accountDeleteReview": "Linked transactions",
+  "accountDeleteHint": "Choose another account in the same currency or delete each transaction with this account.",
+  "accountDeletePending": "{pending} of {total} left",
+  "@accountDeletePending": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteBulkMove": "Move remaining",
+  "accountDeleteBulkHint": "Only eligible transactions will move. Review any remaining ones individually.",
+  "accountDeletePick": "Choose action",
+  "accountDeleteWith": "Delete with account",
+  "accountDeleteMove": "Move to {name}",
+  "@accountDeleteMove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleteNoTarget": "No eligible account in this currency. Both sides of a transfer must be different.",
+  "accountDeleteSummary": "Delete “{name}”? Transactions to move: {moves}. Transactions to delete: {deletions}. This cannot be undone.",
+  "@accountDeleteSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "moves": {
+        "type": "int"
+      },
+      "deletions": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteRecurring": "Local recurring templates referencing this account will be paused and kept for editing ({count}).",
+  "@accountDeleteRecurring": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteStale": "An account or transaction changed. Please review again.",
+  "accountDeleteReadOnly": "Some linked transactions belong to a shared ledger you cannot modify. This account cannot be deleted.",
+  "accountDeletePayment": "Reverse linked refunds, reimbursements or debt payments first, or mark them for deletion here too.",
   "accountDeleteConfirm": "Confirm to delete this account?",
   "accountSelectTitle": "Select Account",
   "accountNone": "No Account",
@@ -5080,8 +5131,8 @@
   "v4AssetsCurrencyView": "Amount display",
   "v4AssetsHiddenIncluded": "Hidden accounts remain included in net worth.",
   "v4AssetsIncludesHidden": "Includes {count} hidden accounts",
-  "v4AssetsOrder": "Account order",
-  "v4AssetsOrderHint": "Reorder within an account type. Balances stay unchanged.",
+  "v4AssetsOrder": "Sort assets",
+  "v4AssetsOrderHint": "Drag the handles to reorder groups or accounts within a group.",
   "v4AssetsSeparateCurrencyHint": "View each currency separately; currencies are not added together.",
   "v4AssetsOriginal": "Original",
   "v4AssetsDefaultExpense": "Default expense",
@@ -6938,6 +6989,22 @@
   "reimbursementAdvance": "Advanced",
   "reimbursementOutstanding": "Outstanding",
   "reimbursementMonthReceived": "Received this month",
+  "reimbursementBatchUnavailable": "Update your cloud server to use batch reimbursements.",
+  "reimbursementBatchEntry": "Batch reimbursement",
+  "reimbursementBatchHint": "Select advances in one currency",
+  "reimbursementBatchAccount": "Receiving account",
+  "reimbursementBatchTime": "Received at",
+  "reimbursementBatchConfirm": "Confirm receipt",
+  "reimbursementBatchAmount": "Received now",
+  "reimbursementBatchList": "Reimbursement list",
+  "reimbursementBatchTitle": "Reimbursements ({count})",
+  "@reimbursementBatchTitle": {"placeholders": {"count": {"type": "int"}}},
+  "settlementRefundRecord": "Refund record",
+  "settlementReimbursementRecord": "Reimbursement record",
+  "settlementOriginal": "Original expense",
+  "settlementMissingOrigin": "Original expense unavailable",
+  "settlementFullyRefunded": "Fully refunded",
+  "settlementRefunded": "Refunded",
   "reimbursementOrigin": "Original expense",
   "reimbursementNoResults": "No matching reimbursement records",
   "recordingTransferFee": "Transfer fee",
@@ -6964,18 +7031,32 @@
   "accountGroupsName": "Group name",
   "accountGroupsIcon": "Group icon",
   "accountGroupsMembers": "Select accounts",
-  "accountGroupsHint": "Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.",
-  "accountGroupsDefaultHint": "Unassigned accounts follow their type. Tap a group to change its icon.",
+  "accountGroupsHint": "Select an account to move it here. Deselect it to return it to its default group, or to Ungrouped if that group was deleted.",
+  "accountGroupsDefaultHint": "Tap a group to change its icon. Deleting a default group moves its accounts to Ungrouped.",
   "accountGroupsRemove": "Delete group",
-  "accountGroupsRemoveHint": "Accounts will return to their default groups. All accounts and transactions will be kept.",
+  "accountGroupsRemoveHint": "Accounts return to their default groups, or to Ungrouped if their default group was deleted. Balances and transactions stay intact.",
   "accountGroupsDuplicate": "A group with this name already exists.",
   "accountGroupsInvalid": "Enter 1–32 characters.",
   "accountGroupsLimit": "You can create up to 100 groups.",
-  "accountGroupsNoId": "Missing account ID. This account cannot be grouped yet.",
+  "accountGroupsNoId": "An account ID is needed to group or reorder this account.",
   "accountGroupsConflict": "Cloud groups changed while this device had unsynced edits. Choose which version to keep.",
   "accountGroupsUseLocal": "Upload local groups",
   "accountGroupsUseCloud": "Use cloud groups",
   "accountGroupsPending": "Saved locally. Waiting to sync.",
-  "accountGroupsStale": "Groups have changed. Go back to the list and edit again.",
-  "accountGroupsFailed": "Could not complete this action. Please try again."
+  "accountGroupsStale": "Groups have changed. Please edit again.",
+  "accountGroupsFailed": "Could not complete this action. Please try again.",
+  "v4AssetsGroupOrder": "Groups",
+  "v4AssetsAccountOrder": "Within groups",
+  "accountGroupsUngrouped": "Ungrouped",
+  "accountGroupsRemoveDefault": "Delete “{name}”?",
+  "@accountGroupsRemoveDefault": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountGroupsRemoveDefaultHint": "Accounts in this group will move to Ungrouped. Custom groups, balances and transactions stay intact. You can restore this group later.",
+  "accountGroupsRestoreDefaults": "Restore default group",
+  "accountGroupsRestoreHint": "Choose a group to restore. Matching ungrouped accounts will automatically return to it."
 }

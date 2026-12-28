@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' show CloudServiceStore;
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -18,6 +19,7 @@ import '../../../models/financial_amounts.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
 import '../base_repository.dart';
+import '../account_deletion.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
 import '../transaction_repository.dart'
@@ -26,6 +28,7 @@ import 'local_ledger_repository.dart';
 import 'local_transaction_repository.dart';
 import 'local_category_repository.dart';
 import 'local_account_repository.dart';
+import 'local_account_deletion.dart';
 import 'local_statistics_repository.dart';
 import 'local_recurring_transaction_repository.dart';
 import 'local_ai_repository.dart';
@@ -33,6 +36,8 @@ import 'local_tag_repository.dart';
 import 'local_budget_repository.dart';
 import 'local_attachment_repository.dart';
 import 'local_exchange_rate_repository.dart';
+
+part 'local_reimbursement_batch.dart';
 
 const _balanceSettlementCategoryName = '平账';
 
@@ -1190,6 +1195,15 @@ class LocalRepository extends BaseRepository {
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>
       _transactionRepo.watchReimbursementTransactions(ledgerId);
 
+  Future<Transaction?> getSettlementOrigin(int ledgerId, String syncId) async {
+    final rows = await (db.select(db.transactions)
+          ..where((tx) => tx.ledgerId.equals(ledgerId) &
+              tx.syncId.equals(syncId) & tx.type.equals('expense'))
+          ..limit(2))
+        .get();
+    return rows.length == 1 ? rows.single : null;
+  }
+
   Future<List<Transaction>> getSettlementReceipts(Transaction original) async {
     final syncId = original.syncId;
     if (syncId == null) return const [];
@@ -2322,6 +2336,22 @@ class LocalRepository extends BaseRepository {
         rules: rules,
         now: now,
       );
+
+  @override
+  Future<AccountDeletionPreview> previewAccountDeletion(int accountId) =>
+      db.transaction(() => LocalAccountDeletion(db).preview(accountId));
+
+  @override
+  Future<Set<String>> deleteReviewedAccount(AccountDeletionPreview preview,
+      Map<int, AccountDeletionDecision> decisions) {
+    final selected = Map<int, AccountDeletionDecision>.unmodifiable(decisions);
+    return db.transaction(() async {
+      final files = await LocalAccountDeletion(db)
+          .apply(preview, selected, changeTracker);
+      await deleteAccount(preview.source.id);
+      return files;
+    });
+  }
 
   @override
   Future<void> deleteAccount(int id) async {

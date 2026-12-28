@@ -141,6 +141,9 @@ void main() {
         initialBalance: 500,
         brandIcon: image);
     final accountKey = (await repo.getAccount(id))!.syncId!;
+    final card = await repo.createAccount(
+        ledgerId: ledger, name: '交通卡', type: 'bank_card', initialBalance: 125);
+    final cardKey = (await repo.getAccount(card))!.syncId!;
     await engine.fullPush(ledgerId: ledger);
     Future<String?> webIcon() async {
       final request = http.Request(
@@ -150,11 +153,20 @@ void main() {
       final response = await http.Response.fromStream(await request.send());
       expect(response.statusCode, 200);
       final accounts = jsonDecode(utf8.decode(response.bodyBytes)) as List;
-      return accounts.single['brand_icon'] as String?;
+      final row = accounts.singleWhere((row) => row['id'] == accountKey);
+      return row['brand_icon'] as String?;
     }
 
     expect(await webIcon(), image);
-    final layout = AccountGroupLayout(groups: [
+    final layout = AccountGroupLayout(groupOrder: const [
+      '@ungrouped',
+      'travel'
+    ], accountOrder: [
+      cardKey,
+      accountKey
+    ], removedDefaults: const [
+      'daily'
+    ], groups: [
       CustomAccountGroup(
           id: 'travel', name: '旅行', icon: image, accountIds: [accountKey])
     ], defaultIcons: const {
@@ -168,16 +180,27 @@ void main() {
           AccountGroupLayout.fromJson(data).sameContent(layout);
     });
     await patchProfile({
-      'account_groups': layout.copyWith(version: 1, groups: [
-        layout.groups.single.copyWith(name: '出行', icon: 'emoji:🧳')
+      'account_groups': layout.copyWith(version: 1, groupOrder: [
+        'travel',
+        'liability'
+      ], accountOrder: [
+        accountKey,
+        cardKey
+      ], removedDefaults: [], groups: [
+        layout.groups.single.copyWith(
+            name: '出行', icon: 'emoji:🧳', accountIds: [cardKey, accountKey])
       ]).toJson()
     });
     await _waitFor('Web 修改应实时到达手机',
         () async => c.read(accountGroupsProvider).requireValue.version == 2);
-    final group = c.read(accountGroupsProvider).requireValue.groups.single;
+    final synced = c.read(accountGroupsProvider).requireValue;
+    expect(synced.groupOrder, ['travel', 'liability']);
+    expect(synced.accountOrder, [accountKey, cardKey]);
+    expect(synced.removedDefaults, isEmpty);
+    final group = synced.groups.single;
     expect(group.name, '出行');
     expect(group.icon, 'emoji:🧳');
-    expect(group.accountIds, [accountKey]);
+    expect(group.accountIds, [cardKey, accountKey]);
     final path = '/api/v1/write/ledgers/$key/accounts/$accountKey';
     await qaRequest('PATCH', path,
         token: token,
@@ -188,6 +211,9 @@ void main() {
     expect(account.name, '旅行备用金');
     expect(account.initialBalance, 500);
     expect(account.syncId, accountKey);
+    expect(c.read(accountGroupsProvider).requireValue.accountOrder,
+        [accountKey, cardKey]);
+    expect((await repo.getAccount(card))!.initialBalance, 125);
     await qaRequest('PATCH', path,
         token: token, data: {'base_change_id': 0, 'brand_icon': null});
     await engine.pull(key);

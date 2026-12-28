@@ -127,15 +127,25 @@ class LocalTransactionRepository implements TransactionRepository {
   }
 
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) {
+    // Fetch linked ordinary expenses once for all visible refunds, including
+    // origins from an earlier month. Never resolve the ID in another ledger.
+    final t = db.transactions;
+    final refunded = db.selectOnly(t)
+      ..addColumns([const d.CustomExpression<String>(
+          r"json_extract(financial_details_json, '$.original_transaction_id')")])
+      ..where(t.ledgerId.equals(ledgerId) & t.type.equals('income') &
+          const d.CustomExpression<bool>(
+              r"json_extract(financial_details_json, '$.settlement_kind') = 'refund'"));
     final query = db.select(db.transactions).join(_txJoins())
       ..where(db.transactions.ledgerId.equals(ledgerId) &
+          ((t.type.equals('expense') & t.syncId.isInQuery(refunded)) |
           const d.CustomExpression<bool>(r'''
             ((transactions.type = 'expense'
               AND json_extract(transactions.financial_details_json, '$.reimbursable') = 1)
              OR (transactions.type = 'income'
               AND json_extract(transactions.financial_details_json, '$.settlement_kind')
                 IN ('refund', 'reimbursement_receipt')))
-          '''))
+          ''')))
       ..orderBy([
         d.OrderingTerm.desc(db.transactions.happenedAt),
         d.OrderingTerm.desc(db.transactions.id),
@@ -155,15 +165,29 @@ class LocalTransactionRepository implements TransactionRepository {
 
     return db.transaction(() async {
       checkCurrent();
-      final select = db.select(db.transactions);
-      if (ledgerId != null) {
-        select.where((t) => t.ledgerId.equals(ledgerId));
+      final table = db.transactions;
+      final List<Transaction> transactions;
+      if (ledgerId == null) {
+        transactions = await (db.select(table)
+              ..orderBy([(t) => d.OrderingTerm.desc(t.happenedAt)]))
+            .get();
+      } else {
+        // In a single ledger the filter already supplies this column for every
+        // row. Avoid transferring it thousands of times from the DB isolate.
+        final columns = table.$columns
+            .where((c) => c != table.ledgerId)
+            .map((c) => '"${c.$name}"')
+            .join(', ');
+        transactions = await db
+            .customSelect(
+              'SELECT $columns FROM transactions WHERE ledger_id = ? ORDER BY happened_at DESC',
+              variables: [d.Variable.withInt(ledgerId)],
+              readsFrom: {table},
+            )
+            .map((row) =>
+                table.map({...row.data, table.ledgerId.$name: ledgerId}))
+            .get();
       }
-      select.orderBy([
-        (t) =>
-            d.OrderingTerm(expression: t.happenedAt, mode: d.OrderingMode.desc)
-      ]);
-      final transactions = await select.get();
       checkCurrent();
       final categoryIds = <int>{};
       final accountIds = <int>{};

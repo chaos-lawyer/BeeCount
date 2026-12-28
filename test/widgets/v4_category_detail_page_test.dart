@@ -3,10 +3,12 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/transaction/category_detail_page.dart';
+import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/pages/transaction/category_detail/bindings/category_detail.dart';
 import 'package:beecount/pages/transaction/category_detail/widgets/category_detail_sections.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/transaction_swipe_deletion.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -123,6 +125,91 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('分类流水支持长按编辑、删除，删除后刷新分类统计', (tester) async {
+    await open(tester, size: const Size(430, 1480));
+    final row = find.byKey(ValueKey('category-transaction-$direct'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    expect(find.text('编辑'), findsOneWidget);
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    final editor = find.byType(TransactionEditorPage);
+    expect(tester.widget<TransactionEditorPage>(editor).editingTransactionId,
+        direct);
+    Navigator.of(tester.element(editor)).pop();
+    await tester.pumpAndSettle();
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('undo-transaction-$direct')), findsOneWidget);
+    await tester.pump(transactionUndoDuration);
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expect(model(tester).count, 2);
+    expect(model(tester).amount, closeTo(94.2, .0001));
+    expect(await repo.getTransactionById(foreign), isNotNull);
+    await close(tester);
+  });
+
+  testWidgets('撤销期间失去账本写权限时跳过删除', (tester) async {
+    await open(tester, size: const Size(430, 1480));
+    final row = find.byKey(ValueKey('category-transaction-$direct'));
+    await tester.ensureVisible(row);
+    await tester.drag(row, const Offset(-240, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('undo-transaction-$direct')), findsOneWidget);
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1, my_role='viewer' WHERE id=1");
+    await tester.pump(transactionUndoDuration);
+    await tester.pumpAndSettle();
+    expect(await repo.getTransactionById(direct), isNotNull);
+    expect(model(tester).count, 3);
+    await close(tester);
+  });
+
+  testWidgets('待删除的交易已改记其他账户时保留更新后的交易', (tester) async {
+    final target = await repo.createAccount(
+        ledgerId: 1, name: '新钱包', type: 'cash', initialBalance: 100);
+    await open(tester, size: const Size(430, 1480));
+    final row = find.byKey(ValueKey('category-transaction-$direct'));
+    await tester.ensureVisible(row);
+    await tester.drag(row, const Offset(-240, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('undo-transaction-$direct')), findsOneWidget);
+    await repo.updateTransaction(
+        id: direct,
+        type: 'expense',
+        amount: 3,
+        accountId: target,
+        categoryId: parent);
+    await tester.pump(transactionUndoDuration);
+    await tester.pumpAndSettle();
+    expect((await repo.getTransactionById(direct))?.accountId, target);
+    expect(await repo.getAccountBalance(target), 97);
+    await close(tester);
+  });
+
+  testWidgets('分类详情中的只读账本流水不能长按编辑或删除', (tester) async {
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1, my_role='viewer' WHERE id=1");
+    await open(tester, size: const Size(430, 1480));
+    final row = find.byKey(ValueKey('category-transaction-$direct'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    expect(find.text('编辑'), findsNothing);
+    expect(find.text('删除'), findsNothing);
+    final tile = tester.widget<TransactionListItem>(
+        find.descendant(of: row, matching: find.byType(TransactionListItem)));
+    expect(tile.canDelete, isFalse);
+    expect(tile.gestureTransaction, isNull);
+    await close(tester);
+  });
 
   testWidgets('真实父子分类汇总、外币、标记标签与附件保留，排序和弹窗取消不写数据', (tester) async {
     final before = await repo.getTransactionsByLedger(1);

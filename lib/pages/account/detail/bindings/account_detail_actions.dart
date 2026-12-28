@@ -365,25 +365,8 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
 
   Future<void> _delete() async {
     if (c.account.id < 0) return;
-    final l = AppLocalizations.of(context), repo = ref.read(repositoryProvider);
-    final count = await repo.getTransactionCountByAccount(c.account.id);
-    if (!mounted) return;
-    final ok = await showBeeConfirm(context,
-        title: count > 0 ? l.accountDeleteWarningTitle : l.commonConfirm,
-        message: count > 0
-            ? l.accountDeleteWarningMessage(count)
-            : l.accountDeleteConfirm,
-        confirmLabel: l.commonDelete,
-        cancelLabel: l.commonCancel,
-        danger: true);
-    if (ok && mounted) {
-      await repo.deleteAccount(c.account.id);
-      await CreditCardBillingRuleStore.clear(c.account.id);
-      if (mounted) {
-        ref.read(statsRefreshProvider.notifier).state++;
-        PostProcessor.sync(ref, ledgerId: ref.read(currentLedgerIdProvider));
-        Navigator.pop(context, true);
-      }
+    if (await reviewAccountDeletion(context, ref, c.account) && mounted) {
+      Navigator.pop(context, true);
     }
   }
 

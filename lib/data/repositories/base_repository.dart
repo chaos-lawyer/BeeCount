@@ -2,6 +2,7 @@ import 'ledger_repository.dart';
 import 'transaction_repository.dart';
 import '../db.dart' show Transaction;
 import 'category_repository.dart';
+import 'account_deletion.dart';
 import 'account_repository.dart'
     show AccountBalanceUpdateResult, AccountRepository;
 import 'statistics_repository.dart';
@@ -40,6 +41,13 @@ abstract class BaseRepository
     required int ledgerId,
     int limit = 20,
   });
+
+  Future<AccountDeletionPreview> previewAccountDeletion(int accountId);
+
+  /// Apply a confirmed review atomically. The returned attachment filenames may
+  /// be removed after commit if nothing else still references them.
+  Future<Set<String>> deleteReviewedAccount(AccountDeletionPreview preview,
+      Map<int, AccountDeletionDecision> decisions);
 
   /// 将账户当前余额校准到目标值。该操作需要同时更新账户基线、交易和同步
   /// 变更，属于聚合 Repository 的用例，不由账户子 Repository 单独实现。

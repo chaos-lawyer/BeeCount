@@ -389,8 +389,10 @@ class AccountTypeIcon extends StatelessWidget {
         bankName: bankName,
         brandIcon: brandIcon);
     if (brand == null) return generic;
+    // 通用卡片的方形原图按银行图标的圆角比例裁切。
+    final radius = generalAccountIcons.contains(brand) ? .26 : .22;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(size * .22),
+      borderRadius: BorderRadius.circular(size * radius),
       child: Image.asset(
         brand.asset,
         width: size,

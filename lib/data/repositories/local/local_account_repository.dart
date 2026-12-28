@@ -270,7 +270,12 @@ class LocalAccountRepository implements AccountRepository {
 
   @override
   Future<void> deleteAccount(int id) async {
-    await (db.delete(db.accounts)..where((a) => a.id.equals(id))).go();
+    await db.transaction(() async {
+      if (await hasTransactions(id)) {
+        throw StateError('Review linked transactions before deleting an account');
+      }
+      await (db.delete(db.accounts)..where((a) => a.id.equals(id))).go();
+    });
   }
 
   /// 「以成员身份加入的共享账本」ledger id 集合 —— **个人资产统计一律排除

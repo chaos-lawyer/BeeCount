@@ -828,31 +828,90 @@ void main() {
         await container.read(defaultExpenseAccountIdProvider.future), isNull);
     await close(tester);
   });
-  testWidgets('删除规范确认的取消和确认均保留原有流水', (tester) async {
+  testWidgets('删除账户逐笔选择，退出或取消确认都不会改动原流水', (tester) async {
     final account = await cashWithHistory();
     final original = await repo.getTransactionsByLedger(1);
+    final tx = original.single;
+    final target = await repo.createAccount(ledgerId: 1, name: '工资卡');
+    final income = await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        accountId: account.id,
+        amount: 25,
+        note: '待迁移收入',
+        happenedAt: DateTime(2026, 10, 25));
+    final setter = container.read(defaultAccountSetterProvider);
+    await setter.setDefaultIncomeAccountId(account.id);
+    await setter.setDefaultExpenseAccountId(target);
+
     await open(tester, account: account);
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
-    Future<void> ask() async {
-      await tester.ensureVisible(find.text(l.commonDelete));
-      await tester.tap(find.text(l.commonDelete));
-      await modal(tester);
-      expect(find.text(l.accountDeleteWarningMessage(1)), findsOneWidget);
+    final next = find.byKey(const ValueKey('resolve-confirm'));
+    final row = find.byKey(ValueKey('resolve-transaction-${tx.id}'));
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
     }
 
-    await ask();
-    await tester.tap(find.descendant(
-        of: find.byType(BeeDialog), matching: find.text(l.commonCancel)));
-    await tester.pumpAndSettle();
+    await tap(find.text(l.commonDelete));
+    expect(find.text(l.accountDeleteReview), findsOneWidget);
+    expect(tester.widget<BeeButton>(next).onPressed, isNull);
+    await tap(row);
+    await tap(find.byKey(const ValueKey('delete-with-account')));
+    expect(tester.widget<BeeButton>(next).onPressed, isNull);
+    await tap(find.text(l.commonCancel));
     expect(await repo.getAccount(account.id), account);
-    await ask();
-    await tester.tap(find.descendant(
+    expect(await repo.getTransactionById(tx.id), tx);
+
+    await tap(find.text(l.commonDelete));
+    await tap(row);
+    await tap(find.byKey(const ValueKey('delete-with-account')));
+    await tap(find.byKey(const ValueKey('move-unresolved')));
+    await tap(find.byKey(ValueKey('move-to-$target')));
+    expect(find.text(l.accountDeleteWith), findsOneWidget);
+    expect(find.text(l.accountDeleteMove('工资卡')), findsOneWidget);
+    await tap(next);
+    expect(
+        find.text(l.accountDeleteSummary(account.name, 1, 1)), findsOneWidget);
+    await tap(find.descendant(
+        of: find.byType(BeeDialog), matching: find.text(l.commonCancel)));
+    expect(await repo.getAccount(account.id), account);
+    expect(await repo.getTransactionById(tx.id), tx);
+    await tap(next);
+    await tap(find.descendant(
         of: find.byType(BeeDialog), matching: find.text(l.commonDelete)));
-    await tester.pumpAndSettle();
     expect(await repo.getAccount(account.id), isNull);
-    expect(await repo.getTransactionsByLedger(1), original);
+    expect(await repo.getTransactionById(tx.id), isNull);
+    expect((await repo.getTransactionById(income))!.accountId, target);
+    expect(await container.read(defaultIncomeAccountIdProvider.future), isNull);
+    expect(
+        await container.read(defaultExpenseAccountIdProvider.future), target);
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
+
+  testWidgets('删除账户落库失败时保留编辑页，显示本地化提示而不泄露数据库错误', (tester) async {
+    final id = await repo.createAccount(ledgerId: 1, name: '测试卡');
+    await db.customStatement(
+        "CREATE TRIGGER fail_account BEFORE DELETE ON accounts BEGIN SELECT RAISE(ABORT, 'db-error-detail'); END");
+    await open(tester, account: await repo.getAccount(id));
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await tester.ensureVisible(find.text(l.commonDelete));
+    await tester.tap(find.text(l.commonDelete));
+    await modal(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(BeeDialog), matching: find.text(l.commonDelete)));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(AccountEditPage), findsOneWidget);
+    expect(find.text(l.ledgersDeleteFailed), findsOneWidget);
+    expect(find.textContaining('db-error-detail'), findsNothing);
+    expect(await repo.getAccount(id), isNotNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('余额写入失败回滚资料和平账记录，重试只产生一次调整', (tester) async {
     final account = await cashWithHistory();
     final before = await repo.getTransactionsByLedger(1);

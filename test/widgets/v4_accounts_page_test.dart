@@ -103,8 +103,16 @@ void main() {
 
   testWidgets('无账户空态在繁体中文、英文和深色小屏下正常渲染', (tester) async {
     for (final cfg in [
-      (locale: const Locale('zh', 'TW'), brightness: Brightness.light, size: const Size(375, 667)),
-      (locale: const Locale('en'), brightness: Brightness.dark, size: const Size(390, 844)),
+      (
+        locale: const Locale('zh', 'TW'),
+        brightness: Brightness.light,
+        size: const Size(375, 667)
+      ),
+      (
+        locale: const Locale('en'),
+        brightness: Brightness.dark,
+        size: const Size(390, 844)
+      ),
     ]) {
       await open(
         tester,
@@ -132,14 +140,15 @@ void main() {
     }
     final before = await repo.getAllAccounts();
     await container.read(accountGroupsProvider.future);
-    await container.read(accountGroupsProvider.notifier).save(
-        AccountGroupLayout(groups: [
-      CustomAccountGroup(
-          id: 'travel',
-          name: '旅行',
-          icon: 'emoji:🚗',
-          accountIds: before.map((a) => a.syncId!).toList()),
-    ]));
+    await container
+        .read(accountGroupsProvider.notifier)
+        .save(AccountGroupLayout(groups: [
+          CustomAccountGroup(
+              id: 'travel',
+              name: '旅行',
+              icon: 'emoji:🚗',
+              accountIds: before.map((a) => a.syncId!).toList()),
+        ]));
     await open(tester, size: const Size(390, 1100));
     await ready(tester, find.byType(BeeAssetSummary));
     final l = strings(tester);
@@ -157,18 +166,27 @@ void main() {
         .map((a) => a.type)
         .toList();
     expect(shown(), ['cash', 'credit_card']);
-    expect(find.descendant(of: section, matching: find.text('🚗')), findsOneWidget);
-    expect(tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary))
-        .balances.single.text, '70');
-    await tap(find.descendant(of: toolbar, matching: find.text(l.assetAccounts)));
+    expect(find.descendant(of: section, matching: find.text('🚗')),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<BeeAssetSummary>(find.byType(BeeAssetSummary))
+            .balances
+            .single
+            .text,
+        '70');
+    await tap(
+        find.descendant(of: toolbar, matching: find.text(l.assetAccounts)));
     expect(shown(), ['cash']);
-    await tap(find.descendant(of: toolbar, matching: find.text(l.liabilityAccounts)));
+    await tap(
+        find.descendant(of: toolbar, matching: find.text(l.liabilityAccounts)));
     expect(shown(), ['credit_card']);
     await tap(find.descendant(
         of: find.byType(BeeCompactTabs<AssetTrendView>),
         matching: find.text(l.v4AssetsComposition)));
     await tap(find.byKey(const ValueKey('asset-composition-dim-group')));
-    final composition = tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    final composition =
+        tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
     expect(composition.items.single.groupLabel, '旅行');
     expect(composition.items.single.value, 100);
     await tap(find.byTooltip(l.commonSettings));
@@ -638,40 +656,200 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('同类型真实拖排包含隐藏邻居，只更新排序不修改余额或其他字段', (tester) async {
+  Future<void> openOrder(WidgetTester tester) async {
+    final button = find.byTooltip(strings(tester).v4AssetsOrder);
+    await tester.scrollUntilVisible(button.hitTestable(), 180,
+        scrollable: find.byType(Scrollable).first, maxScrolls: 10);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> reorder(WidgetTester tester, String key) async {
+    final handle = find.descendant(
+        of: find.byKey(ValueKey('asset-sort-$key')),
+        matching: find.byType(ReorderableDragStartListener));
+    await tester.ensureVisible(handle);
+    await tester.timedDrag(
+        handle, const Offset(0, 76), const Duration(milliseconds: 360));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('首次组内排序以旧 sortOrder 为准，隐藏邻居留在原位且不影响其他入口', (tester) async {
     final ids = <int>[];
     for (var i = 0; i < 3; i++) {
       ids.add(await repo.createAccount(
           ledgerId: 1,
           name: '排序卡$i',
           type: 'bank_card',
-          initialBalance: 100 + i.toDouble()));
+          initialBalance: 100.0 + i));
     }
     await repo.setAccountHidden(ids[1], true);
+    await repo.updateAccountSortOrders([
+      for (var i = 0; i < ids.length; i++)
+        (id: ids[i], sortOrder: ids.length - i),
+    ]);
     final before = await repo.getAllAccounts();
     await open(tester);
     await ready(tester, find.byType(BeeAssetSummary));
     final l = strings(tester);
-    await tester.ensureVisible(find.byType(BeeAssetAccountToolbar));
-    await tester.tap(find.byTooltip(l.v4AssetsOrder));
+    Iterable<int> displayed() => tester
+        .widget<AccountGroupSectionBinding>(
+            find.byKey(const ValueKey('account-group-daily')))
+        .accounts
+        .map((a) => a.id);
+    expect(displayed(), [ids.last, ids.first]);
+    await openOrder(tester);
+    await tester.tap(find.text(l.v4AssetsAccountOrder));
     await tester.pumpAndSettle();
-    final handle = find.descendant(
-        of: find.byKey(ValueKey('asset-sort-${ids.first}')),
-        matching: find.byType(ReorderableDragStartListener));
-    await tester.drag(handle, const Offset(0, 150));
+    await reorder(tester, '${ids.last}');
+    await tester.tap(find.text(l.commonSave));
     await tester.pumpAndSettle();
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
-    await tester.pumpAndSettle();
-    final after = await repo.getAllAccounts();
-    expect(after.map((a) => a.id).toList(),
-        isNot(before.map((a) => a.id).toList()));
-    for (final a in after) {
-      final old = before.singleWhere((v) => v.id == a.id);
-      expect(a.copyWith(sortOrder: old.sortOrder), old);
+    final saved = container.read(accountGroupsProvider).requireValue;
+    expect(saved.groupOrder, isEmpty);
+    expect(saved.accountOrder, before.reversed.map((a) => a.syncId));
+    expect(displayed(), [ids.first, ids.last]);
+    expect(await repo.getAllAccounts(), before);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('分组和跨类型组内排序一并保存，保留未同步、隐藏及其他组的位置', (tester) async {
+    for (final entry in [
+      ('现金', 'cash', 100.0),
+      ('隐藏卡', 'bank_card', 10.0),
+      ('旅行信用卡', 'credit_card', -30.0),
+      ('应收款', 'receivable', 5.0),
+    ]) {
+      final id = await repo.createAccount(
+          ledgerId: 1,
+          name: entry.$1,
+          type: entry.$2,
+          initialBalance: entry.$3);
+      if (entry.$1 == '隐藏卡') await repo.setAccountHidden(id, true);
     }
-    expect(after.singleWhere((a) => a.id == ids[1]).hidden, true);
+    final before = await repo.getAllAccounts();
+    final cash = before.singleWhere((a) => a.type == 'cash');
+    String syncId(String type) =>
+        before.singleWhere((a) => a.type == type).syncId!;
+    final hidden = syncId('bank_card');
+    final card = syncId('credit_card');
+    final other = syncId('receivable');
+    await container.read(accountGroupsProvider.future);
+    final original = AccountGroupLayout(
+      groups: [
+        CustomAccountGroup(id: 'trip', name: '旅行', accountIds: [
+          cash.syncId!,
+          hidden,
+          card,
+        ]),
+      ],
+      groupOrder: const ['trip', 'liability', 'fixed_receivable'],
+      accountOrder: [cash.syncId!, hidden, 'unseen', other],
+    );
+    await container.read(accountGroupsProvider.notifier).save(original);
+    await open(tester, size: const Size(390, 1100));
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+    await openOrder(tester);
+    // The empty liability group is sortable but does not take up a section
+    // on the assets page. Move past it and the populated receivables group.
+    expect(find.byKey(const ValueKey('asset-sort-group-liability')),
+        findsOneWidget);
+    await reorder(tester, 'group-trip');
+    await reorder(tester, 'group-trip');
+    await tester.tap(find.text(l.v4AssetsAccountOrder));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(
+            ValueKey('asset-sort-${before.singleWhere((a) => a.hidden).id}')),
+        findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(BeeSheet),
+            matching: find.text(getAccountTypeLabel(
+                tester.element(find.byType(BeeSheet)), 'credit_card'))),
+        findsNothing);
+    await reorder(tester, '${cash.id}');
+    expect(
+        container
+            .read(accountGroupsProvider)
+            .requireValue
+            .sameContent(original),
+        isTrue);
+    await tester.tap(find.text(l.commonSave));
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeSheet), findsNothing);
+    final saved = container.read(accountGroupsProvider).requireValue;
+    expect(saved.groupOrder,
+        ['liability', 'fixed_receivable', 'trip', 'daily', 'investment']);
+    expect(saved.accountOrder, [card, hidden, 'unseen', other, cash.syncId]);
+    final sections = tester.widgetList<AccountGroupSectionBinding>(
+        find.byType(AccountGroupSectionBinding));
+    expect(sections.map((g) => g.group.id), ['fixed_receivable', 'trip']);
+    expect(sections.last.accounts.map((a) => a.syncId), [card, cash.syncId]);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('account-group-subtotal-trip')))
+            .data,
+        '¥70');
+    expect(await repo.getAllAccounts(), before);
     expect(await repo.getTransactionsByLedger(1), isEmpty);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('删除默认组后未分组参与构成，取消和过期排序都保留原有数据', (tester) async {
+    for (final type in ['cash', 'bank_card', 'investment']) {
+      await repo.createAccount(
+          ledgerId: 1, name: '账户$type', type: type, initialBalance: 100);
+    }
+    await container.read(accountGroupsProvider.future);
+    const layout = AccountGroupLayout(
+        removedDefaults: ['daily'], groupOrder: ['@ungrouped', 'investment']);
+    final notifier = container.read(accountGroupsProvider.notifier);
+    await notifier.save(layout);
+    await open(tester, size: const Size(390, 1100));
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+    expect(find.byKey(const ValueKey('account-group-daily')), findsNothing);
+    expect(find.text('${l.accountGroupsUngrouped} (2)'), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byType(BeeCompactTabs<AssetTrendView>),
+        matching: find.text(l.v4AssetsComposition)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('asset-composition-dim-group')));
+    await tester.pumpAndSettle();
+    final chart =
+        tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    expect(
+        chart.items
+            .where((v) => v.groupKey == '@ungrouped')
+            .map((v) => v.value),
+        [100.0, 100.0]);
+    expect(chart.items.any((v) => v.groupKey == 'daily'), isFalse);
+    await openOrder(tester);
+    await reorder(tester, 'group-@ungrouped');
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(
+        container.read(accountGroupsProvider).requireValue.sameContent(layout),
+        isTrue);
+    await openOrder(tester);
+    await reorder(tester, 'group-@ungrouped');
+    final concurrentEdit = layout.copyWith(removedDefaults: []);
+    await notifier.save(concurrentEdit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonSave));
+    await tester.pumpAndSettle();
+    expect(find.text(l.accountGroupsStale), findsOneWidget);
+    expect(
+        container
+            .read(accountGroupsProvider)
+            .requireValue
+            .sameContent(concurrentEdit),
+        isTrue);
     expect(tester.takeException(), isNull);
     await close(tester);
   });
@@ -697,6 +875,12 @@ void main() {
         locale: const Locale('en'));
     await ready(tester, find.byType(BeeAssetSummary));
     expect(tester.takeException(), isNull);
+    await openOrder(tester);
+    await tester.tap(find.text(strings(tester).v4AssetsAccountOrder));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Account loan'), 260,
         scrollable: find.byType(Scrollable).first, maxScrolls: 35);
     await tester.pumpAndSettle();
@@ -822,8 +1006,7 @@ void main() {
     );
   });
 
-  testWidgets('资产构成展示彩色环图、按类型/按分组切换、图例联动中心读数且隐私遮罩金额',
-      (tester) async {
+  testWidgets('资产构成展示彩色环图、按类型/按分组切换、图例联动中心读数且隐私遮罩金额', (tester) async {
     await repo.createAccount(
         ledgerId: 1,
         name: '现金',
@@ -855,15 +1038,15 @@ void main() {
     final l = strings(tester);
 
     // 趋势视图下不展示资产构成维度切换
-    expect(find.byKey(const ValueKey('asset-composition-dim-type')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('asset-composition-dim-type')), findsNothing);
     expect(find.byKey(const ValueKey('asset-composition-dim-group')),
         findsNothing);
 
     // 切到「构成」展示彩色环图与「按类型 / 按分组」切换
     final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
-    final compositionTab = find.descendant(
-        of: tabs, matching: find.text(l.v4AssetsComposition));
+    final compositionTab =
+        find.descendant(of: tabs, matching: find.text(l.v4AssetsComposition));
     await tester.ensureVisible(compositionTab);
     await tester.tap(compositionTab);
     await tester.pumpAndSettle();
@@ -892,7 +1075,8 @@ void main() {
       findsWidgets,
     );
     expect(
-      find.descendant(of: compFinder, matching: find.text(l.positiveAssetBalance)),
+      find.descendant(
+          of: compFinder, matching: find.text(l.positiveAssetBalance)),
       findsOneWidget,
     );
     expect(
@@ -1018,8 +1202,8 @@ void main() {
     await ready(tester, find.byType(BeeAssetSummary));
     final l = strings(tester);
     final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
-    final compositionTab = find.descendant(
-        of: tabs, matching: find.text(l.v4AssetsComposition));
+    final compositionTab =
+        find.descendant(of: tabs, matching: find.text(l.v4AssetsComposition));
     await tester.ensureVisible(compositionTab);
     await tester.tap(compositionTab);
     await tester.pumpAndSettle();
@@ -1080,14 +1264,15 @@ void main() {
       await ready(tester, find.byType(BeeAssetSummary));
       final l = strings(tester);
       final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
-      final compositionTab = find.descendant(
-          of: tabs, matching: find.text(l.v4AssetsComposition));
+      final compositionTab =
+          find.descendant(of: tabs, matching: find.text(l.v4AssetsComposition));
       await tester.ensureVisible(compositionTab);
       await tester.tap(compositionTab);
       await tester.pumpAndSettle();
       expect(find.text(l.assetCompositionByType), findsOneWidget);
       expect(find.text(l.assetCompositionByGroup), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('asset-composition-dim-group')));
+      await tester
+          .tap(find.byKey(const ValueKey('asset-composition-dim-group')));
       await tester.pumpAndSettle();
       expect(
         find.descendant(

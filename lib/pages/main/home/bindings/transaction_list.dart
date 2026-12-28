@@ -1,3 +1,6 @@
+import '../../../../models/reimbursement_batch.dart';
+import '../../../../providers/reimbursement_provider.dart';
+import '../../../transaction/reimbursement/reimbursement_batch_page.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import 'package:flutter/material.dart';
@@ -122,6 +125,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
         Account? account,
         Account? toAccount
       })>? _flatSource;
+  Map<int, ReimbursementBatch>? _previewBatches;
+  final _refunded = <(int, String), int>{};
+  Map<int, ReimbursementBatch> _batches = const {};
   int _detailsGeneration = 0;
   int? _activeLedgerId;
   bool _loadingDetails = false;
@@ -256,7 +262,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sourceReady != widget.sourceReady ||
         oldWidget.previewDayTotals != widget.previewDayTotals ||
-        oldWidget.previewReimbursementTotals != widget.previewReimbursementTotals ||
+        oldWidget.previewReimbursementTotals !=
+            widget.previewReimbursementTotals ||
         oldWidget.ledgerId != widget.ledgerId ||
         oldWidget.transactionsWithDetails != widget.transactionsWithDetails ||
         !_sameRows(oldWidget.transactions, widget.transactions)) {
@@ -429,8 +436,23 @@ class TransactionListState extends ConsumerState<TransactionList> {
   /// 构建扁平化的项目列表
   void _buildFlatItems() {
     final transactions = _transactionsList;
-    if (identical(_flatSource, transactions)) return;
+    // The first page can stop halfway through one payment. The center's
+    // ledger-wide index supplies its full count and amount while it is shown.
+    final preview = _publishedIsPreview && widget.ledgerId != null &&
+        transactions.any((row) => row.t.type == 'income' &&
+            FinancialDetails.fromStorage(row.t.financialDetailsJson).settlementKind == 'reimbursement_receipt')
+        ? ref.watch(reimbursementActivityProvider(widget.ledgerId!)
+            .select((activity) => activity.valueOrNull?.batches))
+        : null;
+    if (identical(_flatSource, transactions) &&
+        identical(_previewBatches, preview)) {
+      return;
+    }
     _flatSource = transactions;
+    _previewBatches = preview;
+    _batches =
+        preview ?? ReimbursementBatch.index(transactions.map((row) => row.t));
+    final seen = <ReimbursementBatch>{};
 
     // 按天分组
     final dateFmt = DateFormat('yyyy-MM-dd');
@@ -442,7 +464,17 @@ class TransactionListState extends ConsumerState<TransactionList> {
               Account? account,
               Account? toAccount
             })>>{};
+    _refunded.clear();
     for (final item in transactions) {
+      final tx = item.t;
+      if (tx.type == 'income' && tx.financialDetailsJson != null) {
+        final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+        final origin = details.originalTransactionId;
+        if (details.settlementKind == 'refund' && origin != null) {
+          final key = (tx.ledgerId, origin);
+          _refunded[key] = (_refunded[key] ?? 0) + (tx.amount * 100).round();
+        }
+      }
       final dt = item.t.happenedAt.toLocal();
       final key = dateFmt.format(DateTime(dt.year, dt.month, dt.day));
       groups.putIfAbsent(key, () => []).add(item);
@@ -455,13 +487,20 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
     for (final key in sortedKeys) {
       final list = groups[key]!;
+      final visible = _batches.isEmpty
+          ? list
+          : list.where((row) {
+              final batch = _batches[row.t.id];
+              return batch == null || seen.add(batch);
+            }).toList(growable: false);
+      if (visible.isEmpty) continue;
       // 记录日期头部在扁平化列表中的索引
       _dateIndexMap[key] = _flatItems.length;
       // 添加日期头部
       _flatItems.add(('header', key, list));
-      // 添加所有交易项
-      for (final item in list) {
-        _flatItems.add(('transaction', item, list));
+      // Keep all original transactions for the header totals.
+      for (final item in visible) {
+        _flatItems.add(('transaction', item, visible));
       }
     }
 
@@ -655,6 +694,15 @@ class TransactionListState extends ConsumerState<TransactionList> {
                 children: [
                   Builder(
                     builder: (context) {
+                      final batch = _batches[it.t.id];
+                      if (batch != null) {
+                        return ReimbursementBatchTile(
+                            batch: batch,
+                            accountName: accountName,
+                            horizontalInset: widget.flatSurface ? 0 : 4,
+                            hide: widget.hideAmounts,
+                            beforeOpen: switchToStreamMode);
+                      }
                       // 获取该交易的标签（优先使用预加载数据）
                       final transactionTags = _getTagsForTransaction(it.t.id);
                       final tagsList = transactionTags
@@ -673,6 +721,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
                       return TransactionListItem(
                         gestureTransaction: it.t,
+                        refundedMinor: isExpense && it.t.syncId != null
+                            ? _refunded[(it.t.ledgerId, it.t.syncId!)] : null,
                         beforeGestureAction: switchToStreamMode,
                         // Flat lists inherit the frame's 15px gutter. Standalone
                         // cards start at 17px, so add 4px to match the 21px header.
@@ -730,8 +780,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
                           final financial = FinancialDetails.fromStorage(
                               it.t.financialDetailsJson);
                           if (financial.reimbursable ||
-                              financial.settlementKind == 'reimbursement_receipt') {
-                            await Navigator.of(context).push(MaterialPageRoute<void>(
+                              financial.settlementKind != null) {
+                            await Navigator.of(context)
+                                .push(MaterialPageRoute<void>(
                               builder: (_) => TransactionDetailPage(
                                 transactionId: it.t.id,
                                 ledgerId: it.t.ledgerId,

@@ -192,6 +192,74 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('删除全部默认分组后保留账户、顺序和图标，可以逐个恢复', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      accountGroupSessionProvider.overrideWithValue(null),
+      allAccountsStreamProvider.overrideWith((ref) => Stream.value(items)),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(accountGroupsProvider.future);
+    final before = layout.copyWith(
+      groupOrder: ['daily', 'groupA', 'fixed_receivable'],
+      accountOrder: ['a2', 'a7', 'a3', 'a1'],
+      defaultIcons: {'daily': 'gift'},
+    );
+    await container.read(accountGroupsProvider.notifier).save(before);
+    await t.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: beeTheme(),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const AccountGroupManager(),
+      ),
+    ));
+    await t.pumpAndSettle();
+    AccountGroupLayout current() =>
+        container.read(accountGroupsProvider).requireValue;
+    Future<void> tap(Finder target) async {
+      await t.ensureVisible(target);
+      await t.tap(target);
+      await t.pumpAndSettle();
+    }
+
+    Finder key(String name) => find.byKey(ValueKey(name));
+    await tap(key('remove-default-daily'));
+    await tap(find.text('取消'));
+    expect(current().sameContent(before), isTrue);
+    for (final group in AccountGroup.values) {
+      await tap(key('remove-default-${defaultGroupKey(group)}'));
+      await tap(find.text('删除'));
+      expect(key('default-group-${group.name}'), findsNothing);
+    }
+    expect(current().groupOrder, ['groupA']);
+    expect(current().removedDefaults, hasLength(4));
+    expect(current().accountOrder, before.accountOrder);
+    expect(current().defaultIcons, before.defaultIcons);
+    final views = accountGroupViews(current(), byType);
+    expect(views.map((g) => g.id), ['groupA', '@ungrouped']);
+    expect(views.first.accounts.map((a) => a.id), [2, 1, 4, 5, 6]);
+    expect(views.last.accounts.single.id, 7);
+    final legacy = current()
+        .copyWith(groups: [current().groups.single.copyWith(id: 'ungrouped')]);
+    final separate = accountGroupViews(legacy, byType);
+    expect(separate.map((g) => g.id), ['ungrouped', '@ungrouped']);
+    expect(separate.first.accounts, views.first.accounts);
+    expect(separate.last.accounts, views.last.accounts);
+    await tap(key('restore-defaults'));
+    await tap(key('restore-default-daily'));
+    expect(current().removedDefaults, hasLength(3));
+    expect(key('default-group-daily'), findsOneWidget);
+    final restored = accountGroupViews(current(), byType);
+    expect(restored.last.id, 'daily');
+    expect(restored.last.icon, 'gift');
+    expect(restored.last.accounts.single.id, 7);
+    expect(restored.first.accounts.map((a) => a.id), [2, 1, 4, 5, 6]);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('本机分组与云端冲突后锁定编辑，用户确认后再切换到云端', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(320, 675);

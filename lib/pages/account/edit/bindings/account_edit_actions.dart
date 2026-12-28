@@ -506,24 +506,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     if (_saving || _pickingCurrency || !isEditing) return;
     setState(() => _saving = true);
     try {
-      final l = AppLocalizations.of(context),
-          repo = ref.read(repositoryProvider);
-      final count = await repo.getTransactionCountByAccount(widget.account!.id);
-      if (!mounted) return;
-      final confirmed = await showBeeConfirm(context,
-          title: count > 0 ? l.accountDeleteWarningTitle : l.commonConfirm,
-          message: count > 0
-              ? l.accountDeleteWarningMessage(count)
-              : l.accountDeleteConfirm,
-          confirmLabel: l.commonDelete,
-          cancelLabel: l.commonCancel,
-          danger: true);
-      if (!confirmed || !mounted) return;
-      await repo.deleteAccount(widget.account!.id);
-      await CreditCardBillingRuleStore.clear(widget.account!.id);
-      if (mounted) {
-        ref.read(statsRefreshProvider.notifier).state++;
-        PostProcessor.sync(ref, ledgerId: widget.ledgerId);
+      if (await reviewAccountDeletion(context, ref, widget.account!) &&
+          mounted) {
         Navigator.pop(context, 'deleted');
       }
     } catch (error) {

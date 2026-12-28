@@ -77,8 +77,7 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                           leading: const RotatedBox(
                               quarterTurns: 1,
                               child: BeeLineIcon('ArrowRightLeft')),
-                          onTap: () =>
-                              next(sheet, () => _showAssetOrder(accounts))),
+                          onTap: () => next(sheet, _showAssetOrder)),
                       BeeMenuRow(
                           title: l.commonSettings,
                           leading: const BeeLineIcon('Settings2'),
@@ -207,74 +206,22 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                     })));
   }
 
-  Future<void> _showAssetOrder(List<db.Account> accounts) async {
-    final l = AppLocalizations.of(context);
-    final groups = _groupAccounts(accounts);
+  Future<void> _showAssetOrder() async {
+    final layout = ref.read(accountGroupsProvider).asData?.value;
+    if (layout == null || ref.read(accountGroupsConflictProvider)) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const AccountGroupManager()));
+      return;
+    }
+    final accounts =
+        ref.read(allAccountsStreamProvider).valueOrNull ?? const <db.Account>[];
     await showBeeSheet<void>(context,
-        title: l.v4AssetsOrder,
-        child: StatefulBuilder(
-            builder: (sheet, update) => SingleChildScrollView(
-                    child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                      Text(l.v4AssetsOrderHint,
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: Theme.of(context).hintColor)),
-                      for (final type in [
-                        ...accountTypeOrder,
-                        ...groups.keys
-                            .where((t) => !accountTypeOrder.contains(t))
-                      ])
-                        if (groups[type]?.isNotEmpty == true) ...[
-                          Padding(
-                              padding:
-                                  const EdgeInsets.only(top: 16, bottom: 5),
-                              child: Text(getAccountTypeLabel(context, type),
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: Theme.of(context).hintColor))),
-                          ReorderableListView.builder(
-                              key: ValueKey('asset-sort-$type'),
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              buildDefaultDragHandles: false,
-                              itemCount: groups[type]!.length,
-                              itemBuilder: (context, index) {
-                                final account = groups[type]![index];
-                                return ListTile(
-                                    key: ValueKey('asset-sort-${account.id}'),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                    title: Text(account.name,
-                                        style: const TextStyle(fontSize: 13)),
-                                    subtitle: Text(
-                                        '${account.currency}${account.hidden ? ' · ${l.accountHiddenTag}' : ''}',
-                                        style: const TextStyle(fontSize: 10)),
-                                    trailing: ReorderableDragStartListener(
-                                        index: index,
-                                        child: Container(
-                                            width: 40,
-                                            height: 40,
-                                            color: Colors.transparent,
-                                            alignment: Alignment.center,
-                                            child: const Icon(Icons.drag_handle,
-                                                size: 18))));
-                              },
-                              onReorder: (oldIndex, newIndex) {
-                                // Include hidden rows in the same original ordering domain;
-                                // otherwise visible indices could reorder a hidden neighbour.
-                                _onReorder(
-                                    type, groups[type]!, oldIndex, newIndex);
-                                update(() {
-                                  if (oldIndex < newIndex) newIndex--;
-                                  final item = groups[type]!.removeAt(oldIndex);
-                                  groups[type]!.insert(newIndex, item);
-                                });
-                              })
-                        ]
-                    ]))));
+        title: AppLocalizations.of(context).v4AssetsOrder,
+        child: AccountOrderSheet(
+          layout: layout,
+          profile: ref.read(accountGroupSessionProvider)?.key,
+          byType: groupBy(accounts, (a) => a.type),
+        ));
   }
 
   void _showAssetGroupSubtotal(bool liability) {

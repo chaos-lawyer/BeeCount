@@ -34,11 +34,11 @@ class TransactionDetailData {
       this.parentCategory,
       this.settlementReceipts = const [],
       this.debtPayments = const [],
-      this.reimbursementOrigin});
+      this.settlementOrigin});
   final SearchTransaction row;
   final Ledger ledger;
   final Category? parentCategory;
-  final Transaction? reimbursementOrigin;
+  final Transaction? settlementOrigin;
   final List<Tag> tags;
   final List<Transaction> settlementReceipts, debtPayments;
   final List<TransactionAttachment> attachments;
@@ -92,9 +92,11 @@ Future<TransactionDetailData?> loadTransactionDetail(
   final financial = FinancialDetails.fromStorage(tx.financialDetailsJson);
   final debtKind = financial.debtKind;
   final originId = financial.originalTransactionId;
-  final original = financial.settlementKind == 'reimbursement_receipt' && originId != null
-      ? await repo.getTransactionBySyncId(originId)
-      : null;
+  final original = financial.settlementKind == null || originId == null
+      ? null
+      : repo is LocalRepository
+          ? await repo.getSettlementOrigin(tx.ledgerId, originId)
+          : await repo.getTransactionBySyncId(originId);
   return TransactionDetailData(
       row: (
         t: row.t,
@@ -104,7 +106,11 @@ Future<TransactionDetailData?> loadTransactionDetail(
       ),
       ledger: ledger,
       parentCategory: parent,
-      reimbursementOrigin: original?.ledgerId == tx.ledgerId ? original : null,
+      settlementOrigin: original?.ledgerId == tx.ledgerId &&
+              original?.type == 'expense' &&
+              original?.syncId == originId
+          ? original
+          : null,
       tags: tags,
       attachments: attachments,
       settlementReceipts: tx.type == 'expense' && repo is LocalRepository

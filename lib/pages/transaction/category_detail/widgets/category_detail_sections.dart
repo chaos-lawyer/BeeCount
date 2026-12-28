@@ -1,3 +1,4 @@
+import '../../../../models/reimbursement_batch.dart';
 import 'dart:async';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -10,6 +11,8 @@ import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/shared_ledger_picker_filter.dart'
+    show canRecordInLedger;
 import '../bindings/category_detail.dart';
 import '../../../shared/currency/bindings/detail_currency_notice.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
@@ -70,11 +73,13 @@ class CategoryDetailSections extends ConsumerWidget {
             ? l.transferTitle
             : l.exportTypeExpense;
     final metricLabel = currency;
-    final rows = showAll ? c.rows : c.rows.take(4).toList();
+    final grouped = ReimbursementRows(c.rows, (row) => row.t);
+    final rows = showAll ? grouped.rows : grouped.rows.take(4).toList();
     const directItemId = 'direct';
     BeeResourceBreakdownItem breakdownItem(
         Category item, String id, String label, double value, int count) {
-      final fraction = hide || !complete || c.amount == 0 ? 0.0 : value / c.amount;
+      final fraction =
+          hide || !complete || c.amount == 0 ? 0.0 : value / c.amount;
       return BeeResourceBreakdownItem(
           id: id,
           label: label,
@@ -84,6 +89,7 @@ class CategoryDetailSections extends ConsumerWidget {
           fraction: fraction,
           icon: RecordingCategoryIcon(category: item, size: 18));
     }
+
     final days = <DateTime, ({double expense, double income})>{};
     for (final row in c.rows) {
       final date = DateUtils.dateOnly(row.t.happenedAt);
@@ -151,17 +157,26 @@ class CategoryDetailSections extends ConsumerWidget {
               BeeResourceBreakdown(
                   items: [
                     for (final child in c.children)
-                      breakdownItem(child, '${child.id}', name(child),
-                          c.childAmounts[child.id] ?? 0, c.childCounts[child.id] ?? 0),
+                      breakdownItem(
+                          child,
+                          '${child.id}',
+                          name(child),
+                          c.childAmounts[child.id] ?? 0,
+                          c.childCounts[child.id] ?? 0),
                     if (c.directCount > 0)
-                      breakdownItem(category, directItemId,
-                          l.analyticsCategoryUnspecified, c.directAmount, c.directCount),
+                      breakdownItem(
+                          category,
+                          directItemId,
+                          l.analyticsCategoryUnspecified,
+                          c.directAmount,
+                          c.directCount),
                   ],
                   onSelected: (id) {
                     if (id == directItemId) {
                       onDirectOnly();
                     } else {
-                      onChild(c.children.singleWhere((child) => '${child.id}' == id));
+                      onChild(c.children
+                          .singleWhere((child) => '${child.id}' == id));
                     }
                   }),
             ])),
@@ -233,7 +248,7 @@ class CategoryDetailSections extends ConsumerWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (c.rows.length > 4)
+                      if (grouped.rows.length > 4)
                         TextButton(
                             onPressed: onShowAll,
                             child: Text(showAll
@@ -253,6 +268,7 @@ class CategoryDetailSections extends ConsumerWidget {
           final first =
               i == 0 || DateUtils.dateOnly(rows[i - 1].t.happenedAt) != date;
           final totals = days[date]!;
+          final ledger = c.ledgers[row.t.ledgerId];
           return Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
@@ -276,15 +292,16 @@ class CategoryDetailSections extends ConsumerWidget {
                 TransactionTileBinding(
                     key: ValueKey('category-transaction-${row.t.id}'),
                     row: row,
+                    receiptBatch: grouped.batches[row.t.id],
                     tags: c.tags[row.t.id] ?? const [],
                     attachmentCount: c.attachments[row.t.id] ?? 0,
                     accountsEnabled: accounts,
                     allLedgers: allLedgers,
                     allowCategoryNavigation: row.category?.id != c.categoryId,
-                    ledgerName:
-                        allLedgers ? c.ledgers[row.t.ledgerId]?.name : null,
-                    baseCurrency: c.ledgers[row.t.ledgerId]?.currency,
-                    canDelete: true,
+                    ledgerName: allLedgers ? ledger?.name : null,
+                    baseCurrency: ledger?.currency,
+                    allowManagement:
+                        ledger != null && canRecordInLedger(ledger),
                     onReturned: () => unawaited(c.refreshResources())),
                 if (i < rows.length - 1) const Divider(height: 1, indent: 46),
               ]));

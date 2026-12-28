@@ -1,3 +1,5 @@
+import '../../../../models/reimbursement_batch.dart';
+import '../../../transaction/reimbursement/reimbursement_batch_page.dart';
 import '../../../../models/financial_amounts.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +23,7 @@ class TransactionTileBinding extends ConsumerWidget {
       required this.tags,
       required this.attachmentCount,
       this.batch = false,
+      this.receiptBatch,
       this.selected = false,
       this.onSelect,
       this.fullDate = false,
@@ -29,11 +32,13 @@ class TransactionTileBinding extends ConsumerWidget {
       this.baseCurrency,
       this.transferDirection,
       this.canDelete = false,
+      this.allowManagement,
       this.openDetailsOnTap = false,
       this.allowCategoryNavigation = true,
       this.accountsEnabled = true,
       required this.onReturned});
   final SearchTransaction row;
+  final ReimbursementBatch? receiptBatch;
   final List<Tag> tags;
   final int attachmentCount;
   final bool batch,
@@ -46,15 +51,32 @@ class TransactionTileBinding extends ConsumerWidget {
   final String? ledgerName, baseCurrency;
   final int? transferDirection;
   final bool canDelete;
+
+  /// 账户和分类详情根据每条流水的账本权限开启编辑和删除。其他列表保留自己的操作。
+  final bool? allowManagement;
   final VoidCallback? onSelect;
   final VoidCallback onReturned;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = row.t, transfer = row.t.type == 'transfer';
+    final group = receiptBatch;
+    if (group != null && !batch) {
+      return ReimbursementBatchTile(
+        batch: group,
+        baseCurrency: baseCurrency,
+        accountName: accountsEnabled ? row.account?.name : null,
+        ledgerName: ledgerName,
+        alwaysShowCurrency: allLedgers,
+        fullDate: fullDate,
+        horizontalInset: 0,
+        onReturned: onReturned,
+      );
+    }
+    final detailsOnly = openDetailsOnTap || allowManagement == false;
     final l = AppLocalizations.of(context);
     final financial = FinancialDetails.fromStorage(t.financialDetailsJson);
-    final isReimbursement = financial.reimbursable ||
-        financial.settlementKind == 'reimbursement_receipt';
+    final isSettlement =
+        financial.reimbursable || financial.settlementKind != null;
     final name =
         CategoryUtils.getDisplayName(row.category?.name, context, kind: t.type);
     Future<void> open(Widget page) async {
@@ -66,9 +88,14 @@ class TransactionTileBinding extends ConsumerWidget {
     Future<void> openDetails() => open(TransactionDetailPage(
         transactionId: t.id, ledgerId: t.ledgerId, allLedgers: allLedgers));
 
+    Future<void> edit() async {
+      await TransactionEditUtils.editTransaction(context, ref, t, row.category);
+      if (context.mounted) onReturned();
+    }
+
     return TransactionListItem(
         reimbursementTransaction: t,
-        gestureTransaction: openDetailsOnTap ? null : t,
+        gestureTransaction: detailsOnly ? null : t,
         gestureAllLedgers: allLedgers,
         afterGestureAction: onReturned,
         horizontalInset: 0,
@@ -77,7 +104,7 @@ class TransactionTileBinding extends ConsumerWidget {
         ledgerName: ledgerName,
         baseCurrencyCode: baseCurrency,
         alwaysShowCurrency: allLedgers,
-        canDelete: canDelete,
+        canDelete: allowManagement ?? canDelete,
         title: transfer && (t.note?.isEmpty ?? true)
             ? l.transferTitle
             : t.note ?? '',
@@ -112,13 +139,9 @@ class TransactionTileBinding extends ConsumerWidget {
         onSelectionChanged: onSelect,
         onTap: batch
             ? null
-            : openDetailsOnTap || isReimbursement
+            : detailsOnly || isSettlement
                 ? openDetails
-                : () async {
-                    await TransactionEditUtils.editTransaction(
-                        context, ref, t, row.category);
-                    onReturned();
-                  },
+                : edit,
         onLongPressStart: batch
             ? null
             : (details) async {
@@ -128,10 +151,27 @@ class TransactionTileBinding extends ConsumerWidget {
                       BeeMenuAction(
                           value: 'detail',
                           label: l.v4TransactionDetailTitle,
-                          icon: const BeeLineIcon('FileText', size: 18))
+                          icon: const BeeLineIcon('FileText', size: 18)),
+                      if (allowManagement == true && !detailsOnly) ...[
+                        BeeMenuAction(
+                            value: 'edit',
+                            label: l.commonEdit,
+                            icon: const BeeLineIcon('Pencil', size: 18)),
+                        BeeMenuAction(
+                            value: 'delete',
+                            label: l.commonDelete,
+                            danger: true,
+                            icon: const BeeLineIcon('Trash2', size: 18)),
+                      ],
                     ]);
-                if (action == 'detail' && context.mounted) {
-                  await openDetails();
+                if (!context.mounted) return;
+                switch (action) {
+                  case 'detail':
+                    await openDetails();
+                  case 'edit':
+                    await edit();
+                  case 'delete':
+                    TransactionListItem.scheduleDeletion(context, ref, t);
                 }
               },
         onCategoryTap: !allowCategoryNavigation ||

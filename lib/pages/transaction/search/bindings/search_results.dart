@@ -1,3 +1,4 @@
+import '../../../../models/reimbursement_batch.dart';
 import 'dart:async';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -125,15 +126,19 @@ class SearchResults extends ConsumerWidget {
             icon: const BeeLineIcon('SearchX', size: 36)),
       const SizedBox(height: 12),
     ]);
+    // The selection toolbar intentionally operates on real transactions.
+    final grouped = ReimbursementRows(c.results, (row) => row.t,
+        index: c.batch ? const {} : null);
+    final rows = grouped.rows;
     return ListView.builder(
         padding: const EdgeInsets.fromLTRB(17, 0, 17, 24),
-        itemCount: c.results.length + 1,
+        itemCount: rows.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) return header;
-          final i = index - 1, row = c.results[index - 1];
+          final i = index - 1, row = rows[index - 1];
           final day = !c.batch &&
               (i == 0 ||
-                  DateUtils.dateOnly(c.results[i - 1].t.happenedAt) !=
+                  DateUtils.dateOnly(rows[i - 1].t.happenedAt) !=
                       DateUtils.dateOnly(row.t.happenedAt));
           return Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -141,7 +146,7 @@ class SearchResults extends ConsumerWidget {
                   color: BeeCardTheme.of(context).surface,
                   borderRadius: BorderRadius.vertical(
                       top: i == 0 ? const Radius.circular(22) : Radius.zero,
-                      bottom: i == c.results.length - 1
+                      bottom: i == rows.length - 1
                           ? const Radius.circular(22)
                           : Radius.zero)),
               child: Column(children: [
@@ -155,6 +160,7 @@ class SearchResults extends ConsumerWidget {
                     key: ValueKey('search-transaction-${row.t.id}'),
                     fullDate: true,
                     row: row,
+                    receiptBatch: grouped.batches[row.t.id],
                     tags: c.tags[row.t.id] ?? const [],
                     attachmentCount: c.attachments[row.t.id] ?? 0,
                     batch: c.batch,
@@ -163,8 +169,7 @@ class SearchResults extends ConsumerWidget {
                     canDelete: !writing,
                     onSelect: writing ? null : () => c.toggle(row.t.id),
                     onReturned: () => unawaited(c.refresh())),
-                if (i < c.results.length - 1)
-                  const Divider(height: 1, indent: 46),
+                if (i < rows.length - 1) const Divider(height: 1, indent: 46),
               ]));
         });
   }

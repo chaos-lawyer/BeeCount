@@ -8,6 +8,7 @@ class FinancialDetails {
     this.feeDeducted = false,
     this.settlementKind,
     this.originalTransactionId,
+    this.reimbursementBatchId,
     this.reimbursementClosed = false,
     this.debtKind,
     this.debtOriginId,
@@ -23,6 +24,7 @@ class FinancialDetails {
       feeDeducted: data['fee_mode'] == 'deducted',
       settlementKind: data['settlement_kind'] as String?,
       originalTransactionId: data['original_transaction_id'] as String?,
+      reimbursementBatchId: data['reimbursement_batch_id'] as String?,
       reimbursementClosed: data['reimbursement_closed'] == true,
       debtKind: data['debt_kind'] as String?,
       debtOriginId: data['debt_origin_id'] as String?,
@@ -32,6 +34,7 @@ class FinancialDetails {
   final bool reimbursable, feeDeducted;
   final int discount, fee;
   final String? settlementKind, originalTransactionId, debtKind, debtOriginId;
+  final String? reimbursementBatchId;
   final bool reimbursementClosed;
 
   bool get hasDetails =>
@@ -56,6 +59,7 @@ class FinancialDetails {
         feeDeducted: feeDeducted ?? this.feeDeducted,
         settlementKind: settlementKind,
         originalTransactionId: originalTransactionId,
+        reimbursementBatchId: reimbursementBatchId,
         reimbursementClosed: reimbursementClosed ?? this.reimbursementClosed,
         debtKind: (debtKind ?? this.debtKind) == ''
             ? null
@@ -72,6 +76,8 @@ class FinancialDetails {
           if (settlementKind != null) 'settlement_kind': settlementKind,
           if (originalTransactionId != null)
             'original_transaction_id': originalTransactionId,
+          if (reimbursementBatchId != null)
+            'reimbursement_batch_id': reimbursementBatchId,
           if (reimbursementClosed) 'reimbursement_closed': true,
           if (debtKind != null) 'debt_kind': debtKind,
           if (debtOriginId != null) 'debt_origin_id': debtOriginId,

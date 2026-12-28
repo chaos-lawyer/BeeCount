@@ -4551,6 +4551,56 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get accountDeleteReview => '处理关联交易';
+
+  @override
+  String get accountDeleteHint => '请为每笔交易选择其他同币种账户，或选择一并删除。';
+
+  @override
+  String accountDeletePending(int pending, int total) {
+    return '待处理 $pending / $total';
+  }
+
+  @override
+  String get accountDeleteBulkMove => '批量移动未处理项';
+
+  @override
+  String get accountDeleteBulkHint => '仅移动符合条件的交易，无法移动的仍需单独处理。';
+
+  @override
+  String get accountDeletePick => '选择处理方式';
+
+  @override
+  String get accountDeleteWith => '一并删除';
+
+  @override
+  String accountDeleteMove(String name) {
+    return '移至 $name';
+  }
+
+  @override
+  String get accountDeleteNoTarget => '没有可用的同币种账户，转账不能转入原账户。';
+
+  @override
+  String accountDeleteSummary(String name, int moves, int deletions) {
+    return '删除「$name」并移动 $moves 笔、删除 $deletions 笔交易？此操作无法撤销。';
+  }
+
+  @override
+  String accountDeleteRecurring(int count) {
+    return '将停用 $count 个关联的本地周期模板，保留模板供重新设置。';
+  }
+
+  @override
+  String get accountDeleteStale => '账户或交易已有变动，请重新核对。';
+
+  @override
+  String get accountDeleteReadOnly => '关联交易中有无法修改的共享账本交易，不能删除此账户。';
+
+  @override
+  String get accountDeletePayment => '请先撤销关联的退款、报销或还款，或在列表中将它们也标记为删除。';
+
+  @override
   String get accountDeleteConfirm => '确认删除该账户吗？';
 
   @override
@@ -9687,10 +9737,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get v4AssetsOrder => '账户排序';
+  String get v4AssetsOrder => '资产排序';
 
   @override
-  String get v4AssetsOrderHint => '在同一账户类型内调整顺序，不改变余额。';
+  String get v4AssetsOrderHint => '拖动右侧把手调整分组或组内账户的顺序。';
 
   @override
   String get v4AssetsSeparateCurrencyHint => '分别查看各币种，不混合相加。';
@@ -12293,6 +12343,53 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reimbursementMonthReceived => '本月到账';
 
   @override
+  String get reimbursementBatchUnavailable => '请先升级云端服务再使用批量报销';
+
+  @override
+  String get reimbursementBatchEntry => '批量报销';
+
+  @override
+  String get reimbursementBatchHint => '请选择同币种的垫付账单';
+
+  @override
+  String get reimbursementBatchAccount => '到账账户';
+
+  @override
+  String get reimbursementBatchTime => '到账时间';
+
+  @override
+  String get reimbursementBatchConfirm => '确认到账';
+
+  @override
+  String get reimbursementBatchAmount => '本次到账';
+
+  @override
+  String get reimbursementBatchList => '报销清单';
+
+  @override
+  String reimbursementBatchTitle(int count) {
+    return '报销到账（$count 笔）';
+  }
+
+  @override
+  String get settlementRefundRecord => '退款记录';
+
+  @override
+  String get settlementReimbursementRecord => '报销记录';
+
+  @override
+  String get settlementOriginal => '原账单';
+
+  @override
+  String get settlementMissingOrigin => '原账单不可用';
+
+  @override
+  String get settlementFullyRefunded => '已全额退款';
+
+  @override
+  String get settlementRefunded => '已退';
+
+  @override
   String get reimbursementOrigin => '原垫付账单';
 
   @override
@@ -12371,16 +12468,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountGroupsMembers => '选择账户';
 
   @override
-  String get accountGroupsHint => '勾选后移入此组，取消勾选后回到默认分组。账户类型和余额不变。';
+  String get accountGroupsHint => '勾选后移入此组。取消勾选后回到默认分组，若该组已删除则转入「未分组」。';
 
   @override
-  String get accountGroupsDefaultHint => '未分配的账户按类型归入默认分组。点按分组可更换图标。';
+  String get accountGroupsDefaultHint => '点按分组可更换图标。删除默认分组后，组内账户移到「未分组」。';
 
   @override
   String get accountGroupsRemove => '删除分组';
 
   @override
-  String get accountGroupsRemoveHint => '组内账户将回到各自的默认分组。账户和交易记录都会保留。';
+  String get accountGroupsRemoveHint => '组内账户将回到各自的默认分组，若默认分组已删除则转入「未分组」。余额和流水都会保留。';
 
   @override
   String get accountGroupsDuplicate => '分组名称已存在';
@@ -12392,7 +12489,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountGroupsLimit => '最多可建 100 个分组';
 
   @override
-  String get accountGroupsNoId => '缺少账户标识，暂时无法分组';
+  String get accountGroupsNoId => '缺少账户标识，暂时无法分组或排序';
 
   @override
   String get accountGroupsConflict => '云端分组已更新，本机还有未上传的更改。请选择要保留的版本。';
@@ -12407,10 +12504,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountGroupsPending => '已在本机保存，等待同步';
 
   @override
-  String get accountGroupsStale => '分组已经更新，请返回分组列表重新编辑。';
+  String get accountGroupsStale => '分组已经更新，请重新编辑。';
 
   @override
   String get accountGroupsFailed => '操作未完成，请重试。';
+
+  @override
+  String get v4AssetsGroupOrder => '分组排序';
+
+  @override
+  String get v4AssetsAccountOrder => '组内排序';
+
+  @override
+  String get accountGroupsUngrouped => '未分组';
+
+  @override
+  String accountGroupsRemoveDefault(String name) {
+    return '删除「$name」？';
+  }
+
+  @override
+  String get accountGroupsRemoveDefaultHint => '组内账户会移到「未分组」。自定义分组、账户余额和流水不变。之后可以恢复此分组。';
+
+  @override
+  String get accountGroupsRestoreDefaults => '恢复默认分组';
+
+  @override
+  String get accountGroupsRestoreHint => '选择要恢复的分组。对应的未分组账户将自动归回。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -16958,6 +17078,56 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String accountDeleteWarningMessage(int count) {
     return '該帳戶有 $count 筆關聯交易，刪除後交易記錄中的帳戶信息將被清空。確認刪除嗎？';
   }
+
+  @override
+  String get accountDeleteReview => '處理關聯交易';
+
+  @override
+  String get accountDeleteHint => '請為每筆交易選擇其他同幣別帳戶，或選擇一併刪除。';
+
+  @override
+  String accountDeletePending(int pending, int total) {
+    return '待處理 $pending / $total';
+  }
+
+  @override
+  String get accountDeleteBulkMove => '批次移動未處理項目';
+
+  @override
+  String get accountDeleteBulkHint => '僅移動符合條件的交易，無法移動的仍需單獨處理。';
+
+  @override
+  String get accountDeletePick => '選擇處理方式';
+
+  @override
+  String get accountDeleteWith => '一併刪除';
+
+  @override
+  String accountDeleteMove(String name) {
+    return '移至 $name';
+  }
+
+  @override
+  String get accountDeleteNoTarget => '沒有可用的同幣別帳戶，轉帳不能轉入原帳戶。';
+
+  @override
+  String accountDeleteSummary(String name, int moves, int deletions) {
+    return '刪除「$name」並移動 $moves 筆、刪除 $deletions 筆交易？此操作無法復原。';
+  }
+
+  @override
+  String accountDeleteRecurring(int count) {
+    return '將停用 $count 個關聯的本機週期範本，保留範本供重新設定。';
+  }
+
+  @override
+  String get accountDeleteStale => '帳戶或交易已有變動，請重新核對。';
+
+  @override
+  String get accountDeleteReadOnly => '關聯交易中有無法修改的共享帳本交易，不能刪除此帳戶。';
+
+  @override
+  String get accountDeletePayment => '請先撤銷關聯的退款、報銷或還款，或在清單中將它們也標記為刪除。';
 
   @override
   String get accountDeleteConfirm => '確認刪除該帳戶嗎？';
@@ -22096,10 +22266,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get v4AssetsOrder => '帳戶排序';
+  String get v4AssetsOrder => '資產排序';
 
   @override
-  String get v4AssetsOrderHint => '在同一帳戶類型內調整順序，不改變餘額。';
+  String get v4AssetsOrderHint => '拖曳右側把手調整分組或組內帳戶的順序。';
 
   @override
   String get v4AssetsSeparateCurrencyHint => '分別檢視各幣種，不混合相加。';
@@ -24702,6 +24872,53 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get reimbursementMonthReceived => '本月到帳';
 
   @override
+  String get reimbursementBatchUnavailable => '請先升級雲端服務再使用批次報銷';
+
+  @override
+  String get reimbursementBatchEntry => '批次報銷';
+
+  @override
+  String get reimbursementBatchHint => '請選擇同幣別的墊付帳單';
+
+  @override
+  String get reimbursementBatchAccount => '到帳帳戶';
+
+  @override
+  String get reimbursementBatchTime => '到帳時間';
+
+  @override
+  String get reimbursementBatchConfirm => '確認到帳';
+
+  @override
+  String get reimbursementBatchAmount => '本次到帳';
+
+  @override
+  String get reimbursementBatchList => '報銷清單';
+
+  @override
+  String reimbursementBatchTitle(int count) {
+    return '報銷到帳（$count 筆）';
+  }
+
+  @override
+  String get settlementRefundRecord => '退款紀錄';
+
+  @override
+  String get settlementReimbursementRecord => '報銷紀錄';
+
+  @override
+  String get settlementOriginal => '原帳單';
+
+  @override
+  String get settlementMissingOrigin => '原帳單無法使用';
+
+  @override
+  String get settlementFullyRefunded => '已全額退款';
+
+  @override
+  String get settlementRefunded => '已退';
+
+  @override
   String get reimbursementOrigin => '原墊付帳單';
 
   @override
@@ -24780,16 +24997,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get accountGroupsMembers => '選擇帳戶';
 
   @override
-  String get accountGroupsHint => '勾選後移入此組，取消勾選後回到預設分組。帳戶類型與餘額不變。';
+  String get accountGroupsHint => '勾選後移入此組。取消勾選後回到預設分組，若該組已刪除則轉入「未分組」。';
 
   @override
-  String get accountGroupsDefaultHint => '未分配的帳戶依類型歸入預設分組。點選分組可更換圖示。';
+  String get accountGroupsDefaultHint => '點選分組可更換圖示。刪除預設分組後，組內帳戶移到「未分組」。';
 
   @override
   String get accountGroupsRemove => '刪除分組';
 
   @override
-  String get accountGroupsRemoveHint => '組內帳戶將回到各自的預設分組。帳戶和交易紀錄都會保留。';
+  String get accountGroupsRemoveHint => '組內帳戶將回到各自的預設分組，若預設分組已刪除則轉入「未分組」。餘額和交易紀錄都會保留。';
 
   @override
   String get accountGroupsDuplicate => '分組名稱已存在';
@@ -24801,7 +25018,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get accountGroupsLimit => '最多可建 100 個分組';
 
   @override
-  String get accountGroupsNoId => '缺少帳戶識別碼，暫時無法分組';
+  String get accountGroupsNoId => '缺少帳戶識別碼，暫時無法分組或排序';
 
   @override
   String get accountGroupsConflict => '雲端分組已更新，本機還有未上傳的變更。請選擇要保留的版本。';
@@ -24816,8 +25033,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get accountGroupsPending => '已在本機儲存，等待同步';
 
   @override
-  String get accountGroupsStale => '分組已更新，請返回分組列表重新編輯。';
+  String get accountGroupsStale => '分組已更新，請重新編輯。';
 
   @override
   String get accountGroupsFailed => '操作未完成，請重試。';
+
+  @override
+  String get v4AssetsGroupOrder => '分組排序';
+
+  @override
+  String get v4AssetsAccountOrder => '組內排序';
+
+  @override
+  String get accountGroupsUngrouped => '未分組';
+
+  @override
+  String accountGroupsRemoveDefault(String name) {
+    return '刪除「$name」？';
+  }
+
+  @override
+  String get accountGroupsRemoveDefaultHint => '組內帳戶會移到「未分組」。自訂分組、帳戶餘額和交易紀錄不變。之後可以恢復此分組。';
+
+  @override
+  String get accountGroupsRestoreDefaults => '恢復預設分組';
+
+  @override
+  String get accountGroupsRestoreHint => '選擇要恢復的分組。對應的未分組帳戶將自動歸回。';
 }

@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../data/db.dart' show Ledger;
 import '../../../l10n/app_localizations.dart';
+import '../../../models/financial_amounts.dart';
 import '../../../models/home_transaction_preview.dart';
+import '../../../models/reimbursement_activity.dart';
+import '../../../models/reimbursement_batch.dart';
 import '../../../providers/database_providers.dart';
+import '../../../providers/recording_preferences.dart';
 import '../../../providers/reimbursement_provider.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../providers/ui_state_providers.dart';
@@ -14,10 +19,13 @@ import '../../../utils/category_utils.dart';
 import '../../../utils/currencies.dart';
 import '../../../utils/format_money.dart';
 import '../../../utils/month_range.dart';
+import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../shared/resources/category_icon_adapter.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../shared/transactions/transaction_list_item.dart';
 import '../transaction_detail_page.dart';
+import 'reimbursement_batch_entry.dart';
+import 'reimbursement_batch_page.dart';
 
 String _summaryAmounts(
     Map<String, double> amounts, String currency, bool hidden) {
@@ -91,6 +99,74 @@ class ReimbursementPage extends ConsumerStatefulWidget {
 class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
   _ReimbursementTab _tab = _ReimbursementTab.pending;
   String _query = '';
+  final _selection = <int, PendingReimbursement>{};
+  bool _selecting = false;
+
+  void _stopSelection() {
+    _selection.clear();
+    _selecting = false;
+  }
+
+  void _select(TransactionRowData row, ReimbursementActivity values) {
+    final id = row.t.id;
+    _selection[id] = (row: row, remainingMinor: values.balances[id]!.remaining);
+  }
+
+  Future<void> _start() async {
+    final available =
+        await ref.read(reimbursementBatchesAvailableProvider.future);
+    if (!mounted || _tab != _ReimbursementTab.pending) return;
+    if (!available) {
+      showBeeToast(
+          context, AppLocalizations.of(context).reimbursementBatchUnavailable,
+          tone: BeeTone.error);
+      return;
+    }
+    setState(() => _selecting = true);
+  }
+
+  Future<void> _review(Ledger ledger) async {
+    final pending = _selection.values.toList();
+    final done = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                ReimbursementBatchEntry(ledger: ledger, pending: pending)));
+    if (!mounted || done == null) return;
+    setState(() {
+      _stopSelection();
+      if (done) {
+        _tab = _ReimbursementTab.receipts;
+        _query = '';
+      }
+    });
+  }
+
+  Widget _selectableRow(TransactionRowData row, ReimbursementActivity values,
+      String currency, bool enabled, bool hidden) {
+    final l = AppLocalizations.of(context);
+    final tx = row.t;
+    final date = DateFormat.yMd(Localizations.localeOf(context).toString())
+        .format(tx.happenedAt.toLocal());
+    final pending = formatPendingAmount(
+        values.balances[tx.id]!.remaining, tx.currencyCode ?? currency, hidden);
+    return CheckboxListTile(
+      key: ValueKey('batch-select-${tx.id}'),
+      value: _selection.containsKey(tx.id),
+      onChanged: !enabled
+          ? null
+          : (selected) => setState(() {
+                if (selected == true) {
+                  _select(row, values);
+                } else {
+                  _selection.remove(tx.id);
+                }
+              }),
+      title: Text(reimbursementOriginTitle(context, row),
+          maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text('$date · ${l.reimbursementOutstanding} $pending'),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,21 +188,65 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
               (_tab == _ReimbursementTab.closed)),
     };
     final items = <({DateTime? month, TransactionRowData? row})>[];
-    DateTime? previousMonth;
-    for (final row in rows ?? const <TransactionRowData>[]) {
-      final happenedAt = row.t.happenedAt.toLocal();
+    final shown = <ReimbursementBatch>{};
+    final dateFormat =
+        DateFormat.yMd(Localizations.localeOf(context).toString());
+    final canBatch = _tab == _ReimbursementTab.pending &&
+        ledger != null &&
+        ledger.id == widget.ledgerId &&
+        canRecordInLedger(ledger);
+    final selecting = canBatch && _selecting;
+    final eligible = <TransactionRowData>[];
+    final selectedCurrency = _selection.isEmpty
+        ? null
+        : (_selection.values.first.row.t.currencyCode ?? currency)
+            .toUpperCase();
+    String rowCurrency(TransactionRowData row) =>
+        (row.t.currencyCode ?? currency).toUpperCase();
+    final pendingByCurrency = <String, int>{};
+    if (canBatch && rows != null) {
+      for (final row in rows) {
+        if (row.t.syncId?.isNotEmpty ?? false) {
+          pendingByCurrency.update(rowCurrency(row), (n) => n + 1,
+              ifAbsent: () => 1);
+        }
+      }
+    }
+    bool canSelect(TransactionRowData row) =>
+        (row.t.syncId?.isNotEmpty ?? false) &&
+        (pendingByCurrency[rowCurrency(row)] ?? 0) >= 2 &&
+        (selectedCurrency == null || rowCurrency(row) == selectedCurrency);
+
+    bool matches(TransactionRowData row) {
       final category = CategoryUtils.getDisplayName(row.category?.name, context,
           kind: row.t.type);
-      final searchTerms = [
+      return [
         row.t.note ?? '',
         row.account?.name ?? '',
         category,
-        DateFormat.yMd().format(happenedAt),
+        dateFormat.format(row.t.happenedAt.toLocal()),
         if (!hidden) row.t.amount.toStringAsFixed(2),
-      ];
-      if (!searchTerms.any((term) => term.toLowerCase().contains(_query))) {
-        continue;
+      ].any((term) => term.toLowerCase().contains(_query));
+    }
+
+    DateTime? previousMonth;
+    for (final row in rows ?? const <TransactionRowData>[]) {
+      final happenedAt = row.t.happenedAt.toLocal();
+      final batch =
+          _tab == _ReimbursementTab.receipts ? values?.batches[row.t.id] : null;
+      if (_query.isNotEmpty && !matches(row)) {
+        final original = _tab == _ReimbursementTab.receipts
+            ? values?.origins[
+                FinancialDetails.fromStorage(row.t.financialDetailsJson)
+                    .originalTransactionId]
+            : null;
+        final matchesTotal = batch != null &&
+            !hidden &&
+            (batch.totalMinor / 100).toStringAsFixed(2).contains(_query);
+        if (!matchesTotal && (original == null || !matches(original))) continue;
       }
+      if (batch != null && !shown.add(batch)) continue;
+      if (selecting && canSelect(row)) eligible.add(row);
       final month = DateTime(happenedAt.year, happenedAt.month);
       if (month != previousMonth) {
         items.add((month: month, row: null));
@@ -135,16 +255,61 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
       items.add((month: null, row: row));
     }
 
-    return V4PageScaffold(
+    final hasBatch = pendingByCurrency.values.any((count) => count >= 2);
+    final actionStyle = TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onSurface);
+    final allSelected = eligible.isNotEmpty &&
+        eligible.every((row) => _selection.containsKey(row.t.id));
+    final canSelectAll = eligible.isNotEmpty &&
+        (selectedCurrency != null ||
+            eligible.map(rowCurrency).toSet().length == 1);
+
+    final page = V4PageScaffold(
       body: SafeArea(
         child: Column(
           children: [
             ListTile(
-              leading: const BackButton(),
-              title: Text(l.recordingReimbursement,
+              leading: selecting
+                  ? CloseButton(onPressed: () => setState(_stopSelection))
+                  : const BackButton(),
+              title: Text(
+                  selecting
+                      ? l.reimbursementBatchEntry
+                      : l.recordingReimbursement,
                   style: Theme.of(context).textTheme.titleLarge),
+              trailing: selecting
+                  ? TextButton(
+                      style: actionStyle,
+                      onPressed: !canSelectAll || values == null
+                          ? null
+                          : () => setState(() {
+                                for (final row in eligible) {
+                                  if (allSelected) {
+                                    _selection.remove(row.t.id);
+                                  } else {
+                                    _select(row, values);
+                                  }
+                                }
+                              }),
+                      child: Text(allSelected
+                          ? l.searchDeselectAll
+                          : l.searchSelectAll),
+                    )
+                  : hasBatch
+                      ? BeeButton(
+                          key: const ValueKey('batch-reimburse'),
+                          label: l.reimbursementBatchEntry,
+                          compact: true,
+                          onPressed: _start)
+                      : null,
             ),
-            if (values != null)
+            if (selecting)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Text(l.reimbursementBatchHint),
+              )
+            else if (values != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: ListTile(
@@ -159,30 +324,36 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final (tab, label) in [
-                      (_ReimbursementTab.pending, l.reimbursementPending),
-                      (_ReimbursementTab.closed, l.reimbursementClosed),
-                      (_ReimbursementTab.receipts, l.reimbursementReceipts),
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: _tab == tab,
-                        onSelected: (_) => setState(() => _tab = tab),
-                      ),
-                  ],
+            if (!selecting)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (tab, label) in [
+                        (_ReimbursementTab.pending, l.reimbursementPending),
+                        (_ReimbursementTab.closed, l.reimbursementClosed),
+                        (_ReimbursementTab.receipts, l.reimbursementReceipts),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _tab == tab,
+                          onSelected: (_) => setState(() {
+                            if (tab != _tab) _query = '';
+                            _tab = tab;
+                          }),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: TextField(
+                key: ValueKey(_tab),
                 autocorrect: false,
                 onChanged: (query) =>
                     setState(() => _query = query.trim().toLowerCase()),
@@ -211,6 +382,9 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
                           itemBuilder: (context, index) {
                             final item = items[index];
                             final month = item.month;
+                            final row = item.row;
+                            final batch =
+                                row == null ? null : values.batches[row.t.id];
                             final endsGroup = index + 1 == items.length ||
                                 items[index + 1].month != null;
                             return Padding(
@@ -226,22 +400,55 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
                                       ? const Radius.circular(18)
                                       : Radius.zero,
                                 ),
-                                child: month == null
-                                    ? _ReimbursementRow(
-                                        row: item.row!, currency: currency)
-                                    : Padding(
+                                child: row == null
+                                    ? Padding(
                                         padding: const EdgeInsets.fromLTRB(
                                             16, 12, 16, 4),
-                                        child: Text(monthFormat.format(month)),
-                                      ),
+                                        child: Text(monthFormat.format(month!)),
+                                      )
+                                    : batch != null
+                                        ? ReimbursementBatchTile(
+                                            batch: batch,
+                                            accountName: row.account?.name,
+                                            baseCurrency: currency,
+                                            fullDate: true)
+                                        : selecting
+                                            ? _selectableRow(
+                                                row,
+                                                values,
+                                                currency,
+                                                canSelect(row),
+                                                hidden)
+                                            : _ReimbursementRow(
+                                                row: row, currency: currency),
                               ),
                             );
                           },
                         ),
             ),
+            if (selecting)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Expanded(child: Text(l.v4SearchSelected(_selection.length))),
+                  BeeButton(
+                    key: const ValueKey('batch-next'),
+                    label: l.commonNext,
+                    onPressed:
+                        _selection.length < 2 ? null : () => _review(ledger),
+                  ),
+                ]),
+              ),
           ],
         ),
       ),
+    );
+    return PopScope(
+      canPop: !selecting,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && selecting) setState(_stopSelection);
+      },
+      child: page,
     );
   }
 }

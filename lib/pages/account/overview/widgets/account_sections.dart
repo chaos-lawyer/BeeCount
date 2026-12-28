@@ -255,7 +255,7 @@ class _AccountGroupSectionState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             InkWell(
-              key: ValueKey('account-group-header-${widget.group.id}'),
+              key: ValueKey('account-group-header-${widget.group.widgetId}'),
               onTap: () => setState(() => _expanded = !_expanded),
               borderRadius: BorderRadius.circular(21),
               child: Padding(
@@ -282,7 +282,7 @@ class _AccountGroupSectionState
                           if (hasExcluded)
                             Container(
                               key: ValueKey(
-                                  'group-has-excluded-${widget.group.id}'),
+                                  'group-has-excluded-${widget.group.widgetId}'),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
@@ -310,7 +310,7 @@ class _AccountGroupSectionState
                         child: Text(
                           subtotalText,
                           key: ValueKey(
-                              'account-group-subtotal-${widget.group.id}'),
+                              'account-group-subtotal-${widget.group.widgetId}'),
                           textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -362,99 +362,6 @@ class _AccountGroupSectionState
           ],
         ),
       ),
-    );
-  }
-}
-
-class AccountTypeGroupBinding extends ConsumerStatefulWidget {
-  final String type;
-  final List<db.Account> accounts;
-  final bool compact;
-  final Color primaryColor;
-  final Map<int, ({double balance, double expense, double income})>? allStats;
-  final Map<int, CreditCardStatement>? allStatements;
-  final AccountCardDisplayData? display;
-  final void Function(int oldIndex, int newIndex) onReorder;
-  final void Function(db.Account account) onTap;
-  final void Function(db.Account account)? onStatementTap;
-  final void Function(db.Account account) onEdit;
-
-  const AccountTypeGroupBinding({
-    super.key,
-    this.compact = false,
-    required this.type,
-    required this.accounts,
-    required this.primaryColor,
-    this.allStats,
-    this.allStatements,
-    this.display,
-    required this.onReorder,
-    required this.onTap,
-    this.onStatementTap,
-    required this.onEdit,
-  });
-
-  @override
-  ConsumerState<AccountTypeGroupBinding> createState() =>
-      _AccountTypeGroupState();
-}
-
-class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
-  bool _expanded = true;
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.compact) {
-      return BeeAssetTypeGroup(
-          title: getAccountTypeLabel(context, widget.type),
-          count: widget.accounts.length,
-          expanded: _expanded,
-          onToggle: () => setState(() => _expanded = !_expanded),
-          children: [
-            for (final account in widget.accounts)
-              AccountCardBinding(
-                  key: ValueKey(account.id),
-                  account: account,
-                  compact: true,
-                  primaryColor: widget.primaryColor,
-                  stats: widget.allStats?[account.id],
-                  statement: widget.allStatements?[account.id],
-                  display: widget.display,
-                  onTap: () => widget.onTap(account),
-                  onStatementTap: widget.onStatementTap == null
-                      ? null
-                      : () => widget.onStatementTap!(account),
-                  onEdit: () => widget.onEdit(account))
-          ]);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        BeeMenuRow(
-            title: getAccountTypeLabel(context, widget.type),
-            leading: AccountTypeIcon(type: widget.type, size: 23),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('${widget.accounts.length}',
-                  style: TextStyle(
-                      fontSize: 11, color: Theme.of(context).hintColor)),
-              const SizedBox(width: 8),
-              BeeLineIcon(_expanded ? 'ChevronUp' : 'ChevronDown', size: 17),
-            ]),
-            onTap: () => setState(() => _expanded = !_expanded)),
-        // 账户卡片列表
-        if (_expanded)
-          ...widget.accounts.map((account) {
-            return AccountCardBinding(
-              key: ValueKey(account.id),
-              account: account,
-              primaryColor: widget.primaryColor,
-              stats: widget.allStats?[account.id],
-              display: widget.display,
-              onTap: () => widget.onTap(account),
-              onEdit: () => widget.onEdit(account),
-            );
-          }),
-      ],
     );
   }
 }

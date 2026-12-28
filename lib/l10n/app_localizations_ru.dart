@@ -4731,6 +4731,56 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get accountDeleteReview => 'Linked transactions';
+
+  @override
+  String get accountDeleteHint => 'Choose another account in the same currency or delete each transaction with this account.';
+
+  @override
+  String accountDeletePending(int pending, int total) {
+    return '$pending of $total left';
+  }
+
+  @override
+  String get accountDeleteBulkMove => 'Move remaining';
+
+  @override
+  String get accountDeleteBulkHint => 'Only eligible transactions will move. Review any remaining ones individually.';
+
+  @override
+  String get accountDeletePick => 'Choose action';
+
+  @override
+  String get accountDeleteWith => 'Delete with account';
+
+  @override
+  String accountDeleteMove(String name) {
+    return 'Move to $name';
+  }
+
+  @override
+  String get accountDeleteNoTarget => 'No eligible account in this currency. Both sides of a transfer must be different.';
+
+  @override
+  String accountDeleteSummary(String name, int moves, int deletions) {
+    return 'Delete “$name”? Transactions to move: $moves. Transactions to delete: $deletions. This cannot be undone.';
+  }
+
+  @override
+  String accountDeleteRecurring(int count) {
+    return 'Local recurring templates referencing this account will be paused and kept for editing ($count).';
+  }
+
+  @override
+  String get accountDeleteStale => 'An account or transaction changed. Please review again.';
+
+  @override
+  String get accountDeleteReadOnly => 'Some linked transactions belong to a shared ledger you cannot modify. This account cannot be deleted.';
+
+  @override
+  String get accountDeletePayment => 'Reverse linked refunds, reimbursements or debt payments first, or mark them for deletion here too.';
+
+  @override
   String get accountDeleteConfirm => 'Удалить этот счёт?';
 
   @override
@@ -12827,6 +12877,53 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reimbursementMonthReceived => 'Received this month';
 
   @override
+  String get reimbursementBatchUnavailable => 'Update your cloud server to use batch reimbursements.';
+
+  @override
+  String get reimbursementBatchEntry => 'Batch reimbursement';
+
+  @override
+  String get reimbursementBatchHint => 'Select advances in one currency';
+
+  @override
+  String get reimbursementBatchAccount => 'Receiving account';
+
+  @override
+  String get reimbursementBatchTime => 'Received at';
+
+  @override
+  String get reimbursementBatchConfirm => 'Confirm receipt';
+
+  @override
+  String get reimbursementBatchAmount => 'Received now';
+
+  @override
+  String get reimbursementBatchList => 'Reimbursement list';
+
+  @override
+  String reimbursementBatchTitle(int count) {
+    return 'Reimbursements ($count)';
+  }
+
+  @override
+  String get settlementRefundRecord => 'Refund record';
+
+  @override
+  String get settlementReimbursementRecord => 'Reimbursement record';
+
+  @override
+  String get settlementOriginal => 'Original expense';
+
+  @override
+  String get settlementMissingOrigin => 'Original expense unavailable';
+
+  @override
+  String get settlementFullyRefunded => 'Fully refunded';
+
+  @override
+  String get settlementRefunded => 'Refunded';
+
+  @override
   String get reimbursementOrigin => 'Original expense';
 
   @override
@@ -12905,16 +13002,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountGroupsMembers => 'Select accounts';
 
   @override
-  String get accountGroupsHint => 'Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.';
+  String get accountGroupsHint => 'Select an account to move it here. Deselect it to return it to its default group, or to Ungrouped if that group was deleted.';
 
   @override
-  String get accountGroupsDefaultHint => 'Unassigned accounts follow their type. Tap a group to change its icon.';
+  String get accountGroupsDefaultHint => 'Tap a group to change its icon. Deleting a default group moves its accounts to Ungrouped.';
 
   @override
   String get accountGroupsRemove => 'Delete group';
 
   @override
-  String get accountGroupsRemoveHint => 'Accounts will return to their default groups. All accounts and transactions will be kept.';
+  String get accountGroupsRemoveHint => 'Accounts return to their default groups, or to Ungrouped if their default group was deleted. Balances and transactions stay intact.';
 
   @override
   String get accountGroupsDuplicate => 'A group with this name already exists.';
@@ -12926,7 +13023,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountGroupsLimit => 'You can create up to 100 groups.';
 
   @override
-  String get accountGroupsNoId => 'Missing account ID. This account cannot be grouped yet.';
+  String get accountGroupsNoId => 'An account ID is needed to group or reorder this account.';
 
   @override
   String get accountGroupsConflict => 'Cloud groups changed while this device had unsynced edits. Choose which version to keep.';
@@ -12941,8 +13038,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountGroupsPending => 'Saved locally. Waiting to sync.';
 
   @override
-  String get accountGroupsStale => 'Groups have changed. Go back to the list and edit again.';
+  String get accountGroupsStale => 'Groups have changed. Please edit again.';
 
   @override
   String get accountGroupsFailed => 'Could not complete this action. Please try again.';
+
+  @override
+  String get v4AssetsGroupOrder => 'Groups';
+
+  @override
+  String get v4AssetsAccountOrder => 'Within groups';
+
+  @override
+  String get accountGroupsUngrouped => 'Ungrouped';
+
+  @override
+  String accountGroupsRemoveDefault(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get accountGroupsRemoveDefaultHint => 'Accounts in this group will move to Ungrouped. Custom groups, balances and transactions stay intact. You can restore this group later.';
+
+  @override
+  String get accountGroupsRestoreDefaults => 'Restore default group';
+
+  @override
+  String get accountGroupsRestoreHint => 'Choose a group to restore. Matching ungrouped accounts will automatically return to it.';
 }

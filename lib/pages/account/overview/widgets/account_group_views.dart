@@ -1,7 +1,9 @@
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../data/db.dart' as db;
+import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/account_groups_provider.dart';
 import '../../../../services/currency/rate_math.dart';
 import '../../../../utils/account_type_utils.dart';
@@ -24,20 +26,30 @@ Widget accountGroupIcon(String? icon, AccountGroup? group, {double size = 22}) {
   );
 }
 
-/// A custom group only changes presentation. Membership follows sync IDs
-/// while ordering and asset/liability filters continue to use account types.
+// The @ prefix cannot occur in a custom group ID (including legacy "ungrouped").
+const ungroupedId = '@ungrouped';
+
+/// A group only changes presentation. If neither a custom group nor a
+/// built-in group applies, its accounts share the virtual ungrouped section.
 class AccountGroupView {
   AccountGroupView({this.custom, this.builtIn, this.icon});
   final CustomAccountGroup? custom;
   final AccountGroup? builtIn;
   final String? icon;
   final accounts = <db.Account>[];
-  String get id => custom?.id ?? builtIn!.name;
+  String get id =>
+      custom?.id ?? (builtIn == null ? ungroupedId : defaultGroupKey(builtIn!));
+
+  // Keep the original widget keys (fixedReceivable) separate from sync IDs.
+  String get widgetId => builtIn?.name ?? id;
   Color get color => builtIn != null
       ? getAccountGroupColor(builtIn!)
       : HSLColor.fromAHSL(1, (id.hashCode % 360).toDouble(), .6, .48).toColor();
   String title(BuildContext context) =>
-      custom?.name ?? getAccountGroupLabel(context, builtIn!);
+      custom?.name ??
+      (builtIn == null
+          ? AppLocalizations.of(context).accountGroupsUngrouped
+          : getAccountGroupLabel(context, builtIn!));
 }
 
 List<AccountGroupView> accountGroupViews(
@@ -56,9 +68,11 @@ List<AccountGroupView> accountGroupViews(
   };
   final defaults = {
     for (final group in AccountGroup.values)
-      group: AccountGroupView(
-          builtIn: group, icon: layout.defaultIcons[defaultGroupKey(group)]),
+      if (!layout.removedDefaults.contains(defaultGroupKey(group)))
+        group: AccountGroupView(
+            builtIn: group, icon: layout.defaultIcons[defaultGroupKey(group)]),
   };
+  final ungrouped = AccountGroupView();
   for (final type in {...accountTypeOrder, ...byType.keys}) {
     if ((filter == 'assets' && isLiabilityType(type)) ||
         (filter == 'liabilities' && isAssetType(type))) {
@@ -66,12 +80,31 @@ List<AccountGroupView> accountGroupViews(
     }
     for (final account in byType[type] ?? const <db.Account>[]) {
       if (account.hidden && !includeHidden) continue;
-      final target =
-          byAccount[account.syncId] ?? defaults[getAccountGroup(type)]!;
+      final target = byAccount[account.syncId] ??
+          defaults[getAccountGroup(type)] ??
+          ungrouped;
       target.accounts.add(account);
     }
   }
-  return [...custom, ...defaults.values];
+  final groups = {
+    for (final view in [...custom, ...defaults.values]) view.id: view,
+    if (ungrouped.accounts.isNotEmpty) ungrouped.id: ungrouped,
+  };
+  if (layout.accountOrder.isNotEmpty) {
+    final rank = layout.accountOrder.asMap().map((i, id) => MapEntry(id, i));
+    int index(db.Account account) => rank[account.syncId] ?? rank.length;
+    for (final group in groups.values) {
+      // Stable sort keeps the previous type and sortOrder fallback for all
+      // unranked accounts, including ones created on other devices.
+      mergeSort(group.accounts,
+          compare: (a, b) => index(a).compareTo(index(b)));
+    }
+  }
+  return [
+    for (final id in layout.groupOrder)
+      if (groups.remove(id) case final view?) view,
+    ...groups.values,
+  ];
 }
 
 typedef AccountGroupAmount = ({

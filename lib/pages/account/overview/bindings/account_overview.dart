@@ -11,11 +11,6 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
   bool _assetLocatingHidden = false;
   void _updateAssetView(VoidCallback update) => setState(update);
 
-  Map<String, List<db.Account>>? get _reorderingGroups;
-  Map<String, List<db.Account>> _groupAccounts(List<db.Account> accounts);
-  void _onReorder(
-      String type, List<db.Account> accounts, int oldIndex, int newIndex);
-
   Widget _buildAccountsBody(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final accountDisplay = AccountCardDisplayData.watch(ref);
@@ -32,7 +27,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     return accountsAsync.when(
       skipLoadingOnReload: true,
       data: (accounts) {
-        final groups = _reorderingGroups ?? _groupAccounts(accounts);
+        final byType = groupBy(accounts, (a) => a.type);
 
         final topPadding = 8.0.scaled(context, ref);
         final bottomPadding = widget.asTab
@@ -78,11 +73,12 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                 compositionAsync,
                 primaryColor,
                 grouped: _assetCompositionByGroup &&
-                        groupLayout.groups.isNotEmpty &&
+                        (groupLayout.groups.isNotEmpty ||
+                            groupLayout.removedDefaults.isNotEmpty) &&
                         allStatsAsync.valueOrNull != null
                     ? accountGroupComposition(
                         groupLayout,
-                        groups,
+                        byType,
                         allStatsAsync.valueOrNull!,
                         base: accountDisplay.multiCurrencyActive
                             ? accountDisplay.base
@@ -104,7 +100,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                   searchLabel: l10n.commonSearch,
                   onSearch: () => _showAssetSearch(accounts),
                   orderLabel: l10n.v4AssetsOrder,
-                  onOrder: () => _showAssetOrder(accounts)),
+                  onOrder: _showAssetOrder),
 
               if ((_assetAccountFilter == 'assets' &&
                       !accounts.any((a) => !a.hidden && isAssetType(a.type))) ||
@@ -113,10 +109,10 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                           .any((a) => !a.hidden && isLiabilityType(a.type))))
                 BeeSurface(child: BeeStatus(label: l10n.widgetNoAccounts)),
 
-              // 自定义分组优先，未分配账户按实际类型回落到默认分组。
+              // 每组直接展示账户，筛选仍依据账户自身类型。
               ..._buildAccountGroupSections(
                 context: context,
-                groups: accountGroupViews(groupLayout, groups,
+                groups: accountGroupViews(groupLayout, byType,
                     filter: _assetAccountFilter),
                 allStats: allStatsAsync.valueOrNull,
                 allStatements: allStatementsAsync.valueOrNull,
@@ -833,7 +829,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
           : null;
 
       sections.add(AccountGroupSectionBinding(
-        key: ValueKey('account-group-${group.id}'),
+        key: ValueKey('account-group-${group.widgetId}'),
         group: group,
         primaryColor: primaryColor,
         allStats: allStats,
@@ -993,7 +989,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final l10n = AppLocalizations.of(context);
     await ref.read(repositoryProvider).setAccountHidden(account.id, false);
 
-    // 账户变更推同步,同 _onReorder 的写法。
+    // 账户变更推同步。
     final activeLedgerId = ref.read(currentLedgerIdProvider);
     if (activeLedgerId > 0) {
       unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
