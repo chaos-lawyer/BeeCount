@@ -19,6 +19,7 @@ class ImportAccount {
   final String? currency;
   final double? initialBalance;
   final bool hidden;
+  final String? brandIcon;
   final bool excludeFromTotal;
 
   const ImportAccount({
@@ -27,6 +28,7 @@ class ImportAccount {
     this.currency,
     this.initialBalance,
     this.hidden = false,
+    this.brandIcon,
     this.excludeFromTotal = false,
   });
 }
@@ -259,6 +261,7 @@ class DataImportService {
               currency: acc.currency ?? defaultCurrency,
               initialBalance: acc.initialBalance ?? 0.0,
               hidden: acc.hidden,
+              brandIcon: acc.brandIcon,
               excludeFromTotal: acc.excludeFromTotal,
             );
           } else {
@@ -268,6 +271,7 @@ class DataImportService {
               type: acc.type ?? 'cash',
               currency: acc.currency ?? defaultCurrency,
               initialBalance: acc.initialBalance ?? 0.0,
+              brandIcon: acc.brandIcon,
               excludeFromTotal: acc.excludeFromTotal,
             );
             if (acc.hidden) {

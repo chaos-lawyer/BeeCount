@@ -60,7 +60,9 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
             ? l.mineImportCompleteTitle
             : l.mineImport;
     final importSubtitle = p.running
-        ? l.mineImportProgressSubtitle(p.done, p.fail, p.ok, p.total)
+        ? p.total == 0
+            ? l.importPreparing
+            : l.mineImportProgressSubtitle(p.done, p.fail, p.ok, p.total)
         : allOk
             ? l.mineImportCompleteAllSuccess
             : complete

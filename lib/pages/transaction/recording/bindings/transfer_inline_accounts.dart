@@ -103,7 +103,9 @@ Future<void> validateTransferInlineWrite(
     if (oldTo != null) oldTo
   };
   final ledger = await repo.getLedgerById(ledgerId);
-  if (ledger == null) throw StateError('Transfer ledger is unavailable');
+  if (ledger == null || !canRecordInLedger(ledger)) {
+    throw StateError('Transfer ledger is unavailable');
+  }
   var available = await repo.getAllAccounts();
   LedgerPickerContext? scope;
   if (repo is LocalRepository) {

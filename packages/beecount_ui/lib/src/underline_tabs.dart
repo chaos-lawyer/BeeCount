@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion/selection_track.dart';
 import '../beecount_ui.dart' show BeeSegment;
 
 /// Explicit compact choices with a small underline and full-height tap targets.
@@ -15,46 +16,46 @@ class BeeUnderlineTabs<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final double fontSize;
   @override
-  Widget build(BuildContext context) => Wrap(
-      spacing: 17,
-      runSpacing: 2,
-      children: items
-          .map((item) => Semantics(
-              selected: item.value == value,
-              inMutuallyExclusiveGroup: true,
-              child: Tooltip(
-                  message: item.label,
-                  child: InkWell(
-                      splashFactory: NoSplash.splashFactory,
-                      highlightColor: Colors.transparent,
-                      onTap: item.enabled ? () => onChanged(item.value) : null,
-                      borderRadius: BorderRadius.circular(7),
-                      child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            Padding(
-                                padding:
-                                    const EdgeInsets.only(top: 9, bottom: 7),
-                                child: Text(item.label,
-                                    style: TextStyle(
-                                        fontSize: fontSize,
-                                        color: item.value == value
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .onSurface
-                                            : Theme.of(context).hintColor,
-                                        fontWeight: item.value == value
-                                            ? FontWeight.w600
-                                            : FontWeight.w400))),
-                            Container(
-                                width: 13,
-                                height: 3,
-                                decoration: BoxDecoration(
-                                    color: item.value == value
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(2)))
-                          ]))))))
-          .toList());
+  Widget build(BuildContext context) => SelectionTrack(
+      index: items.indexWhere((item) => item.value == value),
+      color: Theme.of(context).colorScheme.primary,
+      underline: true,
+      child: Wrap(
+          spacing: 17,
+          runSpacing: 2,
+          children: items
+              .map((item) => Semantics(
+                  selected: item.value == value,
+                  inMutuallyExclusiveGroup: true,
+                  child: Tooltip(
+                      message: item.label,
+                      child: InkWell(
+                          splashFactory: NoSplash.splashFactory,
+                          highlightColor: Colors.transparent,
+                          onTap:
+                              item.enabled ? () => onChanged(item.value) : null,
+                          borderRadius: BorderRadius.circular(7),
+                          child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 40),
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Padding(
+                                        padding: const EdgeInsets.only(
+                                            top: 9, bottom: 7),
+                                        child: Text(item.label,
+                                            style: TextStyle(
+                                                fontSize: fontSize,
+                                                color: item.value == value
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface
+                                                    : Theme.of(context)
+                                                        .hintColor,
+                                                fontWeight: item.value == value
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w400))),
+                                    const SizedBox(width: 13, height: 3)
+                                  ]))))))
+              .toList()));
 }

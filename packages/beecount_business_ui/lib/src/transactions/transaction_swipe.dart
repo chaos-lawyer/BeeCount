@@ -29,15 +29,12 @@ class TransactionSwipeAction extends StatefulWidget {
 
 class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     with SingleTickerProviderStateMixin {
-  late final _reveal = AnimationController(
-      vsync: this,
-      lowerBound: -1,
-      upperBound: 1,
-      value: 0,
-      duration: const Duration(milliseconds: 180));
+  late final _reveal =
+      AnimationController(vsync: this, lowerBound: -1, upperBound: 1, value: 0);
   static const _shortThreshold = .42;
   bool _busy = false;
   bool _pointerCancelled = false;
+  BeeTransactionSwipeAction? _releasedPreview;
 
   @override
   void didUpdateWidget(covariant TransactionSwipeAction oldWidget) {
@@ -60,15 +57,32 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _reveal.animateTo(0).orCancel;
-    } on TickerCanceled {
-      return;
-    }
-    if (!mounted) return;
-    try {
-      await action.onPressed();
+      try {
+        await _returnToCenter().orCancel;
+      } on TickerCanceled {
+        return;
+      }
+      if (mounted) await action.onPressed();
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  TickerFuture _returnToCenter() {
+    final offset = _reveal.value;
+    // On the way back a long swipe passes through the short swipe threshold.
+    // Keep the released action visible, even when it was intentionally empty.
+    _releasedPreview = offset < 0
+        ? _previewFor(-offset, widget.shortLeft, widget.left)
+        : _previewFor(offset, widget.shortRight, widget.right);
+    return _reveal.animateTo(0,
+        duration: BeeMotion.duration(context, BeeMotion.color),
+        curve: BeeMotion.curve);
+  }
+
+  void _cancel() {
+    if (!_busy && !_reveal.isAnimating && _reveal.value != 0) {
+      _returnToCenter();
     }
   }
 
@@ -118,7 +132,7 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     if (!_pointerCancelled && action != null) {
       _request(action);
     } else {
-      _reveal.animateTo(0);
+      _cancel();
     }
   }
 
@@ -151,10 +165,13 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
                     animation: _reveal,
                     builder: (context, _) {
                       final offset = _reveal.value;
-                      final left =
-                          _previewFor(-offset, widget.shortLeft, widget.left);
-                      final right =
-                          _previewFor(offset, widget.shortRight, widget.right);
+                      final left = _reveal.isAnimating && offset < 0
+                          ? _releasedPreview
+                          : _previewFor(-offset, widget.shortLeft, widget.left);
+                      final right = _reveal.isAnimating && offset > 0
+                          ? _releasedPreview
+                          : _previewFor(
+                              offset, widget.shortRight, widget.right);
                       Widget strip(BeeTransactionSwipeAction action,
                               Alignment edge, double fraction) =>
                           Positioned.fill(
@@ -174,7 +191,7 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
                           onPointerDown: (_) => _pointerCancelled = false,
                           onPointerCancel: (_) {
                             _pointerCancelled = true;
-                            _reveal.animateTo(0);
+                            _cancel();
                           },
                           child: GestureDetector(
                               key: const ValueKey('transaction-swipe'),
@@ -186,8 +203,7 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
                                       (_reveal.value + d.delta.dx / distance)
                                           .clamp(hasLeft ? -1.0 : 0.0,
                                               hasRight ? 1.0 : 0.0),
-                              onHorizontalDragCancel: () =>
-                                  _reveal.animateTo(0),
+                              onHorizontalDragCancel: _cancel,
                               onHorizontalDragEnd: _busy ? null : _settle,
                               child: Stack(children: [
                                 if (left != null)

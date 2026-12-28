@@ -8,6 +8,7 @@ import 'package:beecount/pages/transaction/recording/bindings/transfer_form.dart
 import 'package:beecount/pages/transaction/recording/bindings/transfer_inline_accounts.dart';
 import 'package:beecount/pages/transaction/recurring/bindings/recurring_editor_controls.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/account_type_utils.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_business_ui/recurring_editor.dart';
@@ -178,6 +179,83 @@ void main() {
     }
   });
 
+  for (final (width, scale, columns) in [
+    (360.0, 1.0, 5),
+    (320.0, 1.0, 4),
+    (320.0, 1.4, 3),
+  ]) {
+    _layeringTest('平铺账户在 ${width}dp、${scale}x 时每行 $columns 项，长按可读全名',
+        (tester) async {
+      String? selected = '1';
+      const longName = '中国建设银行家庭日常开支专用储蓄卡';
+      await tester.pumpWidget(MaterialApp(
+        theme: beeTheme(),
+        home: Scaffold(
+          body: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: SizedBox(
+              width: width - 40, // BeeSheet 两侧各留 20dp
+              child: BeeAccountPicker(
+                grid: true,
+                accounts: [
+                  for (var id = 1; id <= 6; id++)
+                    BeeAccountChoice(
+                      id: '$id',
+                      name: id == 1 ? longName : '账户$id',
+                      balance: '-¥985,123,456.70',
+                      groupId: 'daily',
+                      groupInitiallyExpanded: false,
+                      currency: 'CNY',
+                    ),
+                  const BeeAccountChoice(id: '7', name: '美金', currency: 'USD'),
+                ],
+                currency: 'CNY',
+                selected: selected,
+                searchLabel: '搜索',
+                emptyLabel: '没有账户',
+                unsetLabel: '不选择账户',
+                onSelected: (value) => selected = value,
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Finder item(int id) => find.byKey(ValueKey('account-grid-item-$id'));
+      final unset = find.byKey(const ValueKey('account-grid-unset'));
+      final first = tester.getTopLeft(item(1));
+      expect(tester.getTopLeft(unset).dx, first.dx);
+      expect(tester.getTopLeft(item(columns)).dy, first.dy);
+      expect(tester.getTopLeft(item(columns + 1)).dy, greaterThan(first.dy));
+      expect(tester.getTopLeft(item(columns + 1)).dx, first.dx);
+      expect(item(7), findsNothing);
+      final fullLabel = '$longName · CNY · -¥985,123,456.70';
+      expect(tester.getSemantics(item(1)).label, fullLabel);
+      await tester.longPress(item(1));
+      await tester.pumpAndSettle();
+      expect(find.text(fullLabel), findsOneWidget);
+      await tester.tap(unset);
+      await tester.pumpAndSettle();
+      expect(selected, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  void expectAllAccountGroups() {
+    for (final (id, count) in [
+      ('daily', 2),
+      ('liability', 2),
+      ('investment', 3),
+      ('fixedReceivable', 1),
+    ]) {
+      final group = find.byKey(ValueKey('account-grid-group-$id'));
+      expect(group, findsOneWidget);
+      expect(find.descendant(of: group, matching: find.byType(AccountTypeIcon)),
+          findsNWidgets(count));
+      expect(find.byKey(ValueKey('account-picker-group-$id')), findsNothing);
+    }
+  }
+
   group('AccountSelector 智能分层、AI 草稿钉住与单次批量余额', () {
     late BeeDatabase db;
     late _CountingLocalRepository repo;
@@ -206,7 +284,7 @@ void main() {
 
     tearDown(() async => db.close());
 
-    _layeringTest('横滑条置顶日常+信用卡、末尾展示更多账户+N、点击弹出分组选择器并搜索自动展开，零 N+1 余额查询',
+    _layeringTest('横滑条置顶日常+信用卡、末尾展示更多账户+N、安卓弹出平铺选择器并搜索，零 N+1 余额查询',
         (tester) async {
       tester.view.physicalSize = const Size(430, 900);
       tester.view.devicePixelRatio = 1;
@@ -263,19 +341,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BeeAccountPicker), findsOneWidget);
 
-      // 日常与含信用卡的负债组展开；投资与储蓄、固定与应收默认折叠
-      expect(find.text('日常资金 (2)'), findsOneWidget);
-      expect(find.text('信用与负债 (2)'), findsOneWidget);
-      expect(find.text('投资与储蓄 (3)'), findsOneWidget);
-      expect(find.text('固定与应收 (1)'), findsOneWidget);
-      expect(find.text('工行三年定存'), findsNothing);
-      expect(find.text('应收·老张'), findsNothing);
+      expectAllAccountGroups();
+      expect(find.text('工行三年定存'), findsOneWidget);
+      expect(find.text('应收·老张'), findsOneWidget);
+      expect(find.text('-¥485,000.00'), findsOneWidget);
 
-      // 搜索「定存」立即自动展开折叠分组
+      // 搜索无结果和仅剩一条时，搜索框都停留在原位。
+      final searchY = tester.getTopLeft(find.byType(TextField)).dy;
+      await tester.enterText(find.byType(TextField), '不存在的账户');
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeEmptyState), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(TextField)).dy, searchY);
       await tester.enterText(find.byType(TextField), '定存');
       await tester.pumpAndSettle();
       expect(find.text('工行三年定存'), findsOneWidget);
-      expect(find.text('¥100000.00'), findsOneWidget);
+      expect(find.text('¥100,000.00'), findsOneWidget);
+      expect(find.text('应收·老张'), findsNothing);
+      expect(tester.getTopLeft(find.byType(TextField)).dy, searchY);
 
       // 选中「工行三年定存」后自动关闭并钉入横滑条首位
       await tester.tap(find.text('工行三年定存'));
@@ -356,14 +438,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    _layeringTest('仅含贷款账户无信用卡时，信用与负债分组默认折叠且搜索房贷自动展开', (tester) async {
+    _layeringTest('iOS 仅含贷款账户无信用卡时，信用与负债分组默认折叠且搜索房贷自动展开', (tester) async {
       // 移除信用卡，负债组仅保留贷款
       await db.customStatement('DELETE FROM accounts WHERE id = 3');
 
       await tester.pumpWidget(ProviderScope(
         overrides: [repositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
-          theme: beeTheme(),
+          theme: beeTheme().copyWith(platform: TargetPlatform.iOS),
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -397,8 +479,7 @@ void main() {
       await db.customStatement(
           "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) "
           "VALUES (2, '家庭共享账本', 'CNY', 1, 'editor', 'shared-ledger-1')");
-      await db.customStatement(
-          "INSERT INTO shared_ledger_accounts "
+      await db.customStatement("INSERT INTO shared_ledger_accounts "
           "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, updated_at) "
           "VALUES ('shared-ledger-1', 'shared-acc-1', '家庭公用卡', 'bank_card', 'CNY', 88888.0, 1700000000)");
 
@@ -431,7 +512,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    _layeringTest('转账选择器默认全展开 4 大分组，投资/定存/应收/贷款全部开放互转', (tester) async {
+    _layeringTest('转账选择器平铺 4 大分组，投资/定存/应收/贷款全部开放互转', (tester) async {
       tester.view.physicalSize = const Size(430, 960);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -485,10 +566,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(BeeAccountPicker), findsOneWidget);
-      expect(find.text('日常资金 (2)'), findsOneWidget);
-      expect(find.text('信用与负债 (2)'), findsOneWidget);
-      expect(find.text('投资与储蓄 (3)'), findsOneWidget);
-      expect(find.text('固定与应收 (1)'), findsOneWidget);
+      expectAllAccountGroups();
       expect(find.text('招商储蓄卡'), findsOneWidget);
       expect(find.text('杭州房贷'), findsOneWidget);
       expect(find.text('沪深300定投户'), findsOneWidget);
@@ -515,8 +593,7 @@ void main() {
           "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) VALUES "
           "(2, '共享账本A', 'CNY', 1, 'editor', 'shared-ledger-a'), "
           "(3, '共享账本B', 'CNY', 1, 'editor', 'shared-ledger-b')");
-      await db.customStatement(
-          "INSERT INTO shared_ledger_accounts "
+      await db.customStatement("INSERT INTO shared_ledger_accounts "
           "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, hidden, exclude_from_total, updated_at) VALUES "
           "('shared-ledger-a', 'acc-a-normal', 'A公用卡', 'bank_card', 'CNY', 1000.0, 0, 0, 1700000000), "
           "('shared-ledger-a', 'acc-a-excl', 'A私密基金', 'investment', 'CNY', 9999.0, 0, 1, 1700000000), "
@@ -612,18 +689,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    _layeringTest('共享账本 Editor：默认账户返回 null、写入守卫拦截个人账户，历史 excludeFromTotal 转账支持编辑/复制',
+    _layeringTest(
+        '共享账本 Editor：默认账户返回 null、写入守卫拦截个人账户，历史 excludeFromTotal 转账支持编辑/复制',
         (tester) async {
       await db.customStatement(
           "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) VALUES "
           "(2, '共享账本A', 'CNY', 1, 'editor', 'shared-ledger-a'), "
           "(3, '共享账本B', 'CNY', 1, 'editor', 'shared-ledger-b')");
-      await db.customStatement(
-          "INSERT INTO shared_ledger_categories "
+      await db.customStatement("INSERT INTO shared_ledger_categories "
           "(ledger_sync_id, sync_id, name, kind, icon, sort_order, level, icon_type, updated_at) VALUES "
           "('shared-ledger-a', 'cat-a-food', '餐饮', 'expense', 'utensils', 0, 1, 'material', 1700000000)");
-      await db.customStatement(
-          "INSERT INTO shared_ledger_accounts "
+      await db.customStatement("INSERT INTO shared_ledger_accounts "
           "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, hidden, exclude_from_total, updated_at) VALUES "
           "('shared-ledger-a', 'acc-a-normal', 'A公用卡', 'bank_card', 'CNY', 1000.0, 0, 0, 1700000000), "
           "('shared-ledger-a', 'acc-a-excl', 'A私密基金', 'investment', 'CNY', 9999.0, 0, 1, 1700000000), "
@@ -760,7 +836,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    _layeringTest('隐私模式 hideAmountsProvider 在 AccountSelector / TransferForm / 周期账单选择器掩码余额',
+    _layeringTest(
+        '隐私模式 hideAmountsProvider 在 AccountSelector / TransferForm / 周期账单选择器掩码余额',
         (tester) async {
       tester.view.physicalSize = const Size(430, 900);
       tester.view.devicePixelRatio = 1;
@@ -770,8 +847,7 @@ void main() {
       await db.customStatement(
           "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) VALUES "
           "(2, '共享账本', 'CNY', 1, 'editor', 'shared-priv')");
-      await db.customStatement(
-          "INSERT INTO shared_ledger_accounts "
+      await db.customStatement("INSERT INTO shared_ledger_accounts "
           "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, updated_at) VALUES "
           "('shared-priv', 'shared-priv-1', '共享卡', 'bank_card', 'CNY', 7777.0, 1700000000)");
 
@@ -917,8 +993,7 @@ void main() {
       // 打开账户选择并直接关闭（取消），应保留已选隐藏账户及隐藏标记
       BeeRecurringEditorForm currentForm() => tester
           .widget<BeeRecurringEditorForm>(find.byType(BeeRecurringEditorForm));
-      expect(
-          currentForm().values[BeeRecurringEditorField.account]!.value,
+      expect(currentForm().values[BeeRecurringEditorField.account]!.value,
           '已隐藏卡${l.v4RecurringAccountHiddenBadge}');
       currentForm().values[BeeRecurringEditorField.account]!.onSelect!();
       await tester.pumpAndSettle();
@@ -926,13 +1001,13 @@ void main() {
       expect(find.textContaining('10000'), findsNothing);
       await tester.tap(find.byType(CloseButton).last);
       await tester.pumpAndSettle();
-      expect(
-          currentForm().values[BeeRecurringEditorField.account]!.value,
+      expect(currentForm().values[BeeRecurringEditorField.account]!.value,
           '已隐藏卡${l.v4RecurringAccountHiddenBadge}');
 
       // 显式点击「不选择账户」才清空
       currentForm().values[BeeRecurringEditorField.account]!.onSelect!();
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('account-grid-unset')), findsOneWidget);
       await tester.tap(find.text(l.accountNone));
       await tester.pumpAndSettle();
       expect(currentForm().values[BeeRecurringEditorField.account]!.value,

@@ -61,11 +61,6 @@ class _IOSAutoBillingPageState extends ConsumerState<IOSAutoBillingPage> {
                   onPressed: () => Navigator.maybePop(context))),
           Expanded(
               child: BeePageBody(children: [
-            BeeAutoBillingTutorialCard(
-                title: l.iosAutoTutorialTitle,
-                description: l.iosAutoTutorialDesc,
-                busy: _openingTutorial,
-                onOpen: _openingShortcut ? null : () => _open(shortcut: false)),
             if (!supportsAppIntents)
               BeeAutoBillingVersionNotice(
                   title: l.iosVersionWarningTitle,

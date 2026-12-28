@@ -34,6 +34,24 @@ class AndroidBadgeGuards(unittest.TestCase):
             with self.assertRaises(ValueError):
                 badge.verify(Path('/unused-owned-run'), {})
 
+    def test_plugin_providers_are_independent_without_apk_installer(self):
+        badge._verify_provider_authorities(
+            f'A: android:authorities(0x01010018)="{badge.APP_ID}.flutter.share_provider"\n'
+            f'A: android:authorities(0x01010018)="{badge.APP_ID}.flutter.image_provider"'
+        )
+
+    def test_missing_unresolved_or_mixed_provider_authorities_are_rejected(self):
+        owned = f'A: android:authorities(0x01010018)="{badge.APP_ID}.flutter.share_provider"'
+        prod = 'com.tntlikely.beecount.flutter.image_provider'
+        for tree in (
+            '',
+            f'{owned}\nA: android:authorities(0x01010018)=@0x7f010000',
+            f'{owned}\nA: android:authorities(0x01010018)="{prod}"',
+            f'A: android:authorities(0x01010018)="{badge.APP_ID}.share;{prod}"',
+        ):
+            with self.subTest(tree=tree), self.assertRaises(ValueError):
+                badge._verify_provider_authorities(tree)
+
     def test_wrong_owner_or_linked_source_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

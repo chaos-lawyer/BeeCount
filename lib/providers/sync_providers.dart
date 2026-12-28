@@ -24,6 +24,7 @@ import '../ai/providers/ai_provider_manager.dart';
 import '../pages/ai/ai_provider_manage_page.dart'
     show aiProviderListRefreshProvider;
 import 'ai_config_providers.dart';
+import 'account_groups_provider.dart';
 import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
@@ -604,6 +605,9 @@ final syncServiceProvider = Provider<SyncService>((ref) {
                 _applyAppearanceFromServer(ref, appearance);
               }
               unawaited(ref
+                  .read(accountGroupsProvider.notifier)
+                  .applyCloudAppearance(engine.provider, appearance));
+              unawaited(ref
                   .read(recordingCategorySortProvider.notifier)
                   .applyCloudAppearance(engine.provider, appearance));
             case ProfileField.displayName:
@@ -1083,7 +1087,8 @@ Future<void> reconcileProfileToServer({
     final remoteAppearance = profile.appearance;
     const sortKey = RecordingCategorySortPreference.preferenceKey;
     if (remoteAppearance == null ||
-        remoteAppearance.keys.every((key) => key == sortKey)) {
+        remoteAppearance.keys.every(
+            (key) => key == sortKey || key == 'account_groups')) {
       try {
         final sort = remoteAppearance?[sortKey] ?? currentRecordingCategorySort;
         final appearance = <String, dynamic>{
@@ -1409,7 +1414,7 @@ void _applyAppearanceFields(Ref ref, Map<String, dynamic> appearance) {
       ref.read(noteHistoryLimitProvider.notifier).state = noteHistoryLimit;
     }
   }
-  logger.info('profile_sync', 'applied appearance from server: $appearance');
+  logger.info('profile_sync', 'applied appearance keys: ${appearance.keys}');
 }
 
 // 用于触发设置页同步状态的刷新（每次 +1 即可触发 FutureBuilder 重新获取）

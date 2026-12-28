@@ -287,6 +287,7 @@ class TransactionsSyncManager implements SyncService {
             type: account.type ?? 'cash',
             currency: currency,
             initialBalance: account.initialBalance ?? 0,
+            brandIcon: account.brandIcon,
             excludeFromTotal: flags?.excludeFromTotal ?? false,
           );
           if (flags?.hidden ?? false) {

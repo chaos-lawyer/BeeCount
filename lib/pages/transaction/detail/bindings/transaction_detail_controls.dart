@@ -308,11 +308,10 @@ class _TransactionDetailControlsState
             !widget.previewOnly &&
             ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ==
                 true)
-          BeeDetailItem(
+          BeeDetailItem.action(
             label: financial.debtKind == 'borrow'
                 ? l.recordingDebtRepay
                 : l.recordingDebtCollect,
-            value: const Icon(Icons.chevron_right),
             onTap: _busy
                 ? null
                 : () => _action(
@@ -320,22 +319,19 @@ class _TransactionDetailControlsState
           ),
       ],
       if (canSettle)
-        BeeDetailItem(
+        BeeDetailItem.action(
           label: l.recordingRefund,
-          value: const Icon(Icons.chevron_right),
           onTap: _busy ? null : () => _action('refund'),
         ),
       if (canSettle && financial.reimbursable) ...[
-        BeeDetailItem(
+        BeeDetailItem.action(
           label: l.recordingReimbursementReceipt,
-          value: const Icon(Icons.chevron_right),
           onTap: _busy ? null : () => _action('reimbursement_receipt'),
         ),
-        BeeDetailItem(
+        BeeDetailItem.action(
           label: financial.reimbursementClosed
               ? l.recordingReimbursementReopen
               : l.recordingReimbursementClose,
-          value: const Icon(Icons.chevron_right),
           onTap: _busy
               ? null
               : () => _action(financial.reimbursementClosed

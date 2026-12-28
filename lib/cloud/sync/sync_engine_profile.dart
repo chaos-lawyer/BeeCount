@@ -21,6 +21,11 @@ extension SyncEngineProfile on SyncEngine {
     bool anyChanged = false;
     try {
       final profile = await provider.getMyProfile();
+      // The signed-in account can change while this request is in flight.
+      final auth = provider.auth;
+      if (auth is BeeCountCloudAuthService && auth.currentUserId != profile.userId) {
+        return false;
+      }
 
       // === theme_primary_color ===
       final theme = profile.themePrimaryColor;

@@ -38,7 +38,7 @@ Future<void> persistRecordingDraft(
   }
   final repo = ref.read(repositoryProvider);
   final ledger = await repo.getLedgerById(ledgerId);
-  if (ledger == null) {
+  if (ledger == null || !canRecordInLedger(ledger)) {
     throw StateError('Recording ledger is unavailable');
   }
   final isEditorInShared = ledger.isShared && ledger.myRole != 'owner';

@@ -18,6 +18,7 @@ import '../../providers/credit_card_statement_providers.dart';
 import '../../services/custom_icon_service.dart';
 import '../../services/system/logger_service.dart';
 import '../../services/ui/avatar_service.dart';
+import '../../utils/account_icon_value.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../../utils/credit_card_statement.dart';
 import '../cloud_version_policy.dart';

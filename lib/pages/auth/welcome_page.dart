@@ -4,7 +4,6 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/ui_state_providers.dart';
 import '../../providers/language_provider.dart';
@@ -19,7 +18,6 @@ import '../../utils/currencies.dart';
 import '../../utils/file_picker_helper.dart';
 import '../shared/branding/bee_artwork.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
-import '../settings/privacy_policy_page.dart';
 
 part 'welcome/bindings/welcome_actions.dart';
 part 'welcome/widgets/welcome_content.dart';
@@ -31,7 +29,11 @@ class WelcomePage extends ConsumerStatefulWidget {
 }
 
 class _WelcomePageState extends ConsumerState<WelcomePage>
-    with _WelcomeActions, _WelcomeContent {
+    with
+        _WelcomeActions,
+        _WelcomeContent,
+        SingleTickerProviderStateMixin,
+        BeePageMotion {
   final PageController _pageController = PageController();
   @override
   String _selectedCurrency = 'CNY';
@@ -62,7 +64,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
 
   void _go(int page) {
     if (_busy) return;
-    _pageController.animateToPage(page,
+    moveToPage(_pageController, page,
         duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
   }
 
@@ -83,13 +85,13 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
     return Scaffold(
         backgroundColor: BeeCardTheme.of(context).canvas,
         body: SafeArea(
-            child: PageView(
+            child: pageViewport(PageView(
           controller: _pageController,
           physics: _busy || _isExistingUserFlow || _isRestoreConfigFlow
               ? const NeverScrollableScrollPhysics()
               : null,
           children: pages,
-        )));
+        ))));
   }
 
   @override

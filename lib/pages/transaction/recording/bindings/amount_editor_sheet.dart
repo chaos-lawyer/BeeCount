@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:intl/intl.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +11,7 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'recording_amount_calculator.dart';
+import 'recording_input_sheets.dart';
 import 'recording_category_section.dart';
 import '../../../../data/db.dart';
 import '../../../../data/recording_category_usage.dart';
@@ -30,6 +31,7 @@ import '../../../../utils/account_type_utils.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../tag/widgets/tag_selector.dart';
+import '../../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
 import 'note_picker_dialog.dart';
 import '../../../shared/selectors/account_selector.dart';
 import '../../../shared/selectors/currency_picker_sheet.dart';
@@ -257,6 +259,12 @@ class _RecordingCategoryPreferenceControlState<T>
   }
 }
 
+/// Only call this after the local write and its metadata have succeeded.
+void recordingSaveFeedback() {
+  HapticFeedback.lightImpact();
+  SystemSound.play(SystemSoundType.click);
+}
+
 typedef AmountEditorResult = ({
   double amount,
   bool continueAdding,
@@ -305,7 +313,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   final FutureOr<void> Function(AmountEditorResult) onSubmit;
   final bool cardLayout;
   // The page reads this above Scaffold, which removes handled keyboard insets.
-  final bool systemKeyboardVisible;
+  final double systemKeyboardInset;
   final Widget? categorySection;
   final ValueListenable<VoidCallback?>? moreCategoriesFallback;
   final bool canSubmit;
@@ -340,7 +348,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.allowContinueAdding = false,
     required this.onSubmit,
     this.cardLayout = false,
-    this.systemKeyboardVisible = false,
+    this.systemKeyboardInset = 0,
     this.categorySection,
     this.moreCategoriesFallback,
     this.canSubmit = true,
@@ -376,6 +384,36 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   bool get _hasTime =>
       _date.hour != 0 || _date.minute != 0 || _date.second != 0;
 
+  bool _resetsAmount(String currency) =>
+      _ledgerCurrency != currency &&
+      (_calc.currentInputValue != 0 ||
+          _calc.hasOperator ||
+          _financial.hasDetails);
+
+  Future<bool> confirmLedgerCurrencyChange(String currency) async {
+    if (!_resetsAmount(currency)) return true;
+    final l = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _editorDialog(
+        title: Text(l.recordingSwitchLedger),
+        content: Text(l.recordingLedgerCurrencyChange),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            key: const ValueKey('recording-ledger-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.commonConfirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   ({bool clearedAmount, bool clearedLinks}) applyLedgerScope({
     required String currency,
     required List<Account> accounts,
@@ -385,10 +423,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }) {
     final previousCurrency = _txCurrency();
     final currencyChanged = _ledgerCurrency != currency;
-    final clearedAmount = currencyChanged &&
-        (_calc.currentInputValue != 0 ||
-            _calc.hasOperator ||
-            _financial.hasDetails);
+    final clearedAmount = _resetsAmount(currency);
     final availableTags = tags.map((tag) => tag.id).toSet();
     final selectedTags = _selectedTagIds.where(availableTags.contains).toList();
     final oldAccountId = _selectedAccountId;
@@ -428,6 +463,13 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   int? _selectedAccountId;
   bool _accountChoiceTouched = false;
 
+  bool get _androidCompact =>
+      !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
+
+  String get ledgerCurrency => _ledgerCurrency;
+  bool get hasAccountOrCurrencyChoice =>
+      _accountChoiceTouched || _rateManuallySet;
+
   bool get hasDraftChanges => _hasCardDraft;
 
   bool get hasContentToDiscard =>
@@ -456,7 +498,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   /// A blank new editor can follow the income/expense default. User choices,
   /// including explicitly choosing no account, remain part of the draft.
   bool applyDefaultAccountIfUntouched(int? accountId) {
-    if (_isSubmitting || _accountChoiceTouched || _hasCardDraft) return false;
+    if (_isSubmitting || _accountChoiceTouched || !mounted) return false;
+    if (_selectedAccountId == accountId) return true;
     setState(() {
       _selectedAccountId = accountId;
       _selectedAccountCurrency = null;
@@ -476,6 +519,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   // 备注框焦点节点
   final FocusNode _noteFocusNode = FocusNode();
   bool _noteFieldHasFocus = false;
+  bool _noteImeOpen = false;
   bool _cardNoteExpanded = false;
 
   // 防重复提交标志
@@ -566,6 +610,16 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void didUpdateWidget(covariant AmountEditorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Keep tracking the IME while it animates out, even if Done already
+    // released focus. Android Back can also hide the IME without a route pop.
+    if (widget.cardLayout && _androidCompact) {
+      if (widget.systemKeyboardInset > 0) {
+        _noteImeOpen = _noteImeOpen || _noteFieldHasFocus;
+      } else if (_noteImeOpen) {
+        _noteImeOpen = false;
+        if (_noteFieldHasFocus) _noteFocusNode.unfocus();
+      }
+    }
     if (widget.transactionKind == 'transfer' &&
         oldWidget.fixedCurrencyCode?.toUpperCase() !=
             widget.fixedCurrencyCode?.toUpperCase()) {
@@ -581,6 +635,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   Future<void> _loadRecentNotes() async {
+    // The card opens its own history picker and has no inline suggestions.
+    if (widget.cardLayout) return;
     final requestedCategory = widget.categoryId;
     final requestedKind = widget.transactionKind;
     final requestedLedger = widget.ledgerId;
@@ -680,6 +736,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      _accountChoiceTouched = true;
       _pickedCurrency =
           picked.toUpperCase() == base ? null : picked.toUpperCase();
       // 换币种后隐含/手改汇率作废,重新带有效汇率
@@ -931,8 +988,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return;
     }
 
-    HapticFeedback.lightImpact();
-    SystemSound.play(SystemSoundType.click);
     try {
       await widget.onSubmit((
         amount: total.abs(), // 始终正数
@@ -950,6 +1005,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         currencyCode: txCurrency,
         nativeAmount: nativeAmount,
       ));
+      if (!widget.cardLayout) recordingSaveFeedback();
     } catch (_) {
       if (mounted) {
         showBeeToast(
@@ -982,6 +1038,17 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final today = DateUtils.dateOnly(now);
     final firstDate = _date.year < 2000 ? DateTime(_date.year) : DateTime(2000);
     final lastDate = _date.isAfter(today) ? DateUtils.dateOnly(_date) : today;
+    if (showTimeAction && _androidCompact) {
+      final result = await showRecordingDateTimeSheet(context,
+          original: _date,
+          now: now,
+          hadTime: _hasTime,
+          firstDate: firstDate,
+          lastDate: lastDate,
+          relativeDateLabel: _relativeDateLabel);
+      if (mounted && result != null) setState(() => _date = result);
+      return;
+    }
     var day = DateUtils.dateOnly(_date);
     var openTime = false;
     final l10n = AppLocalizations.of(context);
@@ -1326,7 +1393,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       context,
       title: AppLocalizations.of(context).accountSelectTitle,
       child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .55,
+          height:
+              _androidCompact ? null : MediaQuery.sizeOf(context).height * .55,
           child: AccountSelector(
               expandedPicker: true,
               selectedAccountId: _selectedAccountId,
@@ -1369,8 +1437,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     if (result != null && mounted) setState(() => _selectedTagIds = result);
   }
 
-  Future<void> _pickCardLedger() async {
+  Future<void> pickRecordingLedger() async {
     if (widget.onLedgerChanged == null) return;
+    final writableOnly = _androidCompact;
     FocusManager.instance.primaryFocus?.unfocus();
     final l10n = AppLocalizations.of(context);
     final selected = await showBeeSheet<int>(
@@ -1386,6 +1455,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   error: (_, __) => Center(child: Text(l10n.commonFailed)),
                   data: (ledgers) => BeeLedgerPicker(
                       ledgers: ledgers
+                          .where((ledger) =>
+                              !writableOnly || canRecordInLedger(ledger))
                           .map((ledger) => BeeLedgerChoice(
                               id: '${ledger.id}',
                               name: ledger.name,
@@ -1401,7 +1472,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       ),
     );
     if (!mounted || selected == null || selected == widget.ledgerId) return;
-    await widget.onLedgerChanged!(selected);
+    await widget.onLedgerChanged?.call(selected);
   }
 
   Widget _buildCardLayout(BuildContext context, ValueChanged<String> applyOp,
@@ -1413,6 +1484,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         total.abs() > 0 &&
         !_isSubmitting &&
         (_selectedAccountId == null || _selectedAccountCurrency != null);
+    final inlineAmount = _androidCompact;
+    final showCurrency = inlineAmount &&
+        widget.transactionKind != 'transfer' &&
+        (ref.watch(recordingMultiCurrencyEnabledProvider).valueOrNull ?? false);
     final ledger = ref.watch(ledgerByIdProvider(widget.ledgerId)).valueOrNull;
     final accountsEnabled = widget.showAccountPicker &&
         (ref.watch(accountFeatureEnabledProvider).valueOrNull ?? false);
@@ -1437,12 +1512,45 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             {Widget? child}) =>
         RecordingMetaControl(
             key: ValueKey(key),
+            pill: inlineAmount,
             label: label,
             icon: icon,
             onTap: onTap,
             fontSize: MediaQuery.sizeOf(context).width <= 340 ? 11 : 12,
             child: child);
-    final editingText = widget.systemKeyboardVisible;
+    // Non-inline layouts still swap the keypad for the action row. Android
+    // keeps the whole panel mounted while the system keyboard covers it.
+    final editingText =
+        !inlineAmount && widget.systemKeyboardInset > kMinInteractiveDimension;
+    final keypadScale =
+        inlineAmount ? ref.watch(recordingKeypadScaleProvider) : 1.0;
+    final saveLabel = widget.canSubmit
+        ? l10n.commonSave
+        : widget.blockedSubmitLabel ?? l10n.v4RecordingSelectCategory;
+    final onSave = valid ? () => _submit(continueAdding: false) : null;
+    final onSaveNext = valid ? () => _submit(continueAdding: true) : null;
+    Widget secondaryKey() {
+      if (_calc.hasOperator) {
+        return RecordingKeypadAction(
+          buttonKey: const ValueKey('recording-equals'),
+          label: '=',
+          onPressed: applyEquals,
+        );
+      }
+      if (widget.allowContinueAdding) {
+        return RecordingKeypadAction(
+          buttonKey: const ValueKey('recording-save-next'),
+          label: l10n.recordingSaveNextShort,
+          onPressed: onSaveNext,
+        );
+      }
+      return RecordingKeypadAction(
+        buttonKey: const ValueKey('recording-clear'),
+        label: l10n.recordingClearAdjustment,
+        onPressed: _clearCardAmount,
+      );
+    }
+
     // Use the full safe viewport, so opening the IME never switches density and
     // removes a focused inline field on a tall phone.
     final compact = MediaQuery.sizeOf(context).height -
@@ -1457,71 +1565,104 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final timeLabel = _hasTime
         ? DateFormat.Hm(l10n.localeName).format(_date)
         : l10n.recordingAddTime;
-    Widget metadata(Widget? categoryAction) => RecordingDetailsCard(
+    final note = RecordingNoteField(
+        fieldKey: const ValueKey('recording-note'),
+        focusNode: _noteFocusNode,
+        controller: _noteCtrl,
+        hint: l10n.commonNoteHint,
+        onChanged: (_) => setState(() {}),
+        historyLabel: l10n.appearanceNoteHistory,
+        historyKey: const ValueKey('recording-note-history'),
+        onHistory: _pickCardHistory);
+    final attachment = RecordingAttachmentControl(
+        key: const ValueKey('recording-attachments'),
+        label:
+            '${l10n.attachmentAdd}${attachmentCount == 0 ? '' : ' · $attachmentCount'}',
+        count: attachmentCount,
+        onTap: () => _handleAttachmentTap(savedAttachments));
+    final accountControl = accountsEnabled
+        ? RecordingAccountControl(
+            key: const ValueKey('recording-account'),
+            pill: inlineAmount,
+            label: account?.name ?? l10n.accountNone,
+            onTap: _pickCardAccount,
+            fontSize: narrow ? 11 : 12,
+            icon: account == null
+                ? null
+                : AccountTypeIcon.forAccount(account, size: 18))
+        : null;
+    final symbol =
+        _txCurrency() == 'USD' ? 'US\$' : getCurrencySymbol(_txCurrency());
+    final calculationHint = _calc.hasOperator && total.isFinite
+        ? '= ${total.abs().toStringAsFixed(2)}'
+        : null;
+    Widget metadata(Widget? categoryAction) {
+      if (inlineAmount) {
+        final label = _hasTime ? '$dateLabel $timeLabel' : dateLabel;
+        return RecordingCompactBar(
+          note: note,
+          amount: amount,
+          compact: compact,
+          symbol: isForeign ? _txCurrency() : symbol,
+          currency: showCurrency ? _buildCurrencyChip(context) : null,
+          hint: recordedAmountHint ?? calculationHint,
+          conversion: isForeign
+              ? _buildCurrencySection(context,
+                  compactInline:
+                      recordedAmountHint != null || calculationHint != null)
+              : null,
+          account: accountControl,
+          date: Semantics(
+            label: l10n.recordingDateTime,
+            child: meta('recording-date', _hasTime ? '' : 'CalendarDays', label,
+                () => _pickCardDate(showTimeAction: true)),
+          ),
+          tools: _recordingTools(tags, inline: true),
+          attachment: attachment,
           categoryAction: categoryAction,
-          noteExpanded: noteExpanded,
-          noteToggle: compact
-              ? RecordingNoteToggle(
-                  key: const ValueKey('recording-note-compact'),
-                  label: l10n.commonNoteHint,
-                  expanded: noteExpanded,
-                  onTap: () {
-                    if (noteExpanded) _noteFocusNode.unfocus();
-                    setState(() => _cardNoteExpanded = !noteExpanded);
-                    if (!noteExpanded) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) _noteFocusNode.requestFocus();
-                      });
-                    }
-                  })
-              : null,
-          note: RecordingNoteField(
-              fieldKey: const ValueKey('recording-note'),
-              focusNode: _noteFocusNode,
-              controller: _noteCtrl,
-              hint: l10n.commonNoteHint,
-              onChanged: (_) => setState(() {}),
-              historyLabel: l10n.appearanceNoteHistory,
-              historyKey: const ValueKey('recording-note-history'),
-              onHistory: _pickCardHistory),
-          attachment: RecordingAttachmentControl(
-              key: const ValueKey('recording-attachments'),
-              label:
-                  '${l10n.attachmentAdd}${attachmentCount == 0 ? '' : ' · $attachmentCount'}',
-              count: attachmentCount,
-              onTap: () => _handleAttachmentTap(savedAttachments)),
-          account: accountsEnabled
-              ? RecordingAccountControl(
-                  key: const ValueKey('recording-account'),
-                  label: account?.name ?? l10n.accountNone,
-                  onTap: _pickCardAccount,
-                  fontSize: narrow ? 11 : 12,
-                  icon: account == null
-                      ? null
-                      : AccountTypeIcon.forAccount(account, size: 18))
-              : null,
-          time: noteExpanded
-              ? Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Tooltip(
-                      message: timeLabel,
-                      child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 96),
-                          child: meta('recording-time', 'Clock', timeLabel,
-                              _pickCardTime))))
-              : null,
-          date: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: narrow ? 83 : 115),
-              child: meta(
-                  'recording-date',
-                  narrow ? '' : 'CalendarDays',
-                  dateLabel,
-                  () => _pickCardDate(showTimeAction: !noteExpanded))),
-          tags: _recordingTools(tags),
-          tagsOnSeparateRow: narrow &&
-              MediaQuery.sizeOf(context).height >= 650 &&
-              widget.transactionKind != 'income',
         );
+      }
+      return RecordingDetailsCard(
+        categoryAction: categoryAction,
+        noteExpanded: noteExpanded,
+        noteToggle: compact
+            ? RecordingNoteToggle(
+                key: const ValueKey('recording-note-compact'),
+                label: l10n.commonNoteHint,
+                expanded: noteExpanded,
+                onTap: () {
+                  if (noteExpanded) _noteFocusNode.unfocus();
+                  setState(() => _cardNoteExpanded = !noteExpanded);
+                  if (!noteExpanded) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _noteFocusNode.requestFocus();
+                    });
+                  }
+                })
+            : null,
+        note: note,
+        attachment: attachment,
+        account: accountControl,
+        time: noteExpanded
+            ? Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Tooltip(
+                    message: timeLabel,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 96),
+                        child: meta('recording-time', 'Clock', timeLabel,
+                            _pickCardTime))))
+            : null,
+        date: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: narrow ? 83 : 115),
+            child: meta('recording-date', narrow ? '' : 'CalendarDays',
+                dateLabel, () => _pickCardDate(showTimeAction: !noteExpanded))),
+        tags: _recordingTools(tags),
+        tagsOnSeparateRow: narrow &&
+            MediaQuery.sizeOf(context).height >= 650 &&
+            widget.transactionKind != 'income',
+      );
+    }
 
     final fallback = widget.moreCategoriesFallback;
     final details = fallback == null
@@ -1532,7 +1673,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 ? null
                 : RecordingMoreCategoriesButton(onPressed: action)));
     return PopScope(
-      canPop: !_isSubmitting && (_discardConfirmed || !_hasCardDraft),
+      canPop: !_isSubmitting &&
+          (_discardConfirmed ||
+              (!_hasCardDraft && !(inlineAmount && _noteFieldHasFocus))),
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmCardDiscard();
       },
@@ -1548,31 +1691,37 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   constraints.maxHeight < mergeThreshold);
           final compactConversion =
               singleAuxiliaryRow && recordedAmountHint != null && isForeign;
-          final amountCard = RecordingAmountCard(
-              compact: compact,
-              singleAuxiliaryRow: singleAuxiliaryRow,
-              currency: _buildCurrencyChip(context),
-              symbol: _txCurrency() == 'USD'
-                  ? 'US\$'
-                  : getCurrencySymbol(_txCurrency()),
-              ledger: RecordingLedgerControl(
-                  key: const ValueKey('recording-ledger'),
-                  name: ledger?.name ?? '',
-                  onTap:
-                      widget.onLedgerChanged == null ? null : _pickCardLedger),
-              amount: amount,
-              recordedAmountHint: recordedAmountHint,
-              hint: _calc.hasOperator && total.isFinite
-                  ? '= ${total.abs().toStringAsFixed(2)}'
-                  : null,
-              conversion: isForeign
-                  ? _buildCurrencySection(context,
-                      compactInline: compactConversion)
-                  : null);
+          final amountCard = inlineAmount
+              ? null
+              : RecordingAmountCard(
+                  compact: compact,
+                  singleAuxiliaryRow: singleAuxiliaryRow,
+                  currency: _buildCurrencyChip(context),
+                  symbol: symbol,
+                  ledger: RecordingLedgerControl(
+                      key: const ValueKey('recording-ledger'),
+                      name: ledger?.name ?? '',
+                      onTap: widget.onLedgerChanged == null
+                          ? null
+                          : pickRecordingLedger),
+                  amount: amount,
+                  recordedAmountHint: recordedAmountHint,
+                  hint: calculationHint,
+                  conversion: isForeign
+                      ? _buildCurrencySection(context,
+                          compactInline: compactConversion)
+                      : null);
           return RecordingFrame(
               amount: amountCard,
               details: details,
-              category: widget.categorySection ?? const SizedBox.shrink(),
+              category: TweenAnimationBuilder<double>(
+                  key: ValueKey(widget.transactionKind),
+                  duration: BeeMotion.duration(context, BeeMotion.fade),
+                  curve: BeeMotion.curve,
+                  tween: Tween(begin: .25, end: 1),
+                  builder: (_, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: widget.categorySection ?? const SizedBox.shrink()),
               fitCategory: fallback != null,
               authors: widget.editingTransactionId == null
                   ? null
@@ -1582,27 +1731,37 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               narrow: narrow,
               transfer: widget.transactionKind == 'transfer',
               keyboardVisible: editingText,
+              noteKeyboardInset:
+                  inlineAmount && _noteImeOpen ? widget.systemKeyboardInset : 0,
               compactSpacing: recordedAmountHint != null,
               transparentDock: PageSkinBackdropScope.contains(context),
               keypad: RecordingKeypad(
+                  heightScale: keypadScale,
                   compact: compact,
                   onDigit: _append,
                   onOperator: applyOp,
                   onBackspace: _backspace,
                   onClear: _clearCardAmount,
-                  deleteLabel: l10n.commonDelete),
-              actions: RecordingActions(
-                  showSaveNext: widget.allowContinueAdding,
-                  saveNextLabel: l10n.v4RecordingSaveNext,
-                  onSaveNext:
-                      valid ? () => _submit(continueAdding: true) : null,
-                  onEquals: applyEquals,
-                  saving: _isSubmitting,
-                  saveLabel: widget.canSubmit
-                      ? l10n.commonSave
-                      : widget.blockedSubmitLabel ??
-                          l10n.v4RecordingSelectCategory,
-                  onSave: valid ? () => _submit(continueAdding: false) : null));
+                  deleteLabel: l10n.commonDelete,
+                  bottomLeft: inlineAmount ? secondaryKey() : null,
+                  bottomRight: inlineAmount
+                      ? RecordingKeypadAction(
+                          buttonKey: const ValueKey('recording-save'),
+                          label: saveLabel,
+                          primary: true,
+                          saving: _isSubmitting,
+                          onPressed: onSave)
+                      : null),
+              actions: inlineAmount
+                  ? null
+                  : RecordingActions(
+                      showSaveNext: widget.allowContinueAdding,
+                      saveNextLabel: l10n.v4RecordingSaveNext,
+                      onSaveNext: onSaveNext,
+                      onEquals: applyEquals,
+                      saving: _isSubmitting,
+                      saveLabel: saveLabel,
+                      onSave: onSave));
         }),
       ),
     );
@@ -1641,7 +1800,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     bool stats = _excludeFromStats;
     bool budget = _excludeFromBudget;
 
-    await showDialog<void>(
+    final canSwitchLedger = showCategoryPreferences &&
+        _androidCompact &&
+        widget.onLedgerChanged != null &&
+        !_isSubmitting;
+    final ledger = canSwitchLedger
+        ? ref.read(ledgerByIdProvider(widget.ledgerId)).valueOrNull
+        : null;
+    final switchLedger = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
@@ -1691,6 +1857,16 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (canSwitchLedger) ...[
+                          BeeMenuRow(
+                            key: const ValueKey('recording-ledger'),
+                            title: l10n.recordingSwitchLedger,
+                            subtitle: ledger?.name,
+                            leading: const BeeLineIcon('BookOpen'),
+                            onTap: () => Navigator.pop(dialogContext, true),
+                          ),
+                          const Divider(height: 16),
+                        ],
                         _RecordingCategoryPreferenceControl<int>(
                           heading: l10n.v4RecordingCategoryColumns,
                           headingStyle: headingStyle,
@@ -1745,6 +1921,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         );
       },
     );
+    if (mounted && switchLedger == true) await pickRecordingLedger();
   }
 
   Widget _buildRowContent(List<Tag> selectedTags, int attachmentCount,
@@ -1762,10 +1939,11 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  Widget _recordingTools(List<Tag> tags) {
+  Widget _recordingTools(List<Tag> tags, {bool inline = false}) {
     final l = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final toolWidth = MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0;
+    final toolWidth =
+        inline ? 40.0 : (MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0);
     final hideTags = ref.watch(hideRecordingTagsProvider).valueOrNull ?? false;
     final financialEnabled =
         ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ??
@@ -1776,6 +1954,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           key: ValueKey(key),
           tooltip: label,
           isSelected: selected,
+          style: inline
+              ? IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap)
+              : null,
           constraints: BoxConstraints.tightFor(width: toolWidth, height: 44),
           padding: EdgeInsets.zero,
           onPressed: onPressed,
@@ -1783,33 +1965,53 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               size: 18,
               color: selected ? colors.primary : colors.onSurfaceVariant),
         );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (!hideTags)
-          tool('recording-tags', l.tagSelectTitle, 'Tag', tags.isNotEmpty,
-              _pickCardTags),
-        if (financialEnabled && widget.transactionKind == 'expense')
-          tool('recording-reimburse', l.recordingReimbursement, 'ReceiptText',
-              _financial.reimbursable, () {
-            setState(() => _financial = _financial.copyWith(
-                reimbursable: !_financial.reimbursable,
-                reimbursementClosed: false));
-          }),
-        if (financialEnabled && widget.transactionKind == 'transfer')
-          tool('recording-fee', l.recordingTransferFee, 'Coins',
-              _financial.fee > 0, () => _editAdjustment(fee: true)),
-        if (financialEnabled && widget.transactionKind != 'income')
-          tool('recording-discount', l.recordingDiscount, 'BadgePercent',
-              _financial.discount > 0, () => _editAdjustment(fee: false)),
-        if (financialEnabled &&
-            widget.transactionKind == 'transfer' &&
-            _financial.debtOriginId == null)
-          tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
-              _financial.debtKind != null, _chooseDebtType),
-      ]),
-    );
+    final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (!hideTags)
+        if (tags.isEmpty)
+          tool('recording-tags', l.tagSelectTitle, 'Tag', false, _pickCardTags)
+        else
+          InkWell(
+              key: const ValueKey('recording-tags'),
+              onTap: _pickCardTags,
+              child: Container(
+                  constraints: BoxConstraints(
+                      minWidth: toolWidth, maxWidth: toolWidth * 2),
+                  height: 44,
+                  alignment: Alignment.center,
+                  child: RecordingTagSummary(
+                      count: tags.length,
+                      first: BeeTag(
+                          compact: true,
+                          tag: BeeTagData(
+                              '${tags.first.id}',
+                              tags.first.name,
+                              tagDetailColor(
+                                  tags.first.color, colors.primary)))))),
+      if (financialEnabled && widget.transactionKind == 'expense')
+        tool('recording-reimburse', l.recordingReimbursement, 'ReceiptText',
+            _financial.reimbursable, () {
+          setState(() => _financial = _financial.copyWith(
+              reimbursable: !_financial.reimbursable,
+              reimbursementClosed: false));
+        }),
+      if (financialEnabled && widget.transactionKind == 'transfer')
+        tool('recording-fee', l.recordingTransferFee, 'Coins',
+            _financial.fee > 0, () => _editAdjustment(fee: true)),
+      if (financialEnabled && widget.transactionKind != 'income')
+        tool('recording-discount', l.recordingDiscount, 'BadgePercent',
+            _financial.discount > 0, () => _editAdjustment(fee: false)),
+      if (financialEnabled &&
+          widget.transactionKind == 'transfer' &&
+          _financial.debtOriginId == null)
+        tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
+            _financial.debtKind != null, _chooseDebtType),
+    ]);
+    if (inline) return tools;
+    return Align(
+        alignment: AlignmentDirectional.centerEnd,
+        widthFactor: 1,
+        child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal, child: tools));
   }
 
   Future<void> _chooseDebtType() async {
@@ -1840,6 +2042,15 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   Future<void> _editAdjustment({required bool fee}) async {
+    if (_androidCompact) {
+      final result = await showRecordingAdjustmentSheet(context,
+          keypadScale: ref.read(recordingKeypadScaleProvider),
+          original: _financial,
+          fee: fee,
+          currency: getDistinctCurrencySymbol(_txCurrency()));
+      if (result != null && mounted) setState(() => _financial = result);
+      return;
+    }
     final l = AppLocalizations.of(context);
     var value =
         ((fee ? _financial.fee : _financial.discount) / 100).toStringAsFixed(2);

@@ -25,8 +25,9 @@ class HomeHeaderBinding extends ConsumerWidget {
       required this.onAI,
       required this.onSearch,
       required this.onTool,
-      this.collapsed = false});
-  final bool jumping, collapsed;
+      this.collapseProgress = 0});
+  final bool jumping;
+  final double collapseProgress;
   final VoidCallback onMonth, onLedger, onAI, onSearch;
   final ValueChanged<String> onTool;
 
@@ -111,8 +112,12 @@ class HomeHeaderBinding extends ConsumerWidget {
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
         ref.watch(smartBillingReviewBeforeSaveProvider) ||
         ref.watch(aiTaskSummaryProvider).totalCount > 0;
-    final actions = <Widget>[
-      if (ai && !collapsed)
+    final progress = BeeMotion.reduced(context) && collapseProgress < 1
+        ? 0.0
+        : collapseProgress;
+    final collapsed = progress >= .5;
+    final identityActions = <Widget>[
+      if (ai)
         Tooltip(
             message: l.aiChatTitle,
             child: TextButton.icon(
@@ -128,6 +133,8 @@ class HomeHeaderBinding extends ConsumerWidget {
                 label: const Text('AI',
                     style:
                         TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+    ];
+    final actions = <Widget>[
       BeeIconButton(
           label: l.homeSearch,
           icon: const BeeLineIcon('Search', size: 21),
@@ -217,14 +224,32 @@ class HomeHeaderBinding extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(17, 4, 17, 4),
         content: SizedBox(
             height: 56,
-            child: collapsed
-                ? _compactToolbar(context, ref, actions)
-                : HomeIdentityBinding(
-                    onLedgerTap: onLedger, actions: actions)));
+            child: Row(children: [
+              Expanded(
+                  child: Stack(alignment: Alignment.center, children: [
+                if (progress < 1)
+                  _phase(
+                      1 - progress,
+                      !collapsed,
+                      HomeIdentityBinding(
+                          onLedgerTap: onLedger, actions: identityActions)),
+                if (progress > 0)
+                  _phase(progress, collapsed, _compactToolbar(context, ref)),
+              ])),
+              ...actions,
+            ])));
   }
 
-  Widget _compactToolbar(
-      BuildContext context, WidgetRef ref, List<Widget> actions) {
+  // During the handoff only the more visible title owns taps and focus.
+  Widget _phase(double opacity, bool active, Widget child) => ExcludeFocus(
+      excluding: !active,
+      child: ExcludeSemantics(
+          excluding: !active,
+          child: IgnorePointer(
+              ignoring: !active,
+              child: Opacity(opacity: opacity, child: child))));
+
+  Widget _compactToolbar(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
     final month = ref.watch(selectedMonthProvider);
@@ -259,7 +284,6 @@ class HomeHeaderBinding extends ConsumerWidget {
                   '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}',
                   jumping ? null : onMonth,
                   const ValueKey('home-compact-month')))),
-      ...actions,
     ]);
   }
 }

@@ -65,6 +65,7 @@ void main() {
     int? editingTransactionId,
     int? initialFromAccountId,
     int? initialToAccountId,
+    TargetPlatform platform = TargetPlatform.android,
   }) {
     return ProviderScope(
       overrides: [
@@ -73,6 +74,7 @@ void main() {
             .overrideWith((ref) => Stream<Ledger?>.value(cnyLedger())),
       ],
       child: MaterialApp(
+        theme: beeTheme().copyWith(platform: platform),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('zh'),
@@ -103,8 +105,19 @@ void main() {
       final rows = find.descendant(of: pair, matching: find.byType(BeeMenuRow));
       await tester.tap(from ? rows.first : rows.last);
       await tester.pumpAndSettle();
-      expect(find.byType(BeeAccountPicker), findsOneWidget);
-      expect(find.text('CNY · 已隐藏'), findsOneWidget);
+      final picker =
+          tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+      expect(picker.grid, isTrue);
+      expect(picker.allowUnset, isFalse);
+      expect(picker.selected, '2');
+      final hidden = picker.accounts.singleWhere((item) => item.id == '2');
+      expect(hidden.status, '已隐藏');
+      expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('account-grid-item-2')),
+            matching: find.textContaining('已隐藏'),
+          ),
+          findsOneWidget);
       expect(find.text('现金'), findsOneWidget);
       await tester.tap(find.text('现金'));
       await tester.pumpAndSettle();
@@ -115,6 +128,27 @@ void main() {
     });
   }
 
+  hiddenTransferTest('iOS 历史转账仍在原列表显示币种和已隐藏标记', (tester) async {
+    await tester.pumpWidget(host(
+      editingTransactionId: 999,
+      initialFromAccountId: 2,
+      platform: TargetPlatform.iOS,
+    ));
+    await tester.pumpAndSettle();
+    final rows = find.descendant(
+        of: find.byType(BeeTransferAccountPair),
+        matching: find.byType(BeeMenuRow));
+    await tester.tap(rows.first);
+    await tester.pumpAndSettle();
+    final picker =
+        tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+    expect(picker.grid, isFalse);
+    expect(picker.selected, '2');
+    expect(find.text('CNY · 已隐藏'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-grid-item-2')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   hiddenTransferTest('新建转账选择器不列出隐藏账户，也不能选择同一个转入账户', (tester) async {
     await tester.pumpWidget(host());
     await tester.pumpAndSettle();
@@ -124,7 +158,7 @@ void main() {
     await tester.tap(rows.first);
     await tester.pumpAndSettle();
     expect(find.text('旧钱包'), findsNothing);
-    expect(find.text('CNY · 已隐藏'), findsNothing);
+    expect(find.byKey(const ValueKey('account-grid-item-2')), findsNothing);
     expect(find.text('现金'), findsOneWidget);
     await tester.tap(find.text('现金'));
     await tester.pumpAndSettle();
@@ -133,6 +167,8 @@ void main() {
     expect(find.byType(BeeAccountPicker), findsOneWidget);
     final picker =
         tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+    expect(picker.grid, isTrue);
+    expect(picker.allowUnset, isFalse);
     expect(picker.accounts, isEmpty);
     expect(find.text('旧钱包'), findsNothing);
     expect(tester.takeException(), isNull);

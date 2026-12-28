@@ -3,9 +3,15 @@ import 'package:beecount_ui/beecount_ui.dart';
 
 class BeeDetailItem {
   const BeeDetailItem(
-      {required this.label, required this.value, this.icon, this.onTap});
+      {required this.label, required Widget this.value, this.icon, this.onTap});
+
+  /// Action rows have no value. The list supplies their only navigation icon.
+  const BeeDetailItem.action({required this.label, required this.onTap})
+      : value = null,
+        icon = null;
+
   final String label;
-  final Widget value;
+  final Widget? value;
   final Widget? icon;
   final VoidCallback? onTap;
 }
@@ -13,6 +19,18 @@ class BeeDetailItem {
 class BeeDetailList extends StatelessWidget {
   const BeeDetailList({super.key, required this.items});
   final List<BeeDetailItem> items;
+
+  Widget _content(BuildContext context, BeeDetailItem item) {
+    final label = Text(item.label,
+        style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor));
+    if (item.value == null) return label;
+    return Row(children: [
+      SizedBox(width: 60, child: label),
+      Expanded(
+          child: Align(alignment: Alignment.centerRight, child: item.value)),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => BeeSurface(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -33,17 +51,7 @@ class BeeDetailList extends StatelessWidget {
                                     e.value.icon!,
                                     const SizedBox(width: 8)
                                   ],
-                                  SizedBox(
-                                      width: 60,
-                                      child: Text(e.value.label,
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: Theme.of(context)
-                                                  .hintColor))),
-                                  Expanded(
-                                      child: Align(
-                                          alignment: Alignment.centerRight,
-                                          child: e.value.value)),
+                                  Expanded(child: _content(context, e.value)),
                                   if (e.value.onTap != null) ...[
                                     const SizedBox(width: 6),
                                     const BeeLineIcon('ChevronRight', size: 14)

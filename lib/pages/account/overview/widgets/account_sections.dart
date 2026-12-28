@@ -1,3 +1,4 @@
+import 'account_group_views.dart';
 import '../../../../utils/format_utils.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -6,10 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:collection/collection.dart';
 import '../../../../providers.dart';
 import '../../../../services/currency/rate_math.dart';
-import '../../../../services/marketing/product_promos.dart';
 import '../../../shared/formatting/amount_text.dart';
 import '../../../../utils/format_money.dart';
-import '../../../settings/support/bindings/product_promo_actions.dart';
 import '../../../../data/db.dart' as db;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../styles/tokens.dart';
@@ -124,12 +123,10 @@ class AccountCardDisplayData {
   final int? defaultExpense, defaultIncome;
 }
 
-/// 统一账户体系 4 大分组的折叠分组卡（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）。
-/// 分组头展示彩色圆点、分组名与账户数、组内「含不计入」角标，以及仅统计
-/// `!excludeFromTotal` 账户的分组小计。
+/// 自定义分组与默认分组共用折叠卡片。小计始终排除不计入总资产的账户。
 class AccountGroupSectionBinding extends ConsumerStatefulWidget {
-  final AccountGroup group;
-  final List<db.Account> accounts;
+  final AccountGroupView group;
+  List<db.Account> get accounts => group.accounts;
   final Color primaryColor;
   final Map<int, ({double balance, double expense, double income})>? allStats;
   final Map<int, CreditCardStatement>? allStatements;
@@ -143,7 +140,6 @@ class AccountGroupSectionBinding extends ConsumerStatefulWidget {
   const AccountGroupSectionBinding({
     super.key,
     required this.group,
-    required this.accounts,
     required this.primaryColor,
     this.allStats,
     this.allStatements,
@@ -248,7 +244,6 @@ class _AccountGroupSectionState
       );
     }
     final subtotalText = _formatSubtotal(context, display, subtotalByCurrency);
-    final dotColor = getAccountGroupColor(widget.group);
     final warnColor = isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
 
     return Padding(
@@ -260,7 +255,7 @@ class _AccountGroupSectionState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             InkWell(
-              key: ValueKey('account-group-header-${widget.group.name}'),
+              key: ValueKey('account-group-header-${widget.group.id}'),
               onTap: () => setState(() => _expanded = !_expanded),
               borderRadius: BorderRadius.circular(21),
               child: Padding(
@@ -268,14 +263,7 @@ class _AccountGroupSectionState
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    accountGroupIcon(widget.group.icon, widget.group.builtIn),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Wrap(
@@ -284,7 +272,7 @@ class _AccountGroupSectionState
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${getAccountGroupLabel(context, widget.group)} (${widget.accounts.length})',
+                            '${widget.group.title(context)} (${widget.accounts.length})',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -294,7 +282,7 @@ class _AccountGroupSectionState
                           if (hasExcluded)
                             Container(
                               key: ValueKey(
-                                  'group-has-excluded-${widget.group.name}'),
+                                  'group-has-excluded-${widget.group.id}'),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
@@ -322,17 +310,17 @@ class _AccountGroupSectionState
                         child: Text(
                           subtotalText,
                           key: ValueKey(
-                              'account-group-subtotal-${widget.group.name}'),
+                              'account-group-subtotal-${widget.group.id}'),
                           textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: widget.group == AccountGroup.liability &&
+                            color: widget.accounts
+                                        .any((a) => isLiabilityType(a.type)) &&
                                     !display.hidden &&
-                                    subtotalByCurrency.values
-                                        .any((v) => v < 0)
+                                    subtotalByCurrency.values.any((v) => v < 0)
                                 ? BeeTokens.error(context)
                                 : theme.colorScheme.onSurface,
                           ),
@@ -361,8 +349,6 @@ class _AccountGroupSectionState
                   account: widget.accounts[i],
                   compact: true,
                   primaryColor: widget.primaryColor,
-                  typeColor: getColorForAccountType(
-                      widget.accounts[i].type, widget.primaryColor),
                   stats: widget.allStats?[widget.accounts[i].id],
                   statement: widget.allStatements?[widget.accounts[i].id],
                   display: display,
@@ -418,8 +404,6 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
 
   @override
   Widget build(BuildContext context) {
-    final typeColor = getColorForAccountType(widget.type, widget.primaryColor);
-
     if (widget.compact) {
       return BeeAssetTypeGroup(
           title: getAccountTypeLabel(context, widget.type),
@@ -433,7 +417,6 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
                   account: account,
                   compact: true,
                   primaryColor: widget.primaryColor,
-                  typeColor: typeColor,
                   stats: widget.allStats?[account.id],
                   statement: widget.allStatements?[account.id],
                   display: widget.display,
@@ -465,7 +448,6 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
               key: ValueKey(account.id),
               account: account,
               primaryColor: widget.primaryColor,
-              typeColor: typeColor,
               stats: widget.allStats?[account.id],
               display: widget.display,
               onTap: () => widget.onTap(account),
@@ -481,7 +463,7 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
 /// 之后,默认折叠;分区头显示「已隐藏(N)· 合计 ¥x」(小计口径同净资产卡:
 /// 多币种折算跳过缺汇率币种,复用 [convertAmountsToBase],与资产/负债分组
 /// 小计同一函数,保证与净资产汇总卡的差额天然对上账)。隐藏卡复用
-/// [AccountCardBinding],传入中性灰 typeColor 弱化视觉权重 + onRestore 回调。
+/// [AccountCardBinding]，通过 onRestore 提供恢复操作。
 class HiddenAccountsSectionBinding extends ConsumerStatefulWidget {
   final List<db.Account> accounts;
   final Map<int, ({double balance, double expense, double income})>? allStats;
@@ -523,11 +505,6 @@ class _HiddenAccountsSectionState
     if (widget.accounts.isEmpty) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);
-    final isDark = BeeTokens.isDark(context);
-    // 中性灰(暗黑/明亮各一档),弱化隐藏卡视觉权重,不用账户类型主题色
-    // (0xFF48484A 沿用 tokens.dart 里同款暗黑中性灰,见 surfaceCategoryIcon)。
-    final mutedColor = isDark ? const Color(0xFF48484A) : Colors.grey.shade400;
-
     // 按币种分组计算小计,跳过不计入总资产账户(#651),保证与净资产汇总卡口径一致。
     final Map<String, double> subtotalByCurrency = {};
     var excludedHiddenCount = 0;
@@ -579,7 +556,6 @@ class _HiddenAccountsSectionState
                       compact: true,
                       account: account,
                       primaryColor: widget.primaryColor,
-                      typeColor: mutedColor,
                       stats: widget.allStats?[account.id],
                       statement: widget.allStatements?[account.id],
                       display: display,
@@ -606,7 +582,6 @@ class _HiddenAccountsSectionState
                 key: ValueKey('hidden_${account.id}'),
                 account: account,
                 primaryColor: widget.primaryColor,
-                typeColor: mutedColor,
                 stats: widget.allStats?[account.id],
                 display: display,
                 onTap: () => widget.onTap(account),
@@ -645,7 +620,6 @@ class AccountCardBinding extends ConsumerWidget {
   final db.Account account;
   final bool compact;
   final Color primaryColor;
-  final Color typeColor;
   final ({double balance, double expense, double income})? stats;
   final CreditCardStatement? statement;
   final AccountCardDisplayData? display;
@@ -662,7 +636,6 @@ class AccountCardBinding extends ConsumerWidget {
     this.compact = false,
     required this.account,
     required this.primaryColor,
-    required this.typeColor,
     this.stats,
     this.statement,
     this.display,
@@ -693,14 +666,7 @@ class AccountCardBinding extends ConsumerWidget {
                   ? '—'
                   : formatBalanceFull(stats!.balance, account.currency),
               kind: getAccountTypeLabel(context, account.type),
-              icon: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                      color: typeColor.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(13)),
-                  child: Center(
-                      child: AccountTypeIcon.forAccount(account, size: 23))),
+              icon: AccountTypeIcon.forAccount(account, size: 38),
               onTap: onTap,
               menuLabel: l10n.commonMore,
               hidden: hidden,
@@ -866,7 +832,7 @@ class AccountCardBinding extends ConsumerWidget {
         subtitle: metadata,
         amount: balance == null ? '—' : amount(balance),
         hidden: hidden,
-        icon: AccountTypeIcon.forAccount(account, size: 19),
+        icon: AccountTypeIcon.forAccount(account, size: 35),
         onTap: onTap,
         onEdit: onEdit,
         badge: badge,
@@ -1033,76 +999,6 @@ class CardStatBinding extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// 紧凑默认账户选择行
-/// 资产管理页 header 右上角的「蜜蜂家当」入口。
-///
-/// 用 Material 标准的 Premium / 进阶版图标(`workspace_premium_outlined`),
-/// 跟 setting / add 等 outlined 图标视觉重量完全一致;语义上暗示「升级 /
-/// 进阶版本」,鼓励点击。颜色自适应 header 背景。点击进入介绍弹窗。
-class BeeAssetsHeaderEntryBinding extends StatelessWidget {
-  const BeeAssetsHeaderEntryBinding({super.key, this.asMenuRow = false});
-  final bool asMenuRow;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final info = beeAssetsPromo(context);
-    final texts = buildPromoTexts(context, l10n.aboutBeeAssets);
-
-    if (asMenuRow) {
-      final badge = info.badge;
-      final dark = Theme.of(context).brightness == Brightness.dark;
-      final badgeFg = dark
-          ? Color.lerp(info.brandColor, Colors.white, 0.35)!
-          : Color.lerp(info.brandColor, Colors.black, 0.35)!;
-      return BeeMenuRow(
-          title: info.title,
-          subtitle: info.subtitle,
-          leading: const BeeLineIcon('Sparkles'),
-          trailing: badge == null
-              ? null
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: info.brandColor
-                            .withValues(alpha: dark ? 0.18 : 0.12),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: info.brandColor
-                              .withValues(alpha: dark ? 0.34 : 0.28),
-                          width: 0.75,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        child: Text(
-                          badge,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
-                            color: badgeFg,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const BeeLineIcon('ChevronRight', size: 16),
-                  ],
-                ),
-          onTap: () => ProductPromoLauncher.open(context, info, texts));
-    }
-    return BeeIconButton(
-      onPressed: () => ProductPromoLauncher.open(context, info, texts),
-      label: info.title,
-      icon: const BeeLineIcon('Sparkles'),
     );
   }
 }

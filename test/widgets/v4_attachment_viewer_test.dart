@@ -199,6 +199,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
     expect(find.byType(AttachmentPreviewPage), findsOneWidget);
+    expect(tester.widget<PageView>(find.byType(PageView)).physics,
+        isA<NeverScrollableScrollPhysics>());
+    await tester.drag(viewer, const Offset(-580, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('2 / 2 · synthetic-1.png'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(tester.widget<PageView>(find.byType(PageView)).physics,
+        isNot(isA<NeverScrollableScrollPhysics>()));
     expect(await repo.getAttachmentsByTransaction(1), rows);
     expect(pending.every((file) => file.existsSync()), isTrue);
     expect(tester.takeException(), isNull);

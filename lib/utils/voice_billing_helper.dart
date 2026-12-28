@@ -227,7 +227,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
   String? _recognizedText;
   String? _errorMessage;
   int _duration = 0;
-  double _amplitude = 0.0;
+  final _amplitude = ValueNotifier<double>(0);
   DateTime? _lastSoundTime;
   bool _hasSpoken = false;
   int _consecutiveSoundCount = 0;
@@ -263,6 +263,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     _amplitudeTimer?.cancel();
     widget.recorder.dispose();
     _saving.dispose();
+    _amplitude.dispose();
     super.dispose();
   }
 
@@ -347,9 +348,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         if (normalizedAmplitude > _kSoundThreshold) {
           _consecutiveSoundCount++;
 
-          setState(() {
-            _amplitude = normalizedAmplitude;
-          });
+          _amplitude.value = normalizedAmplitude;
 
           if (_consecutiveSoundCount >= _kConsecutiveSoundFrames) {
             _lastSoundTime = DateTime.now();
@@ -362,9 +361,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           }
         } else {
           _consecutiveSoundCount = 0;
-          setState(() {
-            _amplitude = _amplitude * 0.7;
-          });
+          _amplitude.value *= .7;
         }
       } catch (e) {
         // 忽略错误
@@ -635,25 +632,29 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     return SizedBox(
       height: 80,
       child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 100),
-          width: 60 + (_amplitude * 40),
-          height: 60 + (_amplitude * 40),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: primaryColor.withValues(alpha: 0.3),
-            boxShadow: [
-              BoxShadow(
-                color: primaryColor.withValues(alpha: 0.5),
-                blurRadius: 10 + (_amplitude * 20),
-                spreadRadius: _amplitude * 10,
+        child: Stack(alignment: Alignment.center, children: [
+          if (!BeeMotion.reduced(context))
+            RepaintBoundary(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _amplitude,
+                builder: (context, level, _) => TweenAnimationBuilder<double>(
+                  tween: Tween(end: level),
+                  duration: BeeMotion.release,
+                  builder: (context, value, _) => CustomPaint(
+                      size: const Size.square(80),
+                      painter: _VoiceRing(primaryColor, value)),
+                ),
               ),
-            ],
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: primaryColor.withValues(alpha: .3)),
+            child: SizedBox.square(
+                dimension: 54,
+                child: Icon(Icons.mic, size: 30, color: primaryColor)),
           ),
-          child: Center(
-            child: Icon(Icons.mic, size: 30, color: primaryColor),
-          ),
-        ),
+        ]),
       ),
     );
   }
@@ -864,4 +865,25 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       ],
     );
   }
+}
+
+class _VoiceRing extends CustomPainter {
+  const _VoiceRing(this.color, this.value);
+  final Color color;
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(
+        size.center(Offset.zero),
+        29 + value * 9,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2 + value * 2
+          ..color = color.withValues(alpha: .25 + value * .55));
+  }
+
+  @override
+  bool shouldRepaint(_VoiceRing old) =>
+      old.value != value || old.color != color;
 }

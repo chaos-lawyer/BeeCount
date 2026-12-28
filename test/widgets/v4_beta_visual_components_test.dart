@@ -171,13 +171,13 @@ void main() {
     }
   }
 
-  testWidgets('账户紧凑列表沿用详情编辑的原彩色SVG', (t) async {
+  testWidgets('账户紧凑列表保留原彩色 SVG，列表与详情图标均无外框和底色', (t) async {
     await t.pumpWidget(host(AccountCardBinding(
         account: const Account(
             id: 1,
             ledgerId: 1,
-            name: '支付宝',
-            type: 'alipay',
+            name: '备用金',
+            type: 'cash',
             currency: 'CNY',
             initialBalance: 0,
             sortOrder: 0,
@@ -185,7 +185,6 @@ void main() {
             excludeFromTotal: false),
         compact: true,
         primaryColor: Colors.amber,
-        typeColor: Colors.blue,
         stats: (balance: 20, expense: 0, income: 20),
         display: const AccountCardDisplayData(
             hidden: false,
@@ -198,6 +197,17 @@ void main() {
         onTap: () {},
         onEdit: () {})));
     await t.pumpAndSettle();
+    // 仅检查图标到所在行之间的容器，允许整张卡片使用背景。
+    void expectPlainIcon() {
+      t.element(find.byType(AccountTypeIcon)).visitAncestorElements((element) {
+        if (element.widget is Row) return false;
+        expect(element.widget,
+            isNot(anyOf(isA<DecoratedBox>(), isA<ColoredBox>())));
+        return true;
+      });
+    }
+
+    expectPlainIcon();
     final icon = t.widget<AccountTypeIcon>(find.byType(AccountTypeIcon));
     expect(icon.monochrome, isFalse);
     expect(
@@ -207,6 +217,26 @@ void main() {
                 matching: find.byType(SvgPicture)))
             .colorFilter,
         isNull);
+    for (final card in const [
+      BeeAccountSummaryCard(
+          title: '备用金',
+          caption: '现金',
+          icon: AccountTypeIcon(type: 'cash'),
+          balanceLabel: '余额',
+          amount: '20',
+          prefix: '¥',
+          currency: 'CNY',
+          properties: []),
+      BeeCreditStatementHeroCard(
+          title: '信用卡',
+          subtitle: '账单',
+          icon: AccountTypeIcon(type: 'credit_card'),
+          heroLabel: '待还',
+          amount: '20'),
+    ]) {
+      await t.pumpWidget(host(card, dark: true));
+      expectPlainIcon();
+    }
     expect(t.takeException(), isNull);
   });
 }

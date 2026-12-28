@@ -326,6 +326,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1999));
     expect(find.byType(BeeToast), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
+    expect(find.byType(BeeToast), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 81));
+    await tester.pump();
     expect(find.byType(BeeToast), findsNothing);
     final close = showBeeToast(host, '已保存');
     close();

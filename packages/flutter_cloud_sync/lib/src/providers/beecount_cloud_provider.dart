@@ -310,6 +310,16 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.updateMyProfileAppearance(appearance: appearance);
   }
 
+  Future<BeeCountCloudProfile> updateMyProfileAccountGroups(
+      Map<String, dynamic> layout) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileAccountGroups(layout);
+  }
+
   Future<BeeCountCloudProfile> updateMyProfileRecordingCategorySort({
     required String sort,
   }) async {
@@ -1310,6 +1320,10 @@ class BeeCountCloudAuthService implements CloudAuthService {
     final digest = sha1.convert(utf8.encode(raw)).toString();
     return 'beecount_cloud_session_$digest';
   }
+
+  /// Native background work reads the latest persisted session at execution
+  /// time. Only the preference key is passed across the platform channel.
+  String get sessionStorageKey => _sessionStorageKey;
 
   String get _localDeviceIdStorageKey {
     final raw = '$baseUrl|$apiPrefix';
@@ -2595,6 +2609,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     return _patchMyProfile(body: {'appearance': appearance});
   }
 
+  Future<BeeCountCloudProfile> updateMyProfileAccountGroups(
+          Map<String, dynamic> layout) =>
+      _patchMyProfile(body: {'account_groups': layout});
+
   Future<BeeCountCloudProfile> updateMyProfileRecordingCategorySort({
     required String sort,
   }) async {
@@ -3802,6 +3820,7 @@ class _BeeCountCloudSession {
     required this.refreshToken,
     required this.accessTokenExpiresAt,
     required this.deviceId,
+    this.statementInboxToken,
   });
 
   final String userId;
@@ -3810,6 +3829,7 @@ class _BeeCountCloudSession {
   final String refreshToken;
   final DateTime accessTokenExpiresAt;
   final String deviceId;
+  final String? statementInboxToken;
 
   factory _BeeCountCloudSession.fromAuthResponse(Map<String, dynamic> payload) {
     final user = payload['user'];
@@ -3839,6 +3859,7 @@ class _BeeCountCloudSession {
       accessTokenExpiresAt:
           DateTime.now().toUtc().add(Duration(seconds: expiresIn.toInt())),
       deviceId: deviceId,
+      statementInboxToken: payload['statement_inbox_token'] as String?,
     );
   }
 
@@ -3851,6 +3872,7 @@ class _BeeCountCloudSession {
       accessTokenExpiresAt:
           DateTime.parse(json['accessTokenExpiresAt'] as String).toUtc(),
       deviceId: json['deviceId'] as String,
+      statementInboxToken: json['statementInboxToken'] as String?,
     );
   }
 
@@ -3862,6 +3884,7 @@ class _BeeCountCloudSession {
       'refreshToken': refreshToken,
       'accessTokenExpiresAt': accessTokenExpiresAt.toIso8601String(),
       'deviceId': deviceId,
+      if (statementInboxToken != null) 'statementInboxToken': statementInboxToken,
     };
   }
 }
@@ -5120,6 +5143,7 @@ class BeeCountCloudSharedAccount {
     this.billingDay,
     this.paymentDueDay,
     this.bankName,
+    this.brandIcon,
     this.cardLastFour,
     this.hidden = false,
     this.excludeFromTotal = false,
@@ -5135,6 +5159,7 @@ class BeeCountCloudSharedAccount {
   final int? billingDay;
   final int? paymentDueDay;
   final String? bankName;
+  final String? brandIcon;
   final String? cardLastFour;
   final bool hidden;
   final bool excludeFromTotal;
@@ -5151,6 +5176,7 @@ class BeeCountCloudSharedAccount {
       billingDay: (json['billing_day'] as num?)?.toInt(),
       paymentDueDay: (json['payment_due_day'] as num?)?.toInt(),
       bankName: json['bank_name'] as String?,
+      brandIcon: (json['brand_icon'] ?? json['brandIcon']) as String?,
       cardLastFour: json['card_last_four'] as String?,
       hidden: (json['hidden'] as bool?) ?? false,
       excludeFromTotal: (json['exclude_from_total'] as bool?) ??

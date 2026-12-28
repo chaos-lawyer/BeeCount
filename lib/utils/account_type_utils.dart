@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../l10n/app_localizations.dart';
 import '../data/db.dart' show Account;
 import 'account_brands.dart';
+import 'account_icon_value.dart';
 
 /// 账户分类：资产 vs 负债
 enum AccountClassification { asset, liability }
@@ -325,7 +326,7 @@ class AccountTypeIcon extends StatelessWidget {
   final String type;
   final double size;
   final Color? color;
-  final String? accountName, bankName;
+  final String? accountName, bankName, brandIcon;
 
   /// Monochrome displays continue using the generic account-type illustration.
   final bool monochrome;
@@ -338,6 +339,7 @@ class AccountTypeIcon extends StatelessWidget {
     this.monochrome = false,
     this.accountName,
     this.bankName,
+    this.brandIcon,
   });
 
   AccountTypeIcon.forAccount(Account account, {Key? key, double size = 20})
@@ -347,6 +349,7 @@ class AccountTypeIcon extends StatelessWidget {
           size: size,
           accountName: account.name,
           bankName: account.bankName,
+          brandIcon: account.brandIcon,
         );
 
   @override
@@ -359,10 +362,32 @@ class AccountTypeIcon extends StatelessWidget {
           ? ColorFilter.mode(color!, BlendMode.srcIn)
           : null,
     );
-    final brand = monochrome
-        ? null
-        : resolveAccountBrand(
-            type: type, name: accountName, bankName: bankName);
+    if (monochrome) return generic;
+    final emoji = AccountIconValue.emoji(brandIcon);
+    if (emoji != null) {
+      return SizedBox.square(
+        dimension: size,
+        child: FittedBox(
+          child: Text(emoji,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(fontSize: size, height: 1.12)),
+        ),
+      );
+    }
+    final bytes = AccountIconValue.imageBytes(brandIcon);
+    if (bytes != null) {
+      return Image.memory(bytes,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+          errorBuilder: (_, __, ___) => generic);
+    }
+    final brand = resolveAccountBrand(
+        type: type,
+        name: accountName,
+        bankName: bankName,
+        brandIcon: brandIcon);
     if (brand == null) return generic;
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * .22),

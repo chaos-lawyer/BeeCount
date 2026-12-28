@@ -1,14 +1,7 @@
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 
-/// App 端维护的 BeeCount Cloud 版本策略（仅靠双端版本号提示升级，不做逐功能兼容矩阵）。
+/// 自用版只检查同步所需的最低版本，忽略上游发布节奏和服务端推荐版本。
 const String kMinCloudVersion = '1.10.0';
-const String kRecommendedCloudVersion = '1.13.0';
-
-const String kCloudUpgradeGuideUrlZh =
-    'https://count.beejz.com/docs/cloud-sync/beecount-cloud';
-const String kCloudUpgradeGuideUrlEn =
-    'https://count.beejz.com/en/docs/cloud-sync/beecount-cloud';
-const String kAppReleasesUrl = 'https://github.com/TNT-Likely/BeeCount/releases';
 
 /// Cloud 本地源码未注入 `APP_VERSION` 时的默认开发版 fallback。
 const String _kCloudDevFallbackVersion = '1.0.0';
@@ -66,17 +59,11 @@ enum CloudVersionMatchStatus {
   /// 断网、超时、非 BeeCount Cloud 或本地源码开发版 fallback（1.0.0）时跳过提示。
   unknown,
 
-  /// App 与 Cloud 均满足对方推荐版本。
+  /// 未发现违反最低版本要求的情况。
   matched,
-
-  /// Cloud 低于 App 推荐版本，放行同步并温和提示升级 Cloud。
-  upgradeCloudRecommended,
 
   /// Cloud 低于 App 最低要求，暂停云同步（本地记账不受影响）并强提示升级 Cloud。
   upgradeCloudRequired,
-
-  /// App 低于 Cloud 推荐版本，放行同步并温和提示更新 App。
-  upgradeAppRecommended,
 
   /// App 低于 Cloud 最低要求（含收到 HTTP 426），暂停云同步并强提示更新 App。
   upgradeAppRequired,
@@ -89,9 +76,7 @@ class CloudVersionCompatibility {
     this.serverVersion,
     this.targetVersion,
     this.minCloudVersion = kMinCloudVersion,
-    this.recommendedCloudVersion = kRecommendedCloudVersion,
     this.serverMinAppVersion,
-    this.serverRecommendedAppVersion,
   });
 
   const CloudVersionCompatibility.unknown({
@@ -100,38 +85,26 @@ class CloudVersionCompatibility {
   })  : status = CloudVersionMatchStatus.unknown,
         targetVersion = null,
         minCloudVersion = kMinCloudVersion,
-        recommendedCloudVersion = kRecommendedCloudVersion,
-        serverMinAppVersion = null,
-        serverRecommendedAppVersion = null;
+        serverMinAppVersion = null;
 
   final CloudVersionMatchStatus status;
   final String? appVersion;
   final String? serverVersion;
 
-  /// 当前应升级到的目标版本号（推荐版本或最低要求版本）。
+  /// 恢复同步所需的最低版本。HTTP 426 响应未给出最低要求时为空。
   final String? targetVersion;
   final String minCloudVersion;
-  final String recommendedCloudVersion;
   final String? serverMinAppVersion;
-  final String? serverRecommendedAppVersion;
 
   bool get isMatched => status == CloudVersionMatchStatus.matched;
   bool get isUnknown => status == CloudVersionMatchStatus.unknown;
 
-  bool get needsNotice =>
-      status != CloudVersionMatchStatus.unknown &&
-      status != CloudVersionMatchStatus.matched;
-
-  bool get isBlocking =>
-      status == CloudVersionMatchStatus.upgradeCloudRequired ||
-      status == CloudVersionMatchStatus.upgradeAppRequired;
+  bool get isBlocking => upgradeTargetIsCloud || upgradeTargetIsApp;
 
   bool get upgradeTargetIsCloud =>
-      status == CloudVersionMatchStatus.upgradeCloudRecommended ||
       status == CloudVersionMatchStatus.upgradeCloudRequired;
 
   bool get upgradeTargetIsApp =>
-      status == CloudVersionMatchStatus.upgradeAppRecommended ||
       status == CloudVersionMatchStatus.upgradeAppRequired;
 
   /// 首页一次性提示的已读记忆键：同一 `(appVersion, serverVersion, status)` 只提醒一次。
@@ -152,9 +125,8 @@ class CloudVersionCompatibility {
       status: CloudVersionMatchStatus.upgradeAppRequired,
       appVersion: app,
       serverVersion: server,
-      targetVersion: exc.minAppVersion ?? exc.recommendedAppVersion,
+      targetVersion: exc.minAppVersion,
       serverMinAppVersion: exc.minAppVersion,
-      serverRecommendedAppVersion: exc.recommendedAppVersion,
     );
   }
 }
@@ -173,7 +145,6 @@ CloudVersionCompatibility evaluateCloudVersionCompatibility({
   required String? appVersion,
   required BeeCountCloudServerVersion? server,
   String minCloudVersion = kMinCloudVersion,
-  String recommendedCloudVersion = kRecommendedCloudVersion,
 }) {
   if (server == null) {
     return CloudVersionCompatibility.unknown(appVersion: appVersion);
@@ -190,9 +161,7 @@ CloudVersionCompatibility evaluateCloudVersionCompatibility({
   }
 
   final parsedMinCloud = CloudSemVer.tryParse(minCloudVersion);
-  final parsedRecCloud = CloudSemVer.tryParse(recommendedCloudVersion);
   final parsedMinApp = CloudSemVer.tryParse(server.minAppVersion);
-  final parsedRecApp = CloudSemVer.tryParse(server.recommendedAppVersion);
 
   final normalizedApp = parsedApp?.normalized ?? appVersion;
   final normalizedServer = parsedServer.normalized;
@@ -207,12 +176,9 @@ CloudVersionCompatibility evaluateCloudVersionCompatibility({
         serverVersion: normalizedServer,
         targetVersion: target,
         minCloudVersion: minCloudVersion,
-        recommendedCloudVersion: recommendedCloudVersion,
         serverMinAppVersion: server.minAppVersion,
-        serverRecommendedAppVersion: server.recommendedAppVersion,
       );
 
-  // 优先级：必须档 > 建议档。
   if (parsedMinCloud != null && parsedServer < parsedMinCloud) {
     return build(
       CloudVersionMatchStatus.upgradeCloudRequired,
@@ -227,20 +193,5 @@ CloudVersionCompatibility evaluateCloudVersionCompatibility({
       target: parsedMinApp.normalized,
     );
   }
-  if (parsedRecCloud != null && parsedServer < parsedRecCloud) {
-    return build(
-      CloudVersionMatchStatus.upgradeCloudRecommended,
-      target: parsedRecCloud.normalized,
-    );
-  }
-  if (effectiveApp != null &&
-      parsedRecApp != null &&
-      effectiveApp < parsedRecApp) {
-    return build(
-      CloudVersionMatchStatus.upgradeAppRecommended,
-      target: parsedRecApp.normalized,
-    );
-  }
-
   return build(CloudVersionMatchStatus.matched);
 }

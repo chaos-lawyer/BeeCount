@@ -265,9 +265,11 @@ class BeeCloudLoginForm extends StatelessWidget {
               const SizedBox(height: 16),
               BeeButton(label: loginLabel, loading: busy, onPressed: onLogin),
             ])),
-        const SizedBox(height: 12),
-        BeeButton(
-            label: guideLabel, kind: BeeButtonKind.quiet, onPressed: onGuide),
+        if (onGuide != null) ...[
+          const SizedBox(height: 12),
+          BeeButton(
+              label: guideLabel, kind: BeeButtonKind.quiet, onPressed: onGuide),
+        ],
       ]);
 }
 

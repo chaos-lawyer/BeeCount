@@ -16,11 +16,13 @@ class V4PageScaffold extends ConsumerStatefulWidget {
       required this.body,
       this.backgroundColor,
       this.bottomNavigationBar,
+      this.resizeToAvoidBottomInset = true,
       this.locallyComposedSkin = false,
       this.profileHeaderSkin = false});
   final Widget body;
   final Color? backgroundColor;
   final Widget? bottomNavigationBar;
+  final bool resizeToAvoidBottomInset;
   final bool locallyComposedSkin, profileHeaderSkin;
   @override
   ConsumerState<V4PageScaffold> createState() => _V4PageScaffoldState();
@@ -58,7 +60,12 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
             statusBarColor: Colors.transparent,
             systemStatusBarContrastEnforced: false,
             statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-            statusBarBrightness: dark ? Brightness.dark : Brightness.light),
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
+            systemNavigationBarIconBrightness:
+                dark ? Brightness.light : Brightness.dark,
+            systemNavigationBarContrastEnforced: false),
         child: PageSkinBackdropScope(
             topInset: top,
             child: BeeSceneScope(
@@ -131,6 +138,8 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                               opacity: ref.watch(skinCardOpacityProvider),
                               blur: ref.watch(skinCardBlurProvider),
                               child: Scaffold(
+                                  resizeToAvoidBottomInset:
+                                      widget.resizeToAvoidBottomInset,
                                   backgroundColor: Colors.transparent,
                                   bottomNavigationBar:
                                       widget.bottomNavigationBar,

@@ -166,6 +166,14 @@ void main() {
     expect(frame.hitTestable(), findsOneWidget);
     expect(find.text(l.annualInviteWait), findsNothing);
     expect(player.scripts.single, contains('setAnnualActive(true)'));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+    expect(player.scripts.last, contains('setAnnualReduced(true)'));
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+    expect(player.scripts.last, contains('setAnnualReduced(false)'));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(player.scripts.last, contains('setAnnualActive(false)'));

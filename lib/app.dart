@@ -15,10 +15,12 @@ import 'pages/budget/budget_page.dart';
 import 'pages/main/mine_page.dart';
 import 'pages/transaction/transaction_editor_page.dart';
 import 'providers.dart';
+import 'providers/recording_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/shared/navigation/ledger_tab_bar.dart';
 import 'pages/shared/navigation/quick_add_actions.dart';
 import 'cloud/sync_service.dart';
+import 'cloud/statement_reminders.dart';
 import 'cloud/transactions_sync_manager.dart';
 import 'cloud/sync/sync_engine.dart';
 import 'providers/sync_providers.dart' as sp;
@@ -57,11 +59,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
   DateTime? _lastTapTime;
   int? _lastTappedIndex;
 
-  // 双击返回退出：记录最后一次返回键按下时间
-  DateTime? _lastBackPressTime;
-
   // AppLink 监听订阅
   ProviderSubscription<AppLinkAction?>? _appLinkSubscription;
+  StatementReminders? _statementReminders;
   StreamSubscription<AiTaskToastEvent>? _aiTaskToastSub;
 
   // 快捷操作服务
@@ -70,6 +70,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // 防止 AppLink 动作重复执行（使用静态变量，跨实例共享）
   static bool _isHandlingAppLink = false;
   static DateTime? _lastAppLinkHandleTime;
+  // 冷启动自动打开记账页仅执行一次，避免主题切换/锁屏解锁重建 BeeApp 时重复弹出
+  static bool _handledOpenRecordingOnLaunch = false;
 
   // _triggerInitialCloudSync 节流戳。app 启动期 microtask + listenManual
   // 两路都会触发,曾导致 fullPush 2-3 路并发把 sync_changes 表撑膨胀 2-2.5x
@@ -87,44 +89,41 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   // 记账按钮相关状态
   late AnimationController _expandController;
-  late Animation<double> _expandAnimation;
+  late CurvedAnimation _expandAnimation;
+  Offset? _fanPointer;
+  bool _fanClosing = false;
   int? _hoveredIndex;
   OverlayEntry? _overlayEntry;
   final GlobalKey _centerButtonKey = GlobalKey();
-  Timer? _pollRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _statementReminders = ref.read(statementRemindersProvider.notifier);
+    }
 
     // 初始化记账按钮动画控制器
     _expandController = AnimationController(
       duration: const Duration(milliseconds: 200),
+      reverseDuration: BeeMotion.color,
       vsync: this,
     );
     _expandAnimation = CurvedAnimation(
       parent: _expandController,
       curve: Curves.easeOut,
-    );
+    )..addListener(_updateHoveredIndex);
 
     // 后台刷新账本同步状态
     _refreshLedgersStatusInBackground();
-    // 先恢复本地投票缓存，首屏渲染后延迟 2 秒再静默检查 VoxPop
-    unawaited(ref.read(voxPopPollStateProvider.notifier).loadCached());
     // 延迟监听 AppLink，确保 context 可用
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _setupAppLinkListener();
       _setupQuickActions();
       _setupAiTaskToastListener();
-      _pollRefreshTimer = Timer(const Duration(seconds: 2), () {
-        if (!mounted) return;
-        unawaited(ref
-            .read(voxPopPollStateProvider.notifier)
-            .refreshIfNeeded(locale: Localizations.localeOf(context)));
-        // APK 渠道的升级提醒与投票同锚点静默检查（内部有 6 小时节流，失败静默）
-        unawaited(ref.read(appUpdateStateProvider.notifier).refreshIfEligible());
-      });
+      unawaited(_maybeOpenRecordingOnLaunch());
     });
   }
 
@@ -141,6 +140,34 @@ class _BeeAppState extends ConsumerState<BeeApp>
     // 处理可能在初始化前就触发的快捷操作
     _quickActionsService.processPendingAction();
     logger.info('QuickActions', 'BeeApp: 快捷操作服务已设置');
+  }
+
+  /// 如用户开启「打开应用直接记账」，冷启动首帧完成后自动进入记账页（不抢占深链/快捷操作）。
+  Future<void> _maybeOpenRecordingOnLaunch() async {
+    if (await _resumeStatementReminders()) {
+      _handledOpenRecordingOnLaunch = true;
+      return;
+    }
+    if (!mounted) return;
+    if (_handledOpenRecordingOnLaunch) return;
+    final enabled = await ref.read(openRecordingOnLaunchProvider.future);
+    _handledOpenRecordingOnLaunch = true;
+    if (!enabled || !mounted) return;
+    if (_isHandlingAppLink ||
+        ref.read(pendingAppLinkActionProvider) != null ||
+        ref.read(isAppLockedProvider)) {
+      return;
+    }
+    final nav = Navigator.of(context);
+    if (nav.canPop()) return;
+    await nav.push(
+      MaterialPageRoute(
+        builder: (_) => const TransactionEditorPage(
+          initialKind: 'expense',
+          quickAdd: true,
+        ),
+      ),
+    );
   }
 
   void _setupAiTaskToastListener() {
@@ -655,63 +682,91 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   @override
   void dispose() {
-    _pollRefreshTimer?.cancel();
+    _statementReminders?.pause();
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
     _aiTaskToastSub?.cancel();
     _removeOverlay();
+    _expandAnimation.dispose();
     _expandController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   void _removeOverlay() {
+    _fanPointer = null;
+    _hoveredIndex = null;
+    _fanClosing = false;
     _overlayEntry?.remove();
+    _overlayEntry?.dispose();
     _overlayEntry = null;
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
-    _expandController.forward();
-    _showOverlay();
+    _fanClosing = false;
+    _fanPointer = null;
+    _hoveredIndex = null;
+    if (_overlayEntry == null) {
+      _showOverlay();
+    } else {
+      // A second press can interrupt a closing fan.
+      _overlayEntry!.markNeedsBuild();
+    }
+    if (BeeMotion.reduced(context)) {
+      _expandController.value = 1;
+    } else {
+      _expandController.forward();
+    }
   }
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
-    _updateHoveredIndex(details.globalPosition);
+    _fanPointer = details.globalPosition;
+    _updateHoveredIndex();
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
-    final centerActions = [
-      SpeedDialAction(
-        icon: Icons.camera_alt_rounded,
-        label: AppLocalizations.of(context).fabActionCamera,
-        onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
-      ),
-      SpeedDialAction(
-        icon: Icons.photo_library_rounded,
-        label: AppLocalizations.of(context).fabActionGallery,
-        onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
-      ),
-      SpeedDialAction(
-        icon: Icons.mic_rounded,
-        label: AppLocalizations.of(context).fabActionVoice,
-        onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
-      ),
-    ];
-
-    if (_hoveredIndex != null && _hoveredIndex! < centerActions.length) {
-      final action = centerActions[_hoveredIndex!];
-      if (action.enabled && action.onTap != null) {
-        action.onTap!();
-      }
-    }
-
-    _dismissOverlay();
+    if (_overlayEntry == null || _fanClosing) return;
+    _fanPointer = details.globalPosition;
+    _updateHoveredIndex();
+    _dismissOverlay(_hoveredIndex);
   }
 
-  void _dismissOverlay() {
-    _hoveredIndex = null;
-    _expandController.reverse();
-    _removeOverlay();
+  List<SpeedDialAction> get _centerActions => [
+        SpeedDialAction(
+          icon: Icons.camera_alt_rounded,
+          label: AppLocalizations.of(context).fabActionCamera,
+          onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
+        ),
+        SpeedDialAction(
+          icon: Icons.photo_library_rounded,
+          label: AppLocalizations.of(context).fabActionGallery,
+          onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
+        ),
+        SpeedDialAction(
+          icon: Icons.mic_rounded,
+          label: AppLocalizations.of(context).fabActionVoice,
+          onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
+        ),
+      ];
+
+  void _dismissOverlay([int? selected]) {
+    final entry = _overlayEntry;
+    if (entry == null || _fanClosing) return;
+    _fanPointer = null;
+    _fanClosing = true;
+    if (BeeMotion.reduced(context) || _expandController.isDismissed) {
+      _expandController.value = 0;
+      _removeOverlay();
+    } else {
+      entry.markNeedsBuild();
+      _expandController.reverse().then((_) {
+        if (_fanClosing && identical(entry, _overlayEntry)) _removeOverlay();
+      });
+    }
+    if (selected != null) {
+      final action = _centerActions[selected];
+      if (action.enabled) action.onTap?.call();
+    }
   }
 
   void _showOverlay() {
@@ -723,62 +778,38 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final size = renderBox.size;
 
     _overlayEntry = OverlayEntry(
-      builder: (context) => _SpeedDialOverlay(
-        buttonPosition: position,
-        buttonSize: size,
-        actions: [
-          SpeedDialAction(
-            icon: Icons.camera_alt_rounded,
-            label: AppLocalizations.of(context).fabActionCamera,
-            onTap: () => ImageBillingHelper.openCameraForBilling(context, ref),
+      builder: (context) => ExcludeSemantics(
+        excluding: _fanClosing,
+        child: IgnorePointer(
+          ignoring: _fanClosing,
+          child: _SpeedDialOverlay(
+            buttonPosition: position,
+            buttonSize: size,
+            actions: _centerActions,
+            animation: _expandAnimation,
+            hoveredIndex: _hoveredIndex,
+            onDismiss: _dismissOverlay,
           ),
-          SpeedDialAction(
-            icon: Icons.photo_library_rounded,
-            label: AppLocalizations.of(context).fabActionGallery,
-            onTap: () => ImageBillingHelper.pickImageForBilling(context, ref),
-          ),
-          SpeedDialAction(
-            icon: Icons.mic_rounded,
-            label: AppLocalizations.of(context).fabActionVoice,
-            onTap: () => VoiceBillingHelper.startVoiceBilling(context, ref),
-          ),
-        ],
-        animation: _expandAnimation,
-        hoveredIndex: _hoveredIndex,
-        onDismiss: _dismissOverlay,
+        ),
       ),
     );
-
     Overlay.of(context).insert(_overlayEntry!);
   }
 
-  void _updateHoveredIndex(Offset globalPosition) {
-    final RenderBox? renderBox =
+  void _updateHoveredIndex() {
+    final pointer = _fanPointer;
+    if (pointer == null || _overlayEntry == null || _fanClosing) return;
+    final renderBox =
         _centerButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
-
-    final buttonPosition = renderBox.localToGlobal(Offset.zero);
-    final buttonSize = renderBox.size;
-    final buttonCenter = Offset(
-      buttonPosition.dx + buttonSize.width / 2,
-      buttonPosition.dy + buttonSize.height / 2,
-    );
-
+    final center = renderBox.localToGlobal(renderBox.size.center(Offset.zero));
     final origin =
-        BeeQuickAddFan.safeOrigin(buttonCenter, MediaQuery.sizeOf(context));
-    int? newHoveredIndex;
-    for (var i = 0; i < 3; i++) {
-      if ((globalPosition - BeeQuickAddFan.centerFor(origin, i)).distance <=
-          27) {
-        newHoveredIndex = i;
-        break;
-      }
-    }
-
-    if (newHoveredIndex != _hoveredIndex) {
-      setState(() {
-        _hoveredIndex = newHoveredIndex;
-      });
+        BeeQuickAddFan.safeOrigin(center, MediaQuery.sizeOf(context));
+    final index =
+        BeeQuickAddFan.hitTest(origin, pointer, _expandAnimation.value);
+    if (index != _hoveredIndex) {
+      if (index != null) HapticFeedback.selectionClick();
+      _hoveredIndex = index;
       _overlayEntry?.markNeedsBuild();
     }
   }
@@ -787,13 +818,15 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.inactive) {
+      _statementReminders?.pause();
       // 多任务切换时显示隐私模糊屏（仅在应用锁启用时）
       if (ref.read(appLockEnabledProvider)) {
         ref.read(showPrivacyScreenProvider.notifier).state = true;
       }
     } else if (state == AppLifecycleState.paused) {
       // 系统拖拽/侧边栏弹出时，强制关闭扇形菜单
-      _dismissOverlay();
+      _removeOverlay();
+      _expandController.value = 0;
       // 记录进入后台时间
       AppLockService.recordBackgroundTime();
     } else if (state == AppLifecycleState.resumed) {
@@ -811,12 +844,6 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _drainPendingDeepLink(trigger: 'resumed');
       // 回到前台自动续跑可能被 iOS 挂起的 AI 识别队列
       ref.read(aiTaskQueueServiceProvider).resumeQueue();
-      // 按 3 小时节流检查进行中投票（断网静默）
-      unawaited(ref
-          .read(voxPopPollStateProvider.notifier)
-          .refreshIfNeeded(locale: Localizations.localeOf(context)));
-      // 回前台同样静默检查一次新版本（6 小时内只请求一次）
-      unawaited(ref.read(appUpdateStateProvider.notifier).refreshIfEligible());
     }
   }
 
@@ -847,7 +874,23 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final shouldLock = await AppLockService.shouldLockOnResume();
     if (shouldLock && mounted) {
       ref.read(isAppLockedProvider.notifier).state = true;
+    } else {
+      await _resumeStatementReminders();
     }
+  }
+
+  Future<bool> _resumeStatementReminders() async {
+    final reminders = _statementReminders;
+    if (!mounted || reminders == null || ref.read(isAppLockedProvider) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return false;
+    }
+    return reminders.resume(() {
+      if (mounted) {
+        showBeeToast(context, AppLocalizations.of(context).statementInboxOpenFailed,
+            tone: BeeTone.warning);
+      }
+    });
   }
 
   Future<void> _updateWidget() => updateAppWidget(ref);
@@ -863,18 +906,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
 
     return PopScope(
-      canPop: false,
+      // Android 14+ 预测性返回：在首页 Tab 时放行给系统以展示原生缩回桌面动画；
+      // 在其他 Tab 时先返回首页 Tab。
+      canPop: idx == 0,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (didPop) return;
-
-        final now = DateTime.now();
-
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          showBeeToast(context, l10n.commonPressAgainToExit);
-        } else {
-          SystemNavigator.pop();
+        if (idx != 0) {
+          ref.read(bottomTabIndexProvider.notifier).state = 0;
         }
       },
       child: Scaffold(
@@ -908,7 +946,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 now.difference(_lastTapTime!) <
                     const Duration(milliseconds: 300)) {
               if (index == 0) {
-                ref.read(homeScrollToTopProvider.notifier).state++;
+                ref.read(homeTabReselectProvider.notifier).state++;
               }
               _lastTapTime = null;
               _lastTappedIndex = null;
@@ -932,6 +970,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
           onCenterLongPressStart: _onLongPressStart,
           onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
           onCenterLongPressEnd: _onLongPressEnd,
+          onCenterCancel: _dismissOverlay,
         ),
         // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
         floatingActionButton: kDebugMode &&
@@ -971,13 +1010,13 @@ class _SpeedDialOverlay extends StatelessWidget {
       required this.actions,
       required this.animation,
       required this.hoveredIndex,
-      this.onDismiss});
+      required this.onDismiss});
   final Offset buttonPosition;
   final Size buttonSize;
   final List<SpeedDialAction> actions;
   final Animation<double> animation;
   final int? hoveredIndex;
-  final VoidCallback? onDismiss;
+  final ValueChanged<int?> onDismiss;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -1004,12 +1043,8 @@ class _SpeedDialOverlay extends StatelessWidget {
               for (var i = 0; i < actions.length; i++)
                 if (!actions[i].enabled) '$i'
             },
-            onDismiss: () => onDismiss?.call(),
-            onSelected: (id) {
-              final action = actions[int.parse(id)];
-              onDismiss?.call();
-              if (action.enabled) action.onTap?.call();
-            }));
+            onDismiss: () => onDismiss(null),
+            onSelected: (id) => onDismiss(int.parse(id))));
   }
 }
 

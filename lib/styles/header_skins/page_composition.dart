@@ -84,10 +84,6 @@ class HeaderSkinPageArtwork extends StatelessWidget {
 }
 
 List<Color> headerSkinPageColors(HeaderSkin skin, Color primary, bool dark) {
-  final communityColors = _communityPageColors(skin.id, dark);
-  if (communityColors != null) {
-    return communityColors;
-  }
   if (skin.id == 'aurora' && dark) {
     return _auroraNightColors(primary);
   }

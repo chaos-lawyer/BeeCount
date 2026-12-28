@@ -80,7 +80,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     with WidgetsBindingObserver {
   static const _background = Color(0xff02050c);
   WebViewController? _player;
-  bool _ready = false;
+  bool _ready = false, _reduced = false;
   Timer? _timeout;
   AnnualReminder? _session;
   bool _empty = false, _failed = false, _covered = false, _sharing = false;
@@ -112,10 +112,23 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     _setActive(!covered && ModalRoute.of(context)?.isCurrent == true);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = BeeMotion.reduced(context);
+    if (_reduced == reduced) return;
+    _reduced = reduced;
+    if (_ready) {
+      unawaited(_player
+          ?.runJavaScript('window.setAnnualReduced($_reduced);')
+          .catchError((_) {}));
+    }
+  }
+
   void _setActive(bool active) {
     if (!_ready) return;
     final script = active
-        ? 'window.setAnnualActive(true);'
+        ? 'window.setAnnualReduced($_reduced); window.setAnnualActive(true);'
         : "window.setAnnualActive(false); if (!secret) document.getElementById('hide').click();";
     unawaited(_player?.runJavaScript(script).catchError((_) {}));
   }
@@ -204,6 +217,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
       loading = controller;
       setState(() => _player = controller);
       _timeout = Timer(const Duration(seconds: 15), _fail);
+      story['reducedMotion'] = _reduced;
       await controller.loadHtmlString(annualStoryDocument(template, story));
     } catch (_) {
       // A timed-out load can finish after the user has already retried.

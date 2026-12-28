@@ -19,7 +19,6 @@ import 'annual/bindings/annual_poster_projection.dart';
 import '../../data/db.dart';
 import '../../services/export/share_poster_types.dart';
 import '../../services/export/share_poster_service.dart';
-import '../shared/widgets/community_honor_widgets.dart';
 
 /// 年度账单数据
 class AnnualReportData {
@@ -218,7 +217,8 @@ class AnnualReportPage extends ConsumerStatefulWidget {
   ConsumerState<AnnualReportPage> createState() => _AnnualReportPageState();
 }
 
-class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
+class _AnnualReportPageState extends ConsumerState<AnnualReportPage>
+    with SingleTickerProviderStateMixin, BeePageMotion {
   final _pageController = PageController();
   int _currentPage = 0;
   late int _selectedYear;
@@ -417,13 +417,13 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                     }
                     return Column(children: [
                       Expanded(
-                          child: PageView(
+                          child: pageViewport(PageView(
                               controller: _pageController,
                               onPageChanged: (page) =>
                                   setState(() => _currentPage = page),
                               children: annualReportSections(context, data,
                                   monthStartDay: ref
-                                      .watch(currentMonthStartDayProvider)))),
+                                      .watch(currentMonthStartDayProvider))))),
                       Padding(
                           padding: const EdgeInsets.fromLTRB(17, 10, 17, 5),
                           child: Row(
@@ -434,7 +434,7 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                                       label: '${i + 1} / 7',
                                       selected: i == _currentPage,
                                       child: GestureDetector(
-                                          onTap: () => _pageController.animateToPage(i,
+                                          onTap: () => moveToPage(_pageController, i,
                                               duration: const Duration(
                                                   milliseconds: 200),
                                               curve: Curves.easeOut),
@@ -442,8 +442,9 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                                               padding: const EdgeInsets.symmetric(
                                                   horizontal: 4, vertical: 9),
                                               child: AnimatedContainer(
-                                                  duration: const Duration(
-                                                      milliseconds: 200),
+                                                  duration: BeeMotion.duration(context,
+                                                      const Duration(milliseconds: 200)),
+                                                  curve: BeeMotion.curve,
                                                   width: i == _currentPage
                                                       ? 24
                                                       : 7,
@@ -538,12 +539,6 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
       await precacheImage(const AssetImage('assets/logo2.png'), context);
 
       // Create poster widget
-      final community = ref.read(githubCommunityProvider);
-      final Widget? communityMark = (community.isBound &&
-              community.prefs.showPosterStamp &&
-              community.profile!.hasPosterChopHonor)
-          ? CommunityPosterChop(profile: community.profile!)
-          : null;
       final posterKey = GlobalKey();
       final poster = RepaintBoundary(
         key: posterKey,
@@ -551,7 +546,6 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
           data: data,
           primaryColor: primaryColor,
           monthStartDay: monthStartDay,
-          communityMark: communityMark,
         ),
       );
 
@@ -571,7 +565,6 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
           data: data,
           primaryColor: primaryColor,
           monthStartDay: monthStartDay,
-          communityMark: communityMark,
         ),
       );
     } catch (e) {
@@ -629,14 +622,12 @@ class _AnnualReportPosterPreview extends StatefulWidget {
   final AnnualReportData data;
   final Color primaryColor;
   final int monthStartDay;
-  final Widget? communityMark;
 
   const _AnnualReportPosterPreview({
     required this.initialImageBytes,
     required this.data,
     required this.primaryColor,
     required this.monthStartDay,
-    this.communityMark,
   });
 
   @override
@@ -675,7 +666,6 @@ class _AnnualReportPosterPreviewState
           primaryColor: widget.primaryColor,
           hideIncome: _hideIncome,
           monthStartDay: widget.monthStartDay,
-          communityMark: widget.communityMark,
         ),
       );
 

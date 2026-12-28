@@ -52,12 +52,14 @@ void main() {
   late BeeDatabase db;
   late _HomeRecordingRepository repo;
   late ProviderContainer container;
+  late bool disposed;
   final events = <String>[];
   final contract = jsonDecode(
           File('test/fixtures/v4-home-design-geometry.json').readAsStringSync())
       as Map<String, dynamic>;
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    disposed = false;
     events.clear();
     db = BeeDatabase.forTesting(NativeDatabase.memory());
     repo = _HomeRecordingRepository(db);
@@ -90,7 +92,7 @@ void main() {
     ]);
   });
   tearDown(() async {
-    container.dispose();
+    if (!disposed) container.dispose();
     await db.close();
   });
 
@@ -174,6 +176,9 @@ void main() {
 
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
+    // Drain Drift stream cancellations on the widget test's own clock.
+    container.dispose();
+    disposed = true;
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
@@ -681,6 +686,23 @@ void main() {
             33);
         expect(list.offset, closeTo(0, .01), reason: '新日期进入列表后仍应留在顶部');
         expect(latest, findsOneWidget);
+        expect(compactToolbar, findsNothing);
+        // The reimbursement card can put the first transaction below the
+        // fold on a short screen even when the list is already at offset 0.
+        final viewport = tester.getRect(journal);
+        if (compact && !viewport.contains(tester.getRect(latest).center)) {
+          await tester.drag(journal, const Offset(0, -210));
+          await tester.pumpAndSettle();
+        }
+        expect(viewport.contains(tester.getRect(latest).center), isTrue);
+        final item = tester.widget<TransactionListItem>(find.descendant(
+            of: latest,
+            skipOffstage: false,
+            matching: find.byType(TransactionListItem, skipOffstage: false)));
+        expect(item.gestureTransaction?.id, saved.id);
+        expect(item.category?.id, categoryId);
+        expect(item.amount, 7);
+        expect(item.isExpense, isTrue);
         expect(
             tester.getRect(latest).overlaps(tester.getRect(journal)), isTrue);
         expect(compactToolbar, findsNothing);
@@ -777,6 +799,14 @@ void main() {
           await tester.pumpAndSettle();
           expect(controller.offset, greaterThan(0));
           container.read(homeScrollToTopProvider.notifier).state++;
+          await tester.pumpAndSettle();
+          expect(controller.offset, 0);
+          controller.jumpTo(80);
+          await tester.pumpAndSettle();
+          container.read(homeTabReselectProvider.notifier).state++;
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 60));
+          expect(controller.offset, inExclusiveRange(0, 80));
           await tester.pumpAndSettle();
           expect(controller.offset, 0);
         }

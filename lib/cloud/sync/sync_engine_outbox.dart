@@ -344,6 +344,20 @@ extension _SyncEngineOutbox on SyncEngine {
                     'conflict': receipt.reason,
                   }))
                 : const d.Value(null)));
+    // An empty local value marks a pending, explicit reset. Once the server
+    // accepts it, omit the field from later unrelated edits. Never erase a
+    // replacement chosen while the network request was in flight.
+    final payload = sent['payload'];
+    if (row.entityType == 'account' &&
+        receipt.status == 'accepted' &&
+        payload is Map &&
+        payload.containsKey('brandIcon') &&
+        payload['brandIcon'] == null) {
+      await (db.update(db.accounts)
+            ..where((a) =>
+                a.syncId.equals(row.entitySyncId) & a.brandIcon.equals('')))
+          .write(const AccountsCompanion(brandIcon: d.Value(null)));
+    }
     if (winner == null) return false;
     final next =
         await changeTracker.pendingEntity(row.entityType, row.entitySyncId);

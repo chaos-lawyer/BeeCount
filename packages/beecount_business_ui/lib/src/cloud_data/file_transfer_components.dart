@@ -37,26 +37,32 @@ class BeeFileTransferStatus extends StatelessWidget {
         dark ? const Color(0xffffb3b3) : const Color(0xffb54242),
       _ => Theme.of(context).colorScheme.onSurface
     };
-    Widget bar(double? value) =>
-        BeeProgress(value: value, label: progressLabel ?? subtitle ?? title);
+    final complete = state == BeeFileTaskState.success;
+    final symbol = leading ??
+        BeeLineIcon(switch (state) {
+          BeeFileTaskState.success => 'CircleCheck',
+          BeeFileTaskState.partial => 'Info',
+          BeeFileTaskState.error => 'CircleAlert',
+          _ => 'FileUp'
+        });
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeMenuRow(
           title: title,
           subtitle: subtitle,
           leading: IconTheme(
               data: IconThemeData(color: statusColor, size: 20),
-              child: leading ??
-                  BeeLineIcon(switch (state) {
-                    BeeFileTaskState.success => 'CircleCheck',
-                    BeeFileTaskState.partial => 'Info',
-                    BeeFileTaskState.error => 'CircleAlert',
-                    _ => 'FileUp'
-                  })),
+              child:
+                  animateCompletion && complete && !BeeMotion.reduced(context)
+                      ? TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 1),
+                          duration: BeeMotion.fade,
+                          curve: BeeMotion.curve,
+                          child: symbol,
+                          builder: (_, opacity, child) =>
+                              Opacity(opacity: opacity, child: child))
+                      : symbol),
           trailing: busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+              ? const BeeActivityIndicator(size: 20, strokeWidth: 2)
               : onPreview != null
                   ? BeeIconButton(
                       icon: const BeeLineIcon('Eye', size: 20),
@@ -66,16 +72,12 @@ class BeeFileTransferStatus extends StatelessWidget {
                       ? const BeeLineIcon('ChevronRight', size: 18)
                       : const SizedBox.shrink(),
           onTap: busy ? null : onTap),
-      if (busy || state == BeeFileTaskState.success)
+      if (complete || (busy && progress != null))
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-            child: animateCompletion && state == BeeFileTaskState.success
-                ? TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, value, _) => bar(value))
-                : bar(progress))
+            child: BeeProgress(
+                value: complete ? 1 : progress,
+                label: progressLabel ?? subtitle ?? title))
     ]);
   }
 }

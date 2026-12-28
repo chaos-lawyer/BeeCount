@@ -629,6 +629,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
   late final GeneratedColumn<String> bankName = GeneratedColumn<String>(
       'bank_name', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _brandIconMeta =
+      const VerificationMeta('brandIcon');
+  @override
+  late final GeneratedColumn<String> brandIcon = GeneratedColumn<String>(
+      'brand_icon', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _cardLastFourMeta =
       const VerificationMeta('cardLastFour');
   @override
@@ -679,6 +685,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         billingDay,
         paymentDueDay,
         bankName,
+        brandIcon,
         cardLastFour,
         note,
         syncId,
@@ -758,6 +765,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       context.handle(_bankNameMeta,
           bankName.isAcceptableOrUnknown(data['bank_name']!, _bankNameMeta));
     }
+    if (data.containsKey('brand_icon')) {
+      context.handle(_brandIconMeta,
+          brandIcon.isAcceptableOrUnknown(data['brand_icon']!, _brandIconMeta));
+    }
     if (data.containsKey('card_last_four')) {
       context.handle(
           _cardLastFourMeta,
@@ -817,6 +828,8 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
           .read(DriftSqlType.int, data['${effectivePrefix}payment_due_day']),
       bankName: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}bank_name']),
+      brandIcon: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}brand_icon']),
       cardLastFour: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}card_last_four']),
       note: attachedDatabase.typeMapping
@@ -850,6 +863,7 @@ class Account extends DataClass implements Insertable<Account> {
   final int? billingDay;
   final int? paymentDueDay;
   final String? bankName;
+  final String? brandIcon;
   final String? cardLastFour;
   final String? note;
   final String? syncId;
@@ -875,6 +889,7 @@ class Account extends DataClass implements Insertable<Account> {
       this.billingDay,
       this.paymentDueDay,
       this.bankName,
+      this.brandIcon,
       this.cardLastFour,
       this.note,
       this.syncId,
@@ -907,6 +922,9 @@ class Account extends DataClass implements Insertable<Account> {
     }
     if (!nullToAbsent || bankName != null) {
       map['bank_name'] = Variable<String>(bankName);
+    }
+    if (!nullToAbsent || brandIcon != null) {
+      map['brand_icon'] = Variable<String>(brandIcon);
     }
     if (!nullToAbsent || cardLastFour != null) {
       map['card_last_four'] = Variable<String>(cardLastFour);
@@ -949,6 +967,9 @@ class Account extends DataClass implements Insertable<Account> {
       bankName: bankName == null && nullToAbsent
           ? const Value.absent()
           : Value(bankName),
+      brandIcon: brandIcon == null && nullToAbsent
+          ? const Value.absent()
+          : Value(brandIcon),
       cardLastFour: cardLastFour == null && nullToAbsent
           ? const Value.absent()
           : Value(cardLastFour),
@@ -977,6 +998,7 @@ class Account extends DataClass implements Insertable<Account> {
       billingDay: serializer.fromJson<int?>(json['billingDay']),
       paymentDueDay: serializer.fromJson<int?>(json['paymentDueDay']),
       bankName: serializer.fromJson<String?>(json['bankName']),
+      brandIcon: serializer.fromJson<String?>(json['brandIcon']),
       cardLastFour: serializer.fromJson<String?>(json['cardLastFour']),
       note: serializer.fromJson<String?>(json['note']),
       syncId: serializer.fromJson<String?>(json['syncId']),
@@ -1001,6 +1023,7 @@ class Account extends DataClass implements Insertable<Account> {
       'billingDay': serializer.toJson<int?>(billingDay),
       'paymentDueDay': serializer.toJson<int?>(paymentDueDay),
       'bankName': serializer.toJson<String?>(bankName),
+      'brandIcon': serializer.toJson<String?>(brandIcon),
       'cardLastFour': serializer.toJson<String?>(cardLastFour),
       'note': serializer.toJson<String?>(note),
       'syncId': serializer.toJson<String?>(syncId),
@@ -1023,6 +1046,7 @@ class Account extends DataClass implements Insertable<Account> {
           Value<int?> billingDay = const Value.absent(),
           Value<int?> paymentDueDay = const Value.absent(),
           Value<String?> bankName = const Value.absent(),
+          Value<String?> brandIcon = const Value.absent(),
           Value<String?> cardLastFour = const Value.absent(),
           Value<String?> note = const Value.absent(),
           Value<String?> syncId = const Value.absent(),
@@ -1043,6 +1067,7 @@ class Account extends DataClass implements Insertable<Account> {
         paymentDueDay:
             paymentDueDay.present ? paymentDueDay.value : this.paymentDueDay,
         bankName: bankName.present ? bankName.value : this.bankName,
+        brandIcon: brandIcon.present ? brandIcon.value : this.brandIcon,
         cardLastFour:
             cardLastFour.present ? cardLastFour.value : this.cardLastFour,
         note: note.present ? note.value : this.note,
@@ -1071,6 +1096,7 @@ class Account extends DataClass implements Insertable<Account> {
           ? data.paymentDueDay.value
           : this.paymentDueDay,
       bankName: data.bankName.present ? data.bankName.value : this.bankName,
+      brandIcon: data.brandIcon.present ? data.brandIcon.value : this.brandIcon,
       cardLastFour: data.cardLastFour.present
           ? data.cardLastFour.value
           : this.cardLastFour,
@@ -1099,6 +1125,7 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('billingDay: $billingDay, ')
           ..write('paymentDueDay: $paymentDueDay, ')
           ..write('bankName: $bankName, ')
+          ..write('brandIcon: $brandIcon, ')
           ..write('cardLastFour: $cardLastFour, ')
           ..write('note: $note, ')
           ..write('syncId: $syncId, ')
@@ -1123,6 +1150,7 @@ class Account extends DataClass implements Insertable<Account> {
       billingDay,
       paymentDueDay,
       bankName,
+      brandIcon,
       cardLastFour,
       note,
       syncId,
@@ -1145,6 +1173,7 @@ class Account extends DataClass implements Insertable<Account> {
           other.billingDay == this.billingDay &&
           other.paymentDueDay == this.paymentDueDay &&
           other.bankName == this.bankName &&
+          other.brandIcon == this.brandIcon &&
           other.cardLastFour == this.cardLastFour &&
           other.note == this.note &&
           other.syncId == this.syncId &&
@@ -1166,6 +1195,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<int?> billingDay;
   final Value<int?> paymentDueDay;
   final Value<String?> bankName;
+  final Value<String?> brandIcon;
   final Value<String?> cardLastFour;
   final Value<String?> note;
   final Value<String?> syncId;
@@ -1185,6 +1215,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.billingDay = const Value.absent(),
     this.paymentDueDay = const Value.absent(),
     this.bankName = const Value.absent(),
+    this.brandIcon = const Value.absent(),
     this.cardLastFour = const Value.absent(),
     this.note = const Value.absent(),
     this.syncId = const Value.absent(),
@@ -1205,6 +1236,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.billingDay = const Value.absent(),
     this.paymentDueDay = const Value.absent(),
     this.bankName = const Value.absent(),
+    this.brandIcon = const Value.absent(),
     this.cardLastFour = const Value.absent(),
     this.note = const Value.absent(),
     this.syncId = const Value.absent(),
@@ -1226,6 +1258,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<int>? billingDay,
     Expression<int>? paymentDueDay,
     Expression<String>? bankName,
+    Expression<String>? brandIcon,
     Expression<String>? cardLastFour,
     Expression<String>? note,
     Expression<String>? syncId,
@@ -1246,6 +1279,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (billingDay != null) 'billing_day': billingDay,
       if (paymentDueDay != null) 'payment_due_day': paymentDueDay,
       if (bankName != null) 'bank_name': bankName,
+      if (brandIcon != null) 'brand_icon': brandIcon,
       if (cardLastFour != null) 'card_last_four': cardLastFour,
       if (note != null) 'note': note,
       if (syncId != null) 'sync_id': syncId,
@@ -1268,6 +1302,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       Value<int?>? billingDay,
       Value<int?>? paymentDueDay,
       Value<String?>? bankName,
+      Value<String?>? brandIcon,
       Value<String?>? cardLastFour,
       Value<String?>? note,
       Value<String?>? syncId,
@@ -1287,6 +1322,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       billingDay: billingDay ?? this.billingDay,
       paymentDueDay: paymentDueDay ?? this.paymentDueDay,
       bankName: bankName ?? this.bankName,
+      brandIcon: brandIcon ?? this.brandIcon,
       cardLastFour: cardLastFour ?? this.cardLastFour,
       note: note ?? this.note,
       syncId: syncId ?? this.syncId,
@@ -1337,6 +1373,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (bankName.present) {
       map['bank_name'] = Variable<String>(bankName.value);
     }
+    if (brandIcon.present) {
+      map['brand_icon'] = Variable<String>(brandIcon.value);
+    }
     if (cardLastFour.present) {
       map['card_last_four'] = Variable<String>(cardLastFour.value);
     }
@@ -1371,6 +1410,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('billingDay: $billingDay, ')
           ..write('paymentDueDay: $paymentDueDay, ')
           ..write('bankName: $bankName, ')
+          ..write('brandIcon: $brandIcon, ')
           ..write('cardLastFour: $cardLastFour, ')
           ..write('note: $note, ')
           ..write('syncId: $syncId, ')
@@ -10469,6 +10509,12 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
   late final GeneratedColumn<String> bankName = GeneratedColumn<String>(
       'bank_name', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _brandIconMeta =
+      const VerificationMeta('brandIcon');
+  @override
+  late final GeneratedColumn<String> brandIcon = GeneratedColumn<String>(
+      'brand_icon', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _cardLastFourMeta =
       const VerificationMeta('cardLastFour');
   @override
@@ -10513,6 +10559,7 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
         billingDay,
         paymentDueDay,
         bankName,
+        brandIcon,
         cardLastFour,
         hidden,
         excludeFromTotal,
@@ -10591,6 +10638,10 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
       context.handle(_bankNameMeta,
           bankName.isAcceptableOrUnknown(data['bank_name']!, _bankNameMeta));
     }
+    if (data.containsKey('brand_icon')) {
+      context.handle(_brandIconMeta,
+          brandIcon.isAcceptableOrUnknown(data['brand_icon']!, _brandIconMeta));
+    }
     if (data.containsKey('card_last_four')) {
       context.handle(
           _cardLastFourMeta,
@@ -10644,6 +10695,8 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
           .read(DriftSqlType.int, data['${effectivePrefix}payment_due_day']),
       bankName: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}bank_name']),
+      brandIcon: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}brand_icon']),
       cardLastFour: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}card_last_four']),
       hidden: attachedDatabase.typeMapping
@@ -10674,6 +10727,7 @@ class SharedLedgerAccount extends DataClass
   final int? billingDay;
   final int? paymentDueDay;
   final String? bankName;
+  final String? brandIcon;
   final String? cardLastFour;
   final bool hidden;
   final bool excludeFromTotal;
@@ -10690,6 +10744,7 @@ class SharedLedgerAccount extends DataClass
       this.billingDay,
       this.paymentDueDay,
       this.bankName,
+      this.brandIcon,
       this.cardLastFour,
       required this.hidden,
       required this.excludeFromTotal,
@@ -10719,6 +10774,9 @@ class SharedLedgerAccount extends DataClass
     }
     if (!nullToAbsent || bankName != null) {
       map['bank_name'] = Variable<String>(bankName);
+    }
+    if (!nullToAbsent || brandIcon != null) {
+      map['brand_icon'] = Variable<String>(brandIcon);
     }
     if (!nullToAbsent || cardLastFour != null) {
       map['card_last_four'] = Variable<String>(cardLastFour);
@@ -10752,6 +10810,9 @@ class SharedLedgerAccount extends DataClass
       bankName: bankName == null && nullToAbsent
           ? const Value.absent()
           : Value(bankName),
+      brandIcon: brandIcon == null && nullToAbsent
+          ? const Value.absent()
+          : Value(brandIcon),
       cardLastFour: cardLastFour == null && nullToAbsent
           ? const Value.absent()
           : Value(cardLastFour),
@@ -10776,6 +10837,7 @@ class SharedLedgerAccount extends DataClass
       billingDay: serializer.fromJson<int?>(json['billingDay']),
       paymentDueDay: serializer.fromJson<int?>(json['paymentDueDay']),
       bankName: serializer.fromJson<String?>(json['bankName']),
+      brandIcon: serializer.fromJson<String?>(json['brandIcon']),
       cardLastFour: serializer.fromJson<String?>(json['cardLastFour']),
       hidden: serializer.fromJson<bool>(json['hidden']),
       excludeFromTotal: serializer.fromJson<bool>(json['excludeFromTotal']),
@@ -10797,6 +10859,7 @@ class SharedLedgerAccount extends DataClass
       'billingDay': serializer.toJson<int?>(billingDay),
       'paymentDueDay': serializer.toJson<int?>(paymentDueDay),
       'bankName': serializer.toJson<String?>(bankName),
+      'brandIcon': serializer.toJson<String?>(brandIcon),
       'cardLastFour': serializer.toJson<String?>(cardLastFour),
       'hidden': serializer.toJson<bool>(hidden),
       'excludeFromTotal': serializer.toJson<bool>(excludeFromTotal),
@@ -10816,6 +10879,7 @@ class SharedLedgerAccount extends DataClass
           Value<int?> billingDay = const Value.absent(),
           Value<int?> paymentDueDay = const Value.absent(),
           Value<String?> bankName = const Value.absent(),
+          Value<String?> brandIcon = const Value.absent(),
           Value<String?> cardLastFour = const Value.absent(),
           bool? hidden,
           bool? excludeFromTotal,
@@ -10834,6 +10898,7 @@ class SharedLedgerAccount extends DataClass
         paymentDueDay:
             paymentDueDay.present ? paymentDueDay.value : this.paymentDueDay,
         bankName: bankName.present ? bankName.value : this.bankName,
+        brandIcon: brandIcon.present ? brandIcon.value : this.brandIcon,
         cardLastFour:
             cardLastFour.present ? cardLastFour.value : this.cardLastFour,
         hidden: hidden ?? this.hidden,
@@ -10862,6 +10927,7 @@ class SharedLedgerAccount extends DataClass
           ? data.paymentDueDay.value
           : this.paymentDueDay,
       bankName: data.bankName.present ? data.bankName.value : this.bankName,
+      brandIcon: data.brandIcon.present ? data.brandIcon.value : this.brandIcon,
       cardLastFour: data.cardLastFour.present
           ? data.cardLastFour.value
           : this.cardLastFour,
@@ -10887,6 +10953,7 @@ class SharedLedgerAccount extends DataClass
           ..write('billingDay: $billingDay, ')
           ..write('paymentDueDay: $paymentDueDay, ')
           ..write('bankName: $bankName, ')
+          ..write('brandIcon: $brandIcon, ')
           ..write('cardLastFour: $cardLastFour, ')
           ..write('hidden: $hidden, ')
           ..write('excludeFromTotal: $excludeFromTotal, ')
@@ -10908,6 +10975,7 @@ class SharedLedgerAccount extends DataClass
       billingDay,
       paymentDueDay,
       bankName,
+      brandIcon,
       cardLastFour,
       hidden,
       excludeFromTotal,
@@ -10927,6 +10995,7 @@ class SharedLedgerAccount extends DataClass
           other.billingDay == this.billingDay &&
           other.paymentDueDay == this.paymentDueDay &&
           other.bankName == this.bankName &&
+          other.brandIcon == this.brandIcon &&
           other.cardLastFour == this.cardLastFour &&
           other.hidden == this.hidden &&
           other.excludeFromTotal == this.excludeFromTotal &&
@@ -10946,6 +11015,7 @@ class SharedLedgerAccountsCompanion
   final Value<int?> billingDay;
   final Value<int?> paymentDueDay;
   final Value<String?> bankName;
+  final Value<String?> brandIcon;
   final Value<String?> cardLastFour;
   final Value<bool> hidden;
   final Value<bool> excludeFromTotal;
@@ -10963,6 +11033,7 @@ class SharedLedgerAccountsCompanion
     this.billingDay = const Value.absent(),
     this.paymentDueDay = const Value.absent(),
     this.bankName = const Value.absent(),
+    this.brandIcon = const Value.absent(),
     this.cardLastFour = const Value.absent(),
     this.hidden = const Value.absent(),
     this.excludeFromTotal = const Value.absent(),
@@ -10981,6 +11052,7 @@ class SharedLedgerAccountsCompanion
     this.billingDay = const Value.absent(),
     this.paymentDueDay = const Value.absent(),
     this.bankName = const Value.absent(),
+    this.brandIcon = const Value.absent(),
     this.cardLastFour = const Value.absent(),
     this.hidden = const Value.absent(),
     this.excludeFromTotal = const Value.absent(),
@@ -11002,6 +11074,7 @@ class SharedLedgerAccountsCompanion
     Expression<int>? billingDay,
     Expression<int>? paymentDueDay,
     Expression<String>? bankName,
+    Expression<String>? brandIcon,
     Expression<String>? cardLastFour,
     Expression<bool>? hidden,
     Expression<bool>? excludeFromTotal,
@@ -11020,6 +11093,7 @@ class SharedLedgerAccountsCompanion
       if (billingDay != null) 'billing_day': billingDay,
       if (paymentDueDay != null) 'payment_due_day': paymentDueDay,
       if (bankName != null) 'bank_name': bankName,
+      if (brandIcon != null) 'brand_icon': brandIcon,
       if (cardLastFour != null) 'card_last_four': cardLastFour,
       if (hidden != null) 'hidden': hidden,
       if (excludeFromTotal != null) 'exclude_from_total': excludeFromTotal,
@@ -11040,6 +11114,7 @@ class SharedLedgerAccountsCompanion
       Value<int?>? billingDay,
       Value<int?>? paymentDueDay,
       Value<String?>? bankName,
+      Value<String?>? brandIcon,
       Value<String?>? cardLastFour,
       Value<bool>? hidden,
       Value<bool>? excludeFromTotal,
@@ -11057,6 +11132,7 @@ class SharedLedgerAccountsCompanion
       billingDay: billingDay ?? this.billingDay,
       paymentDueDay: paymentDueDay ?? this.paymentDueDay,
       bankName: bankName ?? this.bankName,
+      brandIcon: brandIcon ?? this.brandIcon,
       cardLastFour: cardLastFour ?? this.cardLastFour,
       hidden: hidden ?? this.hidden,
       excludeFromTotal: excludeFromTotal ?? this.excludeFromTotal,
@@ -11101,6 +11177,9 @@ class SharedLedgerAccountsCompanion
     if (bankName.present) {
       map['bank_name'] = Variable<String>(bankName.value);
     }
+    if (brandIcon.present) {
+      map['brand_icon'] = Variable<String>(brandIcon.value);
+    }
     if (cardLastFour.present) {
       map['card_last_four'] = Variable<String>(cardLastFour.value);
     }
@@ -11133,6 +11212,7 @@ class SharedLedgerAccountsCompanion
           ..write('billingDay: $billingDay, ')
           ..write('paymentDueDay: $paymentDueDay, ')
           ..write('bankName: $bankName, ')
+          ..write('brandIcon: $brandIcon, ')
           ..write('cardLastFour: $cardLastFour, ')
           ..write('hidden: $hidden, ')
           ..write('excludeFromTotal: $excludeFromTotal, ')
@@ -16225,6 +16305,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<int?> billingDay,
   Value<int?> paymentDueDay,
   Value<String?> bankName,
+  Value<String?> brandIcon,
   Value<String?> cardLastFour,
   Value<String?> note,
   Value<String?> syncId,
@@ -16245,6 +16326,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int?> billingDay,
   Value<int?> paymentDueDay,
   Value<String?> bankName,
+  Value<String?> brandIcon,
   Value<String?> cardLastFour,
   Value<String?> note,
   Value<String?> syncId,
@@ -16300,6 +16382,9 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<String> get bankName => $composableBuilder(
       column: $table.bankName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get brandIcon => $composableBuilder(
+      column: $table.brandIcon, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour, builder: (column) => ColumnFilters(column));
@@ -16368,6 +16453,9 @@ class $$AccountsTableOrderingComposer
   ColumnOrderings<String> get bankName => $composableBuilder(
       column: $table.bankName, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get brandIcon => $composableBuilder(
+      column: $table.brandIcon, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour,
       builder: (column) => ColumnOrderings(column));
@@ -16434,6 +16522,9 @@ class $$AccountsTableAnnotationComposer
   GeneratedColumn<String> get bankName =>
       $composableBuilder(column: $table.bankName, builder: (column) => column);
 
+  GeneratedColumn<String> get brandIcon =>
+      $composableBuilder(column: $table.brandIcon, builder: (column) => column);
+
   GeneratedColumn<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour, builder: (column) => column);
 
@@ -16486,6 +16577,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             Value<int?> billingDay = const Value.absent(),
             Value<int?> paymentDueDay = const Value.absent(),
             Value<String?> bankName = const Value.absent(),
+            Value<String?> brandIcon = const Value.absent(),
             Value<String?> cardLastFour = const Value.absent(),
             Value<String?> note = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
@@ -16506,6 +16598,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             billingDay: billingDay,
             paymentDueDay: paymentDueDay,
             bankName: bankName,
+            brandIcon: brandIcon,
             cardLastFour: cardLastFour,
             note: note,
             syncId: syncId,
@@ -16526,6 +16619,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             Value<int?> billingDay = const Value.absent(),
             Value<int?> paymentDueDay = const Value.absent(),
             Value<String?> bankName = const Value.absent(),
+            Value<String?> brandIcon = const Value.absent(),
             Value<String?> cardLastFour = const Value.absent(),
             Value<String?> note = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
@@ -16546,6 +16640,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             billingDay: billingDay,
             paymentDueDay: paymentDueDay,
             bankName: bankName,
+            brandIcon: brandIcon,
             cardLastFour: cardLastFour,
             note: note,
             syncId: syncId,
@@ -20837,6 +20932,7 @@ typedef $$SharedLedgerAccountsTableCreateCompanionBuilder
   Value<int?> billingDay,
   Value<int?> paymentDueDay,
   Value<String?> bankName,
+  Value<String?> brandIcon,
   Value<String?> cardLastFour,
   Value<bool> hidden,
   Value<bool> excludeFromTotal,
@@ -20856,6 +20952,7 @@ typedef $$SharedLedgerAccountsTableUpdateCompanionBuilder
   Value<int?> billingDay,
   Value<int?> paymentDueDay,
   Value<String?> bankName,
+  Value<String?> brandIcon,
   Value<String?> cardLastFour,
   Value<bool> hidden,
   Value<bool> excludeFromTotal,
@@ -20905,6 +21002,9 @@ class $$SharedLedgerAccountsTableFilterComposer
 
   ColumnFilters<String> get bankName => $composableBuilder(
       column: $table.bankName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get brandIcon => $composableBuilder(
+      column: $table.brandIcon, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour, builder: (column) => ColumnFilters(column));
@@ -20965,6 +21065,9 @@ class $$SharedLedgerAccountsTableOrderingComposer
   ColumnOrderings<String> get bankName => $composableBuilder(
       column: $table.bankName, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get brandIcon => $composableBuilder(
+      column: $table.brandIcon, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour,
       builder: (column) => ColumnOrderings(column));
@@ -21022,6 +21125,9 @@ class $$SharedLedgerAccountsTableAnnotationComposer
   GeneratedColumn<String> get bankName =>
       $composableBuilder(column: $table.bankName, builder: (column) => column);
 
+  GeneratedColumn<String> get brandIcon =>
+      $composableBuilder(column: $table.brandIcon, builder: (column) => column);
+
   GeneratedColumn<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour, builder: (column) => column);
 
@@ -21076,6 +21182,7 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             Value<int?> billingDay = const Value.absent(),
             Value<int?> paymentDueDay = const Value.absent(),
             Value<String?> bankName = const Value.absent(),
+            Value<String?> brandIcon = const Value.absent(),
             Value<String?> cardLastFour = const Value.absent(),
             Value<bool> hidden = const Value.absent(),
             Value<bool> excludeFromTotal = const Value.absent(),
@@ -21094,6 +21201,7 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             billingDay: billingDay,
             paymentDueDay: paymentDueDay,
             bankName: bankName,
+            brandIcon: brandIcon,
             cardLastFour: cardLastFour,
             hidden: hidden,
             excludeFromTotal: excludeFromTotal,
@@ -21112,6 +21220,7 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             Value<int?> billingDay = const Value.absent(),
             Value<int?> paymentDueDay = const Value.absent(),
             Value<String?> bankName = const Value.absent(),
+            Value<String?> brandIcon = const Value.absent(),
             Value<String?> cardLastFour = const Value.absent(),
             Value<bool> hidden = const Value.absent(),
             Value<bool> excludeFromTotal = const Value.absent(),
@@ -21130,6 +21239,7 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             billingDay: billingDay,
             paymentDueDay: paymentDueDay,
             bankName: bankName,
+            brandIcon: brandIcon,
             cardLastFour: cardLastFour,
             hidden: hidden,
             excludeFromTotal: excludeFromTotal,

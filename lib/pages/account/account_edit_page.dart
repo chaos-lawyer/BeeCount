@@ -15,6 +15,7 @@ import '../../utils/credit_card_statement.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
 import '../../providers/credit_card_reminder_providers.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'widgets/account_icon_picker.dart';
 import 'detail/widgets/account_reconcile_sheet.dart';
 
 part 'edit/bindings/account_edit_actions.dart';
@@ -105,6 +106,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                       ? null
                                       : l.accountNameRequired),
                               const SizedBox(height: 10),
+                              _iconSelector(l),
                               BeeMenuRow(
                                   key: const ValueKey('account-currency'),
                                   title: l.ledgersCurrency,
@@ -400,6 +402,34 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
         child:
             BeeStatus(label: l.creditCardDaysSoftHint, tone: BeeTone.warning));
   }
+
+  Widget _iconSelector(AppLocalizations l) => ListenableBuilder(
+      listenable: Listenable.merge([_nameController, _bankNameController]),
+      builder: (context, _) {
+        Widget preview(String? value) => AccountTypeIcon(
+            type: _selectedType,
+            accountName: _nameController.text,
+            bankName: _bankNameController.text,
+            brandIcon: value,
+            size: 28);
+        return BeeMenuRow(
+            key: const ValueKey('account-icon-picker'),
+            title: l.iconPickerTitle,
+            subtitle: _brandIcon == null || _brandIcon!.isEmpty
+                ? l.importAutoDetect
+                : l.categoryCustomIconTitle,
+            leading: preview(_brandIcon),
+            onTap: () async {
+              final value = await showAccountIconPicker(context,
+                  selected: _brandIcon, automaticIcon: preview(null));
+              if (mounted && value != null) {
+                final wasAuto = widget.account?.brandIcon?.isNotEmpty != true;
+                setState(() => _brandIcon = wasAuto && value.isEmpty
+                    ? widget.account?.brandIcon
+                    : value);
+              }
+            });
+      });
 
   Future<void> _pickBankBrand(AppLocalizations l) async {
     final locale = Localizations.localeOf(context);

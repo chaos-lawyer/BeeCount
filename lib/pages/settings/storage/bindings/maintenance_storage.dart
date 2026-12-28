@@ -274,14 +274,12 @@ class _StorageState extends ConsumerState<MaintenanceStorageControls> {
                       busy: _busy,
                       onTap:
                           _aiTaskCacheSize > 0 ? _clearAiTaskCache : null),
-                  if (android) ...[
+                  if (android && _apks.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     BeeMaintenanceAction(
                         key: const ValueKey('maintenance-clear-apks'),
                         title: l.storageAPKFiles,
-                        subtitle: _apks.isEmpty
-                            ? l.storageNoData
-                            : '${_apks.length} ${l.storageFiles}',
+                        subtitle: '${_apks.length} ${l.storageFiles}',
                         value: _size(_apkSize),
                         icon: const BeeLineIcon('Package', size: 22),
                         busy: _busy,

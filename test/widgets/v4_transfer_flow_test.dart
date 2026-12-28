@@ -89,10 +89,10 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
                 builder: (pageContext) => Scaffold(
+                    resizeToAvoidBottomInset: false,
                     body: TransferForm(
-                        systemKeyboardVisible:
-                            MediaQuery.viewInsetsOf(pageContext).bottom >
-                                kMinInteractiveDimension,
+                        systemKeyboardInset:
+                            MediaQuery.viewInsetsOf(pageContext).bottom,
                         initialFromAccountId: fromId,
                         initialToAccountId: toId,
                         editingTransactionId: editingId,
@@ -123,7 +123,12 @@ void main() {
           : null;
       await open(tester, editingId: id, nativeAmount: editing ? 86.4 : null);
       expect(find.text('USD'), findsOneWidget);
-      expect(find.textContaining('US\$', findRichText: true), findsOneWidget);
+      expect(
+          tester
+              .widget<RecordingCompactBar>(find.byType(RecordingCompactBar))
+              .symbol,
+          'USD');
+      expect(find.byType(RecordingCurrencyControl), findsNothing);
       expect(find.text(editing ? '≈ ¥86.40' : '≈ ¥85.20'), findsOneWidget);
       expect(find.bySemanticsLabel('更多选项'), findsNothing);
       expect(find.bySemanticsLabel('关闭'), findsNothing);
@@ -216,31 +221,53 @@ void main() {
   });
 
   for (final size in [const Size(398, 900), const Size(320, 568)]) {
-    transferTest('转账同屏原位备注与系统键盘保持保存可达 $size 深色大字', (tester) async {
+    transferTest('转账备注输入法覆盖按键，收起后原位保存外币转账 $size 深色大字', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewInsets);
       await open(tester, textScale: 1.4, brightness: Brightness.dark);
-      final compact = find.byKey(const ValueKey('recording-note-compact'));
-      if (compact.evaluate().isNotEmpty) {
-        await tester.tap(compact);
-        await tester.pumpAndSettle();
-      }
+      expect(
+          find.byKey(const ValueKey('recording-note-compact')), findsNothing);
+      final save = find.byKey(const ValueKey('recording-save'));
+      final keypadSave =
+          find.descendant(of: find.byType(RecordingKeypad), matching: save);
+      expect(keypadSave, findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
       final note = find.byKey(const ValueKey('recording-note'));
+      final noteRect = tester.getRect(note);
+      final saveRect = tester.getRect(save);
       await tester.enterText(note, '原位备注');
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('recording-key-7')), findsNothing);
-      final save = find.byKey(const ValueKey('recording-save'));
-      expect(tester.getRect(save).bottom, lessThanOrEqualTo(size.height - 250));
+      expect(tester.widget<TextField>(note).focusNode!.hasFocus, isTrue);
+      expect(tester.getRect(note), noteRect);
+      expect(noteRect.bottom, lessThanOrEqualTo(size.height - 250));
+      expect(keypadSave, findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
+      expect(tester.getRect(save), saveRect);
+      expect(saveRect.top, greaterThan(size.height - 250));
       expect(tester.takeException(), isNull);
-      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('recording-key-7')), findsOneWidget);
+      expect(keypadSave, findsOneWidget);
+      expect(find.byType(RecordingActions), findsNothing);
       expect(find.text('原位备注'), findsOneWidget);
+      expect(tester.getRect(save), saveRect);
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final saved = (await db.select(db.transactions).get()).single;
+      expect(saved.note, '原位备注');
+      expect(saved.accountId, fromId);
+      expect(saved.toAccountId, toId);
+      expect(saved.currencyCode, 'USD');
+      expect(saved.amount, 12);
+      expect(saved.nativeAmount, closeTo(85.2, .000001));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

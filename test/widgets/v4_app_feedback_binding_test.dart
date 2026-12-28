@@ -74,6 +74,7 @@ void main() {
     expect(tester.widget<BeeToast>(find.byType(BeeToast)).tone, BeeTone.error);
     expect(tester.getTopLeft(find.byType(BeeToast)).dy, 12);
     await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
     expect(find.byType(BeeToast), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

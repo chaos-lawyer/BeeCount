@@ -4,11 +4,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../providers.dart';
 import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../cloud/cloud_version_policy.dart';
+import '../../../../cloud/statement_reminders.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/cloud_shared.dart';
@@ -89,25 +89,14 @@ class _CloudSharedSyncControlsState
           l10n.cloudVersionRecheckStillMismatch,
           tone: BeeTone.warning,
         );
-        if (!result.isBlocking) {
-          unawaited(_onRefresh());
-        }
       }
     } finally {
       if (mounted) setState(() => _recheckingVersion = false);
     }
   }
 
-  Future<void> _openUpgradeGuide(CloudVersionCompatibility compat) async {
-    final lang = Localizations.localeOf(context).languageCode;
-    final url = compat.upgradeTargetIsApp
-        ? kAppReleasesUrl
-        : (lang == 'zh' ? kCloudUpgradeGuideUrlZh : kCloudUpgradeGuideUrlEn);
-    final uri = Uri.parse(url);
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
   Future<void> _onRefresh() async {
+    if (mounted) ref.read(statementRemindersProvider.notifier).refresh();
     // 整个流程异步跑得久(10k 数据可能几分钟),用户随时可能切走页面 →
     // widget dispose,ref 失效。所有访问 ref 的地方都先看 mounted。
     if (!mounted || _checking) return;
@@ -263,11 +252,26 @@ class _CloudSharedSyncControlsState
                           _buildAccountSection(context, user),
                           const SizedBox(height: 12),
                           const _TwoFactorStatusRow(),
+                          if (user != null) Consumer(builder: (context, r, _) {
+                            final count = r.watch(statementRemindersProvider);
+                            if (count == null) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: BeeCloudSharedAction(
+                                icon: const BeeLineIcon('ReceiptText', size: 21),
+                                title: l10n.statementInbox,
+                                subtitle: count == 0
+                                    ? l10n.statementInboxWeb
+                                    : l10n.statementInboxPending(count),
+                                onTap: r.read(statementRemindersProvider.notifier).openInbox,
+                              ),
+                            );
+                          }),
                           Consumer(builder: (context, r, _) {
                             final compat = r
                                 .watch(cloudVersionCompatibilityProvider)
                                 .valueOrNull;
-                            if (compat == null || !compat.needsNotice) {
+                            if (compat == null || !compat.isBlocking) {
                               return const SizedBox.shrink();
                             }
                             return Padding(
@@ -277,10 +281,6 @@ class _CloudSharedSyncControlsState
                                 primaryLabel: l10n.cloudVersionRecheckAction,
                                 primaryBusy: _recheckingVersion,
                                 onPrimary: _recheckVersion,
-                                secondaryLabel: compat.upgradeTargetIsCloud
-                                    ? l10n.cloudVersionUpgradeGuideAction
-                                    : l10n.cloudVersionGoUpdateAction,
-                                onSecondary: () => _openUpgradeGuide(compat),
                               ),
                             );
                           }),

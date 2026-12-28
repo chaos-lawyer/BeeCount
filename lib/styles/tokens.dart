@@ -649,18 +649,18 @@ class BeeTypography {
     final bodyW = FontWeight.w400;
     final titleW = FontWeight.w600;
     final useBundledHere = useBundledFonts && !isIOS;
-    final latin =
-        useBundledHere ? bundledLatin : (isIOS ? 'Helvetica Neue' : 'Roboto');
-    final cjk =
-        useBundledHere ? bundledCJK : (isIOS ? systemCJKiOS : 'NotoSans');
-    final familyFallback = <String>{
-      latin,
-      cjk,
-      'PingFang SC',
-      'Helvetica Neue',
-      'Roboto',
-      'Arial'
-    };
+    final String? latin =
+        useBundledHere ? bundledLatin : (isIOS ? 'Helvetica Neue' : null);
+    final List<String>? familyFallback = (useBundledHere || isIOS)
+        ? <String>{
+            if (latin != null) latin,
+            useBundledHere ? bundledCJK : systemCJKiOS,
+            'PingFang SC',
+            'Helvetica Neue',
+            'Roboto',
+            'Arial',
+          }.toList()
+        : null;
 
     TextStyle merge(TextStyle? src, double size, FontWeight w,
         {double? height}) {
@@ -669,7 +669,7 @@ class BeeTypography {
         fontWeight: w,
         height: height ?? 1.25,
         fontFamily: latin,
-        fontFamilyFallback: familyFallback.toList(),
+        fontFamilyFallback: familyFallback,
       );
     }
 

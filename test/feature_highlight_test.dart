@@ -1,11 +1,15 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:beecount/models/feature_highlight.dart';
+import 'package:beecount/providers/feature_highlight_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 新功能红点的判定逻辑。
 ///
 /// 这套东西错了不会崩、也不会报错,只会「该亮的没亮」或者更糟 ——
 /// 「所有人满屏红点」。所以判定规则全部在这里钉死。
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const catalog = [
     FeatureHighlight(id: 'a', anchors: ['tab', 'x', 'leaf_a']),
     FeatureHighlight(id: 'b', anchors: ['tab', 'leaf_b']),
@@ -78,8 +82,29 @@ void main() {
       expect(unreadFrom(seed, catalog: catalog), isEmpty);
     });
 
-    test('老用户升级:什么都不预置 → 全亮', () {
+    test('自定义清单中的新功能对老用户显示红点', () {
       expect(unreadFrom(const {}, catalog: catalog), {'a', 'b'});
+    });
+
+    test('老用户升级后，未读或只读过一项都不会触发上游皮肤红点', () async {
+      for (final seen in <List<String>?>[
+        null,
+        [],
+        ['anniversary_skins'],
+        ['skin_animation_toggle'],
+      ]) {
+        SharedPreferences.setMockInitialValues({
+          'welcome_shown': true,
+          if (seen != null) 'featureHighlight.seen': seen,
+        });
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        await container.read(featureHighlightInitProvider.future);
+        for (final anchor in ['tab_mine', 'personalize', 'header_skin']) {
+          expect(container.read(anchorHasUnreadProvider(anchor)), isFalse,
+              reason: 'seen=$seen, anchor=$anchor');
+        }
+      }
     });
   });
 

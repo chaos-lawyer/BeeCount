@@ -8,10 +8,12 @@ import 'package:beecount/data/repositories/account_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/account_icon_value.dart';
 import 'package:beecount/utils/credit_card_statement.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,6 +65,7 @@ class _RuleSyncInspectRepository extends LocalRepository {
     int? paymentDueDay,
     bool clearCreditCardFields = false,
     String? bankName,
+    String? brandIcon,
     String? cardLastFour,
     String? note,
     bool clearMetadataFields = false,
@@ -82,6 +85,7 @@ class _RuleSyncInspectRepository extends LocalRepository {
       paymentDueDay: paymentDueDay,
       clearCreditCardFields: clearCreditCardFields,
       bankName: bankName,
+      brandIcon: brandIcon,
       cardLastFour: cardLastFour,
       note: note,
       clearMetadataFields: clearMetadataFields,
@@ -205,6 +209,95 @@ void main() {
         happenedAt: DateTime(2026, 10, 24));
     return (await repo.getAccount(id))!;
   }
+
+  testWidgets('自定义账户图标支持新建、改为 Emoji、取消和恢复自动', (tester) async {
+    Future<void> tapKey(String key) async {
+      final target = find.byKey(ValueKey(key));
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await open(tester);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '礼物');
+    await tapKey('account-icon-picker');
+    await tapKey('account-icon-gift');
+    await save(tester);
+    final account = (await repo.getAllAccounts()).single;
+    expect(account.brandIcon, 'gift');
+    await close(tester);
+
+    await open(tester, account: account, size: const Size(340, 680));
+    await tapKey('account-icon-picker');
+    await tester.enterText(
+        find.byKey(const ValueKey('account-icon-emoji')), '🍜');
+    await tester.pumpAndSettle();
+    await tapKey('account-icon-emoji-confirm');
+    await tapKey('account-icon-picker');
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await save(tester);
+    final edited = (await repo.getAccount(account.id))!;
+    expect(edited.brandIcon, 'emoji:🍜');
+    await close(tester);
+
+    await open(tester, account: edited);
+    expect(find.text('🍜'), findsOneWidget);
+    await tapKey('account-icon-picker');
+    await tapKey('account-icon-auto');
+    await save(tester);
+    expect((await repo.getAccount(account.id))!.brandIcon, isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('本地图库图片保存为独立的内嵌 PNG，编辑和取消选择时保留预览', (tester) async {
+    const channel = MethodChannel('plugins.flutter.io/image_picker');
+    var cancel = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      expect(call.method, 'pickImage');
+      expect(call.arguments['requestFullMetadata'], isFalse);
+      return cancel ? null : 'assets/year/orbit.jpg';
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    Future<void> choose() async {
+      final picker = find.byKey(const ValueKey('account-icon-picker'));
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      final gallery = tester.widget<BeeMenuRow>(
+          find.byKey(const ValueKey('account-icon-gallery')));
+      // Wait for native file I/O and the engine codec outside the fake clock.
+      await tester.runAsync(gallery.onTap! as Future<void> Function());
+      await tester.pumpAndSettle();
+    }
+
+    await open(tester);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '图库图标');
+    await choose();
+    expect(find.byType(BottomSheet), findsNothing);
+    await save(tester);
+    final account = (await repo.getAllAccounts()).single;
+    expect(AccountIconValue.imageBytes(account.brandIcon), isNotNull);
+    await close(tester);
+
+    cancel = true;
+    await open(tester, account: account);
+    await choose();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('account-icon-gallery')),
+            matching: find.byType(Image)),
+        findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect((await repo.getAccount(account.id))!.brandIcon, account.brandIcon);
+    await close(tester);
+  });
 
   final geometry = jsonDecode(
       File('test/fixtures/v4-account-editor-geometry.json')

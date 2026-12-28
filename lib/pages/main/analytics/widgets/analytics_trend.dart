@@ -100,19 +100,20 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                   style: TextStyle(fontSize: 10, color: theme.hintColor))
             ]),
             const SizedBox(height: 15),
-            BeeColumnChart(
-                values: widget.data.values,
-                labels: labels,
-                valueLabels:
-                    widget.data.values.map(widget.formatValue).toList(),
-                average: widget.data.chartAverage,
-                averageLabel: widget.averageLabel,
-                selected: selected,
-                highlightIndex: active < 0 ? null : active,
-                onSelected: (i) =>
-                    setState(() => selected = selected == i ? null : i),
-                onAverage: widget.onAverage,
-                plotHeight: compact ? 132 : 145),
+            BeeChartLayer(
+                child: BeeColumnChart(
+                    values: widget.data.values,
+                    labels: labels,
+                    valueLabels:
+                        widget.data.values.map(widget.formatValue).toList(),
+                    average: widget.data.chartAverage,
+                    averageLabel: widget.averageLabel,
+                    selected: selected,
+                    highlightIndex: active < 0 ? null : active,
+                    onSelected: (i) =>
+                        setState(() => selected = selected == i ? null : i),
+                    onAverage: widget.onAverage,
+                    plotHeight: compact ? 132 : 145)),
             const SizedBox(height: 5),
             Row(children: [
               if (widget.scope != 'all' && widget.scope != 'custom')

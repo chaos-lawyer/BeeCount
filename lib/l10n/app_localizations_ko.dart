@@ -9,6 +9,26 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get statementInbox => 'Statement review';
+
+  @override
+  String get statementReminderTitle => 'New statement to review';
+
+  @override
+  String get statementReminderBody => 'Tap to review this statement on the web';
+
+  @override
+  String get statementInboxWeb => 'Review statements on the web';
+
+  @override
+  String statementInboxPending(int count) {
+    return 'Pending review: $count. Tap to open on the web.';
+  }
+
+  @override
+  String get statementInboxOpenFailed => 'Could not open statement review. Check your browser settings.';
+
+  @override
   String get galleryBatchTitle => 'Multi-image billing';
 
   @override
@@ -1868,9 +1888,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterSaveSuccess => '갤러리에 저장되었습니다';
 
   @override
-  String get shareGuidanceCopyText => 'BeeCount로 지출을 기록하세요 - 오픈소스, 무료, 광고 없음! 🐝 다운로드: https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => '텍스트가 복사되었습니다';
 
   @override
@@ -3602,9 +3619,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateCannotOpenLink => '링크를 열 수 없습니다';
-
-  @override
-  String get updateManualVisit => '브라우저에서 직접 방문해 주세요:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
 
   @override
   String get updateNoLocalApkTitle => '업데이트 패키지를 찾을 수 없습니다';
@@ -7070,6 +7084,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recordingDateOnly => 'Date only';
 
   @override
+  String get recordingDateTime => 'Date and time';
+
+  @override
+  String get recordingSwitchLedger => 'Switch ledger';
+
+  @override
+  String get recordingSaveNextShort => 'Save +';
+
+  @override
+  String get recordingLedgerCurrencyChange => 'The new ledger uses a different base currency. You’ll need to re-enter the amount and any fees or discounts. Your date, note and attachments will be kept.';
+
+  @override
   String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
 
   @override
@@ -7359,6 +7385,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get appLockEnterPin => 'PIN 입력';
+
+  @override
+  String get appLockIncorrectPin => 'Incorrect PIN. Try again.';
+
+  @override
+  String get appLockMismatch => 'PINs don’t match. Set a new PIN.';
 
   @override
   String get appLockPinSetSuccess => 'PIN이 설정되었습니다';
@@ -9410,10 +9442,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4MineFeaturesGroup => 'Features';
 
   @override
-  String get v4MineHelpGroup => 'Help and information';
+  String get v4MineHelpGroup => 'App information';
 
   @override
-  String get v4MineSupportGroup => 'Support us';
+  String get v4MineSupportGroup => 'Reports and sharing';
 
   @override
   String get v4ConfigImportWarning => 'Import replaces existing configuration. Back up your current configuration first.';
@@ -10946,9 +10978,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubHonorTierUnlocked => 'Unlocked';
 
   @override
-  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
-
-  @override
   String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
 
   @override
@@ -12260,6 +12289,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recordingHideTags => 'Hide tags in recording';
 
   @override
+  String get recordingMultiCurrency => 'Multi-currency entries';
+
+  @override
+  String get recordingMultiCurrencyDesc => 'When off, new entries use the ledger’s base currency. Existing entries stay unchanged.';
+
+  @override
+  String get recordingKeypadHeight => 'Entry keypad height';
+
+  @override
+  String get recordingKeypadHeightReset => 'Reset';
+
+  @override
+  String get recordingOpenOnLaunch => 'Open recording on launch';
+
+  @override
+  String get recordingOpenOnLaunchDesc => 'Automatically open the add-transaction screen when the app launches';
+
+  @override
   String get recordingRefund => 'Refund';
 
   @override
@@ -12378,4 +12425,70 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
+
+  @override
+  String get accountGroupsTitle => 'Account groups';
+
+  @override
+  String get accountGroupsCustom => 'Custom groups';
+
+  @override
+  String get accountGroupsDefault => 'Default groups';
+
+  @override
+  String get accountGroupsNew => 'New group';
+
+  @override
+  String get accountGroupsEdit => 'Edit group';
+
+  @override
+  String get accountGroupsName => 'Group name';
+
+  @override
+  String get accountGroupsIcon => 'Group icon';
+
+  @override
+  String get accountGroupsMembers => 'Select accounts';
+
+  @override
+  String get accountGroupsHint => 'Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.';
+
+  @override
+  String get accountGroupsDefaultHint => 'Unassigned accounts follow their type. Tap a group to change its icon.';
+
+  @override
+  String get accountGroupsRemove => 'Delete group';
+
+  @override
+  String get accountGroupsRemoveHint => 'Accounts will return to their default groups. All accounts and transactions will be kept.';
+
+  @override
+  String get accountGroupsDuplicate => 'A group with this name already exists.';
+
+  @override
+  String get accountGroupsInvalid => 'Enter 1–32 characters.';
+
+  @override
+  String get accountGroupsLimit => 'You can create up to 100 groups.';
+
+  @override
+  String get accountGroupsNoId => 'Missing account ID. This account cannot be grouped yet.';
+
+  @override
+  String get accountGroupsConflict => 'Cloud groups changed while this device had unsynced edits. Choose which version to keep.';
+
+  @override
+  String get accountGroupsUseLocal => 'Upload local groups';
+
+  @override
+  String get accountGroupsUseCloud => 'Use cloud groups';
+
+  @override
+  String get accountGroupsPending => 'Saved locally. Waiting to sync.';
+
+  @override
+  String get accountGroupsStale => 'Groups have changed. Go back to the list and edit again.';
+
+  @override
+  String get accountGroupsFailed => 'Could not complete this action. Please try again.';
 }

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../db.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../utils/account_type_utils.dart';
+import '../../../utils/account_icon_value.dart';
 import '../../../utils/credit_card_statement.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../account_repository.dart';
@@ -106,11 +107,16 @@ class LocalAccountRepository implements AccountRepository {
     int? billingDay,
     int? paymentDueDay,
     String? bankName,
+    String? brandIcon,
     String? cardLastFour,
     String? note,
     String? syncId,
     bool excludeFromTotal = false,
   }) async {
+    if (brandIcon != null && AccountIconValue.read(brandIcon) == null) {
+      throw ArgumentError('Invalid account icon');
+    }
+
     // 撞同名抛 DuplicateNameException(name 全局唯一)。静默路径(import /
     // app-link 等)请改用 [upsertAccount]。
     final existingByName =
@@ -143,6 +149,7 @@ class LocalAccountRepository implements AccountRepository {
         billingDay: d.Value(billingDay),
         paymentDueDay: d.Value(paymentDueDay),
         bankName: d.Value(bankName),
+        brandIcon: d.Value(brandIcon),
         cardLastFour: d.Value(cardLastFour),
         note: d.Value(note),
         syncId: d.Value(syncId ?? _uuid.v4()),
@@ -194,12 +201,17 @@ class LocalAccountRepository implements AccountRepository {
     int? paymentDueDay,
     bool clearCreditCardFields = false,
     String? bankName,
+    String? brandIcon,
     String? cardLastFour,
     String? note,
     bool clearMetadataFields = false,
     bool? hidden,
     bool? excludeFromTotal,
   }) async {
+    if (brandIcon != null && AccountIconValue.read(brandIcon) == null) {
+      throw ArgumentError('Invalid account icon');
+    }
+
     if (type != null) {
       final existing = await getAccount(id);
       if (existing != null &&
@@ -222,6 +234,7 @@ class LocalAccountRepository implements AccountRepository {
         billingDay: clearCreditCardFields ? d.Value(billingDay) : (billingDay != null ? d.Value(billingDay) : const d.Value.absent()),
         paymentDueDay: clearCreditCardFields ? d.Value(paymentDueDay) : (paymentDueDay != null ? d.Value(paymentDueDay) : const d.Value.absent()),
         bankName: clearMetadataFields ? const d.Value(null) : (bankName != null ? d.Value(bankName) : const d.Value.absent()),
+        brandIcon: brandIcon == null ? const d.Value.absent() : d.Value(brandIcon),
         cardLastFour: clearMetadataFields ? const d.Value(null) : (cardLastFour != null ? d.Value(cardLastFour) : const d.Value.absent()),
         note: clearMetadataFields ? const d.Value(null) : (note != null ? d.Value(note) : const d.Value.absent()),
         hidden: hidden == null ? const d.Value.absent() : d.Value(hidden),

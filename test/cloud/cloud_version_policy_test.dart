@@ -91,7 +91,6 @@ void main() {
       );
       expect(result.status, CloudVersionMatchStatus.matched);
       expect(result.isMatched, isTrue);
-      expect(result.needsNotice, isFalse);
       expect(result.isBlocking, isFalse);
 
       // Local dev build 0.0.1 (uninjected pubspec.yaml) must not be blocked by min_app_version.
@@ -107,8 +106,8 @@ void main() {
       expect(devBuild.status, CloudVersionMatchStatus.matched);
     });
 
-    test('distinguishes recommended vs required Cloud upgrades', () {
-      final recommended = evaluateCloudVersionCompatibility(
+    test('allows compatible Cloud versions below the former recommendation', () {
+      final compatible = evaluateCloudVersionCompatibility(
         appVersion: '4.3.0',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
@@ -117,13 +116,9 @@ void main() {
           recommendedAppVersion: '4.2.0',
         ),
       );
-      expect(
-        recommended.status,
-        CloudVersionMatchStatus.upgradeCloudRecommended,
-      );
-      expect(recommended.isBlocking, isFalse);
-      expect(recommended.upgradeTargetIsCloud, isTrue);
-      expect(recommended.targetVersion, '1.13.0');
+      expect(compatible.isMatched, isTrue);
+      expect(compatible.isBlocking, isFalse);
+      expect(compatible.targetVersion, isNull);
 
       final required = evaluateCloudVersionCompatibility(
         appVersion: '4.1.0',
@@ -138,9 +133,9 @@ void main() {
       expect(required.targetVersion, '1.10.0');
     });
 
-    test('distinguishes recommended vs required App updates', () {
-      final recommended = evaluateCloudVersionCompatibility(
-        appVersion: '4.2.0',
+    test('ignores recommended App versions but enforces the minimum', () {
+      final compatible = evaluateCloudVersionCompatibility(
+        appVersion: '4.0.0',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
           version: '1.13.0',
@@ -148,10 +143,9 @@ void main() {
           recommendedAppVersion: '4.3.0',
         ),
       );
-      expect(recommended.status, CloudVersionMatchStatus.upgradeAppRecommended);
-      expect(recommended.isBlocking, isFalse);
-      expect(recommended.upgradeTargetIsApp, isTrue);
-      expect(recommended.targetVersion, '4.3.0');
+      expect(compatible.isMatched, isTrue);
+      expect(compatible.isBlocking, isFalse);
+      expect(compatible.targetVersion, isNull);
 
       final required = evaluateCloudVersionCompatibility(
         appVersion: '3.9.0',
@@ -190,6 +184,18 @@ void main() {
       expect(compat.serverVersion, '1.13.0');
       expect(compat.appVersion, '4.0.1');
       expect(compat.targetVersion, '4.1.0');
+    });
+
+    test('HTTP 426 without a minimum never promotes a recommendation', () {
+      final compat = CloudVersionCompatibility.fromUpgradeRequired(
+        BeeCountCloudUpgradeRequiredException(
+          'Upgrade required',
+          recommendedAppVersion: '4.3.0',
+        ),
+      );
+      expect(compat.isBlocking, isTrue);
+      expect(compat.upgradeTargetIsApp, isTrue);
+      expect(compat.targetVersion, isNull);
     });
   });
 

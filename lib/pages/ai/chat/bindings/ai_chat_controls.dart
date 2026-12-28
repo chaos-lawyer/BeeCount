@@ -97,6 +97,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   String _sourceText = '';
   bool _showScrollToBottom = false; // 是否显示"回到底部"按钮
   bool _followLatest = true;
+  bool _returningToLatest = false;
   bool _isUserScrolling = false;
   bool _isFirstLoad = true; // 是否首次加载
   bool _hasLiveAgentMessage = false;
@@ -169,6 +170,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     _presentations.clear();
     setState(() {
       _conversationId = id;
+      _returningToLatest = false;
       _queryAnchorSource = null;
       _isFirstLoad = true;
       _followLatest = true;
@@ -339,7 +341,9 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                     // 首次加载完成且有消息时，自动滚动到底部
                     if (_isFirstLoad && displayMessages.isNotEmpty) {
                       _isFirstLoad = false;
-                      if (_queryAnchorSource == null) {
+                      if (_queryAnchorSource == null &&
+                          _followLatest &&
+                          !_returningToLatest) {
                         _chatScrollCoordinator.requestInitialPositioning();
                       }
                     }
@@ -1128,8 +1132,6 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
           );
       if (!mounted) return;
 
-      if (continuation == null) _scrollToBottom();
-
       // chat_service 内部走 BillExtractionService.forLedger,会自动查
       // 当前账本可用分类 + 同币种账户,page 层不再预查。
       final chatService = _chatService;
@@ -1151,7 +1153,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
         _liveAssistantMessageId = null;
         _activeAgentRunId = agentRunId;
       });
-      if (continuation == null) _scrollToBottom();
+      if (continuation == null) _followResponse(conversationId);
 
       AIResponse? response;
       await for (final event in chatService.processMessageEvents(
@@ -1253,7 +1255,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
           case AgentRunCompletedEvent(:final result):
             response = result.response;
         }
-        _scrollToBottomSmooth();
+        _followResponse(conversationId);
       }
       // The authorization dialog and native SSE stream can outlive this
       // route. Do not persist or update UI after the page has been disposed.
@@ -1316,7 +1318,9 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       setState(() {
         _liveAssistantMessageId = assistantMessageId;
         _pendingResponseMessageId = _followLatest ? assistantMessageId : null;
-        if (_followLatest) _chatScrollCoordinator.request();
+        if (_followLatest && !_returningToLatest) {
+          _chatScrollCoordinator.request();
+        }
       });
 
       // 如果是记账成功，刷新统计信息
@@ -1498,45 +1502,39 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     return steps;
   }
 
-  void _scrollToBottom() {
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scrollController.hasClients && mounted && _followLatest) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+  // The coordinator coalesces deltas and reads the latest extent after layout.
+  void _followResponse(int session) {
+    if (!mounted ||
+        _conversationId != session ||
+        !_followLatest ||
+        _returningToLatest) {
+      return;
+    }
+    _chatScrollCoordinator
+      ..request()
+      ..onContentLaidOut(targetReady: true);
   }
 
-  /// 点击按钮时滚动到底部（立即执行）
   Future<void> _scrollToBottomWithAnimation() async {
+    if (!_scrollController.hasClients || _returningToLatest) return;
     _queryAnchorSource = null;
     _followLatest = true;
     _isUserScrolling = false;
+    _chatScrollCoordinator.onUserScroll();
     final id = _conversationId;
-    if (!_scrollController.hasClients) return;
-    await _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut);
-    if (mounted && _followLatest && _conversationId == id) {
+    if (!BeeMotion.reduced(context)) {
+      _returningToLatest = true;
+      await _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut);
+      if (!mounted || _conversationId != id) return;
+      _returningToLatest = false;
+    }
+    if (_followLatest) {
       // Rows with variable Markdown height may finish layout during the animation.
       _chatScrollCoordinator.requestInitialPositioning();
     }
-  }
-
-  /// 平滑滚动到底部（用于打字机效果期间）
-  /// 使用 jumpTo 避免频繁调用 animateTo 造成性能问题
-  void _scrollToBottomSmooth() {
-    if (!_followLatest) return;
-    // 使用 postFrameCallback 确保在布局完成后滚动
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients && mounted && _followLatest) {
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-      }
-    });
   }
 
   Future<void> _showClearHistoryDialog() async {

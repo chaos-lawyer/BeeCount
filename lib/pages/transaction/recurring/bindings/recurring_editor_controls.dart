@@ -1,5 +1,5 @@
 import 'package:beecount_business_ui/beecount_business_ui.dart'
-    show BeeAccountChoice, BeeAccountPicker, BeeTagData;
+    show BeeAccountPicker, BeeTagData;
 import 'package:beecount_business_ui/recurring_editor.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -12,9 +12,9 @@ import '../../../../providers.dart';
 import '../../../../services/billing/post_processor.dart';
 import '../../../../services/data/recurring_transaction_service.dart';
 import '../../../../services/system/logger_service.dart';
-import '../../../../utils/account_type_utils.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
+import '../../../shared/selectors/recording_account_choices.dart';
 import '../../../shared/selectors/category_selector_dialog.dart';
 import '../../../shared/selectors/ledger_selector_dialog.dart';
 import '../../../shared/currency/currency_flag.dart';

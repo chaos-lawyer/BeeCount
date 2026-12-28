@@ -30,6 +30,11 @@ int syntheticIdForSyncId(String syncId) {
   return h > 0 ? -h : h;
 }
 
+/// The recording picker and the final local write must agree, even if a
+/// shared ledger changed roles while the user was filling in the form.
+bool canRecordInLedger(Ledger ledger) =>
+    !ledger.isShared || const {'owner', 'editor'}.contains(ledger.myRole);
+
 /// 当前 ledger 上下文 — 由 picker 调用方解析后传入。
 class LedgerPickerContext {
   const LedgerPickerContext({
@@ -262,6 +267,7 @@ extension SharedLedgerPickerFilter on BeeDatabase {
       billingDay: a.billingDay,
       paymentDueDay: a.paymentDueDay,
       bankName: a.bankName,
+      brandIcon: a.brandIcon,
       cardLastFour: a.cardLastFour,
       note: a.note,
       syncId: a.syncId,

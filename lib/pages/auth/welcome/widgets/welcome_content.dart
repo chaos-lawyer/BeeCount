@@ -210,20 +210,6 @@ mixin _WelcomeContent on ConsumerState<WelcomePage>, _WelcomeActions {
               title: l.welcomeOpenSourceFeature1,
               leading: const BeeLineIcon('Users', size: 21)),
         ])),
-        const SizedBox(height: 12),
-        BeeSurface(
-            child: Column(children: [
-          BeeMenuRow(
-              title: l.welcomeViewGitHub,
-              leading: const BeeLineIcon('ExternalLink', size: 20),
-              onTap: () => _launchGitHub(context)),
-          const Divider(height: 1),
-          BeeMenuRow(
-              title: l.aboutPrivacyPolicy,
-              leading: const BeeLineIcon('FileText', size: 20),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const PrivacyPolicyPage()))),
-        ])),
       ]));
 
   Widget _configStep(AppLocalizations l) => _step(

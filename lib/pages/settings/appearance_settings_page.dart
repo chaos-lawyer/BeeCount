@@ -1,4 +1,7 @@
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show RecordingKeypad, RecordingKeypadAction;
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
@@ -205,6 +208,29 @@ class _AppearanceSettingsPageState
                   leading: const BeeLineIcon('Tag'),
                   value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
                   onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
+              if (!kIsWeb &&
+                  Theme.of(context).platform == TargetPlatform.android) ...[
+                BeeToggleRow(
+                    title: l.recordingMultiCurrency,
+                    subtitle: l.recordingMultiCurrencyDesc,
+                    leading: const BeeLineIcon('Coins'),
+                    value: ref
+                            .watch(recordingMultiCurrencyEnabledProvider)
+                            .valueOrNull ??
+                        false,
+                    onChanged: ref
+                        .read(recordingMultiCurrencyEnabledProvider.notifier)
+                        .setEnabled),
+                _keypadHeightRow(l),
+              ],
+              BeeToggleRow(
+                  title: l.recordingOpenOnLaunch,
+                  subtitle: l.recordingOpenOnLaunchDesc,
+                  leading: const BeeLineIcon('Plus'),
+                  value: ref.watch(openRecordingOnLaunchProvider).valueOrNull ??
+                      false,
+                  onChanged:
+                      ref.read(openRecordingOnLaunchProvider.notifier).setEnabled),
               entry(
                   'Hand',
                   l.transactionGesturesTitle,
@@ -292,6 +318,145 @@ class _AppearanceSettingsPageState
             ]),
           ])),
     ]));
+  }
+
+  Widget _keypadHeightRow(AppLocalizations l) {
+    final percent = ref.watch(recordingKeypadHeightProvider).valueOrNull ??
+        RecordingKeypadHeight.defaultPercent;
+    return BeeMenuRow(
+      key: const ValueKey('recording-keypad-height'),
+      title: l.recordingKeypadHeight,
+      leading: const BeeLineIcon('Keyboard'),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('$percent%', style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(width: 6),
+        const BeeLineIcon('ChevronRight', size: 16),
+      ]),
+      onTap: () => _pickKeypadHeight(percent),
+    );
+  }
+
+  Future<void> _pickKeypadHeight(int initial) async {
+    final l = AppLocalizations.of(context);
+    final compact = MediaQuery.sizeOf(context).height -
+            MediaQuery.viewPaddingOf(context).vertical <
+        720;
+    var percent = initial;
+    final selected = await showBeeSheet<int>(
+      context,
+      title: l.recordingKeypadHeight,
+      child: StatefulBuilder(builder: (sheet, update) {
+        final theme = Theme.of(sheet);
+        final caption =
+            theme.textTheme.bodySmall?.copyWith(color: theme.hintColor);
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          // Anchor the slider above the actions as the preview grows upwards.
+          Flexible(
+            child: SingleChildScrollView(
+              reverse: true,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _keypadPreview(sheet, l, compact, percent),
+                const SizedBox(height: 8),
+                Slider(
+                  key: const ValueKey('recording-keypad-height-slider'),
+                  min: RecordingKeypadHeight.minPercent.toDouble(),
+                  max: RecordingKeypadHeight.maxPercent.toDouble(),
+                  divisions: RecordingKeypadHeight.divisions,
+                  value: percent.toDouble(),
+                  label: '$percent%',
+                  semanticFormatterCallback: (value) => '${value.round()}%',
+                  onChanged: (value) => update(() => percent = value.round()),
+                ),
+                Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${RecordingKeypadHeight.minPercent}%',
+                          style: caption),
+                      Text('$percent%', style: theme.textTheme.titleMedium),
+                      Text('${RecordingKeypadHeight.maxPercent}%',
+                          style: caption),
+                    ]),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              flex: 3,
+              child: BeeButton(
+                key: const ValueKey('recording-keypad-height-cancel'),
+                kind: BeeButtonKind.quiet,
+                label: l.commonCancel,
+                onPressed: () => Navigator.pop(sheet),
+              ),
+            ),
+            Expanded(
+              flex: 4,
+              child: BeeButton(
+                key: const ValueKey('recording-keypad-height-reset'),
+                kind: BeeButtonKind.secondary,
+                label: l.recordingKeypadHeightReset,
+                onPressed: () => update(
+                    () => percent = RecordingKeypadHeight.defaultPercent),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: BeeButton(
+                key: const ValueKey('recording-keypad-height-confirm'),
+                label: l.commonConfirm,
+                onPressed: () => Navigator.pop(sheet, percent),
+              ),
+            ),
+          ]),
+        ]);
+      }),
+    );
+    if (!mounted || selected == null) return;
+    try {
+      await ref
+          .read(recordingKeypadHeightProvider.notifier)
+          .setPercent(selected);
+    } catch (_) {
+      if (mounted) {
+        showBeeToast(context, l.v4RecordingSaveFailed, tone: BeeTone.error);
+      }
+    }
+  }
+
+  Widget _keypadPreview(
+      BuildContext sheet, AppLocalizations l, bool compact, int percent) {
+    return ExcludeSemantics(
+      child: ExcludeFocus(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: BeeCardTheme.of(sheet).canvas,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: RecordingKeypad(
+                key: const ValueKey('recording-keypad-height-preview'),
+                keyPrefix: 'keypad-preview-key-',
+                heightScale: percent / 100,
+                compact: compact,
+                deleteLabel: l.commonDelete,
+                onDigit: (_) {},
+                onOperator: (_) {},
+                onBackspace: () {},
+                onClear: () {},
+                bottomLeft: RecordingKeypadAction(
+                    label: l.recordingSaveNextShort, onPressed: () {}),
+                bottomRight: RecordingKeypadAction(
+                    label: l.commonSave, primary: true, onPressed: () {}),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _pickCurrency() async {

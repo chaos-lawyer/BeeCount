@@ -1,6 +1,6 @@
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
-import '../../../utils/currencies.dart';
+import 'recording_account_choices.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:collection/collection.dart';
@@ -16,7 +16,7 @@ import '../../../services/system/logger_service.dart';
 import '../../../l10n/app_localizations.dart';
 
 /// 账户选择器组件
-/// 横滑标签形式（支持日常高频置顶 + 「更多账户 +N」分组折叠）与完整分组选择器
+/// 横滑标签形式（支持日常高频置顶 + 「更多账户 +N」）与完整分组选择器
 class AccountSelector extends ConsumerStatefulWidget {
   final int? selectedAccountId;
   final ValueChanged<int?> onAccountSelected;
@@ -78,7 +78,8 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
             !_accounts.any((a) => a.id == widget.selectedAccountId));
     if (needsReload) {
       if (oldWidget.ledgerId != widget.ledgerId) {
-        _lruCache = LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
+        _lruCache =
+            LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
       }
       _loadAccounts();
     }
@@ -128,15 +129,14 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
         ctx = await repo.db.loadLedgerPickerContext(widget.ledgerId);
         allAccounts = await repo.db.filterAccountsForLedger(allAccounts, ctx);
       }
-      final isEditorInShared =
-          ctx?.isEditorInShared ?? (ledger.isShared && ledger.myRole != 'owner');
+      final isEditorInShared = ctx?.isEditorInShared ??
+          (ledger.isShared && ledger.myRole != 'owner');
       final ledgerSyncId = ctx?.ledgerSyncId ?? ledger.syncId;
 
       // v30:过滤币种 = 显式传入(记账所选币种)?? 账本本位币(旧行为)
       final wanted = (widget.filterCurrency ?? ledger.currency).toUpperCase();
-      var accounts = allAccounts
-          .where((a) => a.currency.toUpperCase() == wanted)
-          .toList();
+      var accounts =
+          allAccounts.where((a) => a.currency.toUpperCase() == wanted).toList();
 
       // 无条件钉住:同时覆盖编辑历史交易(含已隐藏账户 #240 E1)、共享历史账单
       // 以及 #757 AI 任务中心待确认草稿预选的任意账户。
@@ -243,76 +243,6 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     }
   }
 
-  String _formatBalance(Account account, {required bool hideAmounts}) {
-    if (account.id < 0) return '';
-    if (hideAmounts) return '••••';
-    final bal = _balances[account.id];
-    if (bal == null) return '';
-    final sign = bal < 0 ? '-' : '';
-    return '$sign${getCurrencySymbol(account.currency)}${bal.abs().toStringAsFixed(2)}';
-  }
-
-  String _formatDetail(BuildContext context, Account account) {
-    final l10n = AppLocalizations.of(context);
-    final parts = <String>[
-      getAccountTypeLabel(context, account.type),
-      if (account.excludeFromTotal) l10n.accountExcludedTag,
-      if (account.hidden) l10n.accountHiddenTag,
-      if (account.id < 0) l10n.accountSharedBalanceHidden,
-    ];
-    return parts.join(' · ');
-  }
-
-  List<BeeAccountChoice> _buildGroupedChoices(
-    BuildContext context,
-    List<Account> sortedAccounts, {
-    required bool hideAmounts,
-  }) {
-    final l10n = AppLocalizations.of(context);
-    final byGroup = <AccountGroup, List<Account>>{
-      for (final g in AccountGroup.values) g: <Account>[],
-    };
-    for (final a in sortedAccounts) {
-      byGroup[getAccountGroup(a.type)]!.add(a);
-    }
-
-    final choices = <BeeAccountChoice>[];
-    for (final group in AccountGroup.values) {
-      final groupAccounts = byGroup[group]!;
-      if (groupAccounts.isEmpty) continue;
-      // 记支出/收入分层：日常资金默认展开；信用与负债含信用卡时默认展开（仅贷款时折叠）；
-      // 投资与储蓄、固定与应收默认折叠（命中已选账户或搜索时由 BeeAccountPicker 自动展开）。
-      final initiallyExpanded = switch (group) {
-        AccountGroup.daily => true,
-        AccountGroup.liability =>
-          groupAccounts.any((a) => isPrimaryRecordingType(a.type)),
-        AccountGroup.investment => false,
-        AccountGroup.fixedReceivable => false,
-      };
-      final groupTitle = getAccountGroupLabel(context, group);
-      final groupColor = getAccountGroupColor(group);
-      final collapsedHint =
-          initiallyExpanded ? null : l10n.accountGroupCollapsedHint;
-
-      for (final a in groupAccounts) {
-        choices.add(BeeAccountChoice(
-          id: '${a.id}',
-          name: a.name,
-          currency: a.currency,
-          balance: _formatBalance(a, hideAmounts: hideAmounts),
-          detail: _formatDetail(context, a),
-          icon: AccountTypeIcon.forAccount(a, size: 24),
-          groupId: group.name,
-          groupTitle: groupTitle,
-          groupColor: groupColor,
-          groupInitiallyExpanded: initiallyExpanded,
-          groupCollapsedHint: collapsedHint,
-        ));
-      }
-    }
-    return choices;
-  }
-
   Widget _buildGroupedPicker(
     BuildContext context,
     List<Account> sortedAccounts, {
@@ -321,10 +251,13 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   }) {
     final l10n = AppLocalizations.of(context);
     return BeeAccountPicker(
-      accounts: _buildGroupedChoices(
+      grid: useRecordingAccountGrid(context),
+      accounts: recordingAccountChoices(
         context,
         sortedAccounts,
+        balances: _balances,
         hideAmounts: hideAmounts,
+        collapseSecondary: true,
       ),
       currency: widget.filterCurrency ?? '',
       // All filtering and historical/AI draft pinning has already happened above.
@@ -345,7 +278,9 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       context,
       title: l10n.accountSelectTitle,
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .55,
+        height: useRecordingAccountGrid(context)
+            ? null
+            : MediaQuery.sizeOf(context).height * .55,
         child: _buildGroupedPicker(
           context,
           sortedAccounts,

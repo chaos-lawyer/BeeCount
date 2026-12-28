@@ -3,11 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as s;
 import '../../../../providers.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
-import '../../../../styles/tokens.dart';
 import '../../../../services/system/logger_service.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../utils/website_urls.dart';
-import '../../../settings/help_center_page.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/cloud_configuration.dart';
@@ -171,28 +168,6 @@ class _CloudLoginControlsState extends ConsumerState<CloudLoginControls> {
     return AppLocalizations.of(context).authErrorLoginFailed;
   }
 
-  /// 按当前云后端选注册指引文档的 topic:Supabase / BeeCount Cloud 各跳自己的
-  /// 配置文档,其它(含加载中)兜底到云同步概览。
-
-  static String _hex(Color c) => [c.r, c.g, c.b]
-      .map((v) => ((v * 255).round() & 0xff).toRadixString(16).padLeft(2, '0'))
-      .join();
-
-  /// 打开「注册指引」:按当前云后端拼 embed 文档 URL,复用帮助中心内嵌 WebView
-  /// 打开(隐藏外链、跟随暗黑与主题色、域名白名单、离线兜底)。
-  void _openRegisterGuide() {
-    final type = ref.read(activeCloudConfigProvider).value?.type;
-    final url = WebsiteUrls.docsCloudSyncEmbed(
-      cloudLoginRegisterDocTopic(type),
-      Localizations.localeOf(context),
-      dark: BeeTokens.isDark(context),
-      primaryHex: _hex(ref.read(primaryColorProvider)),
-    );
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => HelpCenterPage(initialUrl: url)),
-    );
-  }
-
   // 恢复流程改为登录后回到“我的”页由其触发，不再在登录页内执行
 
   Future<void> _login() async {
@@ -287,7 +262,7 @@ class _CloudLoginControlsState extends ConsumerState<CloudLoginControls> {
                             onTogglePassword: () =>
                                 setState(() => _showPwd = !_showPwd),
                             onLogin: _login,
-                            onGuide: _openRegisterGuide),
+                            onGuide: null),
                   )))),
     ]));
   }

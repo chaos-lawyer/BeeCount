@@ -9,6 +9,9 @@
 
 ## Git Workflow
 
+- 本自用仓库默认在本地 `main` 上开发、验证和提交，不自动推送。开始前核对当前分支、工作区和远端进度，保留其他人的改动，只提交本次任务文件。
+- 只有用户明确要求推送或创建 PR 时，才推送授权范围内的提交。推送前核对待推送的全部提交，避免一并发布其他任务的改动。默认不开功能分支、不创建 PR。
+- 提交到主分支不包含打标签、发版或生产部署。
 - Commit messages must follow the project's Conventional Commits format and use Chinese for the subject and body.
 - Pull request titles and descriptions must use Chinese. PR titles must follow the same Conventional Commits format as commit messages.
 - Merge pull requests using **Squash Merge** (`method: "squash"` / `gh pr merge --squash`) by default to keep a clean single-commit linear history on `main`, unless the user explicitly asks to preserve individual commits.

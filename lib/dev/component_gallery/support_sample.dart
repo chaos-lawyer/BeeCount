@@ -40,9 +40,9 @@ class _SupportSampleState extends State<SupportSample> {
       const SizedBox(height: 12),
       BeeSupportActions(actions: [
         BeeSupportAction(
-            title: l.mineCheckUpdate,
-            leading: const BeeLineIcon('RefreshCw'),
-            onTap: () => feedback(l.mineCheckUpdate)),
+            title: l.logCenterTitle,
+            leading: const BeeLineIcon('Bug'),
+            onTap: () => feedback(l.logCenterTitle)),
         BeeSupportAction(
             title: l.aboutPrivacyPolicy,
             leading: const BeeLineIcon('ShieldCheck'),

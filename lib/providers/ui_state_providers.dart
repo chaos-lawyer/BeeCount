@@ -6,14 +6,13 @@ import 'database_providers.dart';
 import 'home_summary_providers.dart';
 import 'recording_category_columns_provider.dart';
 import 'recording_category_sort_provider.dart';
+import 'recording_preferences.dart';
 import 'theme_providers.dart';
 import 'feature_highlight_providers.dart';
 import 'currency_providers.dart';
 import 'statistics_providers.dart';
 import 'budget_providers.dart';
 import 'font_scale_provider.dart';
-import 'update_providers.dart';
-import 'app_update_providers.dart';
 import 'smart_billing_providers.dart';
 import '../data/db.dart';
 import '../utils/month_range.dart';
@@ -64,12 +63,6 @@ final selectedMonthProvider = StateProvider<DateTime>((ref) {
 
 // 视角：'month' 或 'year'
 final selectedViewProvider = StateProvider<String>((ref) => 'month');
-
-// 检查更新状态 - 防止重复点击
-final checkUpdateLoadingProvider = StateProvider<bool>((ref) => false);
-
-// 下载进度状态
-final downloadProgressProvider = StateProvider<UpdateProgress?>((ref) => null);
 
 // ---------- Analytics 提示持久化（本地 SharedPreferences） ----------
 final analyticsHeaderHintDismissedProvider =
@@ -212,6 +205,7 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       ref.watch(compactAmountInitProvider.future),
       ref.watch(homeSummaryPreferenceInitProvider.future),
       ref.read(recordingCategoryColumnsProvider.future),
+      ref.read(recordingKeypadHeightProvider.future),
       ref.read(recordingCategorySortProvider.future),
       ref.watch(skinAnimationInitProvider.future),
       ref.watch(skinCardMaterialInitProvider.future),
@@ -228,9 +222,6 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       ref.watch(baseCurrencyInitProvider.future),
       ref.watch(headerSkinInitProvider.future),
       ref.watch(securityInitProvider.future),
-      // APK 渠道的升级提醒只恢复本地缓存（无网络），首页首帧即带结果。
-      // 延后一个事件再启动：Riverpod 不允许在 provider 初始化期间修改其他 provider。
-      Future<void>(() => ref.read(appUpdateStateProvider.notifier).loadCached()),
     ]);
     logger.info(tag,
         '基础配置初始化完成: ${DateTime.now().difference(stepTime).inMilliseconds}ms');

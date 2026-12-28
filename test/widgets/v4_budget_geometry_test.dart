@@ -6,6 +6,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('预算超限第一帧展示真实进度，颜色单独过渡', (t) async {
+    Future<void> draw(double value, BeeBudgetTone tone) => t.pumpWidget(
+        MaterialApp(
+            theme: beeTheme(),
+            home: Scaffold(
+                body: BeeBudgetProgress(
+                    progress: value, tone: tone, label: '测试预算'))));
+    LinearProgressIndicator bar() =>
+        t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+    await draw(.5, BeeBudgetTone.normal);
+    final normal = bar().color;
+    await draw(1.2, BeeBudgetTone.exceeded);
+    expect(bar().value, 1);
+    await t.pump(const Duration(milliseconds: 60));
+    final middle = bar().color;
+    expect(middle, isNot(normal));
+    await t.pumpAndSettle();
+    expect(bar().color, isNot(middle));
+  });
+
   for (final editable in [true, false]) {
     testWidgets('预算恢复环形进度与分类行几何，editable=$editable', (t) async {
       final f = jsonDecode(

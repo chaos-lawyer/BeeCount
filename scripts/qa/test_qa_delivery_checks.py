@@ -8,8 +8,8 @@ from zipfile import ZipFile
 import pr_lifecycle as lifecycle
 import qa_delivery_checks as checks
 
-APP_PR = 'https://github.com/TNT-Likely/BeeCount/pull/100'
-CLOUD_PR = 'https://github.com/TNT-Likely/BeeCount-Cloud/pull/200'
+APP_PR = 'https://github.com/chaos-lawyer/BeeCount/pull/100'
+CLOUD_PR = 'https://github.com/chaos-lawyer/BeeCount-Cloud/pull/200'
 ZIP_URL = 'https://gist.githubusercontent.com/example/raw/report.zip'
 BEFORE_URL = 'https://gist.githubusercontent.com/example/raw/before.png'
 AFTER_URL = 'https://gist.githubusercontent.com/example/raw/after.png'

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yaml/yaml.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:drift/drift.dart' as d;
+import '../../utils/account_icon_value.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
@@ -932,6 +933,7 @@ class AccountItem {
   final int? billingDay; // 账单日 (1-28)
   final int? paymentDueDay; // 还款日 (1-28)
   final String? bankName; // 开户行
+  final String? brandIcon;
   final String? cardLastFour; // 卡号后四位
   final String? note; // 备注
   final bool hidden; // 是否隐藏
@@ -947,6 +949,7 @@ class AccountItem {
     this.billingDay,
     this.paymentDueDay,
     this.bankName,
+    this.brandIcon,
     this.cardLastFour,
     this.note,
     this.hidden = false,
@@ -967,6 +970,7 @@ class AccountItem {
     if (billingDay != null) map['billing_day'] = billingDay;
     if (paymentDueDay != null) map['payment_due_day'] = paymentDueDay;
     if (bankName != null) map['bank_name'] = bankName;
+    if (brandIcon?.isNotEmpty == true) map['brand_icon'] = brandIcon;
     if (cardLastFour != null) map['card_last_four'] = cardLastFour;
     if (note != null) map['note'] = note;
     return map;
@@ -983,6 +987,7 @@ class AccountItem {
       billingDay: map['billing_day'] as int?,
       paymentDueDay: map['payment_due_day'] as int?,
       bankName: map['bank_name'] as String?,
+      brandIcon: AccountIconValue.read(map['brand_icon']),
       cardLastFour: map['card_last_four'] as String?,
       note: map['note'] as String?,
       hidden: (map['hidden'] as bool?) ?? false,
@@ -1003,6 +1008,7 @@ class AccountItem {
       billingDay: account.billingDay,
       paymentDueDay: account.paymentDueDay,
       bankName: account.bankName,
+      brandIcon: account.brandIcon,
       cardLastFour: account.cardLastFour,
       note: account.note,
       hidden: account.hidden,
@@ -2200,6 +2206,9 @@ class ConfigExportService {
           if (itemMap.containsKey('bank_name') && itemMap['bank_name'] != null) {
             buffer.writeln('      bank_name: "${itemMap['bank_name']}"');
           }
+          if (itemMap['brand_icon'] != null) {
+            buffer.writeln('      brand_icon: ${jsonEncode(itemMap['brand_icon'])}');
+          }
           if (itemMap.containsKey('card_last_four') && itemMap['card_last_four'] != null) {
             buffer.writeln('      card_last_four: "${itemMap['card_last_four']}"');
           }
@@ -2749,6 +2758,7 @@ class ConfigExportService {
             billingDay: d.Value(item.billingDay),
             paymentDueDay: d.Value(item.paymentDueDay),
             bankName: d.Value(item.bankName),
+            brandIcon: d.Value(item.brandIcon),
             cardLastFour: d.Value(item.cardLastFour),
             note: d.Value(item.note),
             hidden: d.Value(item.hidden),

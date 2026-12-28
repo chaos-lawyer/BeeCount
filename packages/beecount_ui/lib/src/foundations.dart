@@ -1,7 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../beecount_ui.dart';
+import 'motion/selection_track.dart';
 
 abstract final class BeeUiTokens {
   static const pageInset = 17.0;
@@ -236,6 +239,7 @@ class BeeSegmented<T> extends StatelessWidget {
       required this.value,
       required this.onChanged,
       this.dense = false,
+      this.position,
       this.scrollController});
   final List<BeeSegment<T>> items;
   final T value;
@@ -244,6 +248,9 @@ class BeeSegmented<T> extends StatelessWidget {
   /// Compact editor toolbars keep the same selection style in a 42px track.
   final bool dense;
   final ScrollController? scrollController;
+
+  /// Continuous page or drag position in segment units.
+  final Animation<double>? position;
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, bounds) {
@@ -275,11 +282,7 @@ class BeeSegmented<T> extends StatelessWidget {
               child: Opacity(
                   opacity: enabled ? 1 : .45,
                   child: Material(
-                      color: item.value == value
-                          ? BeeCardTheme.of(context).surface
-                          : Colors.transparent,
-                      elevation: dense && item.value == value ? 1 : 0,
-                      shadowColor: Colors.black12,
+                      type: MaterialType.transparency,
                       borderRadius: BorderRadius.circular(9),
                       child: InkWell(
                           splashFactory: NoSplash.splashFactory,
@@ -313,18 +316,26 @@ class BeeSegmented<T> extends StatelessWidget {
                                               TextOverflow.ellipsis))))))));
         }
 
-        final row = Row(
-            mainAxisSize: equal ? MainAxisSize.max : MainAxisSize.min,
-            children: items
-                .map((item) => equal
-                    ? Expanded(child: segment(item))
-                    : ConstrainedBox(
-                        constraints: BoxConstraints(
-                            maxWidth: bounds.hasBoundedWidth
-                                ? bounds.maxWidth - 8
-                                : double.infinity),
-                        child: IntrinsicWidth(child: segment(item))))
-                .toList());
+        final row = SelectionTrack(
+            index: items.indexWhere((item) => item.value == value),
+            position: position,
+            color: BeeCardTheme.of(context).surface,
+            shadow: dense,
+            child: Row(
+                mainAxisSize: equal ? MainAxisSize.max : MainAxisSize.min,
+                children: items
+                    .map((item) => equal
+                        ? Expanded(child: segment(item))
+                        : ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxWidth: bounds.hasBoundedWidth
+                                    ? bounds.maxWidth - 8
+                                    : double.infinity),
+                            child: IntrinsicWidth(
+                                child: _RevealSegment(
+                                    selected: item.value == value,
+                                    child: segment(item)))))
+                    .toList()));
         return DecoratedBox(
             decoration: BoxDecoration(
                 color: BeeCardTheme.of(context).soft,
@@ -338,6 +349,57 @@ class BeeSegmented<T> extends StatelessWidget {
                         scrollDirection: Axis.horizontal,
                         child: row)));
       });
+}
+
+/// Reveal only the newly selected label, without scrolling any ancestor
+/// page or snapping back when the user scrolls the strip manually.
+class _RevealSegment extends StatefulWidget {
+  const _RevealSegment({required this.selected, required this.child});
+  final bool selected;
+  final Widget child;
+
+  @override
+  State<_RevealSegment> createState() => _RevealSegmentState();
+}
+
+class _RevealSegmentState extends State<_RevealSegment> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selected) _reveal(initial: true);
+  }
+
+  @override
+  void didUpdateWidget(_RevealSegment oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected && !oldWidget.selected) _reveal();
+  }
+
+  void _reveal({bool initial = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.selected) return;
+      final position = Scrollable.of(context, axis: Axis.horizontal).position;
+      if (position.userScrollDirection != ScrollDirection.idle) return;
+      final box = context.findRenderObject()!;
+      final view = RenderAbstractViewport.of(box);
+      final start = view.getOffsetToReveal(box, 0).offset;
+      final end = view.getOffsetToReveal(box, 1).offset;
+      if (end > start) return;
+      final target = position.pixels
+          .clamp(end, start)
+          .clamp(position.minScrollExtent, position.maxScrollExtent);
+      if ((target - position.pixels).abs() < .1) return;
+      if (initial || BeeMotion.reduced(context)) {
+        position.jumpTo(target);
+      } else {
+        position.animateTo(target,
+            duration: BeeMotion.expand, curve: BeeMotion.curve);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class BeeMenuRow extends StatelessWidget {
@@ -726,11 +788,17 @@ class _BeeWheelState<T> extends State<BeeWheel<T>> {
     if (!controller.hasClients || widget.values.isEmpty) return;
     final target =
         (controller.selectedItem + delta).clamp(0, widget.values.length - 1);
-    controller.animateToItem(target,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
-        curve: Curves.easeOut);
+    _goTo(target);
+  }
+
+  void _goTo(int target) {
+    if (!controller.hasClients || target == controller.selectedItem) return;
+    if (BeeMotion.reduced(context)) {
+      controller.jumpToItem(target);
+    } else {
+      controller.animateToItem(target,
+          duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
+    }
   }
 
   @override
@@ -764,11 +832,7 @@ class _BeeWheelState<T> extends State<BeeWheel<T>> {
                       .asMap()
                       .entries
                       .map((e) => GestureDetector(
-                          onTap: () => controller.animateToItem(e.key,
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 150),
-                              curve: Curves.easeOut),
+                          onTap: () => _goTo(e.key),
                           child: Center(
                               child: Text(widget.label(e.value),
                                   style: TextStyle(

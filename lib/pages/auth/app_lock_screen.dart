@@ -18,7 +18,7 @@ class AppLockScreen extends ConsumerStatefulWidget {
 
 class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   String _pin = '';
-  bool _isError = false;
+  bool _isError = false, _showError = false;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
 
@@ -56,6 +56,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
     if (_pin.length >= 4) return;
     setState(() {
       _isError = false;
+      _showError = false;
       _pin += number;
     });
     if (_pin.length == 4) {
@@ -78,7 +79,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
       _unlock();
     } else {
       setState(() {
-        _isError = true;
+        _isError = _showError = true;
       });
       await Future.delayed(const Duration(milliseconds: 500));
       if (mounted) {
@@ -109,6 +110,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                   child: BeeSecurityPanel(
                       title: l.appLockEnterPin,
                       subtitle: l.appLockDesc,
+                      error: _showError ? l.appLockIncorrectPin : null,
                       inputBuilder: (compact) => BeePinPad(
                           length: 4,
                           filled: _pin.length,

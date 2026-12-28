@@ -179,15 +179,17 @@ VoidCallback showBeeToastOnOverlay(OverlayState overlay, String message,
 
 VoidCallback _showBeeToast(
     OverlayState overlay, Widget toast, Duration duration) {
+  final replace = _activeToasts[overlay] != null;
   _activeToasts[overlay]?.call();
-  var closed = false;
-  Timer? timer;
+  final key = GlobalKey<_ToastPresenceState>();
+  var removed = false;
   late OverlayEntry entry;
-  void close() {
-    if (closed) return;
-    closed = true;
-    timer?.cancel();
-    if (identical(_activeToasts[overlay], close)) _activeToasts[overlay] = null;
+  void remove() {
+    if (removed) return;
+    removed = true;
+    if (identical(_activeToasts[overlay], remove)) {
+      _activeToasts[overlay] = null;
+    }
     entry.remove();
     entry.dispose();
   }
@@ -199,11 +201,101 @@ VoidCallback _showBeeToast(
                   child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                       child: Align(
-                          alignment: Alignment.topCenter, child: toast))))));
+                          alignment: Alignment.topCenter,
+                          child: _ToastPresence(
+                            key: key,
+                            duration: duration,
+                            replace: replace,
+                            remove: remove,
+                            child: toast,
+                          )))))));
   overlay.insert(entry);
-  _activeToasts[overlay] = close;
-  timer = Timer(duration, close);
-  return close;
+  // A replacement takes over the same slot immediately, without two live
+  // regions or a second entrance. A stale close only owns its own entry.
+  _activeToasts[overlay] = remove;
+  return () {
+    if (removed) return;
+    final state = key.currentState;
+    if (state == null) {
+      remove();
+    } else {
+      state.dismiss();
+    }
+  };
+}
+
+class _ToastPresence extends StatefulWidget {
+  const _ToastPresence({
+    super.key,
+    required this.duration,
+    required this.replace,
+    required this.remove,
+    required this.child,
+  });
+
+  final Duration duration;
+  final bool replace;
+  final VoidCallback remove;
+  final Widget child;
+
+  @override
+  State<_ToastPresence> createState() => _ToastPresenceState();
+}
+
+class _ToastPresenceState extends State<_ToastPresence>
+    with SingleTickerProviderStateMixin {
+  late final _opacity = AnimationController(
+    vsync: this,
+    duration: BeeMotion.release,
+    reverseDuration: const Duration(milliseconds: 80),
+  );
+  Timer? _timer;
+  bool _closing = false;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (widget.replace || BeeMotion.reduced(context)) {
+      _opacity.value = 1;
+      _startReading();
+    } else {
+      _opacity.forward().then((_) => _startReading());
+    }
+  }
+
+  void _startReading() {
+    if (mounted && !_closing) _timer = Timer(widget.duration, dismiss);
+  }
+
+  void dismiss() {
+    if (_closing) return;
+    _closing = true;
+    _timer?.cancel();
+    if (_opacity.isDismissed || BeeMotion.reduced(context)) {
+      widget.remove();
+    } else {
+      _opacity.reverse().then((_) {
+        if (mounted) widget.remove();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _opacity.dispose();
+    // An opaque route may unmount a still-live entry. Do not replay that
+    // notification when the covering route is later popped.
+    widget.remove();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+      opacity: _opacity, alwaysIncludeSemantics: true, child: widget.child);
 }
 
 class BeeRadioTile<T> extends StatelessWidget {

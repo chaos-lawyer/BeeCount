@@ -85,7 +85,7 @@ class PromotionComponentsSample extends StatefulWidget {
 
 class _PromotionComponentsState extends State<PromotionComponentsSample> {
   static const info = BeePromotionData(
-      logoAsset: 'assets/images/beeassets_logo.png',
+      logoAsset: 'assets/logo2.png',
       title: '产品推荐示例',
       subtitle: '本地素材 · 受控交互',
       introBody: '卡片、紧凑卡、介绍弹窗与图片浏览复用同一展示数据；链接操作由应用接入。',
@@ -93,8 +93,8 @@ class _PromotionComponentsState extends State<PromotionComponentsSample> {
       badge: '开源',
       contactEmail: 'qa@example.invalid',
       screenshotAssets: [
-        'assets/images/beeassets_dashboard.png',
-        'assets/images/beeassets_holdings.png'
+        'assets/v4_gallery/attachment-order.png',
+        'assets/v4_gallery/attachment-receipt.png'
       ]);
   String event = '不会打开商店、邮件或网站';
   void record(String value) => setState(() => event = value);

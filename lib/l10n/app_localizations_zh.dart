@@ -9,6 +9,26 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get statementInbox => '账单核对';
+
+  @override
+  String get statementReminderTitle => '有新账单待核对';
+
+  @override
+  String get statementReminderBody => '点按前往网页核对账单';
+
+  @override
+  String get statementInboxWeb => '在网页中核对账单';
+
+  @override
+  String statementInboxPending(int count) {
+    return '$count 份待核对，点按前往网页';
+  }
+
+  @override
+  String get statementInboxOpenFailed => '无法打开账单核对网页，请检查浏览器设置。';
+
+  @override
   String get galleryBatchTitle => '相册多选记账';
 
   @override
@@ -1868,9 +1888,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sharePosterSaveSuccess => '已保存到相册';
 
   @override
-  String get shareGuidanceCopyText => '用蜜蜂记账记录生活，开源免费无广告！🐝 下载地址：https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => '文案已复制';
 
   @override
@@ -3592,9 +3609,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateCannotOpenLink => '无法打开链接';
 
   @override
-  String get updateManualVisit => '请手动在浏览器中访问：\\nhttps://github.com/TNT-Likely/BeeCount/releases';
-
-  @override
   String get updateNoLocalApkTitle => '未找到更新包';
 
   @override
@@ -5293,7 +5307,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get about => '关于';
 
   @override
-  String get aboutDesc => '版本信息、帮助与反馈';
+  String get aboutDesc => '版本信息与日志';
 
   @override
   String get mineRateApp => '给应用评分';
@@ -5305,7 +5319,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutPageTitle => '关于';
 
   @override
-  String get aboutPageSubtitle => '应用信息和帮助';
+  String get aboutPageSubtitle => '自用修改版';
 
   @override
   String get aboutPageLoadingVersion => '加载版本号中...';
@@ -7052,6 +7066,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingDateOnly => '仅保留日期';
 
   @override
+  String get recordingDateTime => '日期与时间';
+
+  @override
+  String get recordingSwitchLedger => '切换账本';
+
+  @override
+  String get recordingSaveNextShort => '再记';
+
+  @override
+  String get recordingLedgerCurrencyChange => '新账本的本位币不同，切换后需要重新填写金额和相关费用。日期、备注和附件会保留。';
+
+  @override
   String get recordingLedgerAmountReset => '账本币种已变更，请重新填写金额。';
 
   @override
@@ -7341,6 +7367,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appLockEnterPin => '请输入密码';
+
+  @override
+  String get appLockIncorrectPin => '密码错误，请重试';
+
+  @override
+  String get appLockMismatch => '两次密码不一致，请重新设置';
 
   @override
   String get appLockPinSetSuccess => '密码设置成功';
@@ -9384,10 +9416,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4MineFeaturesGroup => '功能管理';
 
   @override
-  String get v4MineHelpGroup => '帮助与信息';
+  String get v4MineHelpGroup => '应用信息';
 
   @override
-  String get v4MineSupportGroup => '支持我们';
+  String get v4MineSupportGroup => '报告与分享';
 
   @override
   String get v4ConfigImportWarning => '导入将覆盖现有配置，建议先备份当前配置。';
@@ -10866,9 +10898,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubHonorTierUnlocked => '已达成';
 
   @override
-  String get githubHonorRuleStargazer => 'Star 主仓库 TNT-Likely/BeeCount';
-
-  @override
   String get githubHonorRuleBuilder => '生态 6 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
 
   @override
@@ -12180,6 +12209,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingHideTags => '隐藏记账标签入口';
 
   @override
+  String get recordingMultiCurrency => '多币种记账';
+
+  @override
+  String get recordingMultiCurrencyDesc => '关闭时，新账单使用账本本位币，已有外币账单不变。';
+
+  @override
+  String get recordingKeypadHeight => '记账键盘高度';
+
+  @override
+  String get recordingKeypadHeightReset => '恢复默认';
+
+  @override
+  String get recordingOpenOnLaunch => '打开应用直接记账';
+
+  @override
+  String get recordingOpenOnLaunchDesc => '启动应用时自动进入记一笔页面';
+
+  @override
   String get recordingRefund => '退款';
 
   @override
@@ -12298,11 +12345,97 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get transactionGesturesHelp => '短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。';
+
+  @override
+  String get accountGroupsTitle => '账户分组';
+
+  @override
+  String get accountGroupsCustom => '自定义分组';
+
+  @override
+  String get accountGroupsDefault => '默认分组';
+
+  @override
+  String get accountGroupsNew => '新建分组';
+
+  @override
+  String get accountGroupsEdit => '编辑分组';
+
+  @override
+  String get accountGroupsName => '分组名称';
+
+  @override
+  String get accountGroupsIcon => '分组图标';
+
+  @override
+  String get accountGroupsMembers => '选择账户';
+
+  @override
+  String get accountGroupsHint => '勾选后移入此组，取消勾选后回到默认分组。账户类型和余额不变。';
+
+  @override
+  String get accountGroupsDefaultHint => '未分配的账户按类型归入默认分组。点按分组可更换图标。';
+
+  @override
+  String get accountGroupsRemove => '删除分组';
+
+  @override
+  String get accountGroupsRemoveHint => '组内账户将回到各自的默认分组。账户和交易记录都会保留。';
+
+  @override
+  String get accountGroupsDuplicate => '分组名称已存在';
+
+  @override
+  String get accountGroupsInvalid => '请输入 1 至 32 个字符';
+
+  @override
+  String get accountGroupsLimit => '最多可建 100 个分组';
+
+  @override
+  String get accountGroupsNoId => '缺少账户标识，暂时无法分组';
+
+  @override
+  String get accountGroupsConflict => '云端分组已更新，本机还有未上传的更改。请选择要保留的版本。';
+
+  @override
+  String get accountGroupsUseLocal => '保留本机并上传';
+
+  @override
+  String get accountGroupsUseCloud => '使用云端分组';
+
+  @override
+  String get accountGroupsPending => '已在本机保存，等待同步';
+
+  @override
+  String get accountGroupsStale => '分组已经更新，请返回分组列表重新编辑。';
+
+  @override
+  String get accountGroupsFailed => '操作未完成，请重试。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw(): super('zh_TW');
+
+  @override
+  String get statementInbox => '帳單核對';
+
+  @override
+  String get statementReminderTitle => '有新帳單待核對';
+
+  @override
+  String get statementReminderBody => '點按前往網頁核對帳單';
+
+  @override
+  String get statementInboxWeb => '在網頁中核對帳單';
+
+  @override
+  String statementInboxPending(int count) {
+    return '$count 份待核對，點按前往網頁';
+  }
+
+  @override
+  String get statementInboxOpenFailed => '無法開啟帳單核對網頁，請檢查瀏覽器設定。';
 
   @override
   String get galleryBatchTitle => '相簿多選記帳';
@@ -14164,9 +14297,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get sharePosterSaveSuccess => '已儲存到相簿';
 
   @override
-  String get shareGuidanceCopyText => '用蜜蜂記帳記錄生活，開源免費無廣告！🐝 下載地址：https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => '文案已複製';
 
   @override
@@ -15888,9 +16018,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get updateCannotOpenLink => '無法開啟連結';
 
   @override
-  String get updateManualVisit => '請手動在瀏覽器中存取：\\nhttps://github.com/TNT-Likely/BeeCount/releases';
-
-  @override
   String get updateNoLocalApkTitle => '未找到更新包';
 
   @override
@@ -17589,7 +17716,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get about => '關於';
 
   @override
-  String get aboutDesc => '版本資訊、說明與回饋';
+  String get aboutDesc => '版本資訊與日誌';
 
   @override
   String get mineRateApp => '給應用評分';
@@ -17601,7 +17728,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aboutPageTitle => '關於';
 
   @override
-  String get aboutPageSubtitle => '應用程式資訊和說明';
+  String get aboutPageSubtitle => '自用修改版';
 
   @override
   String get aboutPageLoadingVersion => '載入版本號中...';
@@ -19348,6 +19475,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get recordingDateOnly => '僅保留日期';
 
   @override
+  String get recordingDateTime => '日期與時間';
+
+  @override
+  String get recordingSwitchLedger => '切換帳本';
+
+  @override
+  String get recordingSaveNextShort => '再記';
+
+  @override
+  String get recordingLedgerCurrencyChange => '新帳本的本位幣不同，切換後需要重新填寫金額和相關費用。日期、備註和附件會保留。';
+
+  @override
   String get recordingLedgerAmountReset => '帳本幣別已變更，請重新輸入金額。';
 
   @override
@@ -19637,6 +19776,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get appLockEnterPin => '請輸入密碼';
+
+  @override
+  String get appLockIncorrectPin => '密碼錯誤，請重試';
+
+  @override
+  String get appLockMismatch => '兩次密碼不一致，請重新設定';
 
   @override
   String get appLockPinSetSuccess => '密碼設定成功';
@@ -21680,10 +21825,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4MineFeaturesGroup => '功能管理';
 
   @override
-  String get v4MineHelpGroup => '幫助與資訊';
+  String get v4MineHelpGroup => '應用程式資訊';
 
   @override
-  String get v4MineSupportGroup => '支持我們';
+  String get v4MineSupportGroup => '報告與分享';
 
   @override
   String get v4ConfigImportWarning => '匯入將覆蓋現有設定，建議先備份目前設定。';
@@ -23162,9 +23307,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubHonorTierUnlocked => '已達成';
 
   @override
-  String get githubHonorRuleStargazer => 'Star 主倉庫 TNT-Likely/BeeCount';
-
-  @override
   String get githubHonorRuleBuilder => '生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
 
   @override
@@ -24476,6 +24618,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get recordingHideTags => '隱藏記帳標籤入口';
 
   @override
+  String get recordingMultiCurrency => '多幣別記帳';
+
+  @override
+  String get recordingMultiCurrencyDesc => '關閉時，新帳單使用帳本本位幣，已有的外幣帳單維持不變。';
+
+  @override
+  String get recordingKeypadHeight => '記帳鍵盤高度';
+
+  @override
+  String get recordingKeypadHeightReset => '還原預設值';
+
+  @override
+  String get recordingOpenOnLaunch => '開啟應用程式直接記帳';
+
+  @override
+  String get recordingOpenOnLaunchDesc => '啟動應用程式時自動進入記一筆頁面';
+
+  @override
   String get recordingRefund => '退款';
 
   @override
@@ -24594,4 +24754,70 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get transactionGesturesHelp => '短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。';
+
+  @override
+  String get accountGroupsTitle => '帳戶分組';
+
+  @override
+  String get accountGroupsCustom => '自訂分組';
+
+  @override
+  String get accountGroupsDefault => '預設分組';
+
+  @override
+  String get accountGroupsNew => '新增分組';
+
+  @override
+  String get accountGroupsEdit => '編輯分組';
+
+  @override
+  String get accountGroupsName => '分組名稱';
+
+  @override
+  String get accountGroupsIcon => '分組圖示';
+
+  @override
+  String get accountGroupsMembers => '選擇帳戶';
+
+  @override
+  String get accountGroupsHint => '勾選後移入此組，取消勾選後回到預設分組。帳戶類型與餘額不變。';
+
+  @override
+  String get accountGroupsDefaultHint => '未分配的帳戶依類型歸入預設分組。點選分組可更換圖示。';
+
+  @override
+  String get accountGroupsRemove => '刪除分組';
+
+  @override
+  String get accountGroupsRemoveHint => '組內帳戶將回到各自的預設分組。帳戶和交易紀錄都會保留。';
+
+  @override
+  String get accountGroupsDuplicate => '分組名稱已存在';
+
+  @override
+  String get accountGroupsInvalid => '請輸入 1 至 32 個字元';
+
+  @override
+  String get accountGroupsLimit => '最多可建 100 個分組';
+
+  @override
+  String get accountGroupsNoId => '缺少帳戶識別碼，暫時無法分組';
+
+  @override
+  String get accountGroupsConflict => '雲端分組已更新，本機還有未上傳的變更。請選擇要保留的版本。';
+
+  @override
+  String get accountGroupsUseLocal => '保留本機並上傳';
+
+  @override
+  String get accountGroupsUseCloud => '使用雲端分組';
+
+  @override
+  String get accountGroupsPending => '已在本機儲存，等待同步';
+
+  @override
+  String get accountGroupsStale => '分組已更新，請返回分組列表重新編輯。';
+
+  @override
+  String get accountGroupsFailed => '操作未完成，請重試。';
 }

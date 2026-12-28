@@ -749,13 +749,10 @@ void main() {
     expect(find.text(l.storageAPKFiles), findsNothing);
     expect(find.text('10 B'), findsOneWidget);
   });
-  scenario('Android外部目录不可用保持原空态而不清理其他位置', (t) async {
+  scenario('Android外部目录不可用时隐藏旧安装包入口且不清理其他位置', (t) async {
     noExternal = true;
     await show(t, const StorageManagementPage());
-    final card = t.widget<BeeMaintenanceAction>(
-        find.byKey(const ValueKey('maintenance-clear-apks')));
-    expect(card.onTap, isNull);
-    expect(card.value, '0 B');
+    expect(find.byKey(const ValueKey('maintenance-clear-apks')), findsNothing);
     expect(
         await io(t, () => File('${external.path}/BeeCount_owned.apk').exists()),
         true);
@@ -865,6 +862,8 @@ void main() {
     await tap(t, l.storageAPKFiles);
     await tap(t, l.commonConfirm);
     expect(deletes, 1);
+    await flush(t);
+    expect(find.text(l.storageAPKFiles), findsNothing);
     expect(
         await io(t, () => File('${external.path}/BeeCount_owned.apk').exists()),
         false);

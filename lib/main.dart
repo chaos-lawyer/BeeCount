@@ -11,6 +11,7 @@ import 'skins/premium_skin_canvas.dart';
 import 'skins/premium_skins.dart';
 import 'pages/auth/bindings/login_2fa_challenge_view.dart';
 import 'theme.dart';
+import 'styles/android_theme_polish.dart';
 import 'providers.dart';
 import 'providers/font_scale_provider.dart';
 import 'utils/app_localizations_resolver.dart';
@@ -22,6 +23,7 @@ import 'pages/auth/welcome_page.dart';
 import 'pages/auth/app_lock_screen.dart';
 import 'providers/security_providers.dart';
 import 'services/system/reminder_monitor_service.dart';
+import 'services/system/legacy_upstream_cache.dart';
 import 'providers/credit_card_reminder_providers.dart';
 import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
@@ -251,6 +253,7 @@ Future<void> _initializeAppMode(ProviderContainer container) async {
 
     // 从 SharedPreferences 直接读取模式
     final prefs = await SharedPreferences.getInstance();
+    unawaited(clearLegacyUpstreamCache(prefs));
     final modeStr = prefs.getString('app_mode');
     final mode = modeStr != null ? AppMode.fromString(modeStr) : AppMode.local;
 
@@ -443,11 +446,9 @@ class MainApp extends ConsumerWidget {
       return const AppStartupGate(child: SizedBox.shrink());
     }
 
-    // 检查是否需要显示锁屏
-    final isLocked = ref.watch(isAppLockedProvider);
-    if (isLocked) {
-      return const AppLockScreen();
-    }
+    // The lock is painted above the full navigator, including pushed routes.
+    // Keep the home startup gate (and pending notifications) paused until unlock.
+    if (ref.watch(isAppLockedProvider)) return const SizedBox.shrink();
 
     return const HomeStartupGate(child: BeeApp());
   }
@@ -459,6 +460,7 @@ class MainApp extends ConsumerWidget {
 
     // 检查应用初始化状态
     final initState = ref.watch(appInitStateProvider);
+    final locked = initState == AppInitState.ready && ref.watch(isAppLockedProvider);
     final selectedLanguage = ref.watch(languageProvider);
 
     // AppStartupGate starts initialization after first-launch routing settles.
@@ -524,7 +526,7 @@ class MainApp extends ConsumerWidget {
     final customScale = ref.watch(effectiveFontScaleProvider);
     final clamped = media.textScaler.clamp(
       minScaleFactor: 0.85,
-      maxScaleFactor: 1.15,
+      maxScaleFactor: 1.35,
     );
     final combinedScale = clamped.scale(customScale); // returns double
     final newScaler = TextScaler.linear(combinedScale);
@@ -533,16 +535,16 @@ class MainApp extends ConsumerWidget {
       child: MaterialApp(
         navigatorKey: globalNavigatorKey,
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-        scrollBehavior: const NoGlowScrollBehavior(),
+        scrollBehavior: const AndroidStretchScrollBehavior(),
         debugShowCheckedModeBanner: false,
-        theme: applyBeeCardTheme(theme),
-        darkTheme:
+        theme: applyAndroidMaterialPolish(applyBeeCardTheme(theme)),
+        darkTheme: applyAndroidMaterialPolish(
             applyBeeCardTheme(BeeTheme.darkTheme(platform: platform).copyWith(
           colorScheme: BeeTheme.darkTheme(platform: platform)
               .colorScheme
               .copyWith(primary: primary),
           primaryColor: primary,
-        )), // ⭐ 暗黑主题（使用动态主题色）
+        ))), // ⭐ 暗黑主题（使用动态主题色）
         themeMode: ref.watch(themeModeProvider), // ⭐ 使用 provider 支持手动切换
         localizationsDelegates: const [
           AppLocalizations.delegate,
@@ -564,7 +566,14 @@ class MainApp extends ConsumerWidget {
           return BeeSystemBars(
               child: Stack(
             children: [
-              PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
+              Offstage(
+                offstage: locked,
+                child: ExcludeFocus(
+                  excluding: locked,
+                  child: PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
+                ),
+              ),
+              if (locked) const Positioned.fill(child: AppLockScreen()),
               if (showPrivacy)
                 Positioned.fill(
                   child: BackdropFilter(

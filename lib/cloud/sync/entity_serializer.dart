@@ -105,6 +105,9 @@ class EntitySerializer {
       if (account.type == 'credit_card' && validBillingDayRule != null)
         'billingDayRule': validBillingDayRule,
       if (account.bankName != null) 'bankName': account.bankName,
+      // Legacy rows omit this field. An explicit reset must reach the server.
+      if (account.brandIcon != null)
+        'brandIcon': account.brandIcon!.isEmpty ? null : account.brandIcon,
       if (account.cardLastFour != null) 'cardLastFour': account.cardLastFour,
       if (account.note != null) 'note': account.note,
       // 账户隐藏(#240)。非空 bool + 默认 false,同账单标记的

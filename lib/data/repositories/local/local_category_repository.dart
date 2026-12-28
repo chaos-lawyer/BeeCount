@@ -526,10 +526,31 @@ class LocalCategoryRepository implements CategoryRepository {
   @override
   Future<void> updateCategorySortOrders(
       List<({int id, int sortOrder})> updates) async {
+    if (updates.isEmpty) return;
+    final tracker = trackerGetter?.call();
     await db.transaction(() async {
+      final ids = updates.map((u) => u.id).toSet().toList();
+      final existingRows = await (db.select(db.categories)
+            ..where((c) => c.id.isIn(ids)))
+          .get();
+      final byId = {for (final row in existingRows) row.id: row};
+
       for (final update in updates) {
+        final existing = byId[update.id];
+        if (existing == null || existing.sortOrder == update.sortOrder) {
+          continue;
+        }
         await (db.update(db.categories)..where((c) => c.id.equals(update.id)))
             .write(CategoriesCompanion(sortOrder: d.Value(update.sortOrder)));
+        final syncId = existing.syncId;
+        if (syncId != null && syncId.isNotEmpty) {
+          await tracker?.recordUserGlobalChange(
+            entityType: 'category',
+            entityId: existing.id,
+            entitySyncId: syncId,
+            action: 'upsert',
+          );
+        }
       }
     });
   }
