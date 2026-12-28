@@ -5080,8 +5080,8 @@
   "v4AssetsCurrencyView": "Amount display",
   "v4AssetsHiddenIncluded": "Hidden accounts remain included in net worth.",
   "v4AssetsIncludesHidden": "Includes {count} hidden accounts",
-  "v4AssetsOrder": "Account order",
-  "v4AssetsOrderHint": "Reorder within an account type. Balances stay unchanged.",
+  "v4AssetsOrder": "Sort assets",
+  "v4AssetsOrderHint": "Drag the handles to reorder groups or accounts within a group.",
   "v4AssetsSeparateCurrencyHint": "View each currency separately; currencies are not added together.",
   "v4AssetsOriginal": "Original",
   "v4AssetsDefaultExpense": "Default expense",
@@ -6964,18 +6964,32 @@
   "accountGroupsName": "Group name",
   "accountGroupsIcon": "Group icon",
   "accountGroupsMembers": "Select accounts",
-  "accountGroupsHint": "Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.",
-  "accountGroupsDefaultHint": "Unassigned accounts follow their type. Tap a group to change its icon.",
+  "accountGroupsHint": "Select an account to move it here. Deselect it to return it to its default group, or to Ungrouped if that group was deleted.",
+  "accountGroupsDefaultHint": "Tap a group to change its icon. Deleting a default group moves its accounts to Ungrouped.",
   "accountGroupsRemove": "Delete group",
-  "accountGroupsRemoveHint": "Accounts will return to their default groups. All accounts and transactions will be kept.",
+  "accountGroupsRemoveHint": "Accounts return to their default groups, or to Ungrouped if their default group was deleted. Balances and transactions stay intact.",
   "accountGroupsDuplicate": "A group with this name already exists.",
   "accountGroupsInvalid": "Enter 1–32 characters.",
   "accountGroupsLimit": "You can create up to 100 groups.",
-  "accountGroupsNoId": "Missing account ID. This account cannot be grouped yet.",
+  "accountGroupsNoId": "An account ID is needed to group or reorder this account.",
   "accountGroupsConflict": "Cloud groups changed while this device had unsynced edits. Choose which version to keep.",
   "accountGroupsUseLocal": "Upload local groups",
   "accountGroupsUseCloud": "Use cloud groups",
   "accountGroupsPending": "Saved locally. Waiting to sync.",
-  "accountGroupsStale": "Groups have changed. Go back to the list and edit again.",
-  "accountGroupsFailed": "Could not complete this action. Please try again."
+  "accountGroupsStale": "Groups have changed. Please edit again.",
+  "accountGroupsFailed": "Could not complete this action. Please try again.",
+  "v4AssetsGroupOrder": "Groups",
+  "v4AssetsAccountOrder": "Within groups",
+  "accountGroupsUngrouped": "Ungrouped",
+  "accountGroupsRemoveDefault": "Delete “{name}”?",
+  "@accountGroupsRemoveDefault": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountGroupsRemoveDefaultHint": "Accounts in this group will move to Ungrouped. Custom groups, balances and transactions stay intact. You can restore this group later.",
+  "accountGroupsRestoreDefaults": "Restore default group",
+  "accountGroupsRestoreHint": "Choose a group to restore. Matching ungrouped accounts will automatically return to it."
 }

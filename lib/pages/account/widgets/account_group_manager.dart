@@ -31,20 +31,6 @@ AccountGroupLayout putAccountGroup(
   return layout.copyWith(groups: groups);
 }
 
-// A pending upload can advance the version without changing group content.
-// Reuse that version, but never overwrite another edit or a different profile.
-AccountGroupLayout? _latest(
-    WidgetRef ref, AccountGroupLayout original, String? profile) {
-  final current = ref.read(accountGroupsProvider).asData?.value;
-  if (ref.read(accountGroupsConflictProvider) ||
-      profile != ref.read(accountGroupSessionProvider)?.key ||
-      current == null ||
-      !current.sameContent(original)) {
-    return null;
-  }
-  return current;
-}
-
 class AccountGroupManager extends ConsumerStatefulWidget {
   const AccountGroupManager({super.key});
 
@@ -87,7 +73,7 @@ class _AccountGroupManagerState extends ConsumerState<AccountGroupManager> {
         chosen == (layout.defaultIcons[key] ?? '')) {
       return;
     }
-    final latest = _latest(ref, layout, profile);
+    final latest = latestAccountGroupLayout(ref, layout, profile);
     if (latest == null) {
       setState(() => error = AppLocalizations.of(context).accountGroupsStale);
       return;
@@ -103,6 +89,61 @@ class _AccountGroupManagerState extends ConsumerState<AccountGroupManager> {
           .read(accountGroupsProvider.notifier)
           .save(latest.copyWith(defaultIcons: icons));
     });
+  }
+
+  Future<void> _changeDefault(AccountGroupLayout layout,
+      {AccountGroup? remove}) async {
+    final l = AppLocalizations.of(context);
+    final profile = ref.read(accountGroupSessionProvider)?.key;
+    final removed = layout.removedDefaults.toList();
+    if (remove != null) {
+      final approved = await showBeeConfirm(context,
+          title: l.accountGroupsRemoveDefault(
+              getAccountGroupLabel(context, remove)),
+          message: l.accountGroupsRemoveDefaultHint,
+          confirmLabel: l.commonDelete,
+          cancelLabel: l.commonCancel,
+          danger: true);
+      if (!mounted || !approved) return;
+      removed.add(defaultGroupKey(remove));
+    } else {
+      final restore = await showBeeSheet<String>(context,
+          title: l.accountGroupsRestoreDefaults,
+          child: Builder(
+              builder: (sheet) => SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    BeeSectionLabel(l.accountGroupsRestoreHint),
+                    for (final group in AccountGroup.values)
+                      if (removed.contains(defaultGroupKey(group)))
+                        BeeMenuRow(
+                          key: ValueKey(
+                              'restore-default-${defaultGroupKey(group)}'),
+                          leading: accountGroupIcon(
+                              layout.defaultIcons[defaultGroupKey(group)],
+                              group,
+                              size: 26),
+                          title: getAccountGroupLabel(sheet, group),
+                          trailing: Text(l.accountRestore),
+                          onTap: () =>
+                              Navigator.pop(sheet, defaultGroupKey(group)),
+                        ),
+                  ]))));
+      if (!mounted || restore == null) return;
+      removed.remove(restore);
+    }
+    final latest = latestAccountGroupLayout(ref, layout, profile);
+    if (latest == null) {
+      setState(() => error = l.accountGroupsStale);
+      return;
+    }
+    // Only the default assignment rule changes. Explicit memberships and
+    // account IDs survive, as does the icon if the user restores the group.
+    await _run(() => ref.read(accountGroupsProvider.notifier).save(
+        latest.copyWith(
+            removedDefaults: removed,
+            groupOrder: latest.groupOrder
+                .where((id) => !removed.contains(id))
+                .toList())));
   }
 
   void _edit(AccountGroupLayout layout, [CustomAccountGroup? group]) {
@@ -150,6 +191,10 @@ class _AccountGroupManagerState extends ConsumerState<AccountGroupManager> {
         if (!a.hidden && a.syncId != null) a.syncId!: a.name,
     };
     final layout = state.asData?.value;
+    final defaults = AccountGroup.values
+        .where((g) =>
+            !(layout?.removedDefaults.contains(defaultGroupKey(g)) ?? false))
+        .toList();
     final locked = conflict || busy || state.hasError || state.isLoading;
     return V4PageScaffold(
         body: Column(children: [
@@ -221,18 +266,36 @@ class _AccountGroupManagerState extends ConsumerState<AccountGroupManager> {
                   child: BeeSurface(
                       padding: EdgeInsets.zero,
                       child: Column(children: [
-                        for (final group in AccountGroup.values)
+                        for (final group in defaults)
                           BeeMenuRow(
                             key: ValueKey('default-group-${group.name}'),
                             title: getAccountGroupLabel(context, group),
-                            divider: group != AccountGroup.values.last,
+                            divider: group != defaults.last ||
+                                layout.removedDefaults.isNotEmpty,
                             leading: accountGroupIcon(
                                 layout.defaultIcons[defaultGroupKey(group)],
                                 group,
                                 size: 26),
+                            trailing: BeeIconButton(
+                                key: ValueKey(
+                                    'remove-default-${defaultGroupKey(group)}'),
+                                label: l.accountGroupsRemove,
+                                icon: const BeeLineIcon('Trash2', size: 18),
+                                onPressed: locked
+                                    ? null
+                                    : () =>
+                                        _changeDefault(layout, remove: group)),
                             onTap: locked
                                 ? null
                                 : () => _pickDefault(layout, group),
+                          ),
+                        if (layout.removedDefaults.isNotEmpty)
+                          BeeMenuRow(
+                            key: const ValueKey('restore-defaults'),
+                            title: l.accountGroupsRestoreDefaults,
+                            leading:
+                                const Icon(Icons.restore_rounded, size: 20),
+                            onTap: locked ? null : () => _changeDefault(layout),
                           ),
                       ]))),
               const SizedBox(height: 8),
@@ -306,23 +369,28 @@ class _GroupEditorState extends ConsumerState<_GroupEditor> {
         setState(() => nameError = l.accountGroupsInvalid);
         return;
       }
-      final duplicate = layout.groups.any((g) =>
-          g.id != current?.id && g.name.toLowerCase() == label.toLowerCase());
-      if (duplicate ||
+      final normalized = label.toLowerCase();
+      final reserved = normalized == l.accountGroupsUngrouped.toLowerCase() ||
           AccountGroup.values.any((g) =>
-              getAccountGroupLabel(context, g).toLowerCase() ==
-              label.toLowerCase())) {
+              getAccountGroupLabel(context, g).toLowerCase() == normalized);
+      // Older custom group names may overlap localized default names. Keep
+      // membership and icon editing available until the name changes.
+      if (current?.name.toLowerCase() != normalized &&
+          (reserved ||
+              layout.groups.any((g) => g.name.toLowerCase() == normalized))) {
         setState(() => nameError = l.accountGroupsDuplicate);
         return;
       }
     }
-    final latest = _latest(ref, layout, widget.profile);
+    final latest = latestAccountGroupLayout(ref, layout, widget.profile);
     if (latest == null) {
       setState(() => error = l.accountGroupsStale);
       return;
     }
     final updated = delete
         ? latest.copyWith(
+            groupOrder:
+                latest.groupOrder.where((id) => id != current!.id).toList(),
             groups: layout.groups.where((g) => g.id != current!.id).toList())
         : putAccountGroup(
             latest,
@@ -460,7 +528,11 @@ class _GroupEditorState extends ConsumerState<_GroupEditor> {
           l.accountGroupsNoId
         else
           assigned ??
-              getAccountGroupLabel(context, getAccountGroup(account.type)),
+              (widget.layout.removedDefaults
+                      .contains(defaultGroupKey(getAccountGroup(account.type)))
+                  ? l.accountGroupsUngrouped
+                  : getAccountGroupLabel(
+                      context, getAccountGroup(account.type))),
         if (account.hidden) l.accountHiddenTag,
       ].join(' · '),
       leading: AccountTypeIcon.forAccount(account, size: 26),

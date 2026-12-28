@@ -57,11 +57,19 @@ class AccountGroupLayout {
     this.version = 0,
     this.groups = const [],
     this.defaultIcons = const {},
+    this.groupOrder = const [],
+    this.accountOrder = const [],
+    this.removedDefaults = const [],
   });
 
   final int version;
   final List<CustomAccountGroup> groups;
   final Map<String, String> defaultIcons;
+  // Keep order separate from membership. A hidden or not-yet-synced account
+  // can retain its position even when another device reorders visible rows.
+  final List<String> groupOrder;
+  final List<String> accountOrder;
+  final List<String> removedDefaults;
 
   factory AccountGroupLayout.fromJson(Map<String, dynamic> json) =>
       AccountGroupLayout(
@@ -70,26 +78,44 @@ class AccountGroupLayout {
             CustomAccountGroup.fromJson(group as Map<String, dynamic>))),
         defaultIcons: Map<String, String>.unmodifiable(
             json['default_icons'] as Map? ?? const {}),
+        groupOrder:
+            List<String>.unmodifiable(json['group_order'] as List? ?? const []),
+        accountOrder: List<String>.unmodifiable(
+            json['account_order'] as List? ?? const []),
+        removedDefaults: List<String>.unmodifiable(
+            json['removed_defaults'] as List? ?? const []),
       );
 
   AccountGroupLayout copyWith(
           {int? version,
           List<CustomAccountGroup>? groups,
-          Map<String, String>? defaultIcons}) =>
+          Map<String, String>? defaultIcons,
+          List<String>? groupOrder,
+          List<String>? accountOrder,
+          List<String>? removedDefaults}) =>
       AccountGroupLayout(
         version: version ?? this.version,
         groups: groups ?? this.groups,
         defaultIcons: defaultIcons ?? this.defaultIcons,
+        groupOrder: groupOrder ?? this.groupOrder,
+        accountOrder: accountOrder ?? this.accountOrder,
+        removedDefaults: removedDefaults ?? this.removedDefaults,
       );
 
   Map<String, dynamic> toJson() => {
         'version': version,
         'groups': groups.map((g) => g.toJson()).toList(),
         'default_icons': defaultIcons,
+        'group_order': groupOrder,
+        'account_order': accountOrder,
+        'removed_defaults': removedDefaults,
       };
 
   bool sameContent(AccountGroupLayout other) =>
       mapEquals(defaultIcons, other.defaultIcons) &&
+      listEquals(groupOrder, other.groupOrder) &&
+      listEquals(accountOrder, other.accountOrder) &&
+      listEquals(removedDefaults, other.removedDefaults) &&
       groups.length == other.groups.length &&
       groups.asMap().entries.every((entry) {
         final a = entry.value, b = other.groups[entry.key];
@@ -164,6 +190,20 @@ final accountGroupsConflictProvider = Provider<bool>((ref) {
   ref.watch(accountGroupsProvider);
   return ref.watch(accountGroupsProvider.notifier)._conflict != null;
 });
+
+// A pending upload can advance the version without changing group content.
+// Reuse that version, but never overwrite another edit or a different profile.
+AccountGroupLayout? latestAccountGroupLayout(
+    WidgetRef ref, AccountGroupLayout original, String? profile) {
+  final current = ref.read(accountGroupsProvider).asData?.value;
+  if (ref.read(accountGroupsConflictProvider) ||
+      profile != ref.read(accountGroupSessionProvider)?.key ||
+      current == null ||
+      !current.sameContent(original)) {
+    return null;
+  }
+  return current;
+}
 
 class AccountGroupsNotifier extends AsyncNotifier<AccountGroupLayout> {
   AccountGroupSession? _session;

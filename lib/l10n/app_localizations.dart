@@ -18165,13 +18165,13 @@ abstract class AppLocalizations {
   /// No description provided for @v4AssetsOrder.
   ///
   /// In en, this message translates to:
-  /// **'Account order'**
+  /// **'Sort assets'**
   String get v4AssetsOrder;
 
   /// No description provided for @v4AssetsOrderHint.
   ///
   /// In en, this message translates to:
-  /// **'Reorder within an account type. Balances stay unchanged.'**
+  /// **'Drag the handles to reorder groups or accounts within a group.'**
   String get v4AssetsOrderHint;
 
   /// No description provided for @v4AssetsSeparateCurrencyHint.
@@ -22977,13 +22977,13 @@ abstract class AppLocalizations {
   /// No description provided for @accountGroupsHint.
   ///
   /// In en, this message translates to:
-  /// **'Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.'**
+  /// **'Select an account to move it here. Deselect it to return it to its default group, or to Ungrouped if that group was deleted.'**
   String get accountGroupsHint;
 
   /// No description provided for @accountGroupsDefaultHint.
   ///
   /// In en, this message translates to:
-  /// **'Unassigned accounts follow their type. Tap a group to change its icon.'**
+  /// **'Tap a group to change its icon. Deleting a default group moves its accounts to Ungrouped.'**
   String get accountGroupsDefaultHint;
 
   /// No description provided for @accountGroupsRemove.
@@ -22995,7 +22995,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountGroupsRemoveHint.
   ///
   /// In en, this message translates to:
-  /// **'Accounts will return to their default groups. All accounts and transactions will be kept.'**
+  /// **'Accounts return to their default groups, or to Ungrouped if their default group was deleted. Balances and transactions stay intact.'**
   String get accountGroupsRemoveHint;
 
   /// No description provided for @accountGroupsDuplicate.
@@ -23019,7 +23019,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountGroupsNoId.
   ///
   /// In en, this message translates to:
-  /// **'Missing account ID. This account cannot be grouped yet.'**
+  /// **'An account ID is needed to group or reorder this account.'**
   String get accountGroupsNoId;
 
   /// No description provided for @accountGroupsConflict.
@@ -23049,7 +23049,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountGroupsStale.
   ///
   /// In en, this message translates to:
-  /// **'Groups have changed. Go back to the list and edit again.'**
+  /// **'Groups have changed. Please edit again.'**
   String get accountGroupsStale;
 
   /// No description provided for @accountGroupsFailed.
@@ -23057,6 +23057,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not complete this action. Please try again.'**
   String get accountGroupsFailed;
+
+  /// No description provided for @v4AssetsGroupOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get v4AssetsGroupOrder;
+
+  /// No description provided for @v4AssetsAccountOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Within groups'**
+  String get v4AssetsAccountOrder;
+
+  /// No description provided for @accountGroupsUngrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungrouped'**
+  String get accountGroupsUngrouped;
+
+  /// No description provided for @accountGroupsRemoveDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String accountGroupsRemoveDefault(String name);
+
+  /// No description provided for @accountGroupsRemoveDefaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts in this group will move to Ungrouped. Custom groups, balances and transactions stay intact. You can restore this group later.'**
+  String get accountGroupsRemoveDefaultHint;
+
+  /// No description provided for @accountGroupsRestoreDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default group'**
+  String get accountGroupsRestoreDefaults;
+
+  /// No description provided for @accountGroupsRestoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a group to restore. Matching ungrouped accounts will automatically return to it.'**
+  String get accountGroupsRestoreHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

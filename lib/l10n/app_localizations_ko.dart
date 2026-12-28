@@ -9713,10 +9713,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4AssetsOrder => 'Account order';
+  String get v4AssetsOrder => 'Sort assets';
 
   @override
-  String get v4AssetsOrderHint => 'Reorder within an account type. Balances stay unchanged.';
+  String get v4AssetsOrderHint => 'Drag the handles to reorder groups or accounts within a group.';
 
   @override
   String get v4AssetsSeparateCurrencyHint => 'View each currency separately; currencies are not added together.';
@@ -12451,16 +12451,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountGroupsMembers => 'Select accounts';
 
   @override
-  String get accountGroupsHint => 'Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.';
+  String get accountGroupsHint => 'Select an account to move it here. Deselect it to return it to its default group, or to Ungrouped if that group was deleted.';
 
   @override
-  String get accountGroupsDefaultHint => 'Unassigned accounts follow their type. Tap a group to change its icon.';
+  String get accountGroupsDefaultHint => 'Tap a group to change its icon. Deleting a default group moves its accounts to Ungrouped.';
 
   @override
   String get accountGroupsRemove => 'Delete group';
 
   @override
-  String get accountGroupsRemoveHint => 'Accounts will return to their default groups. All accounts and transactions will be kept.';
+  String get accountGroupsRemoveHint => 'Accounts return to their default groups, or to Ungrouped if their default group was deleted. Balances and transactions stay intact.';
 
   @override
   String get accountGroupsDuplicate => 'A group with this name already exists.';
@@ -12472,7 +12472,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountGroupsLimit => 'You can create up to 100 groups.';
 
   @override
-  String get accountGroupsNoId => 'Missing account ID. This account cannot be grouped yet.';
+  String get accountGroupsNoId => 'An account ID is needed to group or reorder this account.';
 
   @override
   String get accountGroupsConflict => 'Cloud groups changed while this device had unsynced edits. Choose which version to keep.';
@@ -12487,8 +12487,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountGroupsPending => 'Saved locally. Waiting to sync.';
 
   @override
-  String get accountGroupsStale => 'Groups have changed. Go back to the list and edit again.';
+  String get accountGroupsStale => 'Groups have changed. Please edit again.';
 
   @override
   String get accountGroupsFailed => 'Could not complete this action. Please try again.';
+
+  @override
+  String get v4AssetsGroupOrder => 'Groups';
+
+  @override
+  String get v4AssetsAccountOrder => 'Within groups';
+
+  @override
+  String get accountGroupsUngrouped => 'Ungrouped';
+
+  @override
+  String accountGroupsRemoveDefault(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get accountGroupsRemoveDefaultHint => 'Accounts in this group will move to Ungrouped. Custom groups, balances and transactions stay intact. You can restore this group later.';
+
+  @override
+  String get accountGroupsRestoreDefaults => 'Restore default group';
+
+  @override
+  String get accountGroupsRestoreHint => 'Choose a group to restore. Matching ungrouped accounts will automatically return to it.';
 }

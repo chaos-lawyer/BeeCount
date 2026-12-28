@@ -1,4 +1,5 @@
 import 'overview/widgets/account_sections.dart';
+import 'overview/widgets/account_order_sheet.dart';
 import 'overview/widgets/account_group_views.dart';
 import 'widgets/account_group_manager.dart';
 import '../../providers/account_groups_provider.dart';
@@ -41,62 +42,12 @@ class AccountsPage extends ConsumerStatefulWidget {
 
 class _AccountsPageState extends ConsumerState<AccountsPage>
     with _AccountsOverviewBindings {
-  /// 拖拽后临时保持本地排序，防止 stream rebuild 闪烁
-  @override
-  Map<String, List<db.Account>>? _reorderingGroups;
-
   @override
   void initState() {
     super.initState();
     // 进页静默刷新汇率:内部自带多币种总闸(D6)+ 24h 节流,单币种零请求。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       refreshExchangeRatesFromUi(ref);
-    });
-  }
-
-  @override
-  Map<String, List<db.Account>> _groupAccounts(List<db.Account> accounts) {
-    final Map<String, List<db.Account>> grouped = {};
-    for (final account in accounts) {
-      grouped.putIfAbsent(account.type, () => []).add(account);
-    }
-    return grouped;
-  }
-
-  @override
-  void _onReorder(
-      String type, List<db.Account> groupAccounts, int oldIndex, int newIndex) {
-    if (oldIndex < newIndex) newIndex -= 1;
-    if (oldIndex == newIndex) return;
-
-    // 乐观更新：用本地状态锁住当前排序，防止 stream 刷新导致闪烁
-    setState(() {
-      _reorderingGroups ??= _groupAccounts(
-        ref.read(allAccountsStreamProvider).asData?.value ?? [],
-      );
-      final list = _reorderingGroups![type]!;
-      final item = list.removeAt(oldIndex);
-      list.insert(newIndex, item);
-    });
-
-    // 构建批量更新
-    final list = _reorderingGroups![type]!;
-    final updates = <({int id, int sortOrder})>[];
-    for (int i = 0; i < list.length; i++) {
-      updates.add((id: list[i].id, sortOrder: i));
-    }
-
-    // 写入数据库，延迟清除本地状态让 stream 先到位
-    ref.read(repositoryProvider).updateAccountSortOrders(updates).then((_) {
-      // 账户拖拽排序也推到服务端。账户的 ChangeTracker 变更用的是 account.ledgerId
-      // （非 0），走常规 push 路径即可。
-      final activeLedgerId = ref.read(currentLedgerIdProvider);
-      if (activeLedgerId > 0) {
-        unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
-      }
-      Future.delayed(const Duration(milliseconds: 300), () {
-        if (mounted) setState(() => _reorderingGroups = null);
-      });
     });
   }
 

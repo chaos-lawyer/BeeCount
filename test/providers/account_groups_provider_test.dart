@@ -29,6 +29,46 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('legacy layouts load without manual order and edits survive restart',
+      () async {
+    final legacy = AccountGroupLayout.fromJson({
+      'version': 3,
+      'groups': [travel.groups.single.toJson()],
+      'default_icons': travel.defaultIcons,
+    });
+    expect(legacy.sameContent(travel), isTrue);
+    final sorted = legacy.copyWith(
+      groupOrder: ['ungrouped', 'trip'],
+      accountOrder: ['b', 'offline', 'a'],
+      removedDefaults: ['daily'],
+    );
+    expect(sorted.sameContent(sorted.copyWith(groupOrder: [])), isFalse);
+    expect(sorted.sameContent(sorted.copyWith(accountOrder: [])), isFalse);
+    expect(sorted.sameContent(sorted.copyWith(removedDefaults: [])), isFalse);
+    final device = await open(null);
+    await device
+        .read(accountGroupsProvider.notifier)
+        .save(sorted.copyWith(version: 0));
+    final restarted = await open(null);
+    expect(
+        restarted.read(accountGroupsProvider).requireValue.sameContent(sorted),
+        isTrue);
+  });
+
+  test('concurrent sort and deletion count as conflicting changes', () async {
+    final remote = travel.copyWith(version: 1, removedDefaults: ['daily']);
+    final c = await open(AccountGroupSession(
+        'a', (_) async => throw StateError('409'), () async => remote));
+    final notifier = c.read(accountGroupsProvider.notifier);
+    await notifier.save(travel.copyWith(accountOrder: ['b', 'a']));
+    await settle();
+    expect(c.read(accountGroupsConflictProvider), isTrue);
+    expect(c.read(accountGroupsProvider).requireValue.accountOrder, ['b', 'a']);
+    await notifier.resolveConflict(useLocal: false);
+    expect(
+        c.read(accountGroupsProvider).requireValue.sameContent(remote), isTrue);
+  });
+
   test('local layouts survive restart and stay separate from cloud accounts',
       () async {
     final device = await open(null);
