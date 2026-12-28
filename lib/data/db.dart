@@ -58,6 +58,7 @@ class Accounts extends Table {
   IntColumn get billingDay => integer().nullable()(); // 账单日 (1-28)
   IntColumn get paymentDueDay => integer().nullable()(); // 还款日 (1-28)
   TextColumn get bankName => text().nullable()(); // 开户行
+  TextColumn get brandIcon => text().nullable()();
   TextColumn get cardLastFour => text().nullable()(); // 卡号后四位
   TextColumn get note => text().nullable()(); // 备注
   TextColumn get syncId => text().nullable()(); // 跨设备同步唯一标识 (UUID)
@@ -491,6 +492,7 @@ class SharedLedgerAccounts extends Table {
   IntColumn get billingDay => integer().nullable()();
   IntColumn get paymentDueDay => integer().nullable()();
   TextColumn get bankName => text().nullable()();
+  TextColumn get brandIcon => text().nullable()();
   TextColumn get cardLastFour => text().nullable()();
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
   BoolColumn get excludeFromTotal =>
@@ -634,7 +636,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 41;
+  int get schemaVersion => 42;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1454,6 +1456,15 @@ class BeeDatabase extends _$BeeDatabase {
               'financial_details_json',
               'ALTER TABLE transactions ADD COLUMN financial_details_json TEXT',
             );
+          }
+          if (from < 42) {
+            for (final table in ['accounts', 'shared_ledger_accounts']) {
+              await _addColumnIfMissing(
+                table,
+                'brand_icon',
+                'ALTER TABLE $table ADD COLUMN brand_icon TEXT',
+              );
+            }
           }
         },
         onCreate: (m) async {

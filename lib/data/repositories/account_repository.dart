@@ -53,6 +53,7 @@ abstract class AccountRepository {
     int? billingDay,
     int? paymentDueDay,
     String? bankName,
+    String? brandIcon,
     String? cardLastFour,
     String? note,
     String? syncId,
@@ -76,6 +77,7 @@ abstract class AccountRepository {
   ///
   /// [hidden] 为 null 表示不改动(见 [setAccountHidden] 便捷法)。true/false
   /// 显式传入才会写库,配合同步 apply 的「缺键保留」语义(账户隐藏 #240)。
+  /// [brandIcon] 省略或 null 保持原设置，空串恢复自动图标。
   Future<void> updateAccount(
     int id, {
     String? name,
@@ -87,6 +89,7 @@ abstract class AccountRepository {
     int? paymentDueDay,
     bool clearCreditCardFields = false,
     String? bankName,
+    String? brandIcon,
     String? cardLastFour,
     String? note,
     bool clearMetadataFields = false,

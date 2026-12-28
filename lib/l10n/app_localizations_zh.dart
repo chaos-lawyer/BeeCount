@@ -12345,6 +12345,72 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get transactionGesturesHelp => '短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。';
+
+  @override
+  String get accountGroupsTitle => '账户分组';
+
+  @override
+  String get accountGroupsCustom => '自定义分组';
+
+  @override
+  String get accountGroupsDefault => '默认分组';
+
+  @override
+  String get accountGroupsNew => '新建分组';
+
+  @override
+  String get accountGroupsEdit => '编辑分组';
+
+  @override
+  String get accountGroupsName => '分组名称';
+
+  @override
+  String get accountGroupsIcon => '分组图标';
+
+  @override
+  String get accountGroupsMembers => '选择账户';
+
+  @override
+  String get accountGroupsHint => '勾选后移入此组，取消勾选后回到默认分组。账户类型和余额不变。';
+
+  @override
+  String get accountGroupsDefaultHint => '未分配的账户按类型归入默认分组。点按分组可更换图标。';
+
+  @override
+  String get accountGroupsRemove => '删除分组';
+
+  @override
+  String get accountGroupsRemoveHint => '组内账户将回到各自的默认分组。账户和交易记录都会保留。';
+
+  @override
+  String get accountGroupsDuplicate => '分组名称已存在';
+
+  @override
+  String get accountGroupsInvalid => '请输入 1 至 32 个字符';
+
+  @override
+  String get accountGroupsLimit => '最多可建 100 个分组';
+
+  @override
+  String get accountGroupsNoId => '缺少账户标识，暂时无法分组';
+
+  @override
+  String get accountGroupsConflict => '云端分组已更新，本机还有未上传的更改。请选择要保留的版本。';
+
+  @override
+  String get accountGroupsUseLocal => '保留本机并上传';
+
+  @override
+  String get accountGroupsUseCloud => '使用云端分组';
+
+  @override
+  String get accountGroupsPending => '已在本机保存，等待同步';
+
+  @override
+  String get accountGroupsStale => '分组已经更新，请返回分组列表重新编辑。';
+
+  @override
+  String get accountGroupsFailed => '操作未完成，请重试。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -24688,4 +24754,70 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get transactionGesturesHelp => '短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。';
+
+  @override
+  String get accountGroupsTitle => '帳戶分組';
+
+  @override
+  String get accountGroupsCustom => '自訂分組';
+
+  @override
+  String get accountGroupsDefault => '預設分組';
+
+  @override
+  String get accountGroupsNew => '新增分組';
+
+  @override
+  String get accountGroupsEdit => '編輯分組';
+
+  @override
+  String get accountGroupsName => '分組名稱';
+
+  @override
+  String get accountGroupsIcon => '分組圖示';
+
+  @override
+  String get accountGroupsMembers => '選擇帳戶';
+
+  @override
+  String get accountGroupsHint => '勾選後移入此組，取消勾選後回到預設分組。帳戶類型與餘額不變。';
+
+  @override
+  String get accountGroupsDefaultHint => '未分配的帳戶依類型歸入預設分組。點選分組可更換圖示。';
+
+  @override
+  String get accountGroupsRemove => '刪除分組';
+
+  @override
+  String get accountGroupsRemoveHint => '組內帳戶將回到各自的預設分組。帳戶和交易紀錄都會保留。';
+
+  @override
+  String get accountGroupsDuplicate => '分組名稱已存在';
+
+  @override
+  String get accountGroupsInvalid => '請輸入 1 至 32 個字元';
+
+  @override
+  String get accountGroupsLimit => '最多可建 100 個分組';
+
+  @override
+  String get accountGroupsNoId => '缺少帳戶識別碼，暫時無法分組';
+
+  @override
+  String get accountGroupsConflict => '雲端分組已更新，本機還有未上傳的變更。請選擇要保留的版本。';
+
+  @override
+  String get accountGroupsUseLocal => '保留本機並上傳';
+
+  @override
+  String get accountGroupsUseCloud => '使用雲端分組';
+
+  @override
+  String get accountGroupsPending => '已在本機儲存，等待同步';
+
+  @override
+  String get accountGroupsStale => '分組已更新，請返回分組列表重新編輯。';
+
+  @override
+  String get accountGroupsFailed => '操作未完成，請重試。';
 }

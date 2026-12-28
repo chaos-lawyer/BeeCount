@@ -1,3 +1,4 @@
+import 'account_group_views.dart';
 import '../../../../utils/format_utils.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -122,12 +123,10 @@ class AccountCardDisplayData {
   final int? defaultExpense, defaultIncome;
 }
 
-/// 统一账户体系 4 大分组的折叠分组卡（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）。
-/// 分组头展示彩色圆点、分组名与账户数、组内「含不计入」角标，以及仅统计
-/// `!excludeFromTotal` 账户的分组小计。
+/// 自定义分组与默认分组共用折叠卡片。小计始终排除不计入总资产的账户。
 class AccountGroupSectionBinding extends ConsumerStatefulWidget {
-  final AccountGroup group;
-  final List<db.Account> accounts;
+  final AccountGroupView group;
+  List<db.Account> get accounts => group.accounts;
   final Color primaryColor;
   final Map<int, ({double balance, double expense, double income})>? allStats;
   final Map<int, CreditCardStatement>? allStatements;
@@ -141,7 +140,6 @@ class AccountGroupSectionBinding extends ConsumerStatefulWidget {
   const AccountGroupSectionBinding({
     super.key,
     required this.group,
-    required this.accounts,
     required this.primaryColor,
     this.allStats,
     this.allStatements,
@@ -246,7 +244,6 @@ class _AccountGroupSectionState
       );
     }
     final subtotalText = _formatSubtotal(context, display, subtotalByCurrency);
-    final dotColor = getAccountGroupColor(widget.group);
     final warnColor = isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
 
     return Padding(
@@ -258,7 +255,7 @@ class _AccountGroupSectionState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             InkWell(
-              key: ValueKey('account-group-header-${widget.group.name}'),
+              key: ValueKey('account-group-header-${widget.group.id}'),
               onTap: () => setState(() => _expanded = !_expanded),
               borderRadius: BorderRadius.circular(21),
               child: Padding(
@@ -266,14 +263,7 @@ class _AccountGroupSectionState
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    accountGroupIcon(widget.group.icon, widget.group.builtIn),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Wrap(
@@ -282,7 +272,7 @@ class _AccountGroupSectionState
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${getAccountGroupLabel(context, widget.group)} (${widget.accounts.length})',
+                            '${widget.group.title(context)} (${widget.accounts.length})',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -292,7 +282,7 @@ class _AccountGroupSectionState
                           if (hasExcluded)
                             Container(
                               key: ValueKey(
-                                  'group-has-excluded-${widget.group.name}'),
+                                  'group-has-excluded-${widget.group.id}'),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
@@ -320,17 +310,17 @@ class _AccountGroupSectionState
                         child: Text(
                           subtotalText,
                           key: ValueKey(
-                              'account-group-subtotal-${widget.group.name}'),
+                              'account-group-subtotal-${widget.group.id}'),
                           textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: widget.group == AccountGroup.liability &&
+                            color: widget.accounts
+                                        .any((a) => isLiabilityType(a.type)) &&
                                     !display.hidden &&
-                                    subtotalByCurrency.values
-                                        .any((v) => v < 0)
+                                    subtotalByCurrency.values.any((v) => v < 0)
                                 ? BeeTokens.error(context)
                                 : theme.colorScheme.onSurface,
                           ),

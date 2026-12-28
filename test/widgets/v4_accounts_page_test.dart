@@ -7,6 +7,7 @@ import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/pages/account/account_detail_page.dart';
 import 'package:beecount/utils/account_type_utils.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/account_groups_provider.dart';
 import 'package:beecount/pages/account/overview/widgets/account_sections.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -118,6 +119,63 @@ void main() {
       expect(tester.takeException(), isNull);
       await close(tester);
     }
+  });
+
+  testWidgets('资产页支持自定义分组与原类型筛选，调整分组不改余额或账户类型', (tester) async {
+    for (final entry in [('cash', 100.0), ('credit_card', -30.0)]) {
+      await repo.createAccount(
+          ledgerId: 1,
+          name: entry.$1,
+          currency: 'CNY',
+          type: entry.$1,
+          initialBalance: entry.$2);
+    }
+    final before = await repo.getAllAccounts();
+    await container.read(accountGroupsProvider.future);
+    await container.read(accountGroupsProvider.notifier).save(
+        AccountGroupLayout(groups: [
+      CustomAccountGroup(
+          id: 'travel',
+          name: '旅行',
+          icon: 'emoji:🚗',
+          accountIds: before.map((a) => a.syncId!).toList()),
+    ]));
+    await open(tester, size: const Size(390, 1100));
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    final section = find.byKey(const ValueKey('account-group-travel'));
+    final toolbar = find.byType(BeeAssetAccountToolbar);
+    List<String> shown() => tester
+        .widget<AccountGroupSectionBinding>(section)
+        .accounts
+        .map((a) => a.type)
+        .toList();
+    expect(shown(), ['cash', 'credit_card']);
+    expect(find.descendant(of: section, matching: find.text('🚗')), findsOneWidget);
+    expect(tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary))
+        .balances.single.text, '70');
+    await tap(find.descendant(of: toolbar, matching: find.text(l.assetAccounts)));
+    expect(shown(), ['cash']);
+    await tap(find.descendant(of: toolbar, matching: find.text(l.liabilityAccounts)));
+    expect(shown(), ['credit_card']);
+    await tap(find.descendant(
+        of: find.byType(BeeCompactTabs<AssetTrendView>),
+        matching: find.text(l.v4AssetsComposition)));
+    await tap(find.byKey(const ValueKey('asset-composition-dim-group')));
+    final composition = tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    expect(composition.items.single.groupLabel, '旅行');
+    expect(composition.items.single.value, 100);
+    await tap(find.byTooltip(l.commonSettings));
+    await tap(find.byKey(const ValueKey('manage-account-groups')));
+    expect(find.byKey(const ValueKey('manage-group-travel')), findsOneWidget);
+    expect(await repo.getAllAccounts(), before);
+    await close(tester);
   });
 
   testWidgets('真实单币种净资产包含隐藏账户，隐私和趋势选择保持原偏好', (tester) async {

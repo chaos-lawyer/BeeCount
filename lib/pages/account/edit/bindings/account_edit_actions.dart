@@ -25,6 +25,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
   bool _excludeFromTotal = false;
   double? _loadedCurrentBalance;
   bool _isNameDuplicate = false;
+  String? _brandIcon;
   String? _nameErrorText;
   late AccountGroup _typeGroup;
 
@@ -46,6 +47,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           ? widget.account!.creditLimit!.toStringAsFixed(2)
           : '',
     );
+    _brandIcon = widget.account?.brandIcon;
     _bankNameController =
         TextEditingController(text: widget.account?.bankName ?? '');
     _cardLastFourController =
@@ -359,6 +361,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
             clearCreditCardFields: clearCreditCardFields,
             // Empty strings clear individual text fields; null means preserve in the repository.
             bankName: bankName ?? '',
+            brandIcon:
+                _brandIcon == widget.account?.brandIcon ? null : _brandIcon,
             cardLastFour: cardLastFour ?? '',
             note: noteText,
             excludeFromTotal: _excludeFromTotal,
@@ -445,6 +449,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           bankName: bankNameText != null && bankNameText.isNotEmpty
               ? bankNameText
               : null,
+          brandIcon: _brandIcon,
           cardLastFour: cardLastFourText != null && cardLastFourText.isNotEmpty
               ? cardLastFourText
               : null,

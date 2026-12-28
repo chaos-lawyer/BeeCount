@@ -1,5 +1,15 @@
 part of 'sync_engine.dart';
 
+/// Old clients omit this field. An explicit null restores automatic matching.
+d.Value<String?> _accountBrandIcon(Map<Object?, Object?> payload) {
+  final key = payload.containsKey('brandIcon') ? 'brandIcon' : 'brand_icon';
+  if (!payload.containsKey(key)) return const d.Value.absent();
+  final value = payload[key];
+  if (value == null || value == '') return const d.Value(null);
+  final icon = AccountIconValue.read(value);
+  return icon == null ? const d.Value.absent() : d.Value(icon);
+}
+
 /// pull 路径上把远端变更应用到本地 Drift 的逻辑。`_applyRemoteChange` 是
 /// 总入口分发器,按 entity_type 分到具体的 `_apply*Change` handler。
 ///
@@ -431,6 +441,7 @@ extension SyncEngineApplyExt on SyncEngine {
         billingDay: d.Value((payload['billingDay'] as num?)?.toInt()),
         paymentDueDay: d.Value((payload['paymentDueDay'] as num?)?.toInt()),
         bankName: d.Value(payload['bankName'] as String?),
+        brandIcon: _accountBrandIcon(payload),
         cardLastFour: d.Value(payload['cardLastFour'] as String?),
         note: d.Value(payload['note'] as String?),
         hidden: hidden == null ? const d.Value.absent() : d.Value(hidden),
@@ -454,6 +465,7 @@ extension SyncEngineApplyExt on SyncEngine {
               paymentDueDay:
                   d.Value((payload['paymentDueDay'] as num?)?.toInt()),
               bankName: d.Value(payload['bankName'] as String?),
+              brandIcon: _accountBrandIcon(payload),
               cardLastFour: d.Value(payload['cardLastFour'] as String?),
               note: d.Value(payload['note'] as String?),
               syncId: d.Value(syncId),

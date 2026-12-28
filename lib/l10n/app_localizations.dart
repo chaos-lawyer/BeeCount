@@ -22925,6 +22925,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.'**
   String get transactionGesturesHelp;
+
+  /// No description provided for @accountGroupsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account groups'**
+  String get accountGroupsTitle;
+
+  /// No description provided for @accountGroupsCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom groups'**
+  String get accountGroupsCustom;
+
+  /// No description provided for @accountGroupsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default groups'**
+  String get accountGroupsDefault;
+
+  /// No description provided for @accountGroupsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get accountGroupsNew;
+
+  /// No description provided for @accountGroupsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit group'**
+  String get accountGroupsEdit;
+
+  /// No description provided for @accountGroupsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get accountGroupsName;
+
+  /// No description provided for @accountGroupsIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Group icon'**
+  String get accountGroupsIcon;
+
+  /// No description provided for @accountGroupsMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Select accounts'**
+  String get accountGroupsMembers;
+
+  /// No description provided for @accountGroupsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.'**
+  String get accountGroupsHint;
+
+  /// No description provided for @accountGroupsDefaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassigned accounts follow their type. Tap a group to change its icon.'**
+  String get accountGroupsDefaultHint;
+
+  /// No description provided for @accountGroupsRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get accountGroupsRemove;
+
+  /// No description provided for @accountGroupsRemoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts will return to their default groups. All accounts and transactions will be kept.'**
+  String get accountGroupsRemoveHint;
+
+  /// No description provided for @accountGroupsDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A group with this name already exists.'**
+  String get accountGroupsDuplicate;
+
+  /// No description provided for @accountGroupsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 1–32 characters.'**
+  String get accountGroupsInvalid;
+
+  /// No description provided for @accountGroupsLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can create up to 100 groups.'**
+  String get accountGroupsLimit;
+
+  /// No description provided for @accountGroupsNoId.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing account ID. This account cannot be grouped yet.'**
+  String get accountGroupsNoId;
+
+  /// No description provided for @accountGroupsConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud groups changed while this device had unsynced edits. Choose which version to keep.'**
+  String get accountGroupsConflict;
+
+  /// No description provided for @accountGroupsUseLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload local groups'**
+  String get accountGroupsUseLocal;
+
+  /// No description provided for @accountGroupsUseCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Use cloud groups'**
+  String get accountGroupsUseCloud;
+
+  /// No description provided for @accountGroupsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally. Waiting to sync.'**
+  String get accountGroupsPending;
+
+  /// No description provided for @accountGroupsStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups have changed. Go back to the list and edit again.'**
+  String get accountGroupsStale;
+
+  /// No description provided for @accountGroupsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete this action. Please try again.'**
+  String get accountGroupsFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

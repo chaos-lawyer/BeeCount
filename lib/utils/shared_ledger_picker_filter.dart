@@ -267,6 +267,7 @@ extension SharedLedgerPickerFilter on BeeDatabase {
       billingDay: a.billingDay,
       paymentDueDay: a.paymentDueDay,
       bankName: a.bankName,
+      brandIcon: a.brandIcon,
       cardLastFour: a.cardLastFour,
       note: a.note,
       syncId: a.syncId,

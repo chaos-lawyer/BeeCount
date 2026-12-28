@@ -66,7 +66,6 @@ SELECT x,1,CASE WHEN x%5=0 THEN 'income' ELSE 'expense' END,
   tearDown(() async {
     expect(await repo.getAllAccounts(), before);
     expect((await repo.getCountsForLedger(ledgerId: 1)).txCount, 15000);
-    container.dispose();
     await db.close();
   });
   testWidgets('15000笔与24账户冷挂主入口，未点击资产也不在子行构建时通知祖先', (tester) async {
@@ -115,6 +114,9 @@ SELECT x,1,CASE WHEN x%5=0 THEN 'income' ELSE 'expense' END,
       expect(tester.takeException(), isNull);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
+      // Disposing the last Drift listener schedules cache cleanup in the
+      // widget's fake clock. Flush it before tearDown awaits db.close().
+      container.dispose();
       await tester.pump(const Duration(seconds: 3));
       VisibilityDetectorController.instance.updateInterval = oldInterval;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

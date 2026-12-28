@@ -321,6 +321,7 @@ extension SyncEngineRealtime on SyncEngine {
                     paymentDueDay: d.Value(
                         (payload['paymentDueDay'] as num?)?.toInt()),
                     bankName: d.Value(payload['bankName'] as String?),
+                    brandIcon: _accountBrandIcon(payload),
                     cardLastFour:
                         d.Value(payload['cardLastFour'] as String?),
                     hidden:
@@ -477,6 +478,7 @@ extension SyncEngineRealtime on SyncEngine {
                 billingDay: d.Value(a.billingDay),
                 paymentDueDay: d.Value(a.paymentDueDay),
                 bankName: d.Value(a.bankName),
+                brandIcon: d.Value(AccountIconValue.read(a.brandIcon)),
                 cardLastFour: d.Value(a.cardLastFour),
                 hidden: d.Value(a.hidden),
                 excludeFromTotal: d.Value(a.excludeFromTotal),

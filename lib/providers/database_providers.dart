@@ -209,6 +209,7 @@ final accountForTxProvider =
     billingDay: shared.billingDay,
     paymentDueDay: shared.paymentDueDay,
     bankName: shared.bankName,
+    brandIcon: shared.brandIcon,
     cardLastFour: shared.cardLastFour,
     note: shared.note,
     syncId: shared.syncId,

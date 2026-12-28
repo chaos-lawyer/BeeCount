@@ -2,6 +2,7 @@ import 'dart:convert';
 import '../data/db.dart';
 import '../data/repositories/base_repository.dart';
 import '../services/data_import_service.dart';
+import '../utils/account_icon_value.dart';
 import '../utils/app_localizations_resolver.dart';
 import '../services/system/logger_service.dart';
 
@@ -133,6 +134,7 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
             'currency': a.currency,
             'initialBalance': a.initialBalance,
             'hidden': a.hidden,
+            if (a.brandIcon?.isNotEmpty == true) 'brandIcon': a.brandIcon,
             'excludeFromTotal': a.excludeFromTotal,
           })
       .toList();
@@ -318,6 +320,7 @@ ImportData parseJsonToImportData(String jsonStr) {
         type: acc['type'] as String?,
         currency: acc['currency'] as String?,
         initialBalance: (acc['initialBalance'] as num?)?.toDouble(),
+        brandIcon: AccountIconValue.read(acc['brandIcon'] ?? acc['brand_icon']),
         hidden: _readJsonBool(acc['hidden']),
         excludeFromTotal: _readJsonBool(
           acc.containsKey('excludeFromTotal')

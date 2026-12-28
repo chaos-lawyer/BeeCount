@@ -12879,4 +12879,70 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
+
+  @override
+  String get accountGroupsTitle => 'Account groups';
+
+  @override
+  String get accountGroupsCustom => 'Custom groups';
+
+  @override
+  String get accountGroupsDefault => 'Default groups';
+
+  @override
+  String get accountGroupsNew => 'New group';
+
+  @override
+  String get accountGroupsEdit => 'Edit group';
+
+  @override
+  String get accountGroupsName => 'Group name';
+
+  @override
+  String get accountGroupsIcon => 'Group icon';
+
+  @override
+  String get accountGroupsMembers => 'Select accounts';
+
+  @override
+  String get accountGroupsHint => 'Selecting an account moves it here. Deselecting returns it to its default group. Account types and balances stay the same.';
+
+  @override
+  String get accountGroupsDefaultHint => 'Unassigned accounts follow their type. Tap a group to change its icon.';
+
+  @override
+  String get accountGroupsRemove => 'Delete group';
+
+  @override
+  String get accountGroupsRemoveHint => 'Accounts will return to their default groups. All accounts and transactions will be kept.';
+
+  @override
+  String get accountGroupsDuplicate => 'A group with this name already exists.';
+
+  @override
+  String get accountGroupsInvalid => 'Enter 1–32 characters.';
+
+  @override
+  String get accountGroupsLimit => 'You can create up to 100 groups.';
+
+  @override
+  String get accountGroupsNoId => 'Missing account ID. This account cannot be grouped yet.';
+
+  @override
+  String get accountGroupsConflict => 'Cloud groups changed while this device had unsynced edits. Choose which version to keep.';
+
+  @override
+  String get accountGroupsUseLocal => 'Upload local groups';
+
+  @override
+  String get accountGroupsUseCloud => 'Use cloud groups';
+
+  @override
+  String get accountGroupsPending => 'Saved locally. Waiting to sync.';
+
+  @override
+  String get accountGroupsStale => 'Groups have changed. Go back to the list and edit again.';
+
+  @override
+  String get accountGroupsFailed => 'Could not complete this action. Please try again.';
 }

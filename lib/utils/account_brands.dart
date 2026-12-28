@@ -190,6 +190,13 @@ const generalAccountIcons = [
   ]),
 ];
 
+/// Stable keys shared by the app and the web client.
+const accountBrands = [
+  ...generalAccountIcons,
+  ..._serviceBrands,
+  ...accountBanks,
+];
+
 final _ascii = RegExp(r'^[a-z0-9 .-]+$');
 
 bool _hasAlias(String value, String alias) {
@@ -225,7 +232,12 @@ AccountBrand? _match(String? input, List<AccountBrand> catalog) {
 }
 
 AccountBrand? resolveAccountBrand(
-    {required String type, String? name, String? bankName}) {
+    {required String type, String? name, String? bankName, String? brandIcon}) {
+  if (brandIcon != null && brandIcon.isNotEmpty) {
+    for (final brand in accountBrands) {
+      if (brand.key == brandIcon) return brand;
+    }
+  }
   if (type == 'vehicle' || type == 'real_estate') return null;
   if (type == 'cash') return _match(name, generalAccountIcons);
   final identifiedBank = switch (type) {

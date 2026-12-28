@@ -1,7 +1,5 @@
 part of '../../accounts_page.dart';
 
-/// The redesign only adds read-only view choices. Settings, sort writes, account
-/// editing and the detail routes keep their original App/Repository operations.
 extension _AssetsCardActions on _AccountsOverviewBindings {
   Future<void> _scrollToAssetHidden() async {
     if (_assetLocatingHidden || !_assetListController.hasClients) return;
@@ -63,6 +61,16 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                           leading: const BeeLineIcon('Search'),
                           onTap: () =>
                               next(sheet, () => _showAssetSearch(accounts))),
+                      BeeMenuRow(
+                          key: const ValueKey('manage-account-groups'),
+                          title: l.accountGroupsTitle,
+                          leading: const BeeLineIcon('Layers'),
+                          onTap: () => next(
+                              sheet,
+                              () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          const AccountGroupManager())))),
                       BeeMenuRow(
                           title: l.v4AssetsOrder,
                           subtitle: l.v4AssetsOrderHint,

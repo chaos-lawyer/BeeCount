@@ -21,6 +21,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final accountDisplay = AccountCardDisplayData.watch(ref);
     final ledgerId = ref.watch(currentLedgerIdProvider);
     final accountsAsync = ref.watch(allAccountsStreamProvider);
+    final groupLayout = ref.watch(accountGroupsProvider).asData?.value ??
+        const AccountGroupLayout();
     final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
     final allStatsAsync = ref.watch(allAccountStatsProvider);
     final allStatementsAsync = ref.watch(allCreditCardStatementsProvider);
@@ -75,6 +77,19 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                 netWorthByCurrencyAsync,
                 compositionAsync,
                 primaryColor,
+                grouped: _assetCompositionByGroup &&
+                        groupLayout.groups.isNotEmpty &&
+                        allStatsAsync.valueOrNull != null
+                    ? accountGroupComposition(
+                        groupLayout,
+                        groups,
+                        allStatsAsync.valueOrNull!,
+                        base: accountDisplay.multiCurrencyActive
+                            ? accountDisplay.base
+                            : null,
+                        rates: accountDisplay.rates ?? const {},
+                      )
+                    : null,
               ),
 
               BeeAssetAccountToolbar(
@@ -98,11 +113,11 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                           .any((a) => !a.hidden && isLiabilityType(a.type))))
                 BeeSurface(child: BeeStatus(label: l10n.widgetNoAccounts)),
 
-              // 2. 统一 4 大分组（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）
+              // 自定义分组优先，未分配账户按实际类型回落到默认分组。
               ..._buildAccountGroupSections(
                 context: context,
-                l10n: l10n,
-                groupsByType: groups,
+                groups: accountGroupViews(groupLayout, groups,
+                    filter: _assetAccountFilter),
                 allStats: allStatsAsync.valueOrNull,
                 allStatements: allStatementsAsync.valueOrNull,
                 primaryColor: primaryColor,
@@ -265,7 +280,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                   })>>
           netWorthAsync,
       AsyncValue<List<({String type, double totalBalance})>> compositionAsync,
-      Color primaryColor) {
+      Color primaryColor,
+      {List<AccountGroupAmount>? grouped}) {
     final l = AppLocalizations.of(context);
     final multiCurrency = ref.watch(multiCurrencyActiveProvider);
     final baseCurrency = ref.watch(baseCurrencyProvider).toUpperCase();
@@ -319,12 +335,21 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
               : composition.when(
                   skipLoadingOnReload: true,
                   data: (data) {
-                    final positiveItems =
-                        data.where((item) => item.totalBalance > 0).toList();
+                    final positiveItems = grouped ??
+                        [
+                          for (final item in data)
+                            if (item.totalBalance > 0)
+                              (
+                                type: item.type,
+                                totalBalance: item.totalBalance,
+                                group: AccountGroupView(
+                                    builtIn: getAccountGroup(item.type)),
+                              ),
+                        ];
                     final positiveTotal = positiveItems.fold<double>(
                         0.0, (sum, item) => sum + item.totalBalance);
                     final allocations = positiveItems.map((item) {
-                      final group = getAccountGroup(item.type);
+                      final group = item.group;
                       return BeeAssetAllocation(
                         label: getAccountTypeLabel(context, item.type),
                         value: item.totalBalance,
@@ -334,9 +359,9 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                           showCurrency: true,
                         ),
                         color: getColorForAccountType(item.type, primaryColor),
-                        groupKey: group.name,
-                        groupLabel: getAccountGroupLabel(context, group),
-                        groupColor: getAccountGroupColor(group),
+                        groupKey: group.id,
+                        groupLabel: group.title(context),
+                        groupColor: group.color,
                       );
                     }).toList();
                     return BeeAssetComposition(
@@ -757,11 +782,9 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     );
   }
 
-  /// 构建统一 4 大分组区域（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）
   List<Widget> _buildAccountGroupSections({
     required BuildContext context,
-    required AppLocalizations l10n,
-    required Map<String, List<db.Account>> groupsByType,
+    required List<AccountGroupView> groups,
     required Map<int, ({double balance, double expense, double income})>?
         allStats,
     Map<int, CreditCardStatement>? allStatements,
@@ -769,24 +792,9 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     required int ledgerId,
     required AccountCardDisplayData accountDisplay,
   }) {
-    final unknownTypes = groupsByType.keys
-        .where((type) => !accountTypeOrder.contains(type))
-        .toList();
     final sections = <Widget>[];
-    for (final group in AccountGroup.values) {
-      final isLiabilityGroup = group == AccountGroup.liability;
-      if (_assetAccountFilter == 'assets' && isLiabilityGroup) continue;
-      if (_assetAccountFilter == 'liabilities' && !isLiabilityGroup) continue;
-
-      final typeKeys = [
-        ...getAccountTypesInGroup(group),
-        if (group == AccountGroup.daily) ...unknownTypes,
-      ];
-      final visibleAccounts = <db.Account>[
-        for (final type in typeKeys)
-          if (groupsByType.containsKey(type))
-            ...groupsByType[type]!.where((a) => !a.hidden),
-      ];
+    for (final group in groups) {
+      final visibleAccounts = group.accounts;
       if (visibleAccounts.isEmpty) continue;
 
       final includedCurrencies = visibleAccounts
@@ -814,7 +822,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
               _showGroupConversionDetail(
                 context,
                 ref,
-                groupTitle: getAccountGroupLabel(context, group),
+                groupTitle: group.title(context),
                 subtotalByCurrency: subtotalByCurrency,
                 result: result,
                 baseSymbol: getCurrencySymbol(base),
@@ -825,9 +833,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
           : null;
 
       sections.add(AccountGroupSectionBinding(
-        key: ValueKey('account-group-${group.name}'),
+        key: ValueKey('account-group-${group.id}'),
         group: group,
-        accounts: visibleAccounts,
         primaryColor: primaryColor,
         allStats: allStats,
         allStatements: allStatements,
