@@ -155,15 +155,29 @@ class LocalTransactionRepository implements TransactionRepository {
 
     return db.transaction(() async {
       checkCurrent();
-      final select = db.select(db.transactions);
-      if (ledgerId != null) {
-        select.where((t) => t.ledgerId.equals(ledgerId));
+      final table = db.transactions;
+      final List<Transaction> transactions;
+      if (ledgerId == null) {
+        transactions = await (db.select(table)
+              ..orderBy([(t) => d.OrderingTerm.desc(t.happenedAt)]))
+            .get();
+      } else {
+        // In a single ledger the filter already supplies this column for every
+        // row. Avoid transferring it thousands of times from the DB isolate.
+        final columns = table.$columns
+            .where((c) => c != table.ledgerId)
+            .map((c) => '"${c.$name}"')
+            .join(', ');
+        transactions = await db
+            .customSelect(
+              'SELECT $columns FROM transactions WHERE ledger_id = ? ORDER BY happened_at DESC',
+              variables: [d.Variable.withInt(ledgerId)],
+              readsFrom: {table},
+            )
+            .map((row) =>
+                table.map({...row.data, table.ledgerId.$name: ledgerId}))
+            .get();
       }
-      select.orderBy([
-        (t) =>
-            d.OrderingTerm(expression: t.happenedAt, mode: d.OrderingMode.desc)
-      ]);
-      final transactions = await select.get();
       checkCurrent();
       final categoryIds = <int>{};
       final accountIds = <int>{};
