@@ -11,8 +11,8 @@ from zipfile import ZipFile
 from pr_lifecycle import PR_URL, check_design, digest, pr_key
 from qa_cleanup import command, load_identity, verify_reports
 
-APP_REPO = 'tnt-likely/beecount'
-CLOUD_REPO = 'tnt-likely/beecount-cloud'
+APP_REPO = 'chaos-lawyer/beecount'
+CLOUD_REPO = 'chaos-lawyer/beecount-cloud'
 IMAGE_SUFFIXES = {'.png', '.jpg', '.jpeg', '.webp', '.gif'}
 PR_QUERY = '''
 query($owner: String!, $repo: String!, $number: Int!) {

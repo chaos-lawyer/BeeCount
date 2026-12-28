@@ -32,12 +32,15 @@ class NotificationBadgeTest {
         val device = UiDevice.getInstance(instrumentation)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val evidence = File(context.filesDir, "badge-qa").apply { mkdirs() }
-        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .edit().putBoolean("flutter.welcome_shown", true)
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("flutter.app_update_available_v1", """{"version":"9.9.9"}""")
+            .putBoolean("flutter.welcome_shown", true)
             .putString("flutter.selected_language", "zh").commit()
         manager.createNotificationChannel(NotificationChannel("accounting_reminder", "QA reminder", NotificationManager.IMPORTANCE_HIGH))
         manager.createNotificationChannel(NotificationChannel("accounting_reminder_backup", "QA backup", NotificationManager.IMPORTANCE_HIGH))
         manager.createNotificationChannel(NotificationChannel("screenshot_ocr", "QA result", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel("qa_quiet", "QA quiet", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         manager.createNotificationChannel(NotificationChannel("update_download", "QA download", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
 
         fun post(id: Int, channel: String = "accounting_reminder", ongoing: Boolean = false, tag: String? = null) {
@@ -91,12 +94,16 @@ class NotificationBadgeTest {
         post(5571)
         post(5572, "accounting_reminder_backup", tag = "backup")
         post(5573, "screenshot_ocr")
-        post(5574, "update_download", ongoing = true)
-        post(5575, "update_download")
-        waitUntil("Synthetic notifications were delivered") { ids().containsAll((5571..5575).toList()) }
+        post(5574, "qa_quiet", ongoing = true)
+        post(5575, "qa_quiet")
+        post(5579, "update_download", ongoing = true)
+        waitUntil("Synthetic notifications were delivered") { ids().containsAll((5571..5575).toList() + 5579) }
         captureIcon("android-cold-before", true)
         launch()
         waitUntil("Cold entry clears read badges only") { ids() == setOf(5574, 5575) }
+        assertNull(manager.getNotificationChannel("update_download"))
+        waitUntil("Retired APK offer is cleared") { !prefs.contains("flutter.app_update_available_v1") }
+        assertTrue(prefs.getBoolean("flutter.welcome_shown", false))
         capture("android-cold-app")
         home()
         captureIcon("android-cold-after", false)
@@ -139,8 +146,8 @@ class NotificationBadgeTest {
         }
         // Remove only the test's persistent task fixtures before human review.
         for (id in listOf(5574, 5575, 5576)) manager.cancel(id)
-        assertTrue(ids().isEmpty())
+        waitUntil("All test notifications are removed") { ids().isEmpty() }
         capture("android-final-app")
-        File(evidence, "result.json").writeText("""{"status":"PASS","cases":["cold-entry","tagged-notifications","resume","launcher-dot-before-after","ongoing-preserved","nonbadging-channel-preserved","future-reminder-delivered","notification-tap","repeated-resume"],"cloud":"not-applicable"}""")
+        File(evidence, "result.json").writeText("""{"status":"PASS","cases":["cold-entry","legacy-update-channel-removed","legacy-update-cache-removed","tagged-notifications","resume","launcher-dot-before-after","ongoing-preserved","nonbadging-channel-preserved","future-reminder-delivered","notification-tap","repeated-resume"],"cloud":"not-applicable"}""")
     }
 }

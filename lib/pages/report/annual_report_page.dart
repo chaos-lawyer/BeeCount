@@ -19,7 +19,6 @@ import 'annual/bindings/annual_poster_projection.dart';
 import '../../data/db.dart';
 import '../../services/export/share_poster_types.dart';
 import '../../services/export/share_poster_service.dart';
-import '../shared/widgets/community_honor_widgets.dart';
 
 /// 年度账单数据
 class AnnualReportData {
@@ -621,14 +620,12 @@ class _AnnualReportPosterPreview extends StatefulWidget {
   final AnnualReportData data;
   final Color primaryColor;
   final int monthStartDay;
-  final Widget? communityMark;
 
   const _AnnualReportPosterPreview({
     required this.initialImageBytes,
     required this.data,
     required this.primaryColor,
     required this.monthStartDay,
-    this.communityMark,
   });
 
   @override
@@ -667,7 +664,6 @@ class _AnnualReportPosterPreviewState
           primaryColor: widget.primaryColor,
           hideIncome: _hideIncome,
           monthStartDay: widget.monthStartDay,
-          communityMark: widget.communityMark,
         ),
       );
 

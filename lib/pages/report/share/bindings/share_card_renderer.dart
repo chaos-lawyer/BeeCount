@@ -36,21 +36,15 @@ class ShareCardRenderer {
   }) async {
     final data = SharePosterDataService(ref.read(repositoryProvider));
     final color = ref.read(primaryColorProvider);
-    const Widget? communityMark = null;
     final l = AppLocalizations.of(context);
     final now = DateTime.now();
     final Widget poster;
     switch (type) {
       case PosterType.appPromo:
-        poster = AppPromoPoster(
-            l10n: l, primaryColor: color, communityMark: communityMark);
+        poster = AppPromoPoster(l10n: l, primaryColor: color);
       case PosterType.userProfile:
         final value = await data.calculateUserProfile(ledgerId: ledgerId);
-        poster = UserProfilePoster(
-            data: value,
-            l10n: l,
-            primaryColor: color,
-            communityMark: communityMark);
+        poster = UserProfilePoster(data: value, l10n: l, primaryColor: color);
       case PosterType.yearSummary:
         final value = await data.calculateYearSummary(
             ledgerId: ledgerId, year: year ?? now.year);
@@ -58,7 +52,6 @@ class ShareCardRenderer {
             data: value,
             primaryColor: color,
             hideIncome: hideIncome,
-            communityMark: communityMark,
             currencyCode:
                 (await ref.read(repositoryProvider).getLedgerById(ledgerId))
                         ?.currency ??
@@ -78,7 +71,6 @@ class ShareCardRenderer {
             data: value,
             primaryColor: color,
             hideIncome: hideIncome,
-            communityMark: communityMark,
             currencyCode:
                 (await ref.read(repositoryProvider).getLedgerById(ledgerId))
                         ?.currency ??
@@ -89,7 +81,6 @@ class ShareCardRenderer {
             data: value,
             primaryColor: color,
             hideIncome: hideIncome,
-            communityMark: communityMark,
             currencyCode:
                 (await ref.read(repositoryProvider).getLedgerById(ledgerId))
                         ?.currency ??

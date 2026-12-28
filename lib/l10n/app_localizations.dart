@@ -3540,12 +3540,6 @@ abstract class AppLocalizations {
   /// **'Saved to gallery'**
   String get sharePosterSaveSuccess;
 
-  /// No description provided for @shareGuidanceCopyText.
-  ///
-  /// In en, this message translates to:
-  /// **'Track my expenses with BeeCount - open source, free & ad-free! 🐝 Download: https://github.com/TNT-Likely/BeeCount'**
-  String get shareGuidanceCopyText;
-
   /// No description provided for @shareGuidanceCopied.
   ///
   /// In en, this message translates to:
@@ -6791,12 +6785,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot open link'**
   String get updateCannotOpenLink;
-
-  /// No description provided for @updateManualVisit.
-  ///
-  /// In en, this message translates to:
-  /// **'Please manually visit in browser:\\nhttps://github.com/TNT-Likely/BeeCount/releases'**
-  String get updateManualVisit;
 
   /// No description provided for @updateNoLocalApkTitle.
   ///
@@ -10065,7 +10053,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutDesc.
   ///
   /// In en, this message translates to:
-  /// **'Version info, help and feedback'**
+  /// **'Version and logs'**
   String get aboutDesc;
 
   /// No description provided for @mineRateApp.
@@ -10089,7 +10077,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutPageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'App information and help'**
+  /// **'Personal build'**
   String get aboutPageSubtitle;
 
   /// No description provided for @aboutPageLoadingVersion.
@@ -17631,13 +17619,13 @@ abstract class AppLocalizations {
   /// No description provided for @v4MineHelpGroup.
   ///
   /// In en, this message translates to:
-  /// **'Help and information'**
+  /// **'App information'**
   String get v4MineHelpGroup;
 
   /// No description provided for @v4MineSupportGroup.
   ///
   /// In en, this message translates to:
-  /// **'Support us'**
+  /// **'Reports and sharing'**
   String get v4MineSupportGroup;
 
   /// No description provided for @v4ConfigImportWarning.
@@ -20315,12 +20303,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlocked'**
   String get githubHonorTierUnlocked;
-
-  /// No description provided for @githubHonorRuleStargazer.
-  ///
-  /// In en, this message translates to:
-  /// **'Star the main repo TNT-Likely/BeeCount'**
-  String get githubHonorRuleStargazer;
 
   /// No description provided for @githubHonorRuleBuilder.
   ///

@@ -8,18 +8,11 @@ import 'package:beecount/pages/settings/help_center_page.dart';
 import 'package:beecount/pages/settings/privacy_policy_page.dart';
 import 'package:beecount/pages/settings/shortcuts_guide_page.dart';
 import 'package:beecount/pages/donation/donation_page.dart';
-import 'package:beecount/pages/settings/support/bindings/feedback_link.dart';
 import 'package:beecount/pages/settings/support/bindings/support_platform.dart';
 import 'package:beecount/dev/component_gallery/support_sample.dart';
 import 'package:beecount/pages/donation/bindings/support_donation_controls.dart';
 import 'package:beecount/providers.dart';
-import 'package:beecount/services/update/update_dialogs.dart';
 import 'package:beecount/services/platform/app_link_service.dart';
-import 'package:beecount/pages/settings/support/bindings/product_promo_actions.dart';
-import 'package:beecount/pages/account/overview/widgets/account_sections.dart'
-    show BeeAssetsHeaderEntryBinding;
-import 'package:beecount_business_ui/beecount_business_ui.dart'
-    show BeePromotionGallery, BeePromotionScreenshot;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -27,53 +20,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart'
     as web;
 
 class _Platform extends SupportPlatform {
-  bool ios = false, google = false;
+  bool ios = false;
   Completer<String>? versionGate;
-  Completer<Uri>? feedbackGate;
-  final feedbackRequests = <(FeedbackKind, Locale)>[];
-  final opened = <Uri>[];
   final copied = <String>[];
-  final products = <ProductPromo>[];
-  int updates = 0, shortcuts = 0;
-  bool downloaded = false;
-  bool useRealProductDialog = false;
+  int shortcuts = 0;
   @override
   bool get isIOS => ios;
   @override
-  bool get isGooglePlay => google;
-  @override
   Future<String> version() async =>
       versionGate == null ? 'dev-9.0.0 (QA)' : await versionGate!.future;
-  @override
-  Future<Uri> feedbackUri(FeedbackKind kind, Locale locale) {
-    feedbackRequests.add((kind, locale));
-    return feedbackGate?.future ??
-        githubFeedbackUri(
-          kind: kind,
-          locale: locale,
-          ciVersion: '4.0.1',
-          readPackage: () async => PackageInfo(
-              appName: 'QA',
-              packageName: 'qa.app',
-              version: '0.0.1',
-              buildNumber: '412'),
-          readDevice: () async => (osVersion: 'Android 15', model: 'QA model'),
-        );
-  }
-
-  @override
-  Future<bool> open(Uri uri) async {
-    opened.add(uri);
-    return true;
-  }
-
   @override
   Future<void> copy(String value) async {
     copied.add(value);
@@ -82,36 +43,6 @@ class _Platform extends SupportPlatform {
   @override
   Future<void> openShortcuts() async {
     shortcuts++;
-  }
-
-  @override
-  Future<void> product(
-      BuildContext context, ProductPromo info, ProductPromoTexts texts) async {
-    products.add(info);
-    if (useRealProductDialog) {
-      await super.product(context, info, texts);
-      return;
-    }
-    await showBeeDialog(context,
-        title: info.title, child: Text(info.introBody));
-  }
-
-  @override
-  Future<void> checkUpdate(BuildContext context,
-      {required void Function(bool) setLoading,
-      required void Function(double, String) setProgress,
-      VoidCallback? onConfigureGitHubToken}) async {
-    updates++;
-    setLoading(true);
-    setProgress(0, 'QA checking');
-    await Future<void>.value();
-    if (!context.mounted) return;
-    setLoading(false);
-    setProgress(0, '');
-    downloaded = await UpdateDialogs.showDownloadConfirmDialog(
-        context, '9.0.1', 'QA changes');
-    setLoading(false);
-    setProgress(0, '');
   }
 }
 
@@ -343,338 +274,28 @@ void main() {
     }
   }
 
-  check(
-      'about version, story, social targets, developer debug and original products',
+  check('About shows the installed version and logs without upstream actions',
       (t) async {
     await host(t, const AboutPage());
     await t.pumpAndSettle();
     expect(find.text('dev-9.0.0 (QA)'), findsOneWidget);
-    expect(find.byKey(const ValueKey('support-headline')), findsNothing);
-    expect(find.byKey(const ValueKey('support-help')), findsNothing);
+    expect(find.byKey(const ValueKey('support-logs')), findsOneWidget);
     expect(find.byKey(const ValueKey('support-gallery')), findsOneWidget);
-    await tap(t, const ValueKey('support-story'));
-    expect(find.text(l.aboutDeveloperStory), findsOneWidget);
-    navigator.currentState!.pop();
-    await t.pumpAndSettle();
     for (final id in [
-      'website',
-      'github',
-      'telegram',
-      'xiaohongshu',
-      'douyin'
+      'story',
+      'update',
+      'changelog',
+      'feedback',
+      'development',
+      'social-github',
+      'social-website',
+      'product-6849099530',
     ]) {
-      await tap(t, ValueKey('support-social-$id'));
+      expect(find.byKey(ValueKey('support-$id')), findsNothing);
     }
-    expect(platform.opened.map((u) => u.toString()), [
-      'https://count.beejz.com/en',
-      'https://github.com/TNT-Likely/BeeCount',
-      'https://t.me/beecount',
-      'https://xhslink.com/m/8K1ekg7EFOq',
-      'https://v.douyin.com/YG7tUweYYyQ/'
-    ]);
-    await tap(t, const ValueKey('support-development'));
-    expect(platform.opened.last.path.endsWith('README_EN.md'), isTrue);
-    final sunkeptCard =
-        find.byKey(const ValueKey('support-product-6849099530'));
-    final beeDnsCard = find.byKey(const ValueKey('support-product-6757992815'));
-    final beeAssetsCard =
-        find.byKey(const ValueKey('support-product-6763686675'));
-    expect(t.getTopLeft(sunkeptCard).dy, lessThan(t.getTopLeft(beeDnsCard).dy));
-    expect(
-        t.getTopLeft(beeDnsCard).dy, lessThan(t.getTopLeft(beeAssetsCard).dy));
-    expect(
-        find.descendant(of: beeAssetsCard, matching: find.text('Open Source')),
-        findsOneWidget);
-    expect(find.descendant(of: beeDnsCard, matching: find.text('Open Source')),
-        findsNothing);
-    await tap(t, const ValueKey('support-product-6763686675'));
-    expect(find.byType(BeeDialog), findsOneWidget);
-    expect(platform.products.single.badge, 'Open Source');
-    expect(platform.products.single.googlePlayUrl,
-        contains('com.tntlikely.beeassets'));
-    navigator.currentState!.pop();
-    await t.pumpAndSettle();
-  });
-  check(
-      'simplified about keeps ICP and hides Telegram; Traditional still shows it',
-      (t) async {
-    await host(t, const AboutPage(), locale: const Locale('zh'));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('support-social-telegram')), findsNothing);
-    expect(find.text('浙ICP备2025214907号-2A'), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byKey(const ValueKey('support-product-6763686675')),
-            matching: find.text('开源')),
-        findsOneWidget);
-    await tap(t, const ValueKey('support-development'));
-    expect(platform.opened.single.path.endsWith('README_ZH.md'), isTrue);
-    await host(t, const AboutPage(), locale: const Locale('zh', 'TW'));
-    await t.pumpAndSettle();
-    expect(
-        find.byKey(const ValueKey('support-social-telegram')), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byKey(const ValueKey('support-product-6763686675')),
-            matching: find.text('開源')),
-        findsOneWidget);
-  });
-  check('Android Sunkept guide prepares a localized beta application email',
-      (t) async {
-    platform.useRealProductDialog = true;
-    final messenger = t.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-        SystemChannels.platform, (_) async => null);
-    addTearDown(() =>
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    const card = ValueKey('support-product-6849099530');
-    const testUrl =
-        'https://play.google.com/apps/testing/com.tntlikely.sunkept';
-    const email = 'sunxiaoyes@outlook.com';
-    for (final (locale, title, url) in [
-      (const Locale('en'), 'Sunkept', 'https://sunkept.beejz.com'),
-      (const Locale('zh'), '曦纪 Sunkept', 'https://sunkept.beejz.com/zh'),
-      (const Locale('zh', 'TW'), '曦紀 Sunkept', 'https://sunkept.beejz.com/zh'),
-    ]) {
-      await host(t, const AboutPage(), locale: locale);
-      await t.pumpAndSettle();
-      final strings = AppLocalizations.of(t.element(find.byType(AboutPage)));
-      expect(find.descendant(of: find.byKey(card), matching: find.text(title)),
-          findsOneWidget);
-      await tap(t, card);
-      expect(platform.products.last.appStoreId, '6849099530');
-      final suffix = locale.languageCode == 'zh' ? '' : '_en';
-      Iterable<String> visibleScreenshots() => t
-          .widgetList<BeePromotionScreenshot>(
-              find.byType(BeePromotionScreenshot))
-          .map((shot) => shot.asset);
-      expect(visibleScreenshots(), [
-        'assets/images/sunkept_island$suffix.webp',
-        'assets/images/sunkept_widgets$suffix.webp',
-        'assets/images/sunkept_lock$suffix.webp',
-      ]);
-      final pages = find.byType(TabBarView);
-      await t.ensureVisible(pages);
-      await t.fling(pages, const Offset(-250, 0), 800);
-      await t.pumpAndSettle();
-      expect(visibleScreenshots(), [
-        'assets/images/sunkept_home$suffix.webp',
-        'assets/images/sunkept_ritual$suffix.webp',
-        'assets/images/sunkept_rings$suffix.webp',
-      ]);
-      expect(find.text(strings.aboutSunkeptIntro), findsOneWidget);
-      expect(find.text(strings.aboutSunkeptAndroidBetaGuide), findsOneWidget);
-      expect(find.text(strings.productPromoAndroidMessage), findsNothing);
-      expect(find.text(email), findsOneWidget);
-      final openTestPage =
-          find.widgetWithText(TextButton, strings.aboutSunkeptJoinAndroidBeta);
-      await t.ensureVisible(openTestPage);
-      await t.tap(openTestPage);
-      await t.pumpAndSettle();
-      expect(launched.last, testUrl);
-      await t.tap(
-          find.widgetWithText(FilledButton, strings.productPromoEmailButton));
-      await t.pumpAndSettle();
-      final draft = Uri.parse(launched.last);
-      expect(draft.scheme, 'mailto');
-      expect(draft.path, email);
-      expect(draft.queryParameters['subject'],
-          strings.productPromoEmailSubject(title));
-      expect(
-          draft.queryParameters['body'], strings.productPromoEmailBody(title));
-
-      await tap(t, card);
-      await t.tap(
-          find.widgetWithText(TextButton, strings.productPromoWebsiteButton));
-      await t.pumpAndSettle();
-      expect(launched.last, url);
-    }
-    expect(launched, hasLength(9));
-  });
-  check('Sunkept gallery keeps full-screen indices across preview pages',
-      (tester) async {
-    platform.useRealProductDialog = true;
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await host(tester, const AboutPage(), brightness: Brightness.dark);
-    await tester.pumpAndSettle();
-    await tap(tester, const ValueKey('support-product-6849099530'));
-    final second = find.byType(BeePromotionScreenshot).at(1);
-    await tester.ensureVisible(second);
-    await tester.tap(second);
-    await tester.pumpAndSettle();
-    expect(find.text('2 / 6'), findsOneWidget);
-    final gallery = find.byType(BeePromotionGallery);
-    await tester.fling(gallery, const Offset(-230, 0), 800);
-    await tester.pumpAndSettle();
-    expect(find.text('3 / 6'), findsOneWidget);
-    final close =
-        find.descendant(of: gallery, matching: find.byIcon(Icons.close));
-    await tester.tap(close);
-    await tester.pumpAndSettle();
-    await tester.fling(find.byType(TabBarView), const Offset(-180, 0), 800);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(BeePromotionScreenshot).first);
-    await tester.pumpAndSettle();
-    expect(find.text('4 / 6'), findsOneWidget);
-    await tester.tap(close);
-    await tester.pumpAndSettle();
-    expect(gallery, findsNothing);
-    expect(find.text(l.productPromoEmailButton), findsOneWidget);
+    expect(find.text(l.mineCheckUpdate), findsNothing);
     expect(launched, isEmpty);
   });
-  testWidgets('iOS Sunkept recommendation opens the App Store', (tester) async {
-    platform.ios = true;
-    platform.useRealProductDialog = true;
-    await host(tester, const AboutPage());
-    await tester.pumpAndSettle();
-    await tap(tester, const ValueKey('support-product-6849099530'));
-    expect(find.byType(BeePromotionScreenshot), findsNWidgets(3));
-    expect(find.text(l.aboutSunkeptIntro), findsOneWidget);
-    expect(find.text(l.aboutSunkeptAndroidBetaGuide), findsNothing);
-    expect(find.text(l.aboutSunkeptJoinAndroidBeta), findsNothing);
-    expect(find.text(l.productPromoEmailButton), findsNothing);
-    await tester
-        .tap(find.widgetWithText(FilledButton, l.productPromoOpenStore));
-    await tester.pumpAndSettle();
-    expect(launched.single, 'https://apps.apple.com/app/id6849099530');
-    await tester.pumpWidget(const SizedBox.shrink());
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
-  check('assets menu entry shows open-source badge and opens intro dialog',
-      (t) async {
-    await host(
-        t,
-        const Scaffold(
-            body: Center(child: BeeAssetsHeaderEntryBinding(asMenuRow: true))),
-        locale: const Locale('zh'));
-    await t.pumpAndSettle();
-    expect(find.text('开源'), findsOneWidget);
-    await t.tap(find.byType(BeeMenuRow));
-    await t.pumpAndSettle();
-    expect(find.byType(BeeDialog), findsOneWidget);
-    expect(
-        find.descendant(of: find.byType(BeeDialog), matching: find.text('开源')),
-        findsOneWidget);
-    navigator.currentState!.pop();
-    await t.pumpAndSettle();
-  });
-  check('about update remains original confirmation dialog and cancellation',
-      (t) async {
-    await host(t, const AboutPage());
-    await t.pumpAndSettle();
-    await tap(t, const ValueKey('support-update'));
-    expect(find.byType(Dialog), findsOneWidget);
-    expect(platform.updates, 1);
-    navigator.currentState!.pop(false);
-    await t.pumpAndSettle();
-    expect(platform.downloaded, isFalse);
-    expect(find.byType(AboutPage), findsOneWidget);
-  });
-  check('closing the feedback type picker reads no metadata and opens no link',
-      (t) async {
-    await host(t, const AboutPage());
-    await tap(t, const ValueKey('support-feedback'));
-    expect(find.text(l.feedbackChooseType), findsOneWidget);
-    for (final text in [
-      l.feedbackBug,
-      l.feedbackBugHint,
-      l.feedbackQuestion,
-      l.feedbackQuestionHint,
-      l.feedbackFeature,
-      l.feedbackFeatureHint,
-    ]) {
-      expect(find.text(text), findsOneWidget);
-    }
-    expect(platform.feedbackRequests, isEmpty);
-    await t.tap(find.byType(CloseButton));
-    await t.pumpAndSettle();
-    expect(find.text(l.feedbackChooseType), findsNothing);
-    expect(platform.feedbackRequests, isEmpty);
-    expect(launched, isEmpty);
-  });
-  check('each type opens its corresponding template in the app language',
-      (t) async {
-    const locale = Locale('zh', 'TW');
-    await host(t, const AboutPage(), locale: locale, scale: 1.6);
-    const templates = {
-      FeedbackKind.bug: '01-bug_report_zh.yml',
-      FeedbackKind.question: '03-question_zh.yml',
-      FeedbackKind.feature: '02-feature_request_zh.yml',
-    };
-    for (final entry in templates.entries) {
-      await tap(t, const ValueKey('support-feedback'));
-      await tap(t, ValueKey(entry.key));
-      expect(platform.feedbackRequests.last, (entry.key, locale));
-      final launchedUri = Uri.parse(launched.last);
-      expect(launchedUri.path, '/TNT-Likely/BeeCount/issues/new');
-      expect(launchedUri.queryParameters, {
-        'template': entry.value,
-        if (entry.key != FeedbackKind.feature) 'app_version': '4.0.1 (412)',
-        if (entry.key == FeedbackKind.bug) ...{
-          'os_version': 'Android 15',
-          'device': 'QA model',
-        },
-      });
-    }
-    expect(launched, hasLength(3));
-  });
-  check(
-      'feedback opens the selected bug form once and can retry a failed launch',
-      (t) async {
-    final uri = Uri.https('github.com', '/TNT-Likely/BeeCount/issues/new', {
-      'template': '04-bug_report_en.yml',
-      'app_version': '4.0.1 (412)',
-      'device': 'QA model'
-    });
-    platform.feedbackGate = Completer<Uri>();
-    var succeeds = false;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/url_launcher'),
-            (call) async {
-      launched.add((call.arguments as Map)['url'] as String);
-      return succeeds;
-    });
-    await host(t, const AboutPage());
-    const feedback = ValueKey('support-feedback');
-    await tap(t, feedback);
-    expect(platform.feedbackRequests, isEmpty);
-    await tap(t, const ValueKey(FeedbackKind.bug));
-    await tap(t, feedback);
-    expect(platform.feedbackRequests, [(FeedbackKind.bug, const Locale('en'))]);
-    expect(launched, isEmpty);
-    platform.feedbackGate!.complete(uri);
-    await t.pumpAndSettle();
-    expect(launched, [uri.toString()]);
-    expect(find.text(l.updateCannotOpenLink), findsOneWidget);
-    succeeds = true;
-    await tap(t, feedback);
-    await tap(t, const ValueKey(FeedbackKind.bug));
-    expect(launched, [uri.toString(), uri.toString()]);
-  });
-  check('closing About during feedback metadata lookup skips the launch',
-      (t) async {
-    platform.feedbackGate = Completer<Uri>();
-    await host(t, const AboutPage());
-    await tap(t, const ValueKey('support-feedback'));
-    await tap(t, const ValueKey(FeedbackKind.question));
-    await host(t, const SizedBox.shrink());
-    platform.feedbackGate!.complete(Uri.https('github.com', '/'));
-    await t.pumpAndSettle();
-    expect(launched, isEmpty);
-    expect(t.takeException(), isNull);
-  });
-  for (final store in ['ios', 'play']) {
-    check('$store build hides check update', (t) async {
-      platform.ios = store == 'ios';
-      platform.google = store == 'play';
-      await host(t, const AboutPage());
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('support-update')), findsNothing);
-    });
-  }
   check('closing about during package version load has no late state error',
       (t) async {
     platform.versionGate = Completer<String>();
@@ -701,7 +322,7 @@ void main() {
       await tap(t, ValueKey('support-shortcut-$url'));
     }
     expect(platform.copied, urls);
-    expect(platform.opened, isEmpty);
+    expect(launched, isEmpty);
     expect(find.byType(SelectableText), findsOneWidget);
     expect(
         find.text('beecount://add?amount=100&type=expense&category=餐饮&note=午餐'),
@@ -782,10 +403,10 @@ void main() {
         const HelpCenterPage(
             title: 'QA custom doc',
             initialUrl:
-                'https://count.beejz.com/en/docs/changelog?embed=1&theme=dark&primary=abcdef'));
+                'https://count.beejz.com/en/docs/guide?embed=1&theme=dark&primary=abcdef'));
     await t.pump();
     expect(find.text('QA custom doc'), findsOneWidget);
-    expect(browser.controller!.loaded!.path, '/en/docs/changelog');
+    expect(browser.controller!.loaded!.path, '/en/docs/guide');
     browser.controller!.current =
         'https://count.beejz.com/en/docs/next?embed=1&theme=light';
     await tap(t, const ValueKey('support-document-open'));
@@ -891,10 +512,8 @@ void main() {
             scale: 1.4, brightness: Brightness.dark, locale: locale);
         await t.pumpAndSettle();
         if (name == 'about') {
-          await tap(t, const ValueKey('support-update'));
-          expect(find.byType(AlertDialog), findsOneWidget);
-          navigator.currentState!.pop(false);
-          await t.pumpAndSettle();
+          expect(find.byKey(const ValueKey('support-update')), findsNothing);
+          expect(find.byKey(const ValueKey('support-logs')), findsOneWidget);
         }
         if (name == 'document-error') {
           browser.controller!.delegate!.error!(web.WebResourceError(
@@ -910,26 +529,9 @@ void main() {
     await host(
         t, const Scaffold(body: SingleChildScrollView(child: SupportSample())));
     await t.pumpAndSettle();
-    await t.tap(find.text(l.mineCheckUpdate));
+    await t.tap(find.text(l.logCenterTitle));
     await t.pump();
-    expect(find.text('QA · ${l.mineCheckUpdate}'), findsOneWidget);
-    expect(platform.updates, 0);
+    expect(find.text('QA · ${l.logCenterTitle}'), findsOneWidget);
     expect(donation.donations, 0);
-    expect(platform.opened, isEmpty);
-  });
-  check(
-      'About footer preserves changelog custom URL/title and original PrivacyPage',
-      (t) async {
-    await host(t, const AboutPage());
-    await t.pumpAndSettle();
-    await tap(t, const ValueKey('support-changelog'));
-    expect(find.byType(HelpCenterPage), findsOneWidget);
-    expect(browser.controller!.loaded!.path, '/en/docs/changelog');
-    expect(find.text(l.aboutChangelog), findsWidgets);
-    await t.pageBack();
-    await t.pumpAndSettle();
-    await tap(t, const ValueKey('support-privacy'));
-    expect(find.byType(PrivacyPolicyPage), findsOneWidget);
-    expect(browser.controller!.loaded!.path, '/en/privacy');
   });
 }

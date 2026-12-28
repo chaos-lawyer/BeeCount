@@ -75,21 +75,8 @@ class FeatureHighlight {
   String get leafAnchor => anchors.last;
 }
 
-/// 当前要引导的新功能。
-///
-/// 加一条 = 所有老用户下次启动就会看到红点(他们的已读集合里没有这个 id)。
-/// **发布几个版本后记得删** —— 见上面约束 3。
-const List<FeatureHighlight> kFeatureHighlights = [
-  FeatureHighlight(
-    id: 'anniversary_skins',
-    anchors: ['tab_mine', 'personalize', 'header_skin'],
-  ),
-  FeatureHighlight(
-    id: 'skin_animation_toggle',
-    // 开关就在外观设置页上,没有更深的层级,叶子就是页面本身
-    anchors: ['tab_mine', 'personalize'],
-  ),
-];
+/// 仅登记自用版需要引导的新功能，升级时不继承上游的皮肤推广。
+const List<FeatureHighlight> kFeatureHighlights = [];
 
 /// 还没被点过的功能 id。
 Set<String> unreadFrom(

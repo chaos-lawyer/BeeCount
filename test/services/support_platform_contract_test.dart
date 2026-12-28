@@ -32,26 +32,14 @@ void main() {
       messenger.setMockMethodCallHandler(SystemChannels.platform, null);
     }
   });
-  test('About original URL launch fallback probes and opens the exact URI',
-      () async {
-    var probes = 0;
-    String? opened;
-    const channel = MethodChannel('plugins.flutter.io/url_launcher');
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      final args = call.arguments as Map;
-      if (call.method == 'canLaunch') return ++probes >= 3;
-      opened = args['url'] as String;
-      return true;
-    });
-    try {
-      expect(
-          await const SupportPlatform()
-              .open(Uri.parse('https://github.com/TNT-Likely/BeeCount/issues')),
-          isTrue);
-      expect(probes, 3);
-      expect(opened, 'https://github.com/TNT-Likely/BeeCount/issues');
-    } finally {
-      messenger.setMockMethodCallHandler(channel, null);
-    }
+  test('About shows the build version without querying a release feed', () {
+    final info = PackageInfo(
+        appName: 'QA',
+        packageName: 'qa.beecount',
+        version: '0.0.1',
+        buildNumber: '412');
+    expect(supportVersionLabel(info, ciVersion: '4.0.1'), '4.0.1');
+    expect(supportVersionLabel(info, ciVersion: '4.0.1+412'), '4.0.1+412');
+    expect(supportVersionLabel(info, ciVersion: ''), 'dev-0.0.1 (412)');
   });
 }

@@ -1763,16 +1763,6 @@ class _CloudConfigurationControlsState
                   ? l10n.cloudTestVersionRequireCloud(serverVer, target)
                   : l10n.cloudTestVersionRequireApp(serverVer, target),
             );
-          } else if (compat != null && compat.needsNotice) {
-            final serverVer = compat.serverVersion ?? '';
-            final target = compat.targetVersion ?? '';
-            await AppDialog.info(
-              context,
-              title: l10n.cloudTestSuccessTitle,
-              message: compat.upgradeTargetIsCloud
-                  ? l10n.cloudTestVersionRecommendCloud(serverVer, target)
-                  : l10n.cloudTestVersionRecommendApp(serverVer, target),
-            );
           } else if (compat != null &&
               compat.isMatched &&
               (compat.serverVersion?.isNotEmpty ?? false)) {

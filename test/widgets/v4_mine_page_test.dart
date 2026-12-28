@@ -9,7 +9,6 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/pages/main/mine/bindings/mine_cloud.dart';
 import 'package:beecount/providers.dart';
-import 'package:beecount/providers/github_star_provider.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -45,11 +44,8 @@ void main() {
       'Palette',
       'Info',
       'CircleHelp',
-      'Heart',
-      'Star',
       'ChartNoAxesCombined',
       'Share2',
-      'Copy',
       'Cloud',
       'CloudSync',
       'PencilLine',
@@ -103,7 +99,6 @@ void main() {
           .overrideWith((ref) async => CloudServiceConfig.localStorage()),
       mineCloudUserProvider.overrideWith((ref) async => null),
       beecountCloudServerVersionProvider.overrideWith((ref) async => null),
-      githubStarCountProvider.overrideWith((ref) async => 2500),
     ]);
     container.read(displayNameProvider.notifier).state = '验收昵称';
   });
@@ -183,8 +178,7 @@ void main() {
         }
         final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
         final lastRow = find.ancestor(
-            of: find.text(l.mineCopyPromoText),
-            matching: find.byType(BeeMenuRow));
+            of: find.text(l.mineShareApp), matching: find.byType(BeeMenuRow));
         final navigationTop = tester
             .getTopLeft(find.byKey(const ValueKey('test-floating-navigation')))
             .dy;
@@ -396,7 +390,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
-  testWidgets('320 大字深色保留 Android 全部菜单，Star 弹窗关闭后不跳动', (tester) async {
+  testWidgets('320 大字深色可滚动访问关于、年度报告和本地分享', (tester) async {
     await open(tester,
         size: const Size(320, 568), scale: 1.4, brightness: Brightness.dark);
     final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
@@ -406,28 +400,44 @@ void main() {
       l.automation,
       l.appearanceSettings,
       l.about,
-      l.mineHelp,
-      l.mineSupportAuthor,
       l.annualReportTitle,
       l.mineShareApp,
-      l.mineCopyPromoText
     ]) {
       await tester.scrollUntilVisible(find.text(label), 200,
           scrollable: find.byType(Scrollable).first);
       expect(find.text(label), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
-    await tester.ensureVisible(find.text(l.mineSupportAuthor));
+    await close(tester);
+  });
+  testWidgets('我的不展示上游更新、投票、推广或 GitHub 绑定入口', (tester) async {
+    // 让整个列表一次构建，避免对尚未滚到的行做无效的负向断言。
+    await open(tester, size: const Size(398, 1800));
+    final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
+    final rows = tester.widgetList<BeeMenuRow>(find.byType(BeeMenuRow));
+    expect(
+        rows.map((row) => row.title),
+        unorderedEquals([
+          l.mineCloudService,
+          l.smartBilling,
+          l.dataManagement,
+          l.automation,
+          l.appearanceSettings,
+          l.about,
+          l.annualReportTitle,
+          l.mineShareApp,
+        ]));
+    expect(rows.singleWhere((row) => row.title == l.about).trailing, isNull);
+    expect(find.byKey(const ValueKey('mine-about-update')), findsNothing);
+    expect(find.byKey(const ValueKey('mine-voxpop-polls')), findsNothing);
+    expect(find.byKey(const ValueKey('mine-community-badge')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('profile-avatar')));
     await tester.pumpAndSettle();
-    final pos =
-        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    final before = pos.pixels;
-    await tester.tap(find.text(l.mineSupportAuthor));
+    expect(find.text(l.mineDisplayNameEditTitle), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('mine-profile-bind-github')), findsNothing);
+    await tester.tap(find.text(l.commonCancel));
     await tester.pumpAndSettle();
-    expect(find.byType(BeeDialog), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
-    await tester.pumpAndSettle();
-    expect(pos.pixels, before);
     expect(tester.takeException(), isNull);
     await close(tester);
   });

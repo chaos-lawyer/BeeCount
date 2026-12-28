@@ -1888,9 +1888,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sharePosterSaveSuccess => '已保存到相册';
 
   @override
-  String get shareGuidanceCopyText => '用蜜蜂记账记录生活，开源免费无广告！🐝 下载地址：https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => '文案已复制';
 
   @override
@@ -3612,9 +3609,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateCannotOpenLink => '无法打开链接';
 
   @override
-  String get updateManualVisit => '请手动在浏览器中访问：\\nhttps://github.com/TNT-Likely/BeeCount/releases';
-
-  @override
   String get updateNoLocalApkTitle => '未找到更新包';
 
   @override
@@ -5313,7 +5307,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get about => '关于';
 
   @override
-  String get aboutDesc => '版本信息、帮助与反馈';
+  String get aboutDesc => '版本信息与日志';
 
   @override
   String get mineRateApp => '给应用评分';
@@ -5325,7 +5319,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutPageTitle => '关于';
 
   @override
-  String get aboutPageSubtitle => '应用信息和帮助';
+  String get aboutPageSubtitle => '自用修改版';
 
   @override
   String get aboutPageLoadingVersion => '加载版本号中...';
@@ -9404,10 +9398,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4MineFeaturesGroup => '功能管理';
 
   @override
-  String get v4MineHelpGroup => '帮助与信息';
+  String get v4MineHelpGroup => '应用信息';
 
   @override
-  String get v4MineSupportGroup => '支持我们';
+  String get v4MineSupportGroup => '报告与分享';
 
   @override
   String get v4ConfigImportWarning => '导入将覆盖现有配置，建议先备份当前配置。';
@@ -10884,9 +10878,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get githubHonorTierUnlocked => '已达成';
-
-  @override
-  String get githubHonorRuleStargazer => 'Star 主仓库 TNT-Likely/BeeCount';
 
   @override
   String get githubHonorRuleBuilder => '生态 6 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
@@ -14210,9 +14201,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get sharePosterSaveSuccess => '已儲存到相簿';
 
   @override
-  String get shareGuidanceCopyText => '用蜜蜂記帳記錄生活，開源免費無廣告！🐝 下載地址：https://github.com/TNT-Likely/BeeCount';
-
-  @override
   String get shareGuidanceCopied => '文案已複製';
 
   @override
@@ -15934,9 +15922,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get updateCannotOpenLink => '無法開啟連結';
 
   @override
-  String get updateManualVisit => '請手動在瀏覽器中存取：\\nhttps://github.com/TNT-Likely/BeeCount/releases';
-
-  @override
   String get updateNoLocalApkTitle => '未找到更新包';
 
   @override
@@ -17635,7 +17620,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get about => '關於';
 
   @override
-  String get aboutDesc => '版本資訊、說明與回饋';
+  String get aboutDesc => '版本資訊與日誌';
 
   @override
   String get mineRateApp => '給應用評分';
@@ -17647,7 +17632,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aboutPageTitle => '關於';
 
   @override
-  String get aboutPageSubtitle => '應用程式資訊和說明';
+  String get aboutPageSubtitle => '自用修改版';
 
   @override
   String get aboutPageLoadingVersion => '載入版本號中...';
@@ -21726,10 +21711,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4MineFeaturesGroup => '功能管理';
 
   @override
-  String get v4MineHelpGroup => '幫助與資訊';
+  String get v4MineHelpGroup => '應用程式資訊';
 
   @override
-  String get v4MineSupportGroup => '支持我們';
+  String get v4MineSupportGroup => '報告與分享';
 
   @override
   String get v4ConfigImportWarning => '匯入將覆蓋現有設定，建議先備份目前設定。';
@@ -23206,9 +23191,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get githubHonorTierUnlocked => '已達成';
-
-  @override
-  String get githubHonorRuleStargazer => 'Star 主倉庫 TNT-Likely/BeeCount';
 
   @override
   String get githubHonorRuleBuilder => '生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
