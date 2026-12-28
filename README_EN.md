@@ -1,3 +1,5 @@
+> **Personal fork.** This repository is a modified version of [BeeCount](https://github.com/TNT-Likely/BeeCount) maintained for personal bookkeeping and self-hosting.
+
 <div align="center">
 
 <h1>
