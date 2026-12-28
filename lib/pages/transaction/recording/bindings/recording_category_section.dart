@@ -20,8 +20,9 @@ import '../../../../utils/category_utils.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 
-final recordingCategoriesProvider = FutureProvider.family<List<Category>,
-    ({int ledgerId, String kind})>((ref, query) async {
+final recordingCategoriesProvider =
+    FutureProvider.family<List<Category>, ({int ledgerId, String kind})>(
+        (ref, query) async {
   ref.watch(categoryListRefreshProvider);
   ref.watch(sharedResourceRefreshProvider);
   ref.watch(syncGenerationProvider);
@@ -141,6 +142,8 @@ class _RecordingCategorySectionState
   int? _expandedId;
   bool _hasExpansionOverride = false;
   final _childScroll = ScrollController();
+  final _categoryScroll = ScrollController();
+  late int? _promotedParentId = widget.selectedId;
   final _selectedChildAnchor = GlobalKey();
   int? _revealedParent, _revealedChild, _revealedChildIndex;
   bool _fallbackPending = false;
@@ -164,6 +167,7 @@ class _RecordingCategorySectionState
   @override
   void dispose() {
     _childScroll.dispose();
+    _categoryScroll.dispose();
     super.dispose();
   }
 
@@ -194,6 +198,10 @@ class _RecordingCategorySectionState
         oldWidget.ledgerId != widget.ledgerId) {
       _expandedId = null;
       _hasExpansionOverride = false;
+      _promotedParentId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _categoryScroll.hasClients) _categoryScroll.jumpTo(0);
+      });
     }
   }
 
@@ -275,8 +283,10 @@ class _RecordingCategorySectionState
     if (result != null && mounted) {
       setState(() {
         _expandedId = result.parentId;
+        _promotedParentId = result.parentId ?? result.id;
         _hasExpansionOverride = true;
       });
+      if (_categoryScroll.hasClients) _categoryScroll.jumpTo(0);
       widget.onSelected(result);
     }
   }
@@ -388,13 +398,23 @@ class _RecordingCategorySectionState
                     .toInt() -
             1
         : parents.length;
-    final visible = parents.take(capacity).toList();
-    final keep = {activeParent, if (showChildren) expandedParent?.id};
-    for (final parent in parents.where((c) => keep.contains(c.id))) {
-      if (visible.contains(parent)) continue;
-      final index = visible.lastIndexWhere((c) => !keep.contains(c.id));
-      if (index >= 0) visible[index] = parent;
+    final leading = parents.take(capacity).toList();
+    final promoted = parents
+        .where((category) =>
+            category.id ==
+            (_promotedParentId == widget.selectedId
+                ? activeParent
+                : _promotedParentId))
+        .firstOrNull;
+    if (promoted != null && leading.isNotEmpty && !leading.contains(promoted)) {
+      leading[leading.length - 1] = promoted;
     }
+    final leadingIds = leading.map((category) => category.id).toSet();
+    final entries = <Category?>[
+      ...leading,
+      if (!widget.showAll) null,
+      ...parents.where((category) => !leadingIds.contains(category.id)),
+    ];
 
     Widget tile(Category category) {
       final selected = activeParent == category.id;
@@ -477,8 +497,7 @@ class _RecordingCategorySectionState
       );
     }
 
-    final entries = <Widget>[...visible.map(tile)];
-    if (!widget.showAll) {
+    Widget moreEntry() {
       final moreTile = RecordingCategoryTile(
         compact: narrow,
         key: const ValueKey('recording-more-categories'),
@@ -486,17 +505,17 @@ class _RecordingCategorySectionState
         icon: const BeeLineIcon('Grid2x2', size: 18),
         onTap: _more,
       );
-      entries.add(useFiveColumns
+      return useFiveColumns
           ? Semantics(
               excludeSemantics: true,
               button: true,
               enabled: true,
               label: l10n.v4RecordingMoreCategories,
               onTap: _more,
-              child: moreTile,
-            )
-          : moreTile);
+              child: moreTile)
+          : moreTile;
     }
+
     final rows = <Widget>[];
     for (var i = 0; i < entries.length; i += columns) {
       final row = Row(
@@ -504,23 +523,40 @@ class _RecordingCategorySectionState
         children: List.generate(
           columns,
           (offset) => Expanded(
-              child: i + offset < entries.length
-                  ? entries[i + offset]
-                  : const SizedBox.shrink()),
+              child: i + offset >= entries.length
+                  ? const SizedBox.shrink()
+                  : entries[i + offset] == null
+                      ? moreEntry()
+                      : tile(entries[i + offset]!)),
         ),
       );
       rows.add(bound ? SizedBox(height: rowHeight, child: row) : row);
       if (showChildren &&
-          visible
+          entries
               .skip(i)
               .take(columns)
-              .any((c) => c.id == expandedParent?.id)) {
+              .any((c) => c?.id == expandedParent?.id)) {
         rows.add(childGroup());
       }
     }
+    final padding = EdgeInsets.symmetric(
+        horizontal: horizontalPadding, vertical: verticalPadding);
+    if (bound && entries.length > capacity + 1) {
+      return BeeSurface(
+        child: Scrollbar(
+          controller: _categoryScroll,
+          child: ListView(
+            key: const ValueKey('recording-categories-scroll'),
+            controller: _categoryScroll,
+            cacheExtent: 0,
+            padding: padding,
+            children: rows,
+          ),
+        ),
+      );
+    }
     return BeeSurface(
-      padding: EdgeInsets.symmetric(
-          horizontal: horizontalPadding, vertical: verticalPadding),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

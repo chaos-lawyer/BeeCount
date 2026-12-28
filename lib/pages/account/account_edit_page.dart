@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/billing/post_processor.dart';
 import '../../utils/currencies.dart';
 import '../../utils/account_type_utils.dart';
+import '../../utils/account_brands.dart';
 import '../../utils/credit_card_statement.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
 import '../../providers/credit_card_reminder_providers.dart';
@@ -147,7 +148,8 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                 const SizedBox(height: 6),
                                 Text(
                                   l.accountReconcileLoanInputHint,
-                                  key: const ValueKey('account-loan-input-hint'),
+                                  key:
+                                      const ValueKey('account-loan-input-hint'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     height: 1.45,
@@ -399,6 +401,40 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
             BeeStatus(label: l.creditCardDaysSoftHint, tone: BeeTone.warning));
   }
 
+  Future<void> _pickBankBrand(AppLocalizations l) async {
+    final locale = Localizations.localeOf(context);
+    final selected = resolveAccountBrand(
+        type: _selectedType, bankName: _bankNameController.text);
+    final bank = await showBeeSheet<AccountBrand>(context,
+        title: l.accountBankName,
+        child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * .55,
+            child: BeeChoicePicker<AccountBrand>(
+                items: [
+                  for (final brand in accountBanks)
+                    BeeChoice(
+                        value: brand,
+                        title: brand.label(locale),
+                        leading: AccountTypeIcon(
+                            type: 'bank_card',
+                            bankName: brand.chinese,
+                            size: 28),
+                        searchText: [
+                          brand.chinese,
+                          brand.traditional,
+                          brand.english,
+                          ...brand.aliases
+                        ].join(' ')),
+                ],
+                selected: selected,
+                searchLabel: l.commonSearch,
+                emptyLabel: l.commonEmpty,
+                onSelected: (value) => Navigator.pop(context, value))));
+    if (bank != null && mounted) {
+      _bankNameController.text = bank.label(locale);
+    }
+  }
+
   Widget _bankFields(AppLocalizations l) =>
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
@@ -406,7 +442,15 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                 key: const ValueKey('account-bank-name'),
                 label: l.accountBankName,
                 hint: l.accountBankNameHint,
-                controller: _bankNameController)),
+                controller: _bankNameController,
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _bankNameController,
+                    builder: (context, value, _) => IconButton(
+                        key: const ValueKey('account-bank-brand-picker'),
+                        tooltip: l.accountBankName,
+                        onPressed: () => _pickBankBrand(l),
+                        icon: AccountTypeIcon(
+                            type: _selectedType, bankName: value.text))))),
         const SizedBox(width: 10),
         Expanded(
             child: BeeField(
@@ -459,7 +503,8 @@ class _AccountCreditDayField extends StatelessWidget {
                         onTap: () => showBeeSheet<void>(context,
                             title: label,
                             child: SingleChildScrollView(
-                                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                                child:
+                                    Wrap(spacing: 6, runSpacing: 6, children: [
                               for (var day = 1; day <= 28; day++)
                                 SizedBox(
                                     width: 58,

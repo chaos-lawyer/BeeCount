@@ -622,7 +622,7 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                               record(v);
                             })),
                     onDeleteRequested: () async {
-                      record('左滑删除：需确认');
+                      record('长滑删除');
                     },
                     deleteLabel: '删除',
                     hasAttachment: true)),

@@ -15,6 +15,12 @@ class RecordingAmountCalculator {
   RecordingAmountCalculator({double? initialAmount})
       : _input = formatInputNumber(initialAmount ?? 0.0);
 
+  RecordingAmountCalculator.copy(RecordingAmountCalculator source)
+      : _input = source._input,
+        _leftInput = source._leftInput,
+        _accumulator = source._accumulator,
+        _operator = source._operator;
+
   String get input => _input;
   double get accumulator => _accumulator;
   String? get operator => _operator;

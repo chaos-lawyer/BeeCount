@@ -160,6 +160,7 @@ class TransactionEditUtils {
                   initialTagIds: tagIds,
                   // 账单标记（不计入收支/预算）回显
                   initialExcludeFromStats: transaction.excludeFromStats,
+                  initialFinancialDetailsJson: transaction.financialDetailsJson,
                   initialExcludeFromBudget: transaction.excludeFromBudget,
                   // v30 多币种:编辑外币交易时汇率行按隐含汇率回显
                   initialCurrencyCode: transaction.currencyCode,

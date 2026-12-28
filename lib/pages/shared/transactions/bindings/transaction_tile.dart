@@ -1,3 +1,4 @@
+import '../../../../models/financial_amounts.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,7 @@ class TransactionTileBinding extends ConsumerWidget {
       this.ledgerName,
       this.baseCurrency,
       this.transferDirection,
-      this.onDelete,
+      this.canDelete = false,
       this.openDetailsOnTap = false,
       this.allowCategoryNavigation = true,
       this.accountsEnabled = true,
@@ -44,13 +45,16 @@ class TransactionTileBinding extends ConsumerWidget {
       allowCategoryNavigation;
   final String? ledgerName, baseCurrency;
   final int? transferDirection;
-  final Future<void> Function()? onDelete;
+  final bool canDelete;
   final VoidCallback? onSelect;
   final VoidCallback onReturned;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = row.t, transfer = row.t.type == 'transfer';
     final l = AppLocalizations.of(context);
+    final financial = FinancialDetails.fromStorage(t.financialDetailsJson);
+    final isReimbursement = financial.reimbursable ||
+        financial.settlementKind == 'reimbursement_receipt';
     final name =
         CategoryUtils.getDisplayName(row.category?.name, context, kind: t.type);
     Future<void> open(Widget page) async {
@@ -63,13 +67,17 @@ class TransactionTileBinding extends ConsumerWidget {
         transactionId: t.id, ledgerId: t.ledgerId, allLedgers: allLedgers));
 
     return TransactionListItem(
+        reimbursementTransaction: t,
+        gestureTransaction: openDetailsOnTap ? null : t,
+        gestureAllLedgers: allLedgers,
+        afterGestureAction: onReturned,
         horizontalInset: 0,
         icon: getCategoryIconData(category: row.category, categoryName: name),
         category: row.category,
         ledgerName: ledgerName,
         baseCurrencyCode: baseCurrency,
         alwaysShowCurrency: allLedgers,
-        onDelete: onDelete,
+        canDelete: canDelete,
         title: transfer && (t.note?.isEmpty ?? true)
             ? l.transferTitle
             : t.note ?? '',
@@ -104,7 +112,7 @@ class TransactionTileBinding extends ConsumerWidget {
         onSelectionChanged: onSelect,
         onTap: batch
             ? null
-            : openDetailsOnTap
+            : openDetailsOnTap || isReimbursement
                 ? openDetails
                 : () async {
                     await TransactionEditUtils.editTransaction(

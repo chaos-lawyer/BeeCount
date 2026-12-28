@@ -14,6 +14,7 @@ import '../../../utils/app_localizations_resolver.dart';
 import '../../../utils/credit_card_statement.dart';
 import '../../../utils/format_money.dart';
 import '../../../services/system/logger_service.dart';
+import '../../../models/financial_amounts.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
 import '../base_repository.dart';
@@ -413,6 +414,7 @@ class LocalRepository extends BaseRepository {
     int? recurringId,
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
     List<int> tagIds = const [],
   }) async {
     // v30 带折算兜底(02 §六):任何调用方(单币种记账/AI/周期模板)未传两字段
@@ -425,6 +427,26 @@ class LocalRepository extends BaseRepository {
       nativeAmount: nativeAmount,
     );
     return db.transaction(() async {
+      final financial = FinancialDetails.fromStorage(financialDetailsJson);
+      final debtOrigin = financial.debtOriginId;
+      if (debtOrigin != null) {
+        final origin = await (db.select(db.transactions)
+              ..where((tx) =>
+                  tx.ledgerId.equals(ledgerId) & tx.syncId.equals(debtOrigin)))
+            .getSingleOrNull();
+        final kind = financial.debtKind;
+        final originKind = FinancialDetails.fromStorage(origin?.financialDetailsJson).debtKind;
+        if (origin == null || type != 'transfer' ||
+            !((kind == 'repay' && originKind == 'borrow') ||
+                (kind == 'collect' && originKind == 'lend'))) {
+          throw StateError('Debt payment requires an originating principal');
+        }
+        final paid = (await getDebtPayments(origin)).fold<int>(
+            0, (sum, row) => sum + (row.amount * 100).round());
+        if (paid + (amount * 100).round() > (origin.amount * 100).round()) {
+          throw StateError('Payment exceeds the remaining principal');
+        }
+      }
       final id = await _transactionRepo.addTransaction(
         ledgerId: ledgerId,
         type: type,
@@ -443,6 +465,7 @@ class LocalRepository extends BaseRepository {
         recurringId: recurringId,
         currencyCode: cc,
         nativeAmount: na,
+        financialDetailsJson: financialDetailsJson,
       );
       if (changeTracker != null || tagIds.isNotEmpty) {
         final tx = await _transactionRepo.getTransactionById(id);
@@ -524,6 +547,8 @@ class LocalRepository extends BaseRepository {
     bool? excludeFromBudget,
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
+    bool writeFinancialDetails = false,
   }) async {
     return db.transaction(() async {
       final old = await _transactionRepo.getTransactionById(id);
@@ -572,6 +597,8 @@ class LocalRepository extends BaseRepository {
         excludeFromBudget: excludeFromBudget,
         currencyCode: effCurrency,
         nativeAmount: effNative,
+        financialDetailsJson: financialDetailsJson,
+        writeFinancialDetails: writeFinancialDetails,
       );
       if (changeTracker != null && old?.syncId != null) {
         final updated = await _transactionRepo.getTransactionById(id);
@@ -583,8 +610,16 @@ class LocalRepository extends BaseRepository {
   @override
   Future<void> deleteTransaction(int id) async {
     return db.transaction(() async {
+      final tx = await _transactionRepo.getTransactionById(id);
+      if (tx != null) {
+        final detail = FinancialDetails.fromStorage(tx.financialDetailsJson);
+        if ((tx.type == 'expense' && (await getSettlementReceipts(tx)).isNotEmpty) ||
+            ((detail.debtKind == 'borrow' || detail.debtKind == 'lend') &&
+                (await getDebtPayments(tx)).isNotEmpty)) {
+          throw StateError('Reverse linked payments before removing the original');
+        }
+      }
       if (changeTracker != null) {
-        final tx = await _transactionRepo.getTransactionById(id);
         if (tx?.syncId != null) {
           await changeTracker!.recordLedgerChange(
             entityType: 'transaction',
@@ -957,17 +992,24 @@ class LocalRepository extends BaseRepository {
         days[day.toIso8601String().substring(0, 10)] = day;
       }
       final totals = <String, TransactionDayTotals>{};
+      final reimbursements = <String, ReimbursementDayTotals>{};
       for (final entry in days.entries) {
         final start = entry.value;
         final end = DateTime(start.year, start.month, start.day + 1);
         // Match the existing journal day header: exclude flags do not filter
         // these totals, transfers do not contribute, refunds keep their sign.
-        final total = await db.customSelect('''
+        final total = await db.customSelect(r'''
           SELECT
             COALESCE(SUM(CASE WHEN type = 'income'
               THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
             COALESCE(SUM(CASE WHEN type = 'expense'
-              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
+              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense,
+            COALESCE(SUM(CASE WHEN type = 'expense'
+              AND json_extract(financial_details_json, '$.reimbursable') = 1
+              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS advances,
+            COALESCE(SUM(CASE WHEN type = 'income'
+              AND json_extract(financial_details_json, '$.settlement_kind') = 'reimbursement_receipt'
+              THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS receipts
           FROM transactions
           WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
           ''', variables: [
@@ -981,11 +1023,16 @@ class LocalRepository extends BaseRepository {
           income: total.read<double>('income'),
           expense: total.read<double>('expense'),
         );
+        reimbursements[entry.key] = (
+          advances: total.read<double>('advances'),
+          receipts: total.read<double>('receipts'),
+        );
       }
       return HomeTransactionPreview(
           ledgerId: ledgerId,
           totalCount: count.read<int>('count'),
           dayTotals: Map.unmodifiable(totals),
+          reimbursementDayTotals: Map.unmodifiable(reimbursements),
           rows: List.unmodifiable(recent.map((row) => (
                 t: row.t,
                 category: row.category,
@@ -1123,6 +1170,61 @@ class LocalRepository extends BaseRepository {
       }
     }
   }
+
+  Future<List<Transaction>> getDebtPayments(Transaction original) async {
+    final syncId = original.syncId;
+    if (syncId == null) return const [];
+    final rows = await db.customSelect(
+      r"""
+      SELECT * FROM transactions
+      WHERE ledger_id = ?
+        AND json_extract(financial_details_json, '$.debt_origin_id') = ?
+      ORDER BY happened_at, sync_id
+      """,
+      variables: [d.Variable(original.ledgerId), d.Variable(syncId)],
+      readsFrom: {db.transactions},
+    ).get();
+    return rows.map((row) => db.transactions.map(row.data)).toList();
+  }
+
+  Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>
+      _transactionRepo.watchReimbursementTransactions(ledgerId);
+
+  Future<List<Transaction>> getSettlementReceipts(Transaction original) async {
+    final syncId = original.syncId;
+    if (syncId == null) return const [];
+    final rows = await db.customSelect(
+      r"""
+      SELECT * FROM transactions
+      WHERE ledger_id = ?
+        AND json_extract(financial_details_json, '$.original_transaction_id') = ?
+      ORDER BY happened_at, sync_id
+      """,
+      variables: [d.Variable(original.ledgerId), d.Variable(syncId)],
+      readsFrom: {db.transactions},
+    ).get();
+    return rows.map((row) => db.transactions.map(row.data)).toList();
+  }
+
+  Future<void> setReimbursementClosed(int id, bool closed) =>
+      db.transaction(() async {
+        final old = await _transactionRepo.getTransactionById(id);
+        if (old == null || old.type != 'expense') {
+          throw StateError('Original expense is unavailable');
+        }
+        final detail = FinancialDetails.fromStorage(old.financialDetailsJson);
+        if (!detail.reimbursable) throw StateError('Expense is not reimbursable');
+        if (detail.reimbursementClosed == closed) return;
+        await (db.update(db.transactions)..where((row) => row.id.equals(id)))
+            .write(TransactionsCompanion(
+          financialDetailsJson:
+              d.Value(detail.copyWith(reimbursementClosed: closed).toStorage()),
+        ));
+        final updated = await _transactionRepo.getTransactionById(id);
+        if (updated != null && updated.syncId != null) {
+          await changeTracker?.recordTransactionEdit(old, updated);
+        }
+      });
 
   @override
   Future<Transaction?> getFirstTransactionByLedger(int ledgerId) =>
@@ -3014,7 +3116,9 @@ class LocalRepository extends BaseRepository {
       await edit(tx, ledgerSyncId);
       final after = await readTransactionSyncTags(db, tx, ledgerSyncId);
       if (listEquals(before.names, after.names) &&
-          listEquals(before.ids, after.ids)) return;
+          listEquals(before.ids, after.ids)) {
+        return;
+      }
       await tracker.recordLedgerChange(
         entityType: 'transaction',
         entityId: tx.id,

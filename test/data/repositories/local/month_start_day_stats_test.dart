@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 
 void main() {
@@ -26,6 +27,40 @@ void main() {
   Future<void> addTx(int lid, String type, double amount, DateTime at) =>
       repo.addTransaction(
           ledgerId: lid, type: type, amount: amount, happenedAt: at);
+
+  test('linked receipts affect the original period and excess arrival period', () async {
+    final ledger = await seedLedger();
+    final origin = await repo.addTransaction(
+      ledgerId: ledger, type: 'expense', amount: 100, syncId: 'expense',
+      happenedAt: DateTime(2026, 6, 1),
+      financialDetailsJson: const FinancialDetails(reimbursable: true).toStorage(),
+    );
+    Future<void> receive(double amount, String kind, int month) async {
+      await repo.addTransaction(
+        ledgerId: ledger, type: 'income', amount: amount, happenedAt: DateTime(2026, month, 2),
+        excludeFromStats: true, excludeFromBudget: true,
+        financialDetailsJson: FinancialDetails(
+          settlementKind: kind, originalTransactionId: 'expense',
+        ).toStorage(),
+      );
+    }
+
+    await receive(30, 'refund', 7);
+    await receive(40, 'reimbursement_receipt', 7);
+    final june = DateTime(2026, 6);
+    expect(await repo.monthlyTotals(ledgerId: ledger, month: june), (0.0, 0.0));
+    await repo.setReimbursementClosed(origin, true);
+    expect(await repo.monthlyTotals(ledgerId: ledger, month: june), (0.0, 30.0));
+    expect(
+      (await repo.totalsByCategory(ledgerId: ledger, type: 'expense',
+          start: june, end: DateTime(2026, 7))).single.total,
+      30,
+    );
+    await receive(45, 'refund', 8);
+    expect(await repo.monthlyTotals(ledgerId: ledger, month: june), (0.0, 0.0));
+    expect(await repo.monthlyTotals(ledgerId: ledger, month: DateTime(2026, 8)), (15.0, 0.0));
+    await expectLater(repo.deleteTransaction(origin), throwsStateError);
+  });
 
   test('monthlyTotals 按起始日聚合: 6月标签 = [6.15, 7.15)', () async {
     final lid = await seedLedger(monthStartDay: 15);

@@ -10,6 +10,7 @@ import '../../db.dart';
 import '../../../utils/month_range.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../models/note_history.dart';
+import '../../../models/home_transaction_preview.dart';
 import '../transaction_repository.dart';
 import '../../../services/system/logger_service.dart';
 
@@ -123,6 +124,23 @@ class LocalTransactionRepository implements TransactionRepository {
               ));
       watch.attach(listener);
     }, isBroadcast: true);
+  }
+
+  Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) {
+    final query = db.select(db.transactions).join(_txJoins())
+      ..where(db.transactions.ledgerId.equals(ledgerId) &
+          const d.CustomExpression<bool>(r'''
+            ((transactions.type = 'expense'
+              AND json_extract(transactions.financial_details_json, '$.reimbursable') = 1)
+             OR (transactions.type = 'income'
+              AND json_extract(transactions.financial_details_json, '$.settlement_kind')
+                IN ('refund', 'reimbursement_receipt')))
+          '''))
+      ..orderBy([
+        d.OrderingTerm.desc(db.transactions.happenedAt),
+        d.OrderingTerm.desc(db.transactions.id),
+      ]);
+    return _watchTxJoinWithSharedHydration(query);
   }
 
   /// Read the transactions and all referenced resources in one SQLite snapshot.
@@ -519,6 +537,7 @@ class LocalTransactionRepository implements TransactionRepository {
     int? recurringId,
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
   }) async {
     // v30:子仓收「已定值」直写;带折算的兜底(查账户/汇率)在聚合
     // LocalRepository 包装层(子仓拿不到汇率)。
@@ -540,6 +559,7 @@ class LocalTransactionRepository implements TransactionRepository {
           excludeFromBudget: d.Value(excludeFromBudget),
           currencyCode: d.Value(currencyCode),
           nativeAmount: d.Value(nativeAmount),
+          financialDetailsJson: d.Value(financialDetailsJson),
         ));
   }
 
@@ -658,6 +678,8 @@ class LocalTransactionRepository implements TransactionRepository {
     bool? excludeFromBudget,
     String? currencyCode,
     double? nativeAmount,
+    String? financialDetailsJson,
+    bool writeFinancialDetails = false,
   }) async {
     // 处理 accountId 参数
     final d.Value<int?> accountIdValue;
@@ -678,6 +700,9 @@ class LocalTransactionRepository implements TransactionRepository {
         happenedAt:
             happenedAt != null ? d.Value(happenedAt) : const d.Value.absent(),
         accountId: accountIdValue,
+        financialDetailsJson: writeFinancialDetails
+            ? d.Value(financialDetailsJson)
+            : const d.Value.absent(),
         categorySyncIdOverride: d.Value(categorySyncIdOverride),
         accountSyncIdOverride: d.Value(accountSyncIdOverride),
         toAccountSyncIdOverride: d.Value(toAccountSyncIdOverride),

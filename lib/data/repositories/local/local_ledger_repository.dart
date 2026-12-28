@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
+import '../../../models/financial_amounts.dart';
 import '../ledger_repository.dart';
 import '../../../utils/app_localizations_resolver.dart';
 
@@ -125,8 +126,11 @@ class LocalLedgerRepository implements LedgerRepository {
         balance += v;
       } else if (t.type == 'expense') {
         balance -= v;
+      } else if (t.type == 'transfer' && t.financialDetailsJson != null) {
+        final detail = FinancialDetails.fromStorage(t.financialDetailsJson);
+        final rate = t.amount == 0 ? 1 : v / t.amount;
+        balance += (detail.discount - detail.fee) / 100 * rate;
       }
-      // transfer 不影响总余额
     }
 
     return (balance: balance, transactionCount: transactionCount);

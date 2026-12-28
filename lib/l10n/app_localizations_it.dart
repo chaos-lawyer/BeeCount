@@ -527,6 +527,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get commonYesterday => 'Ieri';
 
   @override
+  String get commonDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get commonDayAfterTomorrow => 'In two days';
+
+  @override
   String get commonSearch => 'Cerca';
 
   @override
@@ -1585,6 +1591,80 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get mineAvatarDelete => 'Elimina immagine';
+
+  @override
+  String get annualInviteName => 'A Year in Orbit';
+
+  @override
+  String get annualInviteDay => 'You lit up 1 day';
+
+  @override
+  String annualInviteYear(String year) {
+    return '$year in review';
+  }
+
+  @override
+  String annualInviteDays(String days) {
+    return 'You lit up $days days';
+  }
+
+  @override
+  String annualInviteEntries(String entries) {
+    return 'Your $entries entries became a sky full of stars.';
+  }
+
+  @override
+  String get annualInviteShort => 'Every entry is a star';
+
+  @override
+  String get annualInviteOne => 'One entry worth remembering';
+
+  @override
+  String get annualInviteQuiet => 'Your star map is ready';
+
+  @override
+  String get annualInvitePrivacy => 'Amounts are hidden by default.';
+
+  @override
+  String annualInviteStart(String year) {
+    return 'Explore my $year';
+  }
+
+  @override
+  String get annualInviteMute => 'Turn off yearly reminders';
+
+  @override
+  String get annualInviteMuted => 'Yearly reminders are off';
+
+  @override
+  String get annualInviteSetting => 'Remind me when my yearly recap is ready';
+
+  @override
+  String get annualInviteUndo => 'Undo';
+
+  @override
+  String get annualInviteOpen => 'View';
+
+  @override
+  String get annualInviteClose => 'Dismiss this year’s reminder';
+
+  @override
+  String get annualInviteFailed => 'Couldn’t open your recap';
+
+  @override
+  String get annualInviteRetry => 'Try again';
+
+  @override
+  String get annualInviteReturn => 'Back';
+
+  @override
+  String get annualInviteWait => 'Lighting up your star map…';
+
+  @override
+  String get annualStoryTitle => '3D story';
+
+  @override
+  String get annualStoryFailed => 'Could not open the 3D story. Please try again.';
 
   @override
   String get annualReportTitle => 'Resoconto annuale';
@@ -5703,6 +5783,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get transferIconSettingsDesc => 'Personalizza l’icona mostrata per i trasferimenti';
 
   @override
+  String get transferSwapAccounts => 'Swap transfer accounts';
+
+  @override
   String get transferFromAccount => 'Dal conto';
 
   @override
@@ -6976,6 +7059,24 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get calendarTitle => 'Calendario';
+
+  @override
+  String get recordingDayBeforeYesterday => 'Two days ago';
+
+  @override
+  String get recordingAddTime => 'Add time';
+
+  @override
+  String get recordingDateOnly => 'Date only';
+
+  @override
+  String get recordingLedgerAmountReset => 'The ledger currency changed. Enter the amount again.';
+
+  @override
+  String get recordingLedgerCheckFields => 'Some selections are unavailable in this ledger. Review the category, account, and tags.';
+
+  @override
+  String get recordingLedgerSwitchFailed => 'Could not switch ledgers. Your entries were kept.';
 
   @override
   String get calendarToday => 'Oggi';
@@ -12154,4 +12255,127 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => 'Select Adjustment Category';
+
+  @override
+  String get recordingHideTags => 'Hide tags in recording';
+
+  @override
+  String get recordingRefund => 'Refund';
+
+  @override
+  String get recordingReimbursementReceipt => 'Reimbursement payment';
+
+  @override
+  String get recordingReimbursementClose => 'Close reimbursement';
+
+  @override
+  String get recordingReimbursementReopen => 'Reopen reimbursement';
+
+  @override
+  String get recordingUnsettled => 'Unsettled';
+
+  @override
+  String get recordingTotalReceived => 'Total received';
+
+  @override
+  String get recordingExcessReceived => 'Excess received';
+
+  @override
+  String get recordingDebtType => 'Transfer purpose';
+
+  @override
+  String get recordingDebtBorrow => 'Borrow';
+
+  @override
+  String get recordingDebtLend => 'Lend';
+
+  @override
+  String get recordingDebtRepay => 'Repay principal';
+
+  @override
+  String get recordingDebtCollect => 'Collect principal';
+
+  @override
+  String get recordingDebtRemaining => 'Outstanding principal';
+
+  @override
+  String get recordingReimbursement => 'Reimbursement';
+
+  @override
+  String get reimbursementPending => 'Pending';
+
+  @override
+  String get reimbursementUnpaid => 'Unreimbursed';
+
+  @override
+  String get reimbursementPartial => 'Partially received';
+
+  @override
+  String get reimbursementClosed => 'Settled';
+
+  @override
+  String get reimbursementReceipts => 'Receipts';
+
+  @override
+  String get reimbursementAdvance => 'Advanced';
+
+  @override
+  String get reimbursementOutstanding => 'Outstanding';
+
+  @override
+  String get reimbursementMonthReceived => 'Received this month';
+
+  @override
+  String get reimbursementOrigin => 'Original expense';
+
+  @override
+  String get reimbursementNoResults => 'No matching reimbursement records';
+
+  @override
+  String get recordingTransferFee => 'Transfer fee';
+
+  @override
+  String get recordingDiscount => 'Discount';
+
+  @override
+  String get recordingFeeDeducted => 'Deduct from transfer amount';
+
+  @override
+  String get recordingClearAdjustment => 'Clear';
+
+  @override
+  String get recordingInvalidAdjustment => 'Check the amount, fee and discount';
+
+  @override
+  String get transactionGesturesTitle => 'Transaction gestures';
+
+  @override
+  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+
+  @override
+  String get transactionGestureTap => 'Tap';
+
+  @override
+  String get transactionGestureSwipeLeft => 'Long swipe left';
+
+  @override
+  String get transactionGestureSwipeRight => 'Long swipe right';
+
+  @override
+  String get transactionGestureDefault => 'Page default';
+
+  @override
+  String get transactionGestureNone => 'No action';
+
+  @override
+  String get transactionGestureShortSwipeLeft => 'Short swipe left';
+
+  @override
+  String get transactionGestureShortSwipeRight => 'Short swipe right';
+
+  @override
+  String get transactionGestureExpenseOnly => 'Expenses only';
+
+  @override
+  String get transactionGesturesHelp => 'Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.';
 }

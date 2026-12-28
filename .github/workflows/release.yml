@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - feat/financial-operations
     tags:
       - "*"
       - "!*-beta.*"
@@ -67,6 +69,9 @@ jobs:
             TARGET_TAG="$GITHUB_REF_NAME"
           elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             TARGET_TAG="$INPUT_TAG"
+          elif [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "✅ Branch build enabled for $GITHUB_REF_NAME"
+            exit 0
           else
             echo "::error::正式 Release 仅支持正式 tag 或从 main 手动运行。"
             exit 1
@@ -90,6 +95,14 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
+          if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
+            if (( BUILD_NUMBER < 300 )); then
+              BUILD_NUMBER=$((BUILD_NUMBER + 300))
+            fi
+            echo "Branch build number: $BUILD_NUMBER"
+            echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if (( BUILD_NUMBER < 300 || BUILD_NUMBER > 2100000000 )); then
             echo "::error::正式构建号必须在 300 到 2100000000 之间。"
             exit 1
@@ -109,7 +122,7 @@ jobs:
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
   android:
-    name: Android (APK + AAB)
+    name: Android (APK)
     runs-on: ubuntu-latest
     needs: [check-branch]
     if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success'
@@ -137,7 +150,7 @@ jobs:
               TAG_NAME="$INPUT_TAG"
             else
               SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
-              TAG_NAME="manual-${SHORT_SHA}"
+              TAG_NAME="4.3.0-dev.${SHORT_SHA}"
             fi
           fi
           echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
@@ -153,7 +166,7 @@ jobs:
 
       - name: Install Android build-tools and platforms
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -164,6 +177,16 @@ jobs:
 
       - name: Flutter pub get
         run: flutter pub get
+
+      - name: Build local AI native bridge
+        env:
+          BEECOUNT_LOCAL_AI: "1"
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}"
+          ndk="$sdk_root/ndk/27.0.12077973"
+          python3 native/local_ai/build.py android --ndk "$ndk"
+          python3 native/local_ai/build_speech.py android --ndk "$ndk"
 
       - name: Setup Android signing from secrets (optional)
         env:
@@ -204,13 +227,15 @@ jobs:
           export BUILD_TIME='${{ github.run_id }}'
           echo "Debug: CI_VERSION=$CI_VERSION"
           echo "Debug: TAG_NAME=${{ steps.meta.outputs.tag_name }}"
-          flutter build apk --release --flavor prod \
+          BEECOUNT_LOCAL_AI=1 flutter build apk --release --flavor prod \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
             --dart-define=BUILD_TIME="$BUILD_TIME" \
+            --dart-define=BEECOUNT_LOCAL_AI=true \
             --dart-define=APP_CHANNEL=apk
 
       - name: Build App Bundle (AAB)
+        if: false
         run: |
           export CI_VERSION='${{ steps.meta.outputs.tag_name }}'
           export GIT_COMMIT='${{ github.sha }}'
@@ -237,10 +262,11 @@ jobs:
           </manifest>
           MANIFEST_EOF
 
-          flutter build appbundle --release --flavor prod \
+          BEECOUNT_LOCAL_AI=1 flutter build appbundle --release --flavor prod \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
             --dart-define=BUILD_TIME="$BUILD_TIME" \
+            --dart-define=BEECOUNT_LOCAL_AI=true \
             --dart-define=GOOGLE_PLAY=true \
             --dart-define=APP_CHANNEL=googleplay
 
@@ -303,13 +329,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android
+          retention-days: 1
           if-no-files-found: error
-          path: |
-            build/app/outputs/apk/prod/release/beecount-*.apk
-            build/app/outputs/bundle/prodRelease/beecount-*.aab
+          path: build/app/outputs/apk/prod/release/beecount-*.apk
 
       - name: Upload AAB to Google Play Console
-        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || github.event_name == 'workflow_dispatch'
+        if: false
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -408,7 +433,7 @@ jobs:
     name: iOS (${{ matrix.variant }})
     runs-on: macos-latest
     needs: [check-branch]
-    if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success'
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -440,7 +465,7 @@ jobs:
               TAG_NAME="$INPUT_TAG"
             else
               SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
-              TAG_NAME="manual-${SHORT_SHA}"
+              TAG_NAME="4.3.0-dev.${SHORT_SHA}"
             fi
           fi
           echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
@@ -516,6 +541,14 @@ jobs:
 
       - name: Flutter pub get
         run: flutter pub get
+
+      - name: Build local AI native bridge
+        env:
+          BEECOUNT_LOCAL_AI: "1"
+        run: |
+          set -euo pipefail
+          python3 native/local_ai/build.py ios
+          python3 native/local_ai/build_speech.py ios
 
       - name: Update pubspec.yaml version (iOS)
         env:
@@ -654,11 +687,12 @@ jobs:
           else
             official_args=(--dart-define=APP_CHANNEL=ipa)
           fi
-          flutter build ios --release --no-codesign \
+          BEECOUNT_LOCAL_AI=1 flutter build ios --release --no-codesign \
             "${official_args[@]}" \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
-            --dart-define=BUILD_TIME="$BUILD_TIME" > "$build_output" 2>&1 || {
+            --dart-define=BUILD_TIME="$BUILD_TIME" \
+            --dart-define=BEECOUNT_LOCAL_AI=true > "$build_output" 2>&1 || {
               echo "::error::iOS 编译失败"
               exit 1
             }
@@ -793,10 +827,11 @@ jobs:
           export CI_VERSION='${{ steps.meta.outputs.tag_name }}'
           export GIT_COMMIT='${{ github.sha }}'
           export BUILD_TIME='${{ github.run_id }}'
-          flutter build ios --debug --simulator \
+          BEECOUNT_LOCAL_AI=1 flutter build ios --debug --simulator \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
-            --dart-define=BUILD_TIME="$BUILD_TIME"
+            --dart-define=BUILD_TIME="$BUILD_TIME" \
+            --dart-define=BEECOUNT_LOCAL_AI=true
 
       - name: Package iOS Runner.app (unsigned)
         if: matrix.variant != 'app-store'
@@ -870,6 +905,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ios
+          retention-days: 1
           path: |
             beecount-*-iphoneos.app.zip
             beecount-*-unsigned.ipa
@@ -883,7 +919,7 @@ jobs:
       - check-branch
       - android
       - ios
-    if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success' && needs.android.result == 'success' && needs.ios.result == 'success'
+    if: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

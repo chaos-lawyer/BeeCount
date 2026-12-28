@@ -1,3 +1,4 @@
+import '../../../models/financial_amounts.dart';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' as d;
@@ -13,6 +14,15 @@ import '../exceptions.dart';
 
 /// 本地账户Repository实现
 /// 基于 Drift 数据库实现
+const _transferDebitSql =
+    "amount + (COALESCE(json_extract(financial_details_json, '\$.fee_minor'), 0) "
+    "- COALESCE(json_extract(financial_details_json, '\$.discount_minor'), 0)) / 100.0";
+
+double _transferDebit(double amount, String? raw) {
+  final detail = FinancialDetails.fromStorage(raw);
+  return amount + (detail.fee - detail.discount) / 100;
+}
+
 class LocalAccountRepository implements AccountRepository {
   static const _uuid = Uuid();
   final BeeDatabase db;
@@ -301,7 +311,7 @@ class LocalAccountRepository implements AccountRepository {
         } else if (tx.type == 'expense') {
           balance -= tx.amount;
         } else if (tx.type == 'transfer') {
-          balance -= tx.amount;
+          balance -= _transferDebit(tx.amount, tx.financialDetailsJson);
         }
       }
       if (tx.toAccountId == accountId && tx.type == 'transfer') {
@@ -326,7 +336,8 @@ class LocalAccountRepository implements AccountRepository {
         SELECT account_id AS aid,
                SUM(CASE
                      WHEN type = 'income' THEN amount
-                     WHEN type IN ('expense', 'transfer') THEN -amount
+                     WHEN type = 'expense' THEN -amount
+                       WHEN type = 'transfer' THEN -($_transferDebitSql)
                      ELSE 0.0
                    END) AS delta
         FROM transactions
@@ -374,7 +385,8 @@ class LocalAccountRepository implements AccountRepository {
           SELECT account_id AS aid,
                  SUM(CASE
                        WHEN type = 'income' THEN amount
-                       WHEN type IN ('expense', 'transfer') THEN -amount
+                       WHEN type = 'expense' THEN -amount
+                       WHEN type = 'transfer' THEN -($_transferDebitSql)
                        ELSE 0.0
                      END) AS delta
           FROM transactions
@@ -423,7 +435,8 @@ class LocalAccountRepository implements AccountRepository {
           SELECT account_id AS aid,
                  SUM(CASE
                        WHEN type = 'income' THEN amount
-                       WHEN type IN ('expense', 'transfer') THEN -amount
+                       WHEN type = 'expense' THEN -amount
+                       WHEN type = 'transfer' THEN -($_transferDebitSql)
                        ELSE 0.0
                      END) AS delta
           FROM transactions
@@ -534,7 +547,8 @@ class LocalAccountRepository implements AccountRepository {
         SELECT account_id AS aid,
                SUM(CASE
                      WHEN type = 'income' THEN amount
-                     WHEN type IN ('expense', 'transfer') THEN -amount
+                     WHEN type = 'expense' THEN -amount
+                       WHEN type = 'transfer' THEN -($_transferDebitSql)
                      ELSE 0.0
                    END) AS balance_delta,
                SUM(CASE
@@ -860,6 +874,7 @@ class LocalAccountRepository implements AccountRepository {
               db.transactions.accountId,
               db.transactions.type,
               db.transactions.amount,
+              db.transactions.financialDetailsJson,
               db.transactions.happenedAt,
               db.transactions.ledgerId,
             ])
@@ -879,8 +894,10 @@ class LocalAccountRepository implements AccountRepository {
         final double delta;
         if (type == 'income') {
           delta = amount;
-        } else if (type == 'expense' || type == 'transfer') {
+        } else if (type == 'expense') {
           delta = -amount;
+        } else if (type == 'transfer') {
+          delta = -_transferDebit(amount, row.read(db.transactions.financialDetailsJson));
         } else {
           continue;
         }
@@ -1239,7 +1256,8 @@ class LocalAccountRepository implements AccountRepository {
           WHEN happened_at < ?2 THEN
             (CASE
               WHEN account_id = ?1 AND type = 'income' THEN amount
-              WHEN account_id = ?1 AND type IN ('expense', 'transfer') THEN -amount
+              WHEN account_id = ?1 AND type = 'expense' THEN -amount
+              WHEN account_id = ?1 AND type = 'transfer' THEN -($_transferDebitSql)
               ELSE 0 END) +
             (CASE
               WHEN to_account_id = ?1 AND type = 'transfer' THEN amount
@@ -1251,7 +1269,7 @@ class LocalAccountRepository implements AccountRepository {
         COALESCE(SUM(CASE
           WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'transfer'
             AND (to_account_id IS NULL OR to_account_id != ?1)
-          THEN amount ELSE 0 END), 0) AS cash_out_expense,
+          THEN $_transferDebitSql ELSE 0 END), 0) AS cash_out_expense,
         COALESCE(SUM(CASE
           WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'income'
           THEN amount ELSE 0 END), 0) AS cycle_refund,
@@ -1262,7 +1280,7 @@ class LocalAccountRepository implements AccountRepository {
         COALESCE(SUM(CASE
           WHEN happened_at >= ?3 AND happened_at < ?4 AND account_id = ?1 AND
             (type = 'expense' OR (type = 'transfer' AND (to_account_id IS NULL OR to_account_id != ?1)))
-          THEN amount ELSE 0 END), 0) AS unbilled_expense
+          THEN CASE WHEN type = 'transfer' THEN $_transferDebitSql ELSE amount END ELSE 0 END), 0) AS unbilled_expense
       FROM transactions
       WHERE (account_id = ?1 OR to_account_id = ?1)
         AND NOT (type = 'transfer' AND account_id = ?1 AND to_account_id = ?1)

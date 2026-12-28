@@ -436,7 +436,10 @@ class TransactionsSyncManager implements SyncService {
             excludeFromBudget:
                 drift.Value(raw['excludeFromBudget'] as bool? ?? false),
             currencyCode: drift.Value(currency),
-            nativeAmount: drift.Value(native)));
+            nativeAmount: drift.Value(native),
+            financialDetailsJson: drift.Value(raw['financialDetails'] is Map
+                ? jsonEncode(raw['financialDetails'])
+                : null)));
         tagsByIndex[i] = (tx.tagNames ?? const [])
             .map((name) => tagIds[name]!)
             .toSet()

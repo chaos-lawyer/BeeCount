@@ -6,6 +6,7 @@ import 'transaction_presentation.dart';
 import 'transaction_row_layout.dart';
 import 'transaction_swipe.dart';
 export 'transaction_fields.dart';
+export 'transaction_swipe.dart' show BeeTransactionSwipeAction;
 
 /// C3 transaction presentation: ordinary rows use two lines, complex rows at
 /// most three. The host supplies original values, preferences and callbacks.
@@ -37,6 +38,10 @@ class BeeTransactionRow extends StatelessWidget {
       this.tags = const [],
       this.onMenu,
       this.onDeleteRequested,
+      this.shortSwipeLeft,
+      this.swipeLeft,
+      this.shortSwipeRight,
+      this.swipeRight,
       this.deleteLabel,
       this.selected,
       this.onSelected,
@@ -45,6 +50,7 @@ class BeeTransactionRow extends StatelessWidget {
       this.kind = BeeTransactionKind.expense,
       this.readOnly = false,
       this.statusLabels = const [],
+      this.statusColors = const {},
       this.attachmentCount = 0,
       this.labels = const BeeTransactionRowLabels(),
       this.onMoreFieldsTap});
@@ -68,14 +74,19 @@ class BeeTransactionRow extends StatelessWidget {
   final VoidCallback? onMoreTagsTap, onAttachmentTap, onMoreFieldsTap;
   final Widget icon;
   final List<BeeTagData> tags;
-  final VoidCallback onCategoryTap, onTap;
+  final VoidCallback? onCategoryTap, onTap;
   final VoidCallback? onMenu;
   final Future<void> Function()? onDeleteRequested;
+  final BeeTransactionSwipeAction? shortSwipeLeft,
+      swipeLeft,
+      shortSwipeRight,
+      swipeRight;
   final bool? selected;
   final ValueChanged<bool>? onSelected;
   final bool hidden, hasAttachment, readOnly;
   final BeeTransactionKind kind;
   final List<String> statusLabels;
+  final Map<String, Color> statusColors;
   final int attachmentCount;
   final BeeTransactionRowLabels labels;
 
@@ -321,6 +332,15 @@ class BeeTransactionRow extends StatelessWidget {
         ]);
       }
 
+      Widget status(String id) {
+        final label = statusLabels[int.parse(id.substring(7))];
+        return Text(label,
+            key: ValueKey('transaction-$id'),
+            maxLines: 1,
+            softWrap: false,
+            style: smallStyle.copyWith(color: statusColors[label]));
+      }
+
       Widget token(String id) {
         final width = plan.widths[id];
         return switch (id) {
@@ -401,11 +421,7 @@ class BeeTransactionRow extends StatelessWidget {
                       decorationColor: theme.hintColor.withValues(alpha: .4))),
               () => _showFields(context),
               tooltip: labels.fieldsTitle),
-          _ => Text(statusLabels[int.parse(id.substring(7))],
-              key: ValueKey('transaction-$id'),
-              maxLines: 1,
-              softWrap: false,
-              style: smallStyle),
+          _ => status(id),
         };
       }
 
@@ -503,12 +519,31 @@ class BeeTransactionRow extends StatelessWidget {
             child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 65),
                 child: content)));
-    if (onDeleteRequested == null || readOnly || selected != null) return row;
+    if (readOnly || selected != null) return row;
+    final legacyDelete = onDeleteRequested == null
+        ? null
+        : (
+            label: deleteLabel ??
+                MaterialLocalizations.of(context).deleteButtonTooltip,
+            icon: 'Trash2',
+            destructive: true,
+            onPressed: onDeleteRequested!,
+          );
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final left = swipeLeft ?? (ltr ? legacyDelete : null);
+    final right = swipeRight ?? (ltr ? null : legacyDelete);
+    if (left == null &&
+        right == null &&
+        shortSwipeLeft == null &&
+        shortSwipeRight == null) {
+      return row;
+    }
     return TransactionSwipeAction(
         key: ValueKey('swipe-${key ?? title}'),
-        onDeleteRequested: onDeleteRequested!,
-        deleteLabel: deleteLabel ??
-            MaterialLocalizations.of(context).deleteButtonTooltip,
+        shortLeft: shortSwipeLeft,
+        left: left,
+        shortRight: shortSwipeRight,
+        right: right,
         child: row);
   }
 }

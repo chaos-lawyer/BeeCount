@@ -440,16 +440,17 @@ void main() {
         expect(await rowPixel(t, boundaryKey), color);
         expect(requested, 0);
         await t.drag(find.byKey(const ValueKey('transaction-swipe')),
-            const Offset(-110, 0));
-        await t.pumpAndSettle();
-        expect(t.getSize(clippingStrip).width, 78);
-        await t.tapAt(
-            t.getTopLeft(find.byKey(const ValueKey('transaction-swipe'))) +
-                const Offset(25, 40));
+            const Offset(-55, 0));
         await t.pumpAndSettle();
         expect(t.getSize(clippingStrip).width, 0);
         expect(await rowPixel(t, boundaryKey), color);
         expect(requested, 0);
+        await t.drag(find.byKey(const ValueKey('transaction-swipe')),
+            const Offset(-180, 0));
+        await t.pumpAndSettle();
+        expect(t.getSize(clippingStrip).width, 0);
+        expect(await rowPixel(t, boundaryKey), color);
+        expect(requested, 1);
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());
       });

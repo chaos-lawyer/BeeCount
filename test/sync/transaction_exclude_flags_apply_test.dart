@@ -54,6 +54,33 @@ void main() {
         ));
   }
 
+  test('financial details survive legacy pulls and can be cleared explicitly', () async {
+    final lid = await seedLedger();
+    const syncId = 'tx-financial-metadata';
+    final payload = {
+      'syncId': syncId, 'type': 'expense', 'amount': 95,
+      'happenedAt': '2026-06-18T00:00:00Z',
+    };
+    for (final change in [
+      {...payload, 'financialDetails': {'reimbursable': true, 'discount_minor': 500}},
+      payload,
+    ]) {
+      provider.pushFakeChange(
+        entityType: 'transaction', entitySyncId: syncId, ledgerId: '$lid',
+        payload: change,
+      );
+      await engine.pull('');
+      final row = await repo.getTransactionBySyncId(syncId);
+      expect(row!.financialDetailsJson, contains('"discount_minor":500'));
+    }
+    provider.pushFakeChange(
+      entityType: 'transaction', entitySyncId: syncId, ledgerId: '$lid',
+      payload: {...payload, 'financialDetails': null},
+    );
+    await engine.pull('');
+    expect((await repo.getTransactionBySyncId(syncId))!.financialDetailsJson, isNull);
+  });
+
   test('(D6) 远端 upsert 省略 excludeFromStats 键 → 本地 true 仍保留', () async {
     final lid = await seedLedger();
     const txSyncId = 'tx-exclude-1';

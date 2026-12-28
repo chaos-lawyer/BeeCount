@@ -405,6 +405,8 @@
   "commonClose": "Close",
   "commonOther": "Other",
   "commonYesterday": "Yesterday",
+  "commonDayBeforeYesterday": "Two days ago",
+  "commonDayAfterTomorrow": "In two days",
   "commonSearch": "Search",
   "commonNoteHint": "Note...",
   "commonSettings": "Settings",
@@ -893,6 +895,56 @@
   "mineAvatarFromGallery": "Choose from Gallery",
   "mineAvatarFromCamera": "Take Photo",
   "mineAvatarDelete": "Delete Avatar",
+  "annualInviteName": "A Year in Orbit",
+  "annualInviteDay": "You lit up 1 day",
+  "annualInviteYear": "{year} in review",
+  "@annualInviteYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteDays": "You lit up {days} days",
+  "@annualInviteDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteEntries": "Your {entries} entries became a sky full of stars.",
+  "@annualInviteEntries": {
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteShort": "Every entry is a star",
+  "annualInviteOne": "One entry worth remembering",
+  "annualInviteQuiet": "Your star map is ready",
+  "annualInvitePrivacy": "Amounts are hidden by default.",
+  "annualInviteStart": "Explore my {year}",
+  "@annualInviteStart": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteMute": "Turn off yearly reminders",
+  "annualInviteMuted": "Yearly reminders are off",
+  "annualInviteSetting": "Remind me when my yearly recap is ready",
+  "annualInviteUndo": "Undo",
+  "annualInviteOpen": "View",
+  "annualInviteClose": "Dismiss this year’s reminder",
+  "annualInviteFailed": "Couldn’t open your recap",
+  "annualInviteRetry": "Try again",
+  "annualInviteReturn": "Back",
+  "annualInviteWait": "Lighting up your star map…",
+  "annualStoryTitle": "3D story",
+  "annualStoryFailed": "Could not open the 3D story. Please try again.",
   "annualReportTitle": "Annual Report",
   "annualReportSubtitle": "Review your {year} financial journey",
   "@annualReportSubtitle": {
@@ -1315,7 +1367,7 @@
   "appearanceSkinAnimation": "Skin Animation",
   "appearanceSkinAnimationDesc": "Turn off to freeze animated skins on a still frame and save power",
   "appearanceShowTransactionTime": "Show Transaction Time",
-  "appearanceShowTransactionTimeDesc": "Display time in transaction list, allow time selection when editing",
+  "appearanceShowTransactionTimeDesc": "Display the time in the transaction list when available",
   "appearanceNoteDisplay": "Note display",
   "appearanceNoteDisplayCategory": "Category first",
   "appearanceNoteDisplayCategoryDesc": "Show category, note in parentheses",
@@ -2722,6 +2774,7 @@
   "transferTitle": "Transfer",
   "transferIconSettings": "Transfer Icon Settings",
   "transferIconSettingsDesc": "Customize the display icon for transfer records",
+  "transferSwapAccounts": "Swap transfer accounts",
   "transferFromAccount": "From Account",
   "transferToAccount": "To Account",
   "transferSelectAccount": "Select Account",
@@ -3356,6 +3409,12 @@
   "quickActionVoice": "Voice Billing",
   "quickActionAiChat": "AI Assistant",
   "calendarTitle": "Calendar",
+  "recordingDayBeforeYesterday": "Two days ago",
+  "recordingAddTime": "Add time",
+  "recordingDateOnly": "Date only",
+  "recordingLedgerAmountReset": "The ledger currency changed. Enter the amount again.",
+  "recordingLedgerCheckFields": "Some selections are unavailable in this ledger. Review the category, account, and tags.",
+  "recordingLedgerSwitchFailed": "Could not switch ledgers. Your entries were kept.",
   "calendarToday": "Today",
   "calendarNoTransactions": "No transactions",
   "calendarAddTransaction": "Add entry on this day",
@@ -6833,5 +6892,46 @@
   "aiOnDeviceVisionTestImageLabel": "224×224 solid color test image",
   "accountReconcileLedgerLabel": "Target Ledger",
   "accountReconcileCategoryLabel": "Adjustment Category",
-  "accountReconcileSelectCategory": "Select Adjustment Category"
+  "accountReconcileSelectCategory": "Select Adjustment Category",
+  "recordingHideTags": "Hide tags in recording",
+  "recordingRefund": "Refund",
+  "recordingReimbursementReceipt": "Reimbursement payment",
+  "recordingReimbursementClose": "Close reimbursement",
+  "recordingReimbursementReopen": "Reopen reimbursement",
+  "recordingUnsettled": "Unsettled",
+  "recordingTotalReceived": "Total received",
+  "recordingExcessReceived": "Excess received",
+  "recordingDebtType": "Transfer purpose",
+  "recordingDebtBorrow": "Borrow",
+  "recordingDebtLend": "Lend",
+  "recordingDebtRepay": "Repay principal",
+  "recordingDebtCollect": "Collect principal",
+  "recordingDebtRemaining": "Outstanding principal",
+  "recordingReimbursement": "Reimbursement",
+  "reimbursementPending": "Pending",
+  "reimbursementUnpaid": "Unreimbursed",
+  "reimbursementPartial": "Partially received",
+  "reimbursementClosed": "Settled",
+  "reimbursementReceipts": "Receipts",
+  "reimbursementAdvance": "Advanced",
+  "reimbursementOutstanding": "Outstanding",
+  "reimbursementMonthReceived": "Received this month",
+  "reimbursementOrigin": "Original expense",
+  "reimbursementNoResults": "No matching reimbursement records",
+  "recordingTransferFee": "Transfer fee",
+  "recordingDiscount": "Discount",
+  "recordingFeeDeducted": "Deduct from transfer amount",
+  "recordingClearAdjustment": "Clear",
+  "recordingInvalidAdjustment": "Check the amount, fee and discount",
+  "transactionGesturesTitle": "Transaction gestures",
+  "transactionGesturesSubtitle": "Set what happens when you tap or swipe a transaction.",
+  "transactionGestureTap": "Tap",
+  "transactionGestureSwipeLeft": "Long swipe left",
+  "transactionGestureSwipeRight": "Long swipe right",
+  "transactionGestureDefault": "Page default",
+  "transactionGestureNone": "No action",
+  "transactionGestureShortSwipeLeft": "Short swipe left",
+  "transactionGestureShortSwipeRight": "Short swipe right",
+  "transactionGestureExpenseOnly": "Expenses only",
+  "transactionGesturesHelp": "Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot."
 }

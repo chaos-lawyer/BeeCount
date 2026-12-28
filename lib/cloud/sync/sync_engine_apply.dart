@@ -248,6 +248,10 @@ extension SyncEngineApplyExt on SyncEngine {
         hasCurrencyKey ? (payload['currencyCode'] as String?) : null;
     final payloadNative =
         hasNativeKey ? (payload['nativeAmount'] as num?)?.toDouble() : null;
+    final financialDetails = payload['financialDetails'];
+    final financialValue = payload.containsKey('financialDetails')
+        ? d.Value(financialDetails is Map ? jsonEncode(financialDetails) : null)
+        : const d.Value<String?>.absent();
 
     if (existingId != null) {
       // 更新 — createdByUserId 走"本地为 null 就回填,否则保持"的策略。
@@ -294,6 +298,7 @@ extension SyncEngineApplyExt on SyncEngine {
             ? d.Value(payloadCurrency)
             : const d.Value.absent(), // 缺键保留本地币种
         nativeAmount: nativeValue,
+        financialDetailsJson: financialValue,
       ));
       // 更新标签和附件(existing 路径)
       await _syncTransactionTags(existingId, syncId, payload);
@@ -324,6 +329,7 @@ extension SyncEngineApplyExt on SyncEngine {
               // 留 NULL(检测端 LEFT JOIN 账户币种兜底)。
               currencyCode: d.Value(payloadCurrency),
               nativeAmount: d.Value(hasNativeKey ? payloadNative : amount),
+              financialDetailsJson: financialValue,
             ),
           );
       // 写回 cache,后续同 syncId 的 update change 能命中

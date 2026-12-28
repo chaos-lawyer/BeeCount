@@ -1,3 +1,4 @@
+import 'financial_reporting_sql.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
@@ -175,11 +176,12 @@ class LocalBudgetRepository implements BudgetRepository {
       // 总预算：统计所有支出
       final result = await db.customSelect(
         '''
-        SELECT COALESCE(SUM(COALESCE(native_amount, amount)), 0) as total
+        SELECT COALESCE(SUM($netExpenseSql), 0) as total
         FROM transactions
         WHERE ledger_id = ?
           AND type = 'expense'
           AND exclude_from_budget = 0
+          AND $recognizedExpenseSql
           AND happened_at >= ?
           AND happened_at < ?
         ''',
@@ -195,15 +197,16 @@ class LocalBudgetRepository implements BudgetRepository {
       // 分类预算：统计该分类支出（包含子分类）
       final result = await db.customSelect(
         '''
-        SELECT COALESCE(SUM(COALESCE(t.native_amount, t.amount)), 0) as total
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE t.ledger_id = ?
-          AND t.type = 'expense'
-          AND t.exclude_from_budget = 0
-          AND t.happened_at >= ?
-          AND t.happened_at < ?
-          AND (t.category_id = ? OR c.parent_id = ?)
+        SELECT COALESCE(SUM($netExpenseSql), 0) as total
+        FROM transactions
+        LEFT JOIN categories c ON transactions.category_id = c.id
+        WHERE transactions.ledger_id = ?
+          AND transactions.type = 'expense'
+          AND transactions.exclude_from_budget = 0
+          AND $recognizedExpenseSql
+          AND transactions.happened_at >= ?
+          AND transactions.happened_at < ?
+          AND (transactions.category_id = ? OR c.parent_id = ?)
         ''',
         variables: [
           d.Variable.withInt(budget.ledgerId),

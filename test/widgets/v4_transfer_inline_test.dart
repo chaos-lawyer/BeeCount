@@ -211,6 +211,29 @@ void main() {
     }
   }
 
+  inlineTransferTest('互换转出转入账户并按新方向保存', (tester) async {
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo));
+    await typeTen(tester);
+    final swap = find.byKey(const ValueKey('transfer-swap-accounts'));
+    await tester.ensureVisible(swap);
+    await tester.tap(swap);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: pairRow(true), matching: find.text('QA 人民币银行')),
+        findsOneWidget);
+    expect(find.descendant(of: pairRow(false), matching: find.text('QA 人民币现金')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    final transfer = (await db.select(db.transactions).get()).single;
+    expect(transfer.accountId, cnyTo);
+    expect(transfer.toAccountId, cnyFrom);
+    expect(transfer.amount, 10);
+  });
+
   inlineTransferTest('暂无账户可连续新增同币种账户并回到原转账草稿', (tester) async {
     await db.customStatement('DELETE FROM accounts');
     await open(tester,
@@ -554,7 +577,11 @@ void main() {
       final content = find.byKey(const ValueKey('recording-content'));
       final amount = find.byType(RecordingAmountCard);
       final details = find.byType(RecordingDetailsCard);
-      expect(tester.getRect(content).top - tester.getRect(amount).bottom,
+      expect(tester.getRect(amount).top - tester.getRect(details).bottom,
+          closeTo(8, .1));
+      expect(
+          tester.getRect(find.byType(RecordingKeypad)).top -
+              tester.getRect(amount).bottom,
           closeTo(8, .1));
       expect(tester.getRect(details).top - tester.getRect(content).bottom,
           closeTo(8, .1));
@@ -603,6 +630,7 @@ void main() {
           accountId: null,
           tagIds: [],
           pendingAttachments: [],
+          financialDetailsJson: null,
           excludeFromStats: false,
           excludeFromBudget: false,
           currencyCode: currency,

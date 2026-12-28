@@ -20,8 +20,10 @@ import '../../../../styles/tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/data/note_history_service.dart';
 import '../../../../models/note_history.dart';
+import '../../../../models/financial_amounts.dart';
 import '../../../../services/attachment_service.dart';
 import '../../../../providers.dart';
+import '../../../../providers/recording_preferences.dart';
 import '../../../../utils/ui_scale_extensions.dart';
 import '../../../../utils/currencies.dart';
 import '../../../../utils/account_type_utils.dart';
@@ -265,13 +267,30 @@ typedef AmountEditorResult = ({
   List<File> pendingAttachments,
   bool excludeFromStats,
   bool excludeFromBudget,
+  String? financialDetailsJson,
   // v30 交易级多币种:交易币种(有账户=账户币种;无账户=手选,默认本位币)
   // 与折本位币快照(同币种 == amount;外币 = amount × 汇率,缺汇率已在提交前阻断)。
   String? currencyCode,
   double? nativeAmount,
 });
 
+typedef RecordingModeDraft = ({
+  RecordingAmountCalculator calculator,
+  String note,
+  DateTime date,
+  List<int> tagIds,
+  List<File> attachments,
+  bool excludeFromStats,
+  bool excludeFromBudget,
+  int discount,
+  int? accountId,
+  String currency,
+  String? manualRate,
+});
+
 class AmountEditorSheet extends ConsumerStatefulWidget {
+  final String? initialFinancialDetailsJson;
+  final RecordingModeDraft? carriedDraft;
   final String categoryName; // 仅用于上层提交，不在UI展示
   final int? categoryId; // 当前本地分类ID，用于筛选历史备注
   final String? categorySyncId; // 共享账本分类同步ID，用于筛选历史备注
@@ -334,6 +353,8 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.initialExcludeFromBudget = false,
     this.initialCurrencyCode,
     this.initialNativeAmount,
+    this.initialFinancialDetailsJson,
+    this.carriedDraft,
     this.fixedCurrencyCode,
     this.blockedSubmitLabel,
   });
@@ -343,22 +364,94 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
 }
 
 class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
+  late FinancialDetails _financial;
+  late double _initialDisplayAmount;
   late final RecordingAmountCalculator _calc;
   late DateTime _date;
+  String? _switchedLedgerCurrency;
+
+  String get _ledgerCurrency =>
+      _switchedLedgerCurrency ?? ref.read(currentLedgerCurrencyProvider);
+
+  bool get _hasTime =>
+      _date.hour != 0 || _date.minute != 0 || _date.second != 0;
+
+  ({bool clearedAmount, bool clearedLinks}) applyLedgerScope({
+    required String currency,
+    required List<Account> accounts,
+    required List<Tag> tags,
+    required int? defaultAccountId,
+    required bool hasInput,
+  }) {
+    final previousCurrency = _txCurrency();
+    final currencyChanged = _ledgerCurrency != currency;
+    final clearedAmount = currencyChanged &&
+        (_calc.currentInputValue != 0 ||
+            _calc.hasOperator ||
+            _financial.hasDetails);
+    final availableTags = tags.map((tag) => tag.id).toSet();
+    final selectedTags = _selectedTagIds.where(availableTags.contains).toList();
+    final oldAccountId = _selectedAccountId;
+    final accountId = hasInput ? oldAccountId : defaultAccountId;
+    final account =
+        accounts.where((account) => account.id == accountId).firstOrNull;
+    final retainedAccount = account != null &&
+            (!currencyChanged || account.currency.toUpperCase() == currency)
+        ? account
+        : null;
+    final clearedLinks =
+        (hasInput && oldAccountId != null && retainedAccount == null) ||
+            selectedTags.length != _selectedTagIds.length;
+
+    setState(() {
+      _switchedLedgerCurrency = currency;
+      _selectedAccountId = retainedAccount?.id;
+      _selectedAccountCurrency = retainedAccount?.currency.toUpperCase();
+      _selectedTagIds = selectedTags;
+      _pickedCurrency =
+          !hasInput || currencyChanged || previousCurrency == currency
+              ? null
+              : previousCurrency;
+      if (currencyChanged || previousCurrency != _txCurrency()) {
+        _rateStr = null;
+        _rateManuallySet = false;
+        _rateFetchAttemptedFor = null;
+      }
+      if (clearedAmount) {
+        _calc.clear();
+        _financial = const FinancialDetails();
+      }
+    });
+    return (clearedAmount: clearedAmount, clearedLinks: clearedLinks);
+  }
+
   int? _selectedAccountId;
   bool _accountChoiceTouched = false;
 
   bool get hasDraftChanges => _hasCardDraft;
 
-  // Switching into/out of transfer destroys the other editor. Prefilled copy
-  // and historical values need protection even before they have been edited.
   bool get hasContentToDiscard =>
       _hasCardDraft ||
       _calc.effectiveTotal != 0 ||
       _noteCtrl.text.trim().isNotEmpty ||
       _selectedTagIds.isNotEmpty ||
+      _financial.hasDetails ||
       _excludeFromStats ||
       _excludeFromBudget;
+
+  RecordingModeDraft get modeDraft => (
+        calculator: RecordingAmountCalculator.copy(_calc),
+        note: _noteCtrl.text,
+        date: _date,
+        tagIds: List<int>.of(_selectedTagIds),
+        attachments: List<File>.of(_pendingAttachments),
+        excludeFromStats: _excludeFromStats,
+        excludeFromBudget: _excludeFromBudget,
+        discount: _financial.discount,
+        accountId: _selectedAccountId,
+        currency: _txCurrency(),
+        manualRate: _rateManuallySet ? _rateStr : null,
+      );
 
   /// A blank new editor can follow the income/expense default. User choices,
   /// including explicitly choosing no account, remain part of the draft.
@@ -411,29 +504,45 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void initState() {
     super.initState();
-    _date = widget.initialDate;
-    _excludeFromStats = widget.initialExcludeFromStats;
-    _excludeFromBudget = widget.initialExcludeFromBudget;
+    final draft = widget.carriedDraft;
+    _date = draft?.date ?? widget.initialDate;
+    _financial = draft == null
+        ? FinancialDetails.fromStorage(widget.initialFinancialDetailsJson)
+        : FinancialDetails(discount: draft.discount);
+    _excludeFromStats =
+        draft?.excludeFromStats ?? widget.initialExcludeFromStats;
+    _excludeFromBudget =
+        draft?.excludeFromBudget ?? widget.initialExcludeFromBudget;
     _selectedAccountId = widget.initialAccountId;
-    _selectedTagIds = List.from(widget.initialTagIds ?? []);
-    _pendingAttachments = List<File>.from(widget.initialPendingAttachments ?? const []);
-    _pickedCurrency = widget.initialCurrencyCode?.toUpperCase();
-    // 编辑外币交易:汇率行初值 = 该笔隐含汇率(nativeAmount / amount),
-    // 只改备注/分类时折算基准不漂移(01 §4.2)。
+    _selectedTagIds = List.of(draft?.tagIds ?? widget.initialTagIds ?? []);
+    _pendingAttachments =
+        List.of(draft?.attachments ?? widget.initialPendingAttachments ?? []);
+    _pickedCurrency =
+        draft?.currency ?? widget.initialCurrencyCode?.toUpperCase();
     final initAmount = widget.initialAmount ?? 0;
     final initNative = widget.initialNativeAmount;
-    if (initNative != null && initAmount > 0) {
-      // Equal amounts can be a valid historical foreign-currency rate of 1.
-      // Keep the full double precision when changing only metadata.
+    if (draft != null) {
+      if (widget.fixedCurrencyCode == null ||
+          widget.fixedCurrencyCode == draft.currency) {
+        _rateStr = draft.manualRate;
+        _rateManuallySet = _rateStr != null;
+      }
+    } else if (initNative != null && initAmount > 0) {
+      // Keep full precision when only metadata changes on an existing transaction.
       _rateStr = (initNative / initAmount).toString();
       _rateManuallySet = true;
     }
     if (widget.initialAccountId != null) {
       _loadAccountCurrency(widget.initialAccountId!);
     }
-    // 保留原始小数（最多两位），避免编辑已有记录时小数被截断为整数
-    _calc = RecordingAmountCalculator(initialAmount: widget.initialAmount);
-    _noteCtrl.text = widget.initialNote ?? '';
+    _initialDisplayAmount = _financial.hasDetails
+        ? _financial.inputAmount(
+                widget.transactionKind, (initAmount * 100).round()) /
+            100
+        : initAmount;
+    _calc = draft?.calculator ??
+        RecordingAmountCalculator(initialAmount: _initialDisplayAmount);
+    _noteCtrl.text = draft?.note ?? widget.initialNote ?? '';
 
     // 监听焦点变化
     _noteFocusNode.addListener(() {
@@ -464,7 +573,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       _rateManuallySet = false;
       _rateFetchAttemptedFor = null;
     }
-    if (oldWidget.categoryId != widget.categoryId ||
+    if (oldWidget.ledgerId != widget.ledgerId ||
+        oldWidget.categoryId != widget.categoryId ||
         oldWidget.transactionKind != widget.transactionKind) {
       _loadRecentNotes();
     }
@@ -473,6 +583,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Future<void> _loadRecentNotes() async {
     final requestedCategory = widget.categoryId;
     final requestedKind = widget.transactionKind;
+    final requestedLedger = widget.ledgerId;
     final repo = ref.read(repositoryProvider);
     final notes = await NoteHistoryService.getHistoryNotes(
       repository: repo,
@@ -484,6 +595,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       limit: ref.read(noteHistoryLimitProvider),
     ).catchError((_) => <NoteHistoryEntry>[]);
     if (!mounted ||
+        requestedLedger != widget.ledgerId ||
         requestedCategory != widget.categoryId ||
         requestedKind != widget.transactionKind) {
       return;
@@ -515,11 +627,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return widget.fixedCurrencyCode!.toUpperCase();
     }
     if (_selectedAccountId != null) {
-      return _selectedAccountCurrency ??
-          _pickedCurrency ??
-          ref.read(currentLedgerCurrencyProvider);
+      return _selectedAccountCurrency ?? _pickedCurrency ?? _ledgerCurrency;
     }
-    return _pickedCurrency ?? ref.read(currentLedgerCurrencyProvider);
+    return _pickedCurrency ?? _ledgerCurrency;
   }
 
   /// 本笔汇率:手改/隐含 > 有效汇率(effectiveRatesForLedgerProvider)。
@@ -528,7 +638,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       final rate = double.tryParse(_rateStr ?? '');
       return rate != null && rate.isFinite && rate > 0 ? rate : null;
     }
-    final rates = ref.read(effectiveRatesForLedgerProvider).valueOrNull;
+    if (_ledgerCurrency != ref.read(currentLedgerCurrencyProvider)) return null;
+    final rates =
+        ref.read(effectiveRatesForLedgerProvider).unwrapPrevious().valueOrNull;
     final er = rates?[_txCurrency()];
     final rate = er == null ? null : double.tryParse(er.rate);
     return rate != null && rate.isFinite && rate > 0 ? rate : null;
@@ -539,7 +651,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   //// usedCurrencies 里,常规 refresh 不会带上它 → extraQuotes 显式传入)。
   /// 同一币种只自动试一次,失败后由用户手填(L8 缺失阻断仍兜底)。
   void _maybeAutoFetchRate() {
-    final base = ref.read(currentLedgerCurrencyProvider);
+    final base = _ledgerCurrency;
     final txCurrency = _txCurrency();
     if (txCurrency == base || _rateManuallySet || _fetchingRate) return;
     if (_rateFetchAttemptedFor == txCurrency) return;
@@ -558,7 +670,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Future<void> _pickCurrency() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final l10n = AppLocalizations.of(context);
-    final base = ref.read(currentLedgerCurrencyProvider);
+    final base = _ledgerCurrency;
     final picked = await showCurrencyPickerSheet(
       context,
       selected: _txCurrency(),
@@ -601,8 +713,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           child: BeeValidatedInput(
               label: l10n.txRateLabel,
               initial: _rateStr ?? _currentRate()?.toStringAsPrecision(6) ?? '',
-              helper:
-                  '1 ${_txCurrency()} = ? ${ref.read(currentLedgerCurrencyProvider)}',
+              helper: '1 ${_txCurrency()} = ? $_ledgerCurrency',
               confirmLabel: l10n.commonConfirm,
               cancelLabel: l10n.commonCancel,
               keyboardType:
@@ -634,8 +745,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            hintText:
-                '1 ${_txCurrency()} = ? ${ref.read(currentLedgerCurrencyProvider)}',
+            hintText: '1 ${_txCurrency()} = ? $_ledgerCurrency',
           ),
         ),
         actions: [
@@ -684,7 +794,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
-    final ledgerBase = ref.watch(currentLedgerCurrencyProvider);
+    final ledgerBase = _ledgerCurrency;
     ref.watch(effectiveRatesForLedgerProvider);
     final txCurrency = _txCurrency();
     final isForeign = txCurrency != ledgerBase;
@@ -733,6 +843,26 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   String? _recordedAmountHint(double total) {
     if (!total.isFinite || total == 0) return null;
+    if (_financial.discount != 0 || _financial.fee != 0) {
+      final l = AppLocalizations.of(context);
+      final symbol = getDistinctCurrencySymbol(_txCurrency());
+      try {
+        final amount = _financial.storedAmount(
+            widget.transactionKind, (total.abs() * 100).round());
+        final debit = widget.transactionKind == 'transfer'
+            ? transferAmounts(amount,
+                    fee: _financial.fee, discount: _financial.discount)
+                .debit
+            : amount;
+        final paid = l.v4RecordingActualAmount(
+            '$symbol${(debit / 100).toStringAsFixed(2)}');
+        return widget.transactionKind == 'transfer'
+            ? '$paid · ${l.transferToAccount} $symbol${(amount / 100).toStringAsFixed(2)}'
+            : paid;
+      } on ArgumentError {
+        return l.recordingInvalidAdjustment;
+      }
+    }
     if (total > 0 && !_calc.recordedAmountDiffersFromInput) return null;
     final symbol = getDistinctCurrencySymbol(_txCurrency());
     final amount = RecordingAmountCalculator.formatRecordedAmount(total);
@@ -758,14 +888,27 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return;
     }
 
-    final total = _calc.effectiveTotal;
-    if (!total.isFinite || total.abs() <= 0) return;
+    final entered = _calc.effectiveTotal.abs();
+    if (!entered.isFinite || entered <= 0) return;
+    var total = entered;
+    if (_financial.hasDetails) {
+      try {
+        total = _financial.storedAmount(
+                widget.transactionKind, (entered * 100).round()) /
+            100;
+      } on ArgumentError {
+        showBeeToast(
+            context, AppLocalizations.of(context).recordingInvalidAdjustment,
+            tone: BeeTone.warning);
+        return;
+      }
+    }
 
     setState(() => _isSubmitting = true);
 
     // v30:折本位币快照。外币且汇率无效 → 阻断(L8)。
     final txCurrency = _txCurrency();
-    final ledgerBase = ref.read(currentLedgerCurrencyProvider);
+    final ledgerBase = _ledgerCurrency;
     double? nativeAmount;
     if (txCurrency == ledgerBase) {
       nativeAmount = total.abs();
@@ -799,6 +942,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         accountId: _selectedAccountId,
         tagIds: _selectedTagIds,
         pendingAttachments: _pendingAttachments,
+        financialDetailsJson: _financial.toStorage(),
         excludeFromStats: _excludeFromStats,
         excludeFromBudget: (widget.transactionKind == 'expense' ||
                 widget.transactionKind == 'transfer') &&
@@ -820,6 +964,102 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   // 旧 _toggleSign 已废弃，符号由类别含义决定
 
   // _setToday 移除，改为点击日历按钮选择日期
+
+  String _relativeDateLabel(DateTime date, DateTime now) {
+    final l10n = AppLocalizations.of(context);
+    return switch (date) {
+      _ when DateUtils.isSameDay(date, now) => l10n.calendarToday,
+      _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(now, -1)) =>
+        l10n.commonYesterday,
+      _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(now, -2)) =>
+        l10n.recordingDayBeforeYesterday,
+      _ => DateFormat.MMMd(l10n.localeName).format(date),
+    };
+  }
+
+  Future<void> _pickCardDate({required bool showTimeAction}) async {
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
+    final firstDate = _date.year < 2000 ? DateTime(_date.year) : DateTime(2000);
+    final lastDate = _date.isAfter(today) ? DateUtils.dateOnly(_date) : today;
+    var day = DateUtils.dateOnly(_date);
+    var openTime = false;
+    final l10n = AppLocalizations.of(context);
+    final chosen = await showBeeSheet<DateTime>(context,
+        title: l10n.homeSelectDate, child: SingleChildScrollView(
+            child: StatefulBuilder(builder: (context, update) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Wrap(spacing: 8, children: [
+          for (final offset in [0, -1, -2])
+            Builder(builder: (context) {
+              final preset = DateUtils.addDaysToDate(today, offset);
+              return OutlinedButton(
+                  onPressed: () => Navigator.pop(context, preset),
+                  child: Text(_relativeDateLabel(preset, now)));
+            }),
+        ]),
+        if (showTimeAction)
+          TextButton.icon(
+              icon: const Icon(Icons.schedule, size: 16),
+              label: Text(_hasTime
+                  ? DateFormat.Hm(l10n.localeName).format(_date)
+                  : l10n.recordingAddTime),
+              onPressed: () {
+                openTime = true;
+                Navigator.pop(context);
+              }),
+        CalendarDatePicker(
+            initialDate: day,
+            firstDate: firstDate,
+            lastDate: lastDate,
+            onDateChanged: (value) => update(() => day = value)),
+        SizedBox(
+            width: double.infinity,
+            child: BeeButton(
+                label: l10n.commonConfirm,
+                onPressed: () => Navigator.pop(context, day))),
+      ]);
+    })));
+    if (!mounted) return;
+    if (openTime) {
+      await _pickCardTime();
+      return;
+    }
+    if (chosen == null) return;
+    setState(() => _date = DateTime(chosen.year, chosen.month, chosen.day,
+        _date.hour, _date.minute, _date.second));
+  }
+
+  Future<void> _pickCardTime() async {
+    final l10n = AppLocalizations.of(context);
+    final initial = TimeOfDay.fromDateTime(_hasTime ? _date : DateTime.now());
+    var time = initial;
+    final result =
+        await showBeeSheet<DateTime>(context, title: l10n.commonSelectTime,
+            child: StatefulBuilder(builder: (context, update) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        BeeTimeWheels(
+            value: time, onChanged: (value) => update(() => time = value)),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+              child: OutlinedButton(
+                  onPressed: () =>
+                      Navigator.pop(context, DateUtils.dateOnly(_date)),
+                  child: Text(l10n.recordingDateOnly))),
+          const SizedBox(width: 8),
+          Expanded(
+              child: BeeButton(
+                  label: l10n.commonConfirm,
+                  onPressed: () => Navigator.pop(
+                      context,
+                      DateTime(_date.year, _date.month, _date.day, time.hour,
+                          time.minute, time == initial ? _date.second : 0)))),
+        ]),
+      ]);
+    }));
+    if (result != null && mounted) setState(() => _date = result);
+  }
 
   void _pickDate() async {
     // 关闭键盘，避免选择日期后键盘重新弹出
@@ -1032,7 +1272,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   bool get _hasCardDraft =>
       widget.externalDraftChanged ||
       _calc.hasOperator ||
-      _calc.currentInputValue != (widget.initialAmount ?? 0) ||
+      _calc.currentInputValue != _initialDisplayAmount ||
       _noteCtrl.text != (widget.initialNote ?? '') ||
       _selectedAccountId != widget.initialAccountId ||
       _pickedCurrency != widget.initialCurrencyCode?.toUpperCase() ||
@@ -1040,6 +1280,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       _pendingAttachments.isNotEmpty ||
       _excludeFromStats != widget.initialExcludeFromStats ||
       _excludeFromBudget != widget.initialExcludeFromBudget ||
+      _financial.toStorage() !=
+          FinancialDetails.fromStorage(widget.initialFinancialDetailsJson)
+              .toStorage() ||
       _selectedTagIds.length != (widget.initialTagIds?.length ?? 0) ||
       !_selectedTagIds.toSet().containsAll(widget.initialTagIds ?? []);
 
@@ -1158,25 +1401,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       ),
     );
     if (!mounted || selected == null || selected == widget.ledgerId) return;
-    if (_hasCardDraft) {
-      final discard = await showDialog<bool>(
-          context: context,
-          builder: (context) => _editorDialog(
-                  title: Text(
-                      AppLocalizations.of(context).v4RecordingDiscardTitle),
-                  content: Text(
-                      AppLocalizations.of(context).v4RecordingDiscardMessage),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text(AppLocalizations.of(context).commonCancel)),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child:
-                            Text(AppLocalizations.of(context).commonConfirm)),
-                  ]));
-      if (discard != true || !mounted) return;
-    }
     await widget.onLedgerChanged!(selected);
   }
 
@@ -1226,10 +1450,13 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         720;
     final noteExpanded = !compact || _cardNoteExpanded;
     final recordedAmountHint = _recordedAmountHint(total);
-    final isForeign = _txCurrency() != ref.watch(currentLedgerCurrencyProvider);
+    ref.watch(currentLedgerCurrencyProvider);
+    final isForeign = _txCurrency() != _ledgerCurrency;
     final narrow = MediaQuery.sizeOf(context).width <= 340;
-    final dateLabel =
-        '${narrow ? '${_date.month}.${_date.day.toString().padLeft(2, '0')}' : DateFormat.MMMd(l10n.localeName).format(_date)}${ref.watch(showTransactionTimeProvider) ? ' ${_date.hour.toString().padLeft(2, '0')}:${_date.minute.toString().padLeft(2, '0')}' : ''}';
+    final dateLabel = _relativeDateLabel(_date, DateTime.now());
+    final timeLabel = _hasTime
+        ? DateFormat.Hm(l10n.localeName).format(_date)
+        : l10n.recordingAddTime;
     Widget metadata(Widget? categoryAction) => RecordingDetailsCard(
           categoryAction: categoryAction,
           noteExpanded: noteExpanded,
@@ -1271,27 +1498,29 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   fontSize: narrow ? 11 : 12,
                   icon: account == null
                       ? null
-                      : AccountTypeIcon(type: account.type, size: 18))
+                      : AccountTypeIcon.forAccount(account, size: 18))
+              : null,
+          time: noteExpanded
+              ? Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Tooltip(
+                      message: timeLabel,
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 96),
+                          child: meta('recording-time', 'Clock', timeLabel,
+                              _pickCardTime))))
               : null,
           date: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: narrow ? 83 : 115),
-              child: meta('recording-date', narrow ? '' : 'CalendarDays',
-                  dateLabel, _pickDate)),
-          tags: Align(
-              alignment: Alignment.centerRight,
-              widthFactor: noteExpanded ? null : 1,
               child: meta(
-                  'recording-tags',
-                  tags.isEmpty ? 'Tag' : '',
-                  compact && !noteExpanded ? '' : l10n.tagSelectTitle,
-                  _pickCardTags,
-                  child: tags.isEmpty
-                      ? null
-                      : RecordingTagSummary(
-                          count: tags.length,
-                          first: BeeTag(
-                              tag: _tagPresentation(tags.first),
-                              compact: true)))),
+                  'recording-date',
+                  narrow ? '' : 'CalendarDays',
+                  dateLabel,
+                  () => _pickCardDate(showTimeAction: !noteExpanded))),
+          tags: _recordingTools(tags),
+          tagsOnSeparateRow: narrow &&
+              MediaQuery.sizeOf(context).height >= 650 &&
+              widget.transactionKind != 'income',
         );
 
     final fallback = widget.moreCategoriesFallback;
@@ -1333,9 +1562,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       widget.onLedgerChanged == null ? null : _pickCardLedger),
               amount: amount,
               recordedAmountHint: recordedAmountHint,
-              hint: !_calc.hasOperator || !total.isFinite
-                  ? l10n.v4RecordingCalculationHint
-                  : '= ${total.abs().toStringAsFixed(2)}',
+              hint: _calc.hasOperator && total.isFinite
+                  ? '= ${total.abs().toStringAsFixed(2)}'
+                  : null,
               conversion: isForeign
                   ? _buildCurrencySection(context,
                       compactInline: compactConversion)
@@ -1518,32 +1747,161 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  BeeTagData _tagPresentation(Tag tag) {
-    final hex = tag.color?.replaceFirst('#', '');
-    final parsed = hex == null
-        ? null
-        : int.tryParse(hex.length == 6 ? 'ff$hex' : hex, radix: 16);
-    return BeeTagData('${tag.id}', tag.name,
-        parsed == null ? Theme.of(context).colorScheme.primary : Color(parsed));
-  }
-
   Widget _buildRowContent(List<Tag> selectedTags, int attachmentCount,
       List<TransactionAttachment> savedAttachments) {
-    final l10n = AppLocalizations.of(context);
-    return RecordingTagAttachmentBar(
-      tags: selectedTags
-          .map((tag) => BeeTag(tag: _tagPresentation(tag), compact: true))
-          .toList(),
-      emptyLabel: l10n.tagSelectTitle,
-      onTags: () async {
-        final result =
-            await TagSelector.show(context, selectedTagIds: _selectedTagIds);
-        if (result != null) setState(() => _selectedTagIds = result);
-      },
-      attachmentCount: attachmentCount,
-      onAttachments: () => _handleAttachmentTap(savedAttachments),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: _buildFlagIcon()),
+    return Row(
+      children: [
+        Expanded(child: _recordingTools(selectedTags)),
+        RecordingAttachmentControl(
+          label: AppLocalizations.of(context).attachmentAdd,
+          count: attachmentCount,
+          onTap: () => _handleAttachmentTap(savedAttachments),
+        ),
+        ..._buildFlagIcon(),
+      ],
     );
+  }
+
+  Widget _recordingTools(List<Tag> tags) {
+    final l = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final toolWidth = MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0;
+    final hideTags = ref.watch(hideRecordingTagsProvider).valueOrNull ?? false;
+    final financialEnabled =
+        ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ??
+            false;
+    Widget tool(String key, String label, String icon, bool selected,
+            VoidCallback onPressed) =>
+        IconButton(
+          key: ValueKey(key),
+          tooltip: label,
+          isSelected: selected,
+          constraints: BoxConstraints.tightFor(width: toolWidth, height: 44),
+          padding: EdgeInsets.zero,
+          onPressed: onPressed,
+          icon: BeeLineIcon(icon,
+              size: 18,
+              color: selected ? colors.primary : colors.onSurfaceVariant),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      reverse: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (!hideTags)
+          tool('recording-tags', l.tagSelectTitle, 'Tag', tags.isNotEmpty,
+              _pickCardTags),
+        if (financialEnabled && widget.transactionKind == 'expense')
+          tool('recording-reimburse', l.recordingReimbursement, 'ReceiptText',
+              _financial.reimbursable, () {
+            setState(() => _financial = _financial.copyWith(
+                reimbursable: !_financial.reimbursable,
+                reimbursementClosed: false));
+          }),
+        if (financialEnabled && widget.transactionKind == 'transfer')
+          tool('recording-fee', l.recordingTransferFee, 'Coins',
+              _financial.fee > 0, () => _editAdjustment(fee: true)),
+        if (financialEnabled && widget.transactionKind != 'income')
+          tool('recording-discount', l.recordingDiscount, 'BadgePercent',
+              _financial.discount > 0, () => _editAdjustment(fee: false)),
+        if (financialEnabled &&
+            widget.transactionKind == 'transfer' &&
+            _financial.debtOriginId == null)
+          tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
+              _financial.debtKind != null, _chooseDebtType),
+      ]),
+    );
+  }
+
+  Future<void> _chooseDebtType() async {
+    final l = AppLocalizations.of(context);
+    final choices = {
+      '': l.exportTypeTransfer,
+      'borrow': l.recordingDebtBorrow,
+      'lend': l.recordingDebtLend,
+      'repay': l.recordingDebtRepay,
+      'collect': l.recordingDebtCollect,
+    };
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l.recordingDebtType),
+        children: [
+          for (final entry in choices.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, entry.key),
+              child: Text(entry.value),
+            ),
+        ],
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _financial = _financial.copyWith(debtKind: picked));
+    }
+  }
+
+  Future<void> _editAdjustment({required bool fee}) async {
+    final l = AppLocalizations.of(context);
+    var value =
+        ((fee ? _financial.fee : _financial.discount) / 100).toStringAsFixed(2);
+    var deducted = _financial.feeDeducted;
+    final result = await showDialog<FinancialDetails>(
+      context: context,
+      builder: (context) => StatefulBuilder(builder: (context, update) {
+        final amount = double.tryParse(value.replaceAll(',', '.'));
+        final valid = RegExp(r'^\d+(?:[.,]\d{0,2})?$').hasMatch(value) &&
+            amount != null &&
+            amount.isFinite &&
+            amount <= 90071992547409;
+        return _editorDialog(
+          title: Text(fee ? l.recordingTransferFee : l.recordingDiscount),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              initialValue: value,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.importFieldAmount),
+              onChanged: (newValue) => update(() => value = newValue.trim()),
+            ),
+            if (fee)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.recordingFeeDeducted),
+                value: deducted,
+                onChanged: (selected) =>
+                    update(() => deducted = selected ?? false),
+              ),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l.commonCancel)),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                  context,
+                  fee
+                      ? _financial.copyWith(fee: 0)
+                      : _financial.copyWith(discount: 0)),
+              child: Text(l.recordingClearAdjustment),
+            ),
+            FilledButton(
+              onPressed: valid
+                  ? () {
+                      final minor = (amount * 100).round();
+                      Navigator.pop(
+                          context,
+                          fee
+                              ? _financial.copyWith(
+                                  fee: minor, feeDeducted: deducted)
+                              : _financial.copyWith(discount: minor));
+                    }
+                  : null,
+              child: Text(l.commonConfirm),
+            ),
+          ],
+        );
+      }),
+    );
+    if (result != null && mounted) setState(() => _financial = result);
   }
 
   /// 账单标记旗标图标:点击打开标记弹窗。

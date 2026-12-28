@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
+import '../data/db.dart' show Account;
+import 'account_brands.dart';
 
 /// 账户分类：资产 vs 负债
 enum AccountClassification { asset, liability }
@@ -86,8 +88,7 @@ bool isPrimaryRecordingType(String type) =>
 
 /// 是否为偏市值/估值/欠款追踪型账户（仅影响详情页主按钮标签与校准弹窗默认勾选
 /// 「生成平账流水 + 不计收支 + 不计预算」，绝不再限制记账或转账）
-bool isValuationStyleAccountType(String type) =>
-    !isPrimaryRecordingType(type);
+bool isValuationStyleAccountType(String type) => !isPrimaryRecordingType(type);
 
 /// 获取账户所属四大分组
 AccountGroup getAccountGroup(String type) {
@@ -324,8 +325,9 @@ class AccountTypeIcon extends StatelessWidget {
   final String type;
   final double size;
   final Color? color;
+  final String? accountName, bankName;
 
-  /// 是否以单色模式渲染（忽略 SVG 原始颜色，统一用 [color] 着色）
+  /// Monochrome displays continue using the generic account-type illustration.
   final bool monochrome;
 
   const AccountTypeIcon({
@@ -334,17 +336,44 @@ class AccountTypeIcon extends StatelessWidget {
     this.size = 20,
     this.color,
     this.monochrome = false,
+    this.accountName,
+    this.bankName,
   });
+
+  AccountTypeIcon.forAccount(Account account, {Key? key, double size = 20})
+      : this(
+          key: key,
+          type: account.type,
+          size: size,
+          accountName: account.name,
+          bankName: account.bankName,
+        );
 
   @override
   Widget build(BuildContext context) {
-    return SvgPicture.asset(
+    final generic = SvgPicture.asset(
       _getSvgPath(type),
       width: size,
       height: size,
       colorFilter: monochrome && color != null
           ? ColorFilter.mode(color!, BlendMode.srcIn)
           : null,
+    );
+    final brand = monochrome
+        ? null
+        : resolveAccountBrand(
+            type: type, name: accountName, bankName: bankName);
+    if (brand == null) return generic;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .22),
+      child: Image.asset(
+        brand.asset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+        errorBuilder: (_, __, ___) => generic,
+      ),
     );
   }
 }

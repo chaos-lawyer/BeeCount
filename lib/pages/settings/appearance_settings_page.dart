@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/recording_preferences.dart';
 import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
 import 'appearance/skin_editor.dart';
@@ -19,6 +20,7 @@ import 'header_skin_page.dart';
 import 'language_settings_page.dart';
 import 'personalize_page.dart';
 import 'widget_management_page.dart';
+import 'transaction_gesture_settings.dart';
 
 /// Original preference providers and routes; only presentation is replaced.
 class AppearanceSettingsPage extends ConsumerStatefulWidget {
@@ -198,6 +200,16 @@ class _AppearanceSettingsPageState
                   value: ref.watch(showTransactionTimeProvider),
                   onChanged: (v) =>
                       ref.read(showTransactionTimeProvider.notifier).state = v),
+              BeeToggleRow(
+                  title: l.recordingHideTags,
+                  leading: const BeeLineIcon('Tag'),
+                  value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
+                  onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
+              entry(
+                  'Hand',
+                  l.transactionGesturesTitle,
+                  l.transactionGesturesSubtitle,
+                  () => showTransactionGestureSettings(context)),
               entry(
                   'PencilLine',
                   l.appearanceNoteDisplay,

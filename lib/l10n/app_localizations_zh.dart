@@ -527,6 +527,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonYesterday => '昨天';
 
   @override
+  String get commonDayBeforeYesterday => '前天';
+
+  @override
+  String get commonDayAfterTomorrow => '后天';
+
+  @override
   String get commonSearch => '搜索';
 
   @override
@@ -1587,6 +1593,80 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineAvatarDelete => '删除头像';
 
   @override
+  String get annualInviteName => '一笔一光年';
+
+  @override
+  String get annualInviteDay => '你点亮了 1 天';
+
+  @override
+  String annualInviteYear(String year) {
+    return '$year 年度账单';
+  }
+
+  @override
+  String annualInviteDays(String days) {
+    return '你点亮了 $days 天';
+  }
+
+  @override
+  String annualInviteEntries(String entries) {
+    return '你记下的 $entries 笔收支，连成了星图。';
+  }
+
+  @override
+  String get annualInviteShort => '每一笔，都是一颗星';
+
+  @override
+  String get annualInviteOne => '这一笔，也值得记住';
+
+  @override
+  String get annualInviteQuiet => '你的年度星图已就绪';
+
+  @override
+  String get annualInvitePrivacy => '回顾这一年，金额默认隐藏。';
+
+  @override
+  String annualInviteStart(String year) {
+    return '进入我的 $year';
+  }
+
+  @override
+  String get annualInviteMute => '以后不再提醒我看年报';
+
+  @override
+  String get annualInviteMuted => '已关闭今后的年报提醒';
+
+  @override
+  String get annualInviteSetting => '跨年时提醒我查看年报';
+
+  @override
+  String get annualInviteUndo => '撤销';
+
+  @override
+  String get annualInviteOpen => '查看';
+
+  @override
+  String get annualInviteClose => '收起本年度提示条';
+
+  @override
+  String get annualInviteFailed => '年报暂时没能打开';
+
+  @override
+  String get annualInviteRetry => '重新加载';
+
+  @override
+  String get annualInviteReturn => '返回';
+
+  @override
+  String get annualInviteWait => '正在点亮星图…';
+
+  @override
+  String get annualStoryTitle => '一笔一光年';
+
+  @override
+  String get annualStoryFailed => '暂时无法打开沉浸版，请重试。';
+
+  @override
   String get annualReportTitle => '年度账单';
 
   @override
@@ -2645,7 +2725,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceShowTransactionTime => '显示交易时间';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '在账单列表显示时分，编辑时可选择时间';
+  String get appearanceShowTransactionTimeDesc => '在账单列表显示已有的交易时间';
 
   @override
   String get appearanceNoteDisplay => '备注显示方式';
@@ -5691,6 +5771,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transferIconSettingsDesc => '自定义转账记录的显示图标';
 
   @override
+  String get transferSwapAccounts => '互换转出和转入账户';
+
+  @override
   String get transferFromAccount => '转出账户';
 
   @override
@@ -6958,6 +7041,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get calendarTitle => '日历';
+
+  @override
+  String get recordingDayBeforeYesterday => '前天';
+
+  @override
+  String get recordingAddTime => '添加时间';
+
+  @override
+  String get recordingDateOnly => '仅保留日期';
+
+  @override
+  String get recordingLedgerAmountReset => '账本币种已变更，请重新填写金额。';
+
+  @override
+  String get recordingLedgerCheckFields => '部分分类、账户或标签在此账本不可用，请检查并重新选择。';
+
+  @override
+  String get recordingLedgerSwitchFailed => '无法切换账本，输入已保留。';
 
   @override
   String get calendarToday => '今天';
@@ -12074,6 +12175,129 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => '选择平账分类';
+
+  @override
+  String get recordingHideTags => '隐藏记账标签入口';
+
+  @override
+  String get recordingRefund => '退款';
+
+  @override
+  String get recordingReimbursementReceipt => '报销到账';
+
+  @override
+  String get recordingReimbursementClose => '结清报销';
+
+  @override
+  String get recordingReimbursementReopen => '重新打开报销';
+
+  @override
+  String get recordingUnsettled => '剩余待结算';
+
+  @override
+  String get recordingTotalReceived => '累计到账';
+
+  @override
+  String get recordingExcessReceived => '超额到账';
+
+  @override
+  String get recordingDebtType => '转账用途';
+
+  @override
+  String get recordingDebtBorrow => '借入';
+
+  @override
+  String get recordingDebtLend => '借出';
+
+  @override
+  String get recordingDebtRepay => '偿还本金';
+
+  @override
+  String get recordingDebtCollect => '收回本金';
+
+  @override
+  String get recordingDebtRemaining => '剩余本金';
+
+  @override
+  String get recordingReimbursement => '报销';
+
+  @override
+  String get reimbursementPending => '待报销';
+
+  @override
+  String get reimbursementUnpaid => '未报销';
+
+  @override
+  String get reimbursementPartial => '部分到账';
+
+  @override
+  String get reimbursementClosed => '已结清';
+
+  @override
+  String get reimbursementReceipts => '到账记录';
+
+  @override
+  String get reimbursementAdvance => '垫付';
+
+  @override
+  String get reimbursementOutstanding => '待收';
+
+  @override
+  String get reimbursementMonthReceived => '本月到账';
+
+  @override
+  String get reimbursementOrigin => '原垫付账单';
+
+  @override
+  String get reimbursementNoResults => '没有符合条件的报销记录';
+
+  @override
+  String get recordingTransferFee => '手续费';
+
+  @override
+  String get recordingDiscount => '优惠';
+
+  @override
+  String get recordingFeeDeducted => '从转账金额中扣除';
+
+  @override
+  String get recordingClearAdjustment => '清除';
+
+  @override
+  String get recordingInvalidAdjustment => '请检查金额、手续费与优惠';
+
+  @override
+  String get transactionGesturesTitle => '账目手势';
+
+  @override
+  String get transactionGesturesSubtitle => '设置点击、左滑和右滑账目的操作';
+
+  @override
+  String get transactionGestureTap => '点击';
+
+  @override
+  String get transactionGestureSwipeLeft => '左长滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右长滑';
+
+  @override
+  String get transactionGestureDefault => '页面默认';
+
+  @override
+  String get transactionGestureNone => '无操作';
+
+  @override
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '仅对支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -12597,6 +12821,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get commonYesterday => '昨天';
+
+  @override
+  String get commonDayBeforeYesterday => '前天';
+
+  @override
+  String get commonDayAfterTomorrow => '後天';
 
   @override
   String get commonSearch => '搜尋';
@@ -13659,6 +13889,80 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get mineAvatarDelete => '刪除頭像';
 
   @override
+  String get annualInviteName => '一筆一光年';
+
+  @override
+  String get annualInviteDay => '你點亮了 1 天';
+
+  @override
+  String annualInviteYear(String year) {
+    return '$year 年度帳單';
+  }
+
+  @override
+  String annualInviteDays(String days) {
+    return '你點亮了 $days 天';
+  }
+
+  @override
+  String annualInviteEntries(String entries) {
+    return '你記下的 $entries 筆收支，連成了星圖。';
+  }
+
+  @override
+  String get annualInviteShort => '每一筆，都是一顆星';
+
+  @override
+  String get annualInviteOne => '這一筆，也值得記住';
+
+  @override
+  String get annualInviteQuiet => '你的年度星圖已就緒';
+
+  @override
+  String get annualInvitePrivacy => '回顧這一年，金額預設隱藏。';
+
+  @override
+  String annualInviteStart(String year) {
+    return '進入我的 $year';
+  }
+
+  @override
+  String get annualInviteMute => '以後不再提醒我看年報';
+
+  @override
+  String get annualInviteMuted => '已關閉今後的年報提醒';
+
+  @override
+  String get annualInviteSetting => '跨年時提醒我查看年報';
+
+  @override
+  String get annualInviteUndo => '復原';
+
+  @override
+  String get annualInviteOpen => '查看';
+
+  @override
+  String get annualInviteClose => '收起本年度提示條';
+
+  @override
+  String get annualInviteFailed => '暫時無法開啟年報';
+
+  @override
+  String get annualInviteRetry => '重新載入';
+
+  @override
+  String get annualInviteReturn => '返回';
+
+  @override
+  String get annualInviteWait => '正在點亮星圖…';
+
+  @override
+  String get annualStoryTitle => '一筆一光年';
+
+  @override
+  String get annualStoryFailed => '暫時無法開啟沉浸版，請再試一次。';
+
+  @override
   String get annualReportTitle => '年度帳單';
 
   @override
@@ -14717,7 +15021,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get appearanceShowTransactionTime => '顯示交易時間';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '在帳單列表顯示時分，編輯時可選擇時間';
+  String get appearanceShowTransactionTimeDesc => '在帳單列表顯示既有的交易時間';
 
   @override
   String get appearanceNoteDisplay => '備註顯示方式';
@@ -17763,6 +18067,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transferIconSettingsDesc => '自訂轉帳記錄的顯示圖示';
 
   @override
+  String get transferSwapAccounts => '互換轉出和轉入帳戶';
+
+  @override
   String get transferFromAccount => '轉出帳戶';
 
   @override
@@ -19030,6 +19337,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get calendarTitle => '日曆';
+
+  @override
+  String get recordingDayBeforeYesterday => '前天';
+
+  @override
+  String get recordingAddTime => '新增時間';
+
+  @override
+  String get recordingDateOnly => '僅保留日期';
+
+  @override
+  String get recordingLedgerAmountReset => '帳本幣別已變更，請重新輸入金額。';
+
+  @override
+  String get recordingLedgerCheckFields => '部分分類、帳戶或標籤在此帳本無法使用，請檢查並重新選擇。';
+
+  @override
+  String get recordingLedgerSwitchFailed => '無法切換帳本，已保留輸入。';
 
   @override
   String get calendarToday => '今天';
@@ -24146,4 +24471,127 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountReconcileSelectCategory => '選擇平帳分類';
+
+  @override
+  String get recordingHideTags => '隱藏記帳標籤入口';
+
+  @override
+  String get recordingRefund => '退款';
+
+  @override
+  String get recordingReimbursementReceipt => '報銷入帳';
+
+  @override
+  String get recordingReimbursementClose => '結清報銷';
+
+  @override
+  String get recordingReimbursementReopen => '重新開啟報銷';
+
+  @override
+  String get recordingUnsettled => '剩餘待結算';
+
+  @override
+  String get recordingTotalReceived => '累計入帳';
+
+  @override
+  String get recordingExcessReceived => '超額入帳';
+
+  @override
+  String get recordingDebtType => '轉帳用途';
+
+  @override
+  String get recordingDebtBorrow => '借入';
+
+  @override
+  String get recordingDebtLend => '借出';
+
+  @override
+  String get recordingDebtRepay => '償還本金';
+
+  @override
+  String get recordingDebtCollect => '收回本金';
+
+  @override
+  String get recordingDebtRemaining => '剩餘本金';
+
+  @override
+  String get recordingReimbursement => '報銷';
+
+  @override
+  String get reimbursementPending => '待報銷';
+
+  @override
+  String get reimbursementUnpaid => '未報銷';
+
+  @override
+  String get reimbursementPartial => '部分到帳';
+
+  @override
+  String get reimbursementClosed => '已結清';
+
+  @override
+  String get reimbursementReceipts => '到帳紀錄';
+
+  @override
+  String get reimbursementAdvance => '墊付';
+
+  @override
+  String get reimbursementOutstanding => '待收';
+
+  @override
+  String get reimbursementMonthReceived => '本月到帳';
+
+  @override
+  String get reimbursementOrigin => '原墊付帳單';
+
+  @override
+  String get reimbursementNoResults => '沒有符合條件的報銷紀錄';
+
+  @override
+  String get recordingTransferFee => '手續費';
+
+  @override
+  String get recordingDiscount => '優惠';
+
+  @override
+  String get recordingFeeDeducted => '從轉帳金額中扣除';
+
+  @override
+  String get recordingClearAdjustment => '清除';
+
+  @override
+  String get recordingInvalidAdjustment => '請檢查金額、手續費與優惠';
+
+  @override
+  String get transactionGesturesTitle => '帳目手勢';
+
+  @override
+  String get transactionGesturesSubtitle => '設定點按、左滑和右滑帳目的操作';
+
+  @override
+  String get transactionGestureTap => '點按';
+
+  @override
+  String get transactionGestureSwipeLeft => '左長滑';
+
+  @override
+  String get transactionGestureSwipeRight => '右長滑';
+
+  @override
+  String get transactionGestureDefault => '頁面預設';
+
+  @override
+  String get transactionGestureNone => '無操作';
+
+  @override
+  String get transactionGestureShortSwipeLeft => '左短滑';
+
+  @override
+  String get transactionGestureShortSwipeRight => '右短滑';
+
+  @override
+  String get transactionGestureExpenseOnly => '僅對支出生效';
+
+  @override
+  String get transactionGesturesHelp => '短滑、長滑可分別設定，放開時執行對應操作。刪除後可在原位撤銷，撤銷時間為 5 秒。';
 }
