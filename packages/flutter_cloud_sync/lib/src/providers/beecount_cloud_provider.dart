@@ -1311,6 +1311,10 @@ class BeeCountCloudAuthService implements CloudAuthService {
     return 'beecount_cloud_session_$digest';
   }
 
+  /// Native background work reads the latest persisted session at execution
+  /// time. Only the preference key is passed across the platform channel.
+  String get sessionStorageKey => _sessionStorageKey;
+
   String get _localDeviceIdStorageKey {
     final raw = '$baseUrl|$apiPrefix';
     final digest = sha1.convert(utf8.encode(raw)).toString();
@@ -3802,6 +3806,7 @@ class _BeeCountCloudSession {
     required this.refreshToken,
     required this.accessTokenExpiresAt,
     required this.deviceId,
+    this.statementInboxToken,
   });
 
   final String userId;
@@ -3810,6 +3815,7 @@ class _BeeCountCloudSession {
   final String refreshToken;
   final DateTime accessTokenExpiresAt;
   final String deviceId;
+  final String? statementInboxToken;
 
   factory _BeeCountCloudSession.fromAuthResponse(Map<String, dynamic> payload) {
     final user = payload['user'];
@@ -3839,6 +3845,7 @@ class _BeeCountCloudSession {
       accessTokenExpiresAt:
           DateTime.now().toUtc().add(Duration(seconds: expiresIn.toInt())),
       deviceId: deviceId,
+      statementInboxToken: payload['statement_inbox_token'] as String?,
     );
   }
 
@@ -3851,6 +3858,7 @@ class _BeeCountCloudSession {
       accessTokenExpiresAt:
           DateTime.parse(json['accessTokenExpiresAt'] as String).toUtc(),
       deviceId: json['deviceId'] as String,
+      statementInboxToken: json['statementInboxToken'] as String?,
     );
   }
 
@@ -3862,6 +3870,7 @@ class _BeeCountCloudSession {
       'refreshToken': refreshToken,
       'accessTokenExpiresAt': accessTokenExpiresAt.toIso8601String(),
       'deviceId': deviceId,
+      if (statementInboxToken != null) 'statementInboxToken': statementInboxToken,
     };
   }
 }

@@ -9,6 +9,26 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get statementInbox => '账单核对';
+
+  @override
+  String get statementReminderTitle => '有新账单待核对';
+
+  @override
+  String get statementReminderBody => '点按前往网页核对账单';
+
+  @override
+  String get statementInboxWeb => '在网页中核对账单';
+
+  @override
+  String statementInboxPending(int count) {
+    return '$count 份待核对，点按前往网页';
+  }
+
+  @override
+  String get statementInboxOpenFailed => '无法打开账单核对网页，请检查浏览器设置。';
+
+  @override
   String get galleryBatchTitle => '相册多选记账';
 
   @override
@@ -12309,6 +12329,26 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw(): super('zh_TW');
+
+  @override
+  String get statementInbox => '帳單核對';
+
+  @override
+  String get statementReminderTitle => '有新帳單待核對';
+
+  @override
+  String get statementReminderBody => '點按前往網頁核對帳單';
+
+  @override
+  String get statementInboxWeb => '在網頁中核對帳單';
+
+  @override
+  String statementInboxPending(int count) {
+    return '$count 份待核對，點按前往網頁';
+  }
+
+  @override
+  String get statementInboxOpenFailed => '無法開啟帳單核對網頁，請檢查瀏覽器設定。';
 
   @override
   String get galleryBatchTitle => '相簿多選記帳';

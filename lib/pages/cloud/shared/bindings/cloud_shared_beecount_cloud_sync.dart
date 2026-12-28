@@ -8,6 +8,7 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
 import '../../../../providers.dart';
 import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../cloud/cloud_version_policy.dart';
+import '../../../../cloud/statement_reminders.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/cloud_shared.dart';
@@ -98,6 +99,7 @@ class _CloudSharedSyncControlsState
   }
 
   Future<void> _onRefresh() async {
+    if (mounted) ref.read(statementRemindersProvider.notifier).refresh();
     // 整个流程异步跑得久(10k 数据可能几分钟),用户随时可能切走页面 →
     // widget dispose,ref 失效。所有访问 ref 的地方都先看 mounted。
     if (!mounted || _checking) return;
@@ -253,6 +255,21 @@ class _CloudSharedSyncControlsState
                           _buildAccountSection(context, user),
                           const SizedBox(height: 12),
                           const _TwoFactorStatusRow(),
+                          if (user != null) Consumer(builder: (context, r, _) {
+                            final count = r.watch(statementRemindersProvider);
+                            if (count == null) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: BeeCloudSharedAction(
+                                icon: const BeeLineIcon('ReceiptText', size: 21),
+                                title: l10n.statementInbox,
+                                subtitle: count == 0
+                                    ? l10n.statementInboxWeb
+                                    : l10n.statementInboxPending(count),
+                                onTap: r.read(statementRemindersProvider.notifier).openInbox,
+                              ),
+                            );
+                          }),
                           Consumer(builder: (context, r, _) {
                             final compat = r
                                 .watch(cloudVersionCompatibilityProvider)

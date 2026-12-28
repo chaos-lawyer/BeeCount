@@ -20,6 +20,7 @@ import 'l10n/app_localizations.dart';
 import 'pages/shared/navigation/ledger_tab_bar.dart';
 import 'pages/shared/navigation/quick_add_actions.dart';
 import 'cloud/sync_service.dart';
+import 'cloud/statement_reminders.dart';
 import 'cloud/transactions_sync_manager.dart';
 import 'cloud/sync/sync_engine.dart';
 import 'providers/sync_providers.dart' as sp;
@@ -60,6 +61,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   // AppLink 监听订阅
   ProviderSubscription<AppLinkAction?>? _appLinkSubscription;
+  StatementReminders? _statementReminders;
   StreamSubscription<AiTaskToastEvent>? _aiTaskToastSub;
 
   // 快捷操作服务
@@ -96,6 +98,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _statementReminders = ref.read(statementRemindersProvider.notifier);
+    }
 
     // 初始化记账按钮动画控制器
     _expandController = AnimationController(
@@ -111,6 +116,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _refreshLedgersStatusInBackground();
     // 延迟监听 AppLink，确保 context 可用
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _setupAppLinkListener();
       _setupQuickActions();
       _setupAiTaskToastListener();
@@ -135,6 +141,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   /// 如用户开启「打开应用直接记账」，冷启动首帧完成后自动进入记账页（不抢占深链/快捷操作）。
   Future<void> _maybeOpenRecordingOnLaunch() async {
+    if (await _resumeStatementReminders()) {
+      _handledOpenRecordingOnLaunch = true;
+      return;
+    }
+    if (!mounted) return;
     if (_handledOpenRecordingOnLaunch) return;
     final enabled = await ref.read(openRecordingOnLaunchProvider.future);
     _handledOpenRecordingOnLaunch = true;
@@ -668,6 +679,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   @override
   void dispose() {
+    _statementReminders?.pause();
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
     _aiTaskToastSub?.cancel();
@@ -802,6 +814,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.inactive) {
+      _statementReminders?.pause();
       // 多任务切换时显示隐私模糊屏（仅在应用锁启用时）
       if (ref.read(appLockEnabledProvider)) {
         ref.read(showPrivacyScreenProvider.notifier).state = true;
@@ -856,7 +869,23 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final shouldLock = await AppLockService.shouldLockOnResume();
     if (shouldLock && mounted) {
       ref.read(isAppLockedProvider.notifier).state = true;
+    } else {
+      await _resumeStatementReminders();
     }
+  }
+
+  Future<bool> _resumeStatementReminders() async {
+    final reminders = _statementReminders;
+    if (!mounted || reminders == null || ref.read(isAppLockedProvider) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return false;
+    }
+    return reminders.resume(() {
+      if (mounted) {
+        showBeeToast(context, AppLocalizations.of(context).statementInboxOpenFailed,
+            tone: BeeTone.warning);
+      }
+    });
   }
 
   Future<void> _updateWidget() => updateAppWidget(ref);

@@ -29,6 +29,7 @@ class MainActivity: FlutterFragmentActivity() {
     private val AI_TASK_BG_CHANNEL = "com.tntlikely.beecount/ai_task_bg"
 
     private var screenshotObserver: ScreenshotObserver? = null
+    private var statementChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +57,10 @@ class MainActivity: FlutterFragmentActivity() {
                 Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_NO_CLEAR
             for (active in manager.activeNotifications) {
                 val notification = active.notification
+                // 每份银行账单都有独立的待核对入口，普通启动不代表用户已经处理。
+                if (active.tag == StatementReminders.CHANNEL ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        notification.channelId == StatementReminders.CHANNEL)) continue
                 // Android 的角标来自已投递通知。保留持续任务和不显示角标的渠道，
                 // 只移除已读通知，不调用会取消未来提醒的 Flutter cancel/cancelAll。
                 val showsBadge = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -141,6 +146,12 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     private fun handleNotificationIntent(intent: Intent?) {
+        if (intent?.action == StatementReminders.ACTION_TAP) {
+            StatementReminders.receiveTap(applicationContext, intent) {
+                runOnUiThread { statementChannel?.invokeMethod("tapAvailable", null) }
+            }
+            return
+        }
         // 检查是否是从通知点击启动的
         val fromNotification = intent?.getBooleanExtra("from_notification", false) ?: false
         val fromNotificationClick = intent?.getBooleanExtra("from_notification_click", false) ?: false
@@ -164,6 +175,19 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        statementChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "com.beecount.statement_reminders").apply {
+            val context = applicationContext
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "refresh" -> StatementReminders.refresh(context, call.arguments, result::success)
+                    "popTap" -> StatementReminders.popTap(context, result::success)
+                    "clear" -> StatementReminders.clear(context) { result.success(null) }
+                    else -> result.notImplemented()
+                }
+            }
+        }
 
         // 日志桥接的MethodChannel
         val loggerChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOGGER_CHANNEL)
@@ -588,6 +612,8 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        statementChannel?.setMethodCallHandler(null)
+        statementChannel = null
         super.onDestroy()
         stopScreenshotObserver()
     }

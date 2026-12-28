@@ -444,11 +444,9 @@ class MainApp extends ConsumerWidget {
       return const AppStartupGate(child: SizedBox.shrink());
     }
 
-    // 检查是否需要显示锁屏
-    final isLocked = ref.watch(isAppLockedProvider);
-    if (isLocked) {
-      return const AppLockScreen();
-    }
+    // The lock is painted above the full navigator, including pushed routes.
+    // Keep the home startup gate (and pending notifications) paused until unlock.
+    if (ref.watch(isAppLockedProvider)) return const SizedBox.shrink();
 
     return const HomeStartupGate(child: BeeApp());
   }
@@ -460,6 +458,7 @@ class MainApp extends ConsumerWidget {
 
     // 检查应用初始化状态
     final initState = ref.watch(appInitStateProvider);
+    final locked = initState == AppInitState.ready && ref.watch(isAppLockedProvider);
     final selectedLanguage = ref.watch(languageProvider);
 
     // AppStartupGate starts initialization after first-launch routing settles.
@@ -565,7 +564,14 @@ class MainApp extends ConsumerWidget {
           return BeeSystemBars(
               child: Stack(
             children: [
-              PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
+              Offstage(
+                offstage: locked,
+                child: ExcludeFocus(
+                  excluding: locked,
+                  child: PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
+                ),
+              ),
+              if (locked) const Positioned.fill(child: AppLockScreen()),
               if (showPrivacy)
                 Positioned.fill(
                   child: BackdropFilter(

@@ -1,4 +1,10 @@
 {
+  "statementInbox": "帳單核對",
+  "statementReminderTitle": "有新帳單待核對",
+  "statementReminderBody": "點按前往網頁核對帳單",
+  "statementInboxWeb": "在網頁中核對帳單",
+  "statementInboxPending": "{count} 份待核對，點按前往網頁",
+  "statementInboxOpenFailed": "無法開啟帳單核對網頁，請檢查瀏覽器設定。",
   "galleryBatchTitle": "相簿多選記帳",
   "gallerySelected": "已選 {total} 張圖片",
   "galleryComplete": "記帳完成",
