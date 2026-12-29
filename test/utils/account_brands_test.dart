@@ -32,6 +32,13 @@ void main() {
       '理发会员卡': 'haircut',
       '上海公交卡': 'transit',
       '手机充值卡': 'topup',
+      '职工医保卡': 'medical',
+      '兒童就診卡': 'medical',
+      '医疗充值卡': 'medical',
+      '自助洗衣充值卡': 'laundry',
+      '洗衣店儲值卡': 'laundry',
+      '干洗店会员卡': 'laundry',
+      '社區乾洗卡': 'laundry',
       '生日禮品卡': 'gift',
       '超市购物卡': 'shopping',
       '家庭加油卡': 'fuel',
@@ -47,6 +54,16 @@ void main() {
     }
     expect(resolveAccountBrand(type: 'other', name: 'private Viper'), isNull);
     expect(resolveAccountBrand(type: 'cash', name: '备用金'), isNull);
+  });
+
+  test('内置现金可手动选择，恢复自动后按原有名称识别', () {
+    expect(accountBrands.first.key, 'cash');
+    expect(resolveAccountBrand(type: 'cash', name: '现金'), isNull);
+    expect(resolveAccountBrand(type: 'other', name: '建行医疗卡', brandIcon: 'cash'),
+        accountBrands.first);
+    expect(resolveAccountBrand(type: 'other', name: '建行医疗卡')?.key, 'ccb');
+    expect(resolveAccountBrand(type: 'other', name: '医疗卡')?.key, 'medical');
+    expect(resolveAccountBrand(type: 'wechat', name: '洗衣卡')?.key, 'wechat');
   });
 
   test('通用图标不覆盖银行、服务商、支付类型或固定资产', () {
@@ -65,7 +82,7 @@ void main() {
 
   test('通用图标支持简繁英文及别名且不出现在银行列表', () {
     final keys = generalAccountIcons.map((icon) => icon.key).toSet();
-    expect(keys, hasLength(10));
+    expect(keys, hasLength(12));
     expect(accountBanks.where((bank) => keys.contains(bank.key)), isEmpty);
     for (final icon in generalAccountIcons) {
       for (final name in [
@@ -80,13 +97,14 @@ void main() {
     }
   });
 
-  test('所有通用图标都能从离线资源包解码', () async {
-    for (final icon in generalAccountIcons) {
+  test('现金和所有通用卡片均能从离线资源包解码', () async {
+    for (final icon in [accountBrands.first, ...generalAccountIcons]) {
       final data = await rootBundle.load(icon.asset);
       final codec = await instantiateImageCodec(
           data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
       final frame = await codec.getNextFrame();
-      expect(frame.image.width, frame.image.height, reason: icon.key);
+      expect([frame.image.width, frame.image.height], [200, 200],
+          reason: icon.key);
       frame.image.dispose();
       codec.dispose();
     }
