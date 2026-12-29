@@ -5910,6 +5910,8 @@
   "transactionGestureExpenseOnly": "仅对支出生效",
   "transactionGesturesHelp": "短滑、长滑可分别设置，松手时执行对应操作。删除后可在原位撤销，撤销时间为 5 秒。",
   "accountGroupsTitle": "账户分组",
+  "accountGroupByType": "按类型归组",
+  "accountGroupSaveFailed": "账户已保存，但分组未能更新。请在编辑账户时重新选择分组。",
   "accountGroupsCustom": "自定义分组",
   "accountGroupsDefault": "默认分组",
   "accountGroupsNew": "新建分组",

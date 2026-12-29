@@ -15,7 +15,9 @@ import '../../utils/account_brands.dart';
 import '../../utils/credit_card_statement.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
 import '../../providers/credit_card_reminder_providers.dart';
+import '../../providers/account_groups_provider.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'overview/widgets/account_group_views.dart';
 import 'widgets/account_icon_picker.dart';
 import 'detail/widgets/account_reconcile_sheet.dart';
 
@@ -107,6 +109,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                       ? null
                                       : l.accountNameRequired),
                               const SizedBox(height: 10),
+                              _groupSelector(l),
                               _iconSelector(l),
                               BeeMenuRow(
                                   key: const ValueKey('account-currency'),
@@ -404,6 +407,76 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
             borderRadius: BorderRadius.circular(12)),
         child:
             BeeStatus(label: l.creditCardDaysSoftHint, tone: BeeTone.warning));
+  }
+
+  Widget _groupSelector(AppLocalizations l) {
+    final state = ref.watch(accountGroupsProvider);
+    final layout = state.asData?.value;
+    if (layout == null) {
+      if (!state.hasError) return const SizedBox.shrink();
+      return BeeMenuRow(
+          title: l.accountGroupsTitle,
+          subtitle: l.helpCenterRetry,
+          onTap: () => ref.invalidate(accountGroupsProvider));
+    }
+    final choice = _groupChoice;
+    if (layout.groups.isEmpty && choice == null) return const SizedBox.shrink();
+    final accountId = widget.account?.syncId;
+    final profile = ref.watch(accountGroupSessionProvider)?.key;
+    final original = layout.customGroupId(accountId);
+    final current = choice == null ? original : choice.target;
+    final stale = choice != null && !choice.isValid(layout, profile, accountId);
+    final type = getAccountGroup(_selectedType);
+    final typeKey = defaultGroupKey(type);
+    final fallback = layout.removedDefaults.contains(typeKey)
+        ? l.accountGroupsUngrouped
+        : getAccountGroupLabel(context, type);
+    final automatic = '${l.accountGroupByType} · $fallback';
+    final custom = layout.groups.where((g) => g.id == current).firstOrNull;
+    const byType = '@default';
+    return BeeMenuRow(
+        key: const ValueKey('account-group-picker'),
+        title: l.accountGroupsTitle,
+        subtitle: stale ? l.accountGroupsStale : custom?.name ?? automatic,
+        leading: accountGroupIcon(stale ? null : custom?.icon, null, size: 24),
+        onTap: () async {
+          if (isEditing && (accountId == null || accountId.isEmpty)) {
+            return _accountInfo(l.accountGroupsNoId);
+          }
+          if (ref.read(accountGroupsConflictProvider)) {
+            return _accountInfo(l.accountGroupsConflict);
+          }
+          FocusManager.instance.primaryFocus?.unfocus();
+          final groups = accountGroupViews(layout, const {});
+          final picked = await showBeeSheet<String>(context,
+              title: l.accountGroupsTitle,
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .6),
+                  child: BeeChoicePicker<String>(
+                      items: [
+                        BeeChoice(
+                            value: byType,
+                            title: automatic,
+                            leading: const BeeLineIcon('Layers', size: 22)),
+                        for (final group in groups)
+                          if (group.custom != null)
+                            BeeChoice(
+                                value: group.id,
+                                title: group.custom!.name,
+                                leading: accountGroupIcon(group.icon, null)),
+                      ],
+                      selected: stale ? null : current ?? byType,
+                      searchLabel: l.commonSearch,
+                      emptyLabel: l.commonEmpty,
+                      onSelected: (value) => Navigator.pop(context, value))));
+          if (!mounted || picked == null) return;
+          final target = picked == byType ? null : picked;
+          setState(() => _groupChoice = target == original
+              ? null
+              : AccountGroupChoice(
+                  profile: profile, original: original, target: target));
+        });
   }
 
   Widget _iconSelector(AppLocalizations l) => ListenableBuilder(

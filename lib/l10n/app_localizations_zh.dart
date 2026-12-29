@@ -12712,6 +12712,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountGroupsTitle => '账户分组';
 
   @override
+  String get accountGroupByType => '按类型归组';
+
+  @override
+  String get accountGroupSaveFailed => '账户已保存，但分组未能更新。请在编辑账户时重新选择分组。';
+
+  @override
   String get accountGroupsCustom => '自定义分组';
 
   @override
@@ -26189,6 +26195,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountGroupsTitle => '帳戶分組';
+
+  @override
+  String get accountGroupByType => '依類型分組';
+
+  @override
+  String get accountGroupSaveFailed => '帳戶已儲存，但分組未能更新。請在編輯帳戶時重新選擇分組。';
 
   @override
   String get accountGroupsCustom => '自訂分組';

@@ -23628,6 +23628,18 @@ abstract class AppLocalizations {
   /// **'Account groups'**
   String get accountGroupsTitle;
 
+  /// No description provided for @accountGroupByType.
+  ///
+  /// In en, this message translates to:
+  /// **'By account type'**
+  String get accountGroupByType;
+
+  /// No description provided for @accountGroupSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved, but the group could not be updated. Edit the account to choose a group again.'**
+  String get accountGroupSaveFailed;
+
   /// No description provided for @accountGroupsCustom.
   ///
   /// In en, this message translates to:

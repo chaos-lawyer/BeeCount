@@ -7128,6 +7128,8 @@
   "transactionGestureExpenseOnly": "Expenses only",
   "transactionGesturesHelp": "Short and long swipes can run different actions when you release. After deleting, you have five seconds to undo it in the same spot.",
   "accountGroupsTitle": "Account groups",
+  "accountGroupByType": "By account type",
+  "accountGroupSaveFailed": "Account saved, but the group could not be updated. Edit the account to choose a group again.",
   "accountGroupsCustom": "Custom groups",
   "accountGroupsDefault": "Default groups",
   "accountGroupsNew": "New group",

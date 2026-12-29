@@ -224,5 +224,33 @@ void main() {
     await repo.updateAccount(id, brandIcon: '');
     await engine.pushUserGlobalEntities();
     expect(await webIcon(), isNull);
+
+    // Match the account editor: attach the new sync ID even when the
+    // profile update reaches Cloud before the account itself.
+    final wallet = await repo.createAccount(
+        ledgerId: ledger, name: '出行零钱', type: 'wechat', initialBalance: 75);
+    final walletKey = (await repo.getAccount(wallet))!.syncId!;
+    final choice = AccountGroupChoice(
+        profile: c.read(accountGroupSessionProvider)?.key,
+        original: null,
+        target: group.id);
+    expect(
+        await c
+            .read(accountGroupsProvider.notifier)
+            .assignAccount(walletKey, choice),
+        isTrue);
+    await _waitFor('新建账户的分组归属应上传到个人配置', () async {
+      final data =
+          (await client.cloud.getMyProfile()).appearance?['account_groups'];
+      return data != null &&
+          AccountGroupLayout.fromJson(data).customGroupId(walletKey) ==
+              group.id;
+    });
+    await engine.pushUserGlobalEntities();
+    await engine.pull(key);
+    final result = c.read(accountGroupsProvider).requireValue;
+    expect(result.groups.single.accountIds, [cardKey, accountKey, walletKey]);
+    expect(result.accountOrder, synced.accountOrder);
+    expect((await repo.getAccount(wallet))!.type, 'wechat');
   }, skip: runId.isEmpty);
 }

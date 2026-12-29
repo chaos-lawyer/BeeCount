@@ -12786,6 +12786,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountGroupsTitle => 'Account groups';
 
   @override
+  String get accountGroupByType => 'By account type';
+
+  @override
+  String get accountGroupSaveFailed => 'Account saved, but the group could not be updated. Edit the account to choose a group again.';
+
+  @override
   String get accountGroupsCustom => 'Custom groups';
 
   @override

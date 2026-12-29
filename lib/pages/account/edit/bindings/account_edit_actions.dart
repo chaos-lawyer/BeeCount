@@ -28,6 +28,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
   String? _brandIcon;
   String? _nameErrorText;
   late AccountGroup _typeGroup;
+  AccountGroupChoice? _groupChoice;
 
   @override
   void initState() {
@@ -239,6 +240,22 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     });
   }
 
+  bool _canSaveGroup() {
+    final choice = _groupChoice;
+    if (choice == null) return true;
+    final layout = ref.read(accountGroupsProvider).asData?.value;
+    if (layout != null &&
+        !ref.read(accountGroupsConflictProvider) &&
+        choice.isValid(layout, ref.read(accountGroupSessionProvider)?.key,
+            widget.account?.syncId)) {
+      return true;
+    }
+    setState(() => _groupChoice = null);
+    showBeeToast(context, AppLocalizations.of(context).accountGroupsStale,
+        tone: BeeTone.warning);
+    return false;
+  }
+
   Future<void> _save() async {
     if (_saving || _pickingCurrency) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -296,6 +313,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           : null;
 
       int? extraSyncLedgerId;
+      late final int savedId;
       if (isEditing) {
         // 检查币种是否变化
         String? currencyToUpdate;
@@ -333,6 +351,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           if (!mounted || reconcileDecision == null) return;
         }
 
+        if (!_canSaveGroup()) return;
+        savedId = widget.account!.id;
         final balanceNeedsUpdate = reconcileDecision != null;
         final l10n = AppLocalizations.of(context);
 
@@ -437,6 +457,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
             isBankOrCredit ? _cardLastFourController.text.trim() : null;
         final noteText = _noteController.text.trim();
 
+        if (!_canSaveGroup()) return;
         final id = await repo.createAccount(
           ledgerId: widget.ledgerId,
           name: name,
@@ -456,6 +477,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           note: noteText.isNotEmpty ? noteText : null,
           excludeFromTotal: _excludeFromTotal,
         );
+        savedId = id;
 
         // 保存还款提醒与账单日归属设置；若并发后台同步已在落盘前冻结/推送
         // create change，补记一次 account update change 保证最新归属偏好上传。
@@ -465,8 +487,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
             final created = await repo.getAccount(id);
             final syncId = created?.syncId;
             if (syncId != null) {
-              final pending = await repo.changeTracker!
-                  .pendingEntity('account', syncId);
+              final pending =
+                  await repo.changeTracker!.pendingEntity('account', syncId);
               if (pending == null || pending.wireJson != null) {
                 await repo.changeTracker!.recordUserGlobalChange(
                   entityType: 'account',
@@ -478,6 +500,26 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
             }
           }
           await _saveReminderSettings(id);
+        }
+      }
+
+      // The account has committed. A failed preference write must not offer
+      // to create it again or repeat a balance adjustment.
+      final choice = _groupChoice;
+      if (choice != null && mounted) {
+        final groups = ref.read(accountGroupsProvider.notifier);
+        var assigned = false;
+        try {
+          final syncId = (await repo.getAccount(savedId))?.syncId;
+          if (syncId != null) {
+            assigned = await groups.assignAccount(syncId, choice);
+          }
+        } catch (_) {
+          // Report the partial save below, then finish the normal refresh.
+        }
+        if (!assigned && mounted) {
+          await _accountInfo(
+              AppLocalizations.of(context).accountGroupSaveFailed);
         }
       }
 
@@ -589,7 +631,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
 
   Future<void> _saveReminderSettings(int accountId) async {
     final enabled = _selectedType == 'credit_card' && _reminderEnabled;
-    final repository=ref.read(repositoryProvider);
+    final repository = ref.read(repositoryProvider);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('cc_reminder_enabled_$accountId', enabled);
     await prefs.setInt('cc_reminder_days_$accountId', _reminderDaysBefore);
