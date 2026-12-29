@@ -10,6 +10,10 @@ import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import 'recurring_handoff.dart';
 
+typedef RecurringCacheEvent = ({String scope, bool fromSync});
+final _cacheUpdates = StreamController<RecurringCacheEvent>.broadcast();
+Stream<RecurringCacheEvent> get recurringCacheUpdates => _cacheUpdates.stream;
+
 final _activeReads = <String, Object>{};
 
 bool _isTransientRecurringReadError(Object error) =>
@@ -45,6 +49,7 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
   required Ledger ledger,
   required BaseRepository repo,
   required String userId,
+  bool fromSync = false,
 }) async {
   final external = ledger.syncId ?? ledger.id.toString();
   final scope = ruleScope(api, userId, external);
@@ -64,10 +69,9 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
       throw CloudNotAuthenticatedException();
     }
     final cached = readCachedRuleBook(prefs, api, ledger, scope);
-    final localCategories =
-        refs == null && cached == null && !ledger.isShared
-            ? await repo.getAllCategories()
-            : const <Category>[];
+    final localCategories = refs == null && cached == null && !ledger.isShared
+        ? await repo.getAllCategories()
+        : const <Category>[];
     final localCategorySyncIdById = <int, String>{
       for (final c in localCategories)
         if (c.syncId != null) c.id: c.syncId!,
@@ -124,6 +128,12 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
             ];
     if (identical(_activeReads[scope], read)) {
       await prefs.setString(key, jsonEncode(response));
+      _cacheUpdates.add((
+        scope: scope,
+        fromSync: fromSync &&
+            jsonEncode(cached?.snapshot['items']) !=
+                jsonEncode(response['items'])
+      ));
     }
     return CloudRuleBook(api, ledger, scope, response, false);
   } catch (error) {

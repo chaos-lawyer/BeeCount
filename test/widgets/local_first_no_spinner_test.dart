@@ -882,6 +882,8 @@ void main() {
       dayOfMonth: 5,
       startDate: DateTime(2026, 1, 5),
       enabled: true,
+      executionMode: 'auto',
+      notifyAfter: false,
       createdAt: DateTime(2026, 1, 1),
       updatedAt: DateTime(2026, 1, 1),
     );
@@ -1078,7 +1080,7 @@ void main() {
             allLedgers: false,
             onRetry: () {},
             onCategory: (_) {},
-            onRecord: () {},
+            onRecord: ([_]) {},
             onReturned: () {},
           ),
         ),

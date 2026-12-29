@@ -10,8 +10,12 @@ import '../../../settings/personalize_page.dart' show headerStyleProvider;
 import '../../../../providers.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
+import '../../../shared/selectors/ledger_icon.dart';
+import '../../../../providers/ledger_icons_provider.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
+import 'home_journal.dart';
+import 'ledger_cover_editor.dart';
 import '../../../../utils/format_utils.dart';
 
 /// App-owned availability and callbacks around the controlled home identity and
@@ -21,12 +25,16 @@ class HomeHeaderBinding extends ConsumerWidget {
       {super.key,
       required this.jumping,
       required this.onMonth,
+      this.onMonthStep,
+      this.periodOnly = false,
       required this.onLedger,
       required this.onAI,
       required this.onSearch,
       required this.onTool,
       this.collapseProgress = 0});
   final bool jumping;
+  final bool periodOnly;
+  final ValueChanged<int>? onMonthStep;
   final double collapseProgress;
   final VoidCallback onMonth, onLedger, onAI, onSearch;
   final ValueChanged<String> onTool;
@@ -107,7 +115,14 @@ class HomeHeaderBinding extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final style = ref.watch(homeSummaryStyleProvider);
+    final android = Theme.of(context).platform == TargetPlatform.android;
     ref.watch(headerStyleProvider);
+    final ledger =
+        android ? ref.watch(currentLedgerProvider).valueOrNull : null;
+    final canEditAppearance =
+        ledger != null && ledger.id == ref.watch(currentLedgerIdProvider);
+    final customIcon =
+        canEditAppearance ? ref.watch(ledgerIconProvider(ledger)) : null;
     final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
         ref.watch(smartBillingReviewBeforeSaveProvider) ||
@@ -116,8 +131,9 @@ class HomeHeaderBinding extends ConsumerWidget {
         ? 0.0
         : collapseProgress;
     final collapsed = progress >= .5;
+    final compactActions = android && MediaQuery.sizeOf(context).width < 380;
     final identityActions = <Widget>[
-      if (ai)
+      if (ai && !compactActions)
         Tooltip(
             message: l.aiChatTitle,
             child: TextButton.icon(
@@ -139,11 +155,17 @@ class HomeHeaderBinding extends ConsumerWidget {
           label: l.homeSearch,
           icon: const BeeLineIcon('Search', size: 21),
           onPressed: onSearch),
+      if (android)
+        HomeJournalToolsButton(periodOnly: periodOnly, onTool: onTool),
       BeeMenuButton<String>(
           label: l.commonMore,
           onSelected: (value) {
             if (value == 'summary-style') {
               unawaited(_chooseSummaryStyle(context, ref));
+            } else if (value == 'ledger-icon' && ledger != null) {
+              unawaited(showLedgerIconPicker(context, ref, ledger));
+            } else if (value == 'ledger-cover' && ledger != null) {
+              unawaited(showLedgerCoverEditor(context, ledger));
             } else if (value == 'ai') {
               onAI();
             } else {
@@ -151,7 +173,7 @@ class HomeHeaderBinding extends ConsumerWidget {
             }
           },
           items: [
-            if (collapsed) ...[
+            if (collapsed && !android) ...[
               BeeMenuAction(
                   value: 'filter',
                   label: l.searchFilterTitle,
@@ -160,16 +182,26 @@ class HomeHeaderBinding extends ConsumerWidget {
                   value: 'batch',
                   label: l.v4HomeBatch,
                   icon: const BeeLineIcon('List', size: 20)),
-              if (ai)
-                BeeMenuAction(
-                    value: 'ai',
-                    label: l.aiChatTitle,
-                    icon: const BeeLineIcon('Sparkles', size: 20)),
             ],
+            if (ai && (collapsed || compactActions))
+              BeeMenuAction(
+                  value: 'ai',
+                  label: l.aiChatTitle,
+                  icon: const BeeLineIcon('Sparkles', size: 20)),
             BeeMenuAction(
                 value: 'calendar',
                 label: l.calendarTitle,
                 icon: const BeeLineIcon('CalendarDays', size: 20)),
+            if (android)
+              BeeMenuAction(
+                  value: 'budget',
+                  label: l.budgetTitle,
+                  icon: const BeeLineIcon('ChartPie', size: 20)),
+            if (android)
+              BeeMenuAction(
+                  value: 'reimbursement',
+                  label: l.recordingReimbursement,
+                  icon: const BeeLineIcon('ReceiptText', size: 20)),
             if (showAiTasksMenu)
               BeeMenuAction(
                   value: 'ai-tasks',
@@ -198,13 +230,25 @@ class HomeHeaderBinding extends ConsumerWidget {
                   const SizedBox(width: 3),
                   const BeeLineIcon('ChevronRight', size: 13),
                 ])),
-            BeeMenuAction(
-                value: 'brand',
-                label: ref.watch(homeBrandVisibleProvider)
-                    ? l.v4HomeBrandHide
-                    : l.v4HomeBrandShow,
-                icon: BeeIcon(
-                    size: 18, color: Theme.of(context).colorScheme.primary)),
+            if (canEditAppearance) ...[
+              BeeMenuAction(
+                  value: 'ledger-icon',
+                  label: l.ledgerIconTitle,
+                  icon: ledgerIconArtwork(customIcon, size: 20) ??
+                      const BeeLineIcon('BookOpen', size: 20)),
+              BeeMenuAction(
+                  value: 'ledger-cover',
+                  label: l.ledgerCoverTitle,
+                  icon: const BeeLineIcon('ImagePlus', size: 20)),
+            ],
+            if (customIcon == null)
+              BeeMenuAction(
+                  value: 'brand',
+                  label: ref.watch(homeBrandVisibleProvider)
+                      ? l.v4HomeBrandHide
+                      : l.v4HomeBrandShow,
+                  icon: BeeIcon(
+                      size: 18, color: Theme.of(context).colorScheme.primary)),
             if (kDebugMode &&
                 const bool.fromEnvironment('BEECOUNT_V4_RECORDING')) ...[
               const BeeMenuAction(
@@ -221,9 +265,11 @@ class HomeHeaderBinding extends ConsumerWidget {
     return PrimaryHeader(
         title: '',
         showTitleSection: false,
-        padding: const EdgeInsets.fromLTRB(17, 4, 17, 4),
+        padding: android
+            ? const EdgeInsetsDirectional.only(start: 13, end: 8)
+            : const EdgeInsets.fromLTRB(17, 4, 17, 4),
         content: SizedBox(
-            height: 56,
+            height: android ? 54 : 56,
             child: Row(children: [
               Expanded(
                   child: Stack(alignment: Alignment.center, children: [
@@ -232,7 +278,9 @@ class HomeHeaderBinding extends ConsumerWidget {
                       1 - progress,
                       !collapsed,
                       HomeIdentityBinding(
-                          onLedgerTap: onLedger, actions: identityActions)),
+                          ledgerFirst: android,
+                          onLedgerTap: onLedger,
+                          actions: identityActions)),
                 if (progress > 0)
                   _phase(progress, collapsed, _compactToolbar(context, ref)),
               ])),
@@ -267,6 +315,11 @@ class HomeHeaderBinding extends ConsumerWidget {
           const SizedBox(width: 3),
           const BeeLineIcon('ChevronDown', size: 14),
         ]));
+    final monthChoice = choice(
+        homeMonthLabel(l, month,
+            android: Theme.of(context).platform == TargetPlatform.android),
+        jumping ? null : onMonth,
+        const ValueKey('home-compact-month'));
     return Row(key: const ValueKey('home-compact-toolbar'), children: [
       Expanded(
           child: Align(
@@ -278,12 +331,17 @@ class HomeHeaderBinding extends ConsumerWidget {
                   onLedger,
                   const ValueKey('home-compact-ledger')))),
       Expanded(
-          flex: 2,
-          child: Align(
-              child: choice(
-                  '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}',
-                  jumping ? null : onMonth,
-                  const ValueKey('home-compact-month')))),
+        flex: 2,
+        child: Align(
+          child: jumping || onMonthStep == null
+              ? monthChoice
+              : BeeVerticalStepper(
+                  onStep: onMonthStep!,
+                  hint: l.homeSwipeMonth,
+                  child: monthChoice,
+                ),
+        ),
+      ),
     ]);
   }
 }

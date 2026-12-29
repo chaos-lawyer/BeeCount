@@ -13,6 +13,7 @@ import '../../../shared/resources/bindings/recording_category_icon.dart';
 import '../bindings/tag_detail.dart';
 import '../../../shared/currency/bindings/detail_currency_notice.dart';
 import '../../../shared/transactions/bindings/transaction_tile.dart';
+import '../../../shared/transactions/resource_transaction_days.dart';
 
 class TagDetailSections extends ConsumerWidget {
   const TagDetailSections(
@@ -30,7 +31,8 @@ class TagDetailSections extends ConsumerWidget {
   final AsyncValue<TagDetailRows> data;
   final bool allLedgers;
   final ValueChanged<db.Category> onCategory;
-  final VoidCallback onRecord, onReturned, onRetry;
+  final void Function([DateTime? date]) onRecord;
+  final VoidCallback onReturned, onRetry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,18 +89,15 @@ class TagDetailSections extends ConsumerWidget {
       ..sort((a, b) => breakdown[b]!.amount.compareTo(breakdown[a]!.amount));
     final expense =
         breakdown.values.fold(0.0, (sum, part) => sum + part.amount);
-    final days = <DateTime, ({double expense, double income})>{};
-    for (final row in allRows) {
-      final day = DateUtils.dateOnly(row.t.happenedAt.toLocal()),
-          old = days[DateUtils.dateOnly(row.t.happenedAt.toLocal())] ??
-              (expense: 0.0, income: 0.0);
-      final amount = projection?.amounts[row.t.id] ?? 0;
-      // Keep the original daily grouping and daily totals, including flags.
-      days[day] = (
-        expense: old.expense + (row.t.type == 'expense' ? amount : 0),
-        income: old.income + (row.t.type == 'income' ? amount : 0)
-      );
-    }
+    final days = ResourceTransactionDays(
+      rows: rows,
+      source: allRows,
+      amountOf: (row) =>
+          row.t.excludeFromStats ? 0 : projection?.amounts[row.t.id] ?? 0,
+      expenseLabel: l.homeExpense,
+      hideTotals: hide || !complete,
+      onRecord: onRecord,
+    );
     final header =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeResourceHero(
@@ -194,49 +193,22 @@ class TagDetailSections extends ConsumerWidget {
                     icon: const BeeLineIcon('Plus', size: 18),
                     onPressed: onRecord));
           }
-          final i = index - 1,
-              row = rows[index - 1],
-              date = DateUtils.dateOnly(rows[index - 1].t.happenedAt.toLocal());
-          final first = i == 0 ||
-              DateUtils.dateOnly(rows[i - 1].t.happenedAt.toLocal()) != date;
-          final total = days[date]!;
-          return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                  color: BeeCardTheme.of(context).surface,
-                  borderRadius: BorderRadius.vertical(
-                      top: i == 0 ? const Radius.circular(22) : Radius.zero,
-                      bottom: i == rows.length - 1
-                          ? const Radius.circular(22)
-                          : Radius.zero)),
-              child: Column(children: [
-                if (first)
-                  BeeTransactionDayHeader(
-                      title: MaterialLocalizations.of(context)
-                          .formatMediumDate(date),
-                      date: '',
-                      totals: [
-                        if (!complete || total.expense != 0)
-                          '${l.searchSummaryExpense} ${money(total.expense)}',
-                        if (!complete || total.income != 0)
-                          '${l.searchSummaryIncome} ${money(total.income)}'
-                      ]),
-                TransactionTileBinding(
-                    key: ValueKey('tag-transaction-${row.t.id}'),
-                    row: row,
-                    receiptBatch: grouped.batches[row.t.id],
-                    tags: resource!.tags[row.t.id] ?? const [],
-                    attachmentCount: resource.attachments[row.t.id] ?? 0,
-                    accountsEnabled: accounts,
-                    allLedgers: allLedgers,
-                    ledgerName: allLedgers
-                        ? resource.ledgers[row.t.ledgerId]?.name
-                        : null,
-                    baseCurrency: resource.ledgers[row.t.ledgerId]?.currency,
-                    canDelete: true,
-                    onReturned: onReturned),
-                if (i < rows.length - 1) const Divider(height: 1, indent: 46)
-              ]));
+          final i = index - 1, row = rows[i];
+          return days.buildRow(i,
+              child: TransactionTileBinding(
+                  key: ValueKey('tag-transaction-${row.t.id}'),
+                  row: row,
+                  receiptBatch: grouped.batches[row.t.id],
+                  tags: resource!.tags[row.t.id] ?? const [],
+                  attachmentCount: resource.attachments[row.t.id] ?? 0,
+                  accountsEnabled: accounts,
+                  allLedgers: allLedgers,
+                  ledgerName: allLedgers
+                      ? resource.ledgers[row.t.ledgerId]?.name
+                      : null,
+                  baseCurrency: resource.ledgers[row.t.ledgerId]?.currency,
+                  canDelete: true,
+                  onReturned: onReturned));
         });
   }
 }

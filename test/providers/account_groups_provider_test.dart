@@ -29,6 +29,52 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test(
+      'single account choices merge with reorders, keep hidden IDs and persist',
+      () async {
+    final c = await open(null);
+    final notifier = c.read(accountGroupsProvider.notifier);
+    final layout = travel.copyWith(
+      groups: [
+        ...travel.groups,
+        const CustomAccountGroup(id: 'empty', name: '空组')
+      ],
+      groupOrder: ['empty', 'trip'],
+      accountOrder: ['a', 'b', 'remote'],
+      removedDefaults: ['daily'],
+    );
+    await notifier.save(layout);
+    const choice =
+        AccountGroupChoice(profile: null, original: null, target: 'empty');
+    final results = await Future.wait([
+      notifier.assignAccount('new', choice),
+      notifier.assignAccount('other', choice),
+      notifier.assignAccount('new', choice),
+    ]);
+    expect(results, everyElement(isTrue));
+    final saved = (await open(null)).read(accountGroupsProvider).requireValue;
+    expect(saved.groups.last.accountIds, ['new', 'other']);
+    expect(saved.copyWith(groups: layout.groups).sameContent(layout), isTrue);
+    expect(saved.groups.first.accountIds, ['a', 'b']);
+  });
+
+  test(
+      'stale account group edits never overwrite a newer membership or another profile',
+      () async {
+    final c = await open(null);
+    final notifier = c.read(accountGroupsProvider.notifier);
+    await notifier.save(travel);
+    for (final choice in const [
+      AccountGroupChoice(profile: 'other', original: 'trip', target: null),
+      AccountGroupChoice(profile: null, original: 'trip', target: 'gone'),
+      AccountGroupChoice(profile: null, original: 'family', target: null),
+    ]) {
+      expect(await notifier.assignAccount('a', choice), isFalse);
+    }
+    expect(
+        c.read(accountGroupsProvider).requireValue.sameContent(travel), isTrue);
+  });
+
   test('legacy profiles can still edit groups without dropping sort edits', () {
     const oldCloud = {'account_groups_v1'};
     final legacy = travel.toProfileJson(oldCloud);

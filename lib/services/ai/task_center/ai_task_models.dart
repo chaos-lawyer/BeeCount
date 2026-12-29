@@ -11,6 +11,7 @@ abstract final class AiTaskSourceType {
   static const screenshot = 'screenshot';
   static const share = 'share';
   static const shortcutText = 'shortcut_text';
+  static const pageRule = 'page_rule';
 
   static bool isImageLike(String value) =>
       value == image || value == camera || value == screenshot || value == share;
@@ -77,6 +78,8 @@ abstract final class AiDraftWarning {
   static const missingRate = 'missing_rate';
   static const possibleDuplicate = 'possible_duplicate';
   static const ledgerMissing = 'ledger_missing';
+  static const pageReview = 'page_review';
+  static const pageTime = 'page_time';
 }
 
 /// 聚合后的任务 + 其关联草稿列表。

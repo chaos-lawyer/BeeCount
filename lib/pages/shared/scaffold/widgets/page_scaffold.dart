@@ -67,6 +67,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                 dark ? Brightness.light : Brightness.dark,
             systemNavigationBarContrastEnforced: false),
         child: PageSkinBackdropScope(
+            hasSkin: skin != null || paidSkinActive,
             topInset: top,
             child: BeeSceneScope(
                 controller: scene,

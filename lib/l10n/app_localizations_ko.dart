@@ -2740,6 +2740,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appearanceThemeMode => '화면 모드';
 
   @override
+  String get appearanceSystemPalette => 'Use system colors';
+
+  @override
+  String get appearanceSystemPaletteDescription => 'Match backgrounds and selections to Android. Keep brand and transaction colors.';
+
+  @override
   String get appearanceThemeModeSystem => '시스템 따르기';
 
   @override
@@ -7668,6 +7674,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditCardReminderDesc => '만기일 전에 알려드립니다';
 
   @override
+  String get creditCardReminderPaid => 'Paid';
+
+  @override
+  String get creditCardReminderOnDueDay => 'Due';
+
+  @override
   String creditCardReminderDaysBefore(int days) {
     return '$days일 전';
   }
@@ -9031,8 +9043,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get creditCardReminderDueTodayBody => 'Payment is due today. Check that this statement is paid in full.';
+
+  @override
   String creditCardReminderDueBody(int paymentDueDay) {
-    return 'Payment due on day $paymentDueDay of each month, please repay on time';
+    return 'Your payment is due on day $paymentDueDay of the month.';
   }
 
   @override
@@ -10097,6 +10112,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeSummaryStyle => 'Summary style';
 
   @override
+  String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get ledgerCoverTitle => 'Ledger cover';
+
+  @override
+  String get homeSwipeMonth => 'Swipe up for next month or down for the previous month';
+
+  @override
+  String get homePullSearch => 'Pull down to search';
+
+  @override
+  String get homeReleaseSearch => 'Release to search';
+
+  @override
+  String get homeJournalTools => 'Transaction options';
+
+  @override
+  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+
+  @override
+  String get ledgerCoverPick => 'Choose photo';
+
+  @override
+  String get ledgerCoverReset => 'Reset';
+
+  @override
+  String get ledgerCoverReadError => 'Couldn’t read this photo. Try a different one.';
+
+  @override
+  String get ledgerCoverSaveError => 'Couldn’t save the cover. Try again later.';
+
+  @override
   String get v4HomeSummaryFull => 'Full';
 
   @override
@@ -10199,7 +10247,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4RecurringPreviewEmptyEnded => 'Past the end date; no further bills will be scheduled.';
 
   @override
-  String get v4RecurringPreviewPausedHint => 'This rule is paused; enable it to resume automatic recording.';
+  String get v4RecurringPreviewPausedHint => 'This schedule is paused. Enable it to resume.';
 
   @override
   String get v4RecurringPreviewDueToday => 'Today · Generates on save';
@@ -10373,7 +10421,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionMoveFailed => 'Could not move the transactions. Check your connection and try again.';
 
   @override
-  String get cloudRecurringOwner => 'Posted by Cloud';
+  String get cloudRecurringOwner => 'Managed by Cloud';
 
   @override
   String get cloudRecurringPausedService => 'Automatic posting is disabled on this server.';
@@ -12526,6 +12574,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountReconcileSelectCategory => 'Select Adjustment Category';
 
   @override
+  String get recordingToolbarTitle => 'Customize recording toolbar';
+
+  @override
+  String get recordingToolbarHint => 'Drag to reorder. Switch on a tool to pin it. Hidden tools stay available under More.';
+
+  @override
+  String get recordingConfirmExit => 'Confirm before leaving an entry';
+
+  @override
+  String get recordingConfirmExitHint => 'When off, going back discards unsaved changes immediately.';
+
+  @override
+  String get recordingUseRecentAccount => 'Use the last account for this category';
+
+  @override
+  String get recordingUseRecentAccountHint => 'Within this ledger. An account you choose manually always takes priority.';
+
+  @override
+  String get recordingSwipeAccount => 'Swipe up for the next account or down for the previous account';
+
+  @override
+  String get recordingSwipeDay => 'Swipe up for the next day or down for the previous day';
+
+  @override
   String get recordingHideTags => 'Hide tags in recording';
 
   @override
@@ -12715,6 +12787,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountGroupsTitle => 'Account groups';
+
+  @override
+  String get accountGroupByType => 'By account type';
+
+  @override
+  String get accountGroupSaveFailed => 'Account saved, but the group could not be updated. Edit the account to choose a group again.';
 
   @override
   String get accountGroupsCustom => 'Custom groups';
@@ -12924,4 +13002,566 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aiSameBatch => 'Pending in this batch';
+
+  @override
+  String get pageProbeTitle => 'Page probe';
+
+  @override
+  String get pageProbeSubtitle => 'Check WeChat and Alipay receipts and bill details';
+
+  @override
+  String get pageProbeDisabled => 'Probe off';
+
+  @override
+  String get pageProbeReady => 'Accessibility service connected';
+
+  @override
+  String get pageProbeDisconnected => 'Service not connected. Refresh or check accessibility settings.';
+
+  @override
+  String get pageProbeInfo => 'Checks once per tile tap or timer. No screenshots, uploads or ledger entries.';
+
+  @override
+  String get pageProbeEnable => 'Enable page probe';
+
+  @override
+  String get pageProbeConsentTitle => 'Allow accessibility access?';
+
+  @override
+  String get pageProbeConsentBody => 'Android accessibility services can read screen content. After you trigger a check, BeeCount inspects text, descriptions and layout on the current WeChat or Alipay screen to see whether the amount, merchant, time, payment method and transaction ID are readable. Use only on payment receipts or bill details.\n\nBeeCount will not operate other apps, take screenshots, create entries or upload data. The last 20 redacted reports stay on this device. They contain app versions, check times, field types and node statistics without page text. You can copy or clear reports and withdraw consent at any time.';
+
+  @override
+  String get pageProbeAgree => 'Agree and open settings';
+
+  @override
+  String get pageProbeSettings => 'Enable the BeeCount page probe in Android accessibility settings, then return here.';
+
+  @override
+  String get pageProbeRevoke => 'Withdraw consent';
+
+  @override
+  String get pageProbeRevokeMessage => 'This stops checks, disables the service and clears local reports. Copies on your clipboard are unaffected.';
+
+  @override
+  String get pageProbeFailed => 'Action failed. Refresh and try again.';
+
+  @override
+  String get pageProbeUnavailable => 'Cannot reach the probe. Check that you installed the probe build.';
+
+  @override
+  String get pageProbeRefresh => 'Refresh status';
+
+  @override
+  String get pageProbeTile => 'Quick Settings tile';
+
+  @override
+  String get pageProbeTileHelp => 'Edit Quick Settings to add the Page probe tile. On the receipt or bill details screen, tap the tile, close the panel immediately and wait a moment before returning here.';
+
+  @override
+  String get pageProbeTileAdd => 'Add tile';
+
+  @override
+  String get pageProbeTileManual => 'Edit Quick Settings to add the Page probe tile manually.';
+
+  @override
+  String get pageProbeTimer => 'Countdown';
+
+  @override
+  String get pageProbeTimerHelp => 'Prepare the target screen first. Start the timer here, switch back to WeChat or Alipay and keep the page visible.';
+
+  @override
+  String pageProbeSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get pageProbeStart => 'Start one check';
+
+  @override
+  String pageProbeCountdown(int seconds) {
+    return 'Return to the target screen within $seconds s';
+  }
+
+  @override
+  String get pageProbeHistory => 'Probe reports';
+
+  @override
+  String get pageProbeEmpty => 'No reports yet. Try the receipt and bill details screens in both WeChat and Alipay.';
+
+  @override
+  String get pageProbeHistoryHelp => 'The latest 20 reports are kept. Open each report to label the page you actually tested.';
+
+  @override
+  String get pageProbeCopyAll => 'Copy all reports';
+
+  @override
+  String get pageProbeCopy => 'Copy redacted report';
+
+  @override
+  String get pageProbeClear => 'Clear all probe reports on this device?';
+
+  @override
+  String get pageProbeUnknown => 'Unknown';
+
+  @override
+  String get pageProbeUnlabeled => 'Unlabeled';
+
+  @override
+  String get pageProbeSuccessPage => 'Payment receipt';
+
+  @override
+  String get pageProbeDetailPage => 'Bill details';
+
+  @override
+  String get pageProbeActual => 'Page you tested';
+
+  @override
+  String get pageProbeGuess => 'Estimated page';
+
+  @override
+  String get pageProbeTimedOut => 'Timed out waiting for a target screen. Close Quick Settings and retry.';
+
+  @override
+  String get pageProbeUnsupported => 'No active WeChat or Alipay screen found.';
+
+  @override
+  String get pageProbeLocked => 'Device locked. Check skipped.';
+
+  @override
+  String get pageProbeBlocked => 'Skipped this screen for privacy.';
+
+  @override
+  String get pageProbeUnreadable => 'No readable text or descriptions. The page may be protected.';
+
+  @override
+  String pageProbeReadable(int readable, int total) {
+    return 'Readable nodes $readable / $total';
+  }
+
+  @override
+  String pageProbeIdCount(int count) {
+    return 'Nodes with view IDs $count';
+  }
+
+  @override
+  String get pageProbeMerged => 'Merged text';
+
+  @override
+  String get pageProbeTruncated => 'Capture limit reached. Results may be incomplete.';
+
+  @override
+  String get pageProbeCandidates => 'Candidate counts indicate readability only. They do not confirm correct values.';
+
+  @override
+  String get pageProbePaymentStatus => 'Payment status';
+
+  @override
+  String get pageProbePaid => 'Amount paid';
+
+  @override
+  String get pageProbeAmount => 'Other amounts';
+
+  @override
+  String get pageProbeDiscount => 'Discount';
+
+  @override
+  String get pageProbeBalance => 'Balance';
+
+  @override
+  String get pageProbeOriginal => 'Original price';
+
+  @override
+  String get pageProbeChannel => 'Payment method';
+
+  @override
+  String get pageProbeMerchant => 'Merchant';
+
+  @override
+  String get pageProbeTime => 'Transaction time';
+
+  @override
+  String get pageProbeOrder => 'Full ID';
+
+  @override
+  String get pageProbeMaskedOrder => 'Masked ID';
+
+  @override
+  String get pageRulesTitle => 'Page rules';
+
+  @override
+  String get pageRulesSubtitle => 'Choose payment screens, fields and how to record them';
+
+  @override
+  String get pageRuleReviewWarning => 'Check the amount, payment method and time';
+
+  @override
+  String get pageRuleTimeWarning => 'Transaction time not verified';
+
+  @override
+  String get pageRuleUndo => 'Undo entry';
+
+  @override
+  String get pageRuleUndoFailed => 'This entry has changed or cannot be undone. Check its details.';
+
+  @override
+  String get pageRuleUndoQuestion => 'Undo this automatic entry? It will be removed from the ledger.';
+
+  @override
+  String get pageRulesEnable => 'Enable page rules';
+
+  @override
+  String get pageRulesOff => 'Rules are paused. Your settings are kept.';
+
+  @override
+  String get pageRulesOn => 'Only apps with active rules are checked.';
+
+  @override
+  String get pageRulesDefault => 'Default action';
+
+  @override
+  String get pageRulesNotify => 'Confirm by notification';
+
+  @override
+  String get pageRulesNotifyHint => 'Confirm, edit or ignore from a notification. Dismissing it keeps the draft.';
+
+  @override
+  String get pageRulesSilent => 'Save for review';
+
+  @override
+  String get pageRulesSilentHint => 'Review drafts later in the task center without notifications.';
+
+  @override
+  String get pageRulesPopup => 'Confirm on screen';
+
+  @override
+  String get pageRulesPopupHint => 'Show a card after payment. Dismiss it to review later.';
+
+  @override
+  String get pageRulesAuto => 'Record automatically';
+
+  @override
+  String get pageRulesAutoHint => 'Record only new, complete payments with a matched account and no duplicates. Review the rest.';
+
+  @override
+  String get pageRulesInherit => 'Use default';
+
+  @override
+  String get pageRulesBookedNotify => 'Notify after recording';
+
+  @override
+  String get pageRulesPrivate => 'Hide amount and merchant on lock screen';
+
+  @override
+  String get pageRulesNotifications => 'Enable notifications';
+
+  @override
+  String get pageRulesNoNotifications => 'Notifications are off. Check the task center for drafts.';
+
+  @override
+  String get pageRulesPrefs => 'Preferences';
+
+  @override
+  String get pageRulesList => 'Rules';
+
+  @override
+  String get pageRulesAdd => 'Add a page rule';
+
+  @override
+  String get pageRulesEdit => 'Edit page rule';
+
+  @override
+  String get pageRulesName => 'Rule name';
+
+  @override
+  String get pageRulesActive => 'Enable this rule';
+
+  @override
+  String get pageRulesEmpty => 'Start with a WeChat or Alipay receipt and select the amount, merchant and other fields.';
+
+  @override
+  String get pageRulesDelete => 'Delete rule';
+
+  @override
+  String get pageRulesDeleteHint => 'Stop checking this page. Existing entries and drafts will be kept.';
+
+  @override
+  String get pageRulesHistory => 'Page rule history';
+
+  @override
+  String get pageRulesHistoryHint => 'Review drafts, view history and undo automatic entries';
+
+  @override
+  String get pageRulesNoHistory => 'No page rule history yet.';
+
+  @override
+  String get pageRulesReview => 'Drafts and history';
+
+  @override
+  String get pageRulesTaskCenter => 'Task center';
+
+  @override
+  String get pageRulesUndone => 'Undone';
+
+  @override
+  String get pageRulesIgnored => 'Ignored';
+
+  @override
+  String get pageRulesConfirm => 'Confirm entry';
+
+  @override
+  String get pageRulesIgnore => 'Ignore';
+
+  @override
+  String get pageRulesSource => 'Target screen';
+
+  @override
+  String get pageRulesCapture => 'Capture sample';
+
+  @override
+  String get pageRulesCaptureHint => 'Open a receipt, then return here to start the timer. Switch back to the receipt before time runs out, wait and return. No entry is created during capture.';
+
+  @override
+  String get pageRulesCaptureFailed => 'No matching receipt found. Check the app and screen and try again.';
+
+  @override
+  String get pageRulesBindings => 'Field mapping';
+
+  @override
+  String get pageRulesBindingsHint => 'Tap a field to choose an element. Sample values are for preview only. Each new payment uses its own values.';
+
+  @override
+  String get pageRulesPreview => 'Preview';
+
+  @override
+  String get pageRulesDestination => 'Entry details';
+
+  @override
+  String get pageRulesAction => 'Action';
+
+  @override
+  String get pageRulesUnbound => 'Skip';
+
+  @override
+  String get pageRulesChoose => 'Select';
+
+  @override
+  String get pageRulesNoOptions => 'No options available. Add one in BeeCount first.';
+
+  @override
+  String get pageRulesCheckAgain => 'Test another receipt';
+
+  @override
+  String get pageRulesGlobalReview => 'Smart billing requires review. Automatic entries will be saved as drafts.';
+
+  @override
+  String get pageRulesInvalid => 'Capture a page, then check the required fields, ledger and category.';
+
+  @override
+  String get pageRulesChanged => 'The ledger or rule changed. Refresh and try again.';
+
+  @override
+  String get pageRulesDetailsHint => 'Details require review. The automatic default uses a notification here. Old receipts do not create expenses.';
+
+  @override
+  String get pageRulesTile => 'Page billing';
+
+  @override
+  String get pageRulesConsent => 'Allow page rules to read receipts?';
+
+  @override
+  String get pageRulesDisclosure => 'Accessibility services can read screen content. When sampling or running enabled rules, BeeCount checks text, descriptions and structure on the current WeChat or Alipay screen locally. It does not take screenshots or simulate taps.\n\nSamples stay in memory for five minutes. Rules store field selectors, payment methods and account mappings. Hashed transaction IDs help prevent duplicates. Matches become drafts or ledger entries according to your settings. Entries follow your ledger sync settings. You can pause or withdraw consent anytime.';
+
+  @override
+  String get pageRulesPermission => 'Enable accessibility';
+
+  @override
+  String get pageRulesPermissionHint => 'Enable BeeCount in Android accessibility settings, then return here.';
+
+  @override
+  String get pageRulesRevoke => 'Withdraw rule consent';
+
+  @override
+  String get pageRulesRevokeMessage => 'Disable and delete all page rules. Existing entries and drafts will be kept.';
+
+  @override
+  String get pageRulesTileHint => 'You can also add Page billing in Quick Settings. Tap it during capture, then close the panel right away.';
+
+  @override
+  String get pageRulesArmTile => 'Capture with tile';
+
+  @override
+  String get pageRulesWaiting => 'Open a receipt and tap the Page billing tile within two minutes.';
+
+  @override
+  String get pageRulesWaitingTimer => 'Switch to the receipt and return when capture finishes.';
+
+  @override
+  String get pageRulesMissing => 'Select again';
+
+  @override
+  String get pageRulesBound => 'Mapped. Capture to change.';
+
+  @override
+  String get pageRulesNoCandidate => 'No elements found';
+
+  @override
+  String get pageRulesKeyword => 'Merchant must contain (optional)';
+
+  @override
+  String get pageRulesNotVerified => 'Needs another sample';
+
+  @override
+  String get pageRulesVerified => 'Verified';
+
+  @override
+  String get pageRulesVerifyHint => 'Capture another payment on the same screen using the same payment method. Automatic entry needs two verified receipts.';
+
+  @override
+  String get pageRulesSameSample => 'This is the same payment. Try a different receipt.';
+
+  @override
+  String get pageRulesAccountHint => 'Link the sample payment method to its account. Changes need review.';
+
+  @override
+  String get pageRulesNoAccount => 'No account. Keep for review.';
+
+  @override
+  String get pageRulesReviewOnly => 'Review required for this rule';
+
+  @override
+  String get pageRulesAutoBlocked => 'Unverified rules still require review.';
+
+  @override
+  String get pageRulesWaitingEnable => 'Rule saved. Enable page rules to start.';
+
+  @override
+  String get pageRulesConflict => 'Conflicting rules or entries. Please review.';
+
+  @override
+  String get pageRulesAmbiguous => 'More than one match. Select the element again.';
+
+  @override
+  String get pageRulesStructure => 'The screen has changed. Capture it again.';
+
+  @override
+  String get pageRulesCurrency => 'Only CNY receipts and ledgers are supported.';
+
+  @override
+  String get pageRulesAmountIssue => 'Select a single amount paid.';
+
+  @override
+  String get pageRulesIssue => 'Latest alert';
+
+  @override
+  String get pageRulesNoMatch => 'The sample does not match. Check fields and merchant filter.';
+
+  @override
+  String get pageRulesLedgerEmpty => 'Create a CNY ledger and add an expense category first.';
+
+  @override
+  String get pageRulesDiscard => 'Discard changes?';
+
+  @override
+  String get pageRulesDiscardHint => 'Unsaved changes and sample data will be cleared.';
+
+  @override
+  String get pageRulesResult => 'Recorded';
+
+  @override
+  String get pageRulesProbeNotice => 'One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running.';
+
+  @override
+  String get recurringMode => 'When due';
+
+  @override
+  String get recurringAuto => 'Automatic';
+
+  @override
+  String get recurringConfirm => 'Confirm first';
+
+  @override
+  String get recurringRemind => 'Remind only';
+
+  @override
+  String get recurringAutoHint => 'Post automatically when due.';
+
+  @override
+  String get recurringConfirmHint => 'Confirm on Home when due. You can adjust this payment only.';
+
+  @override
+  String get recurringRemindHint => 'Get a reminder without posting a transaction or reserving budget.';
+
+  @override
+  String get recurringLead => 'Advance reminder';
+
+  @override
+  String get recurringLeadOff => 'No advance reminder';
+
+  @override
+  String recurringLeadDays(int days) {
+    return '$days days before';
+  }
+
+  @override
+  String get recurringLeadCustom => 'Custom number of days';
+
+  @override
+  String get recurringLeadToday => 'On the due date';
+
+  @override
+  String get recurringNotifyAfter => 'Notify after posting';
+
+  @override
+  String get recurringPosted => 'Posted';
+
+  @override
+  String get recurringDue => 'Due';
+
+  @override
+  String get recurringUpcoming => 'Upcoming';
+
+  @override
+  String get recurringAwaiting => 'Awaiting confirmation';
+
+  @override
+  String get recurringSkip => 'Skip this time';
+
+  @override
+  String get recurringSkipQuestion => 'Skip this occurrence without posting. The next one stays on schedule.';
+
+  @override
+  String get recurringPost => 'Confirm payment';
+
+  @override
+  String get recurringOnceAmount => 'Amount this time';
+
+  @override
+  String get recurringAmountHint => 'This amount applies only to this payment.';
+
+  @override
+  String get recurringOfflineAction => 'Connect to manage this payment.';
+
+  @override
+  String get recurringActionFailed => 'Could not process this occurrence. Refresh and check the account or rule.';
+
+  @override
+  String get recurringReview => 'Review';
+
+  @override
+  String get recurringNextDates => 'Upcoming due dates';
+
+  @override
+  String get recurringFeatureUpgrade => 'Update BeeCount Cloud to choose how to post and when to send reminders.';
+
+  @override
+  String get recurringAlertDenied => 'System notifications are off. Reminders are still available on Home.';
+
+  @override
+  String get recurringAlertDue => 'A recurring bill is due. Open BeeCount to review it.';
+
+  @override
+  String get recurringAlertSoon => 'A recurring bill is coming up.';
+
+  @override
+  String get recurringAlertPosted => 'A recurring bill was posted. Open BeeCount to review it.';
 }

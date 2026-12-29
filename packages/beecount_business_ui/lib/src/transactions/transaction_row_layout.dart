@@ -95,7 +95,6 @@ TransactionRowPlan planTransactionRow(double width, TransactionRowMetrics m,
   ];
   final folded = <String>[];
   if (wide) {
-    if (m.account > 0) folded.add('account');
     if (m.attachment > 0) folded.add('attachment');
     if (m.readOnly > 0) {
       folded.add('readonly');
@@ -218,9 +217,24 @@ TransactionRowPlan planTransactionRow(double width, TransactionRowMetrics m,
       lines[2].insert(beforeTime < 0 ? lines[2].length : beforeTime, 'tags');
     }
   }
+  // A large amount can occupy its own line. Keep the account on the
+  // trailing edge of line two if the title and any conversion still fit.
+  if (wide && m.account > 0) {
+    final disclosure =
+        folded.isEmpty ? 0 : m.moreLabelWidth(folded.length) + gap;
+    final room =
+        available - m.minimumTitle - occupied(lines[1]) - disclosure - gap;
+    if (room >= math.min(60, m.account)) {
+      sizes['account'] = math.min(m.account, room);
+      lines[1].add('account');
+    } else {
+      folded.add('account');
+    }
+  }
   if (folded.isNotEmpty) {
     sizes['more'] = m.moreLabelWidth(folded.length);
-    final beforeConversion = lines[1].indexOf('converted');
+    final beforeConversion = lines[1]
+        .indexWhere((id) => id == 'converted' || (wide && id == 'account'));
     lines[1].insert(
         beforeConversion < 0 ? lines[1].length : beforeConversion, 'more');
     if (!wide) {

@@ -24,7 +24,6 @@ Future<DateTime?> showRecordingDateTimeSheet(
   var day = DateUtils.dateOnly(original);
   var time = initialTime;
   var includeTime = hadTime;
-  var clock = false;
   var calendarRevision = 0;
 
   DateTime result() {
@@ -62,78 +61,164 @@ Future<DateTime?> showRecordingDateTimeSheet(
               )),
             ])),
     child: StatefulBuilder(builder: (sheet, update) {
-      final dateLabel = DateFormat.Md(l.localeName).format(day);
-      final timeLabel = includeTime
-          ? DateFormat.Hm(l.localeName)
-              .format(day.copyWith(hour: time.hour, minute: time.minute))
-          : l.recordingAddTime;
-      final content = clock
-          ? Column(mainAxisSize: MainAxisSize.min, children: [
-              BeeTimeWheels(
-                value: time,
-                onChanged: (value) => update(() => time = value),
-              ),
-              TextButton(
-                onPressed: () => update(() {
-                  includeTime = false;
-                  clock = false;
-                }),
-                child: Text(l.recordingDateOnly),
-              ),
-            ])
-          : Column(mainAxisSize: MainAxisSize.min, children: [
-              Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-                for (final offset in [0, -1, -2])
-                  Builder(builder: (context) {
-                    final preset = DateUtils.addDaysToDate(now, offset);
-                    return OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      onPressed: () => update(() {
-                        day = preset;
-                        // CalendarDatePicker only reads initialDate on mount.
-                        calendarRevision++;
-                      }),
-                      child: Text(relativeDateLabel(preset, now)),
-                    );
-                  }),
-              ]),
-              CalendarDatePicker(
-                key: ValueKey(calendarRevision),
-                initialDate: day,
-                firstDate: firstDate,
-                lastDate: lastDate,
-                onDateChanged: (value) => update(() => day = value),
-              ),
-            ]);
-      final pane = SingleChildScrollView(
-        key: ValueKey(clock),
-        child: content,
-      );
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        BeeSegmented<bool>(
-          key: const ValueKey('recording-datetime-tabs'),
-          dense: true,
-          items: [BeeSegment(false, dateLabel), BeeSegment(true, timeLabel)],
-          value: clock,
-          onChanged: (value) => update(() {
-            clock = value;
-            if (clock) includeTime = true;
-          }),
-        ),
-        const SizedBox(height: 8),
-        Flexible(
-          child: BeeMotion.reduced(sheet)
-              ? pane
-              : AnimatedSize(
-                  alignment: Alignment.topCenter,
-                  duration: BeeMotion.standard,
-                  curve: BeeMotion.curve,
-                  child: pane,
+      final colors = Theme.of(sheet).colorScheme;
+      final cards = BeeCardTheme.of(sheet);
+      final presets = [
+        for (final offset in [-2, -1, 0, 1])
+          DateUtils.addDaysToDate(now, offset),
+      ];
+      final shortcuts = LayoutBuilder(builder: (context, constraints) {
+        // Keep short labels together. Let longer translations use two rows.
+        final columns = l.localeName.startsWith('zh') ||
+                constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(420)
+            ? 4
+            : 2;
+        const gap = 6.0;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final preset in presets)
+            SizedBox(
+              width: width,
+              child: Semantics(
+                selected: DateUtils.isSameDay(preset, day),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, BeeUiTokens.touchTarget),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: DateUtils.isSameDay(preset, day)
+                        ? Color.alphaBlend(
+                            colors.primary.withValues(alpha: .24), cards.soft)
+                        : cards.soft,
+                    foregroundColor: colors.onSurface,
+                  ),
+                  onPressed: preset.isBefore(DateUtils.dateOnly(firstDate)) ||
+                          preset.isAfter(DateUtils.dateOnly(lastDate))
+                      ? null
+                      : () => update(() {
+                            day = preset;
+                            // CalendarDatePicker reads initialDate only on mount.
+                            calendarRevision++;
+                          }),
+                  child: Text(relativeDateLabel(preset, now),
+                      textAlign: TextAlign.center),
                 ),
-        ),
-      ]);
+              ),
+            ),
+        ]);
+      });
+      final compactDate = MediaQuery.sizeOf(sheet).width <
+          MediaQuery.textScalerOf(sheet).scale(360);
+      final summary = Text(
+        (compactDate
+                ? DateFormat.MMMd(l.localeName)
+                : DateFormat.yMMMd(l.localeName))
+            .format(day),
+        style: Theme.of(sheet).textTheme.titleSmall,
+        textAlign: TextAlign.center,
+      );
+      final toggle = TextButton(
+        key: const ValueKey('recording-datetime-toggle'),
+        style: TextButton.styleFrom(
+            foregroundColor: colors.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(horizontal: 4)),
+        onPressed: () => update(() => includeTime = !includeTime),
+        child: Text(includeTime ? l.recordingDateOnly : l.recordingAddTime,
+            textAlign: TextAlign.center),
+      );
+      // A moving wheel must not rebuild the calendar on each tick.
+      final wheels = StatefulBuilder(builder: (context, updateClock) {
+        return BeeTimeWheels(
+          value: time,
+          onChanged: (value) => updateClock(() => time = value),
+        );
+      });
+      Widget calendarPane(double height) {
+        final calendar = CalendarDatePicker(
+          key: ValueKey(calendarRevision),
+          initialDate: day,
+          currentDate: now,
+          firstDate: firstDate,
+          lastDate: lastDate,
+          onDateChanged: (value) => update(() => day = value),
+        );
+        // Keep the time and quick days in view. On the shortest screens only
+        // the calendar needs extra room for the final week of the month.
+        return SingleChildScrollView(
+          child: SizedBox(
+            height: height.clamp(212.0, 346.0),
+            child: height >= 280
+                ? calendar
+                : DatePickerTheme(
+                    data: DatePickerTheme.of(sheet).copyWith(
+                      dayStyle: height < 228
+                          ? Theme.of(sheet).textTheme.bodySmall
+                          : Theme.of(sheet).textTheme.bodyMedium,
+                    ),
+                    child: calendar,
+                  ),
+          ),
+        );
+      }
+
+      return LayoutBuilder(builder: (context, size) {
+        final labels = Row(children: [
+          Expanded(child: summary),
+          Expanded(child: toggle),
+        ]);
+        if (size.maxWidth >= 510 && size.maxHeight < 440) {
+          return Row(children: [
+            Expanded(flex: 3, child: calendarPane(size.maxHeight)),
+            const SizedBox(width: 12),
+            Expanded(
+                flex: 2,
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    labels,
+                    if (includeTime) SizedBox(height: 100, child: wheels),
+                    const SizedBox(height: 6),
+                    shortcuts,
+                  ]),
+                )),
+          ]);
+        }
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: LayoutBuilder(builder: (context, body) {
+            final wheelHeight = (body.maxHeight - 272).clamp(96.0, 132.0);
+            final timeRow = !includeTime
+                ? labels
+                : Row(children: [
+                    Expanded(
+                        flex: 3,
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [summary, toggle])),
+                    Expanded(
+                        flex: 4,
+                        child: SizedBox(height: wheelHeight, child: wheels)),
+                  ]);
+            if (body.maxHeight < 220) {
+              return SingleChildScrollView(
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [calendarPane(270), timeRow]),
+              );
+            }
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                  child: calendarPane(
+                      body.maxHeight - (includeTime ? wheelHeight : 48) - 8)),
+              const Divider(height: 8),
+              timeRow,
+            ]);
+          })),
+          const SizedBox(height: 6),
+          shortcuts,
+        ]);
+      });
     }),
   );
 }

@@ -1,0 +1,13 @@
+<resources>
+    <string name="probe_app_name">蜜蜂记账探测版</string>
+    <string name="probe_service_name">蜜蜂记账 · 页面探测</string>
+    <string name="probe_tile">页面探测</string>
+    <string name="probe_description">手动测试微信和支付宝付款结果或账单详情。仅在你点磁贴或倒计时结束时读取一次，保存脱敏字段统计，不截图、不上传、不记账。</string>
+    <string name="probe_setup">请在「我的 → 页面元素探测」中同意并开启服务</string>
+    <string name="probe_collapse">请收起下拉面板，停留在目标页</string>
+    <string name="probe_cancel">已取消探测</string>
+    <string name="probe_done">探测完成，回到「我的」查看脱敏结果</string>
+    <string name="probe_failed">未读取页面，回到「我的」查看原因</string>
+    <string name="probe_locked">请解锁后重试</string>
+    <string name="probe_active">点击取消</string>
+</resources>

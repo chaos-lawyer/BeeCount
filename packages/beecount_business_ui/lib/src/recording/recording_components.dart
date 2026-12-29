@@ -35,7 +35,9 @@ class RecordingHeader extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             BeeIconButton(
                 label: backLabel,
-                icon: const BeeLineIcon('ChevronLeft', size: 22),
+                icon: Theme.of(context).platform == TargetPlatform.android
+                    ? const Icon(Icons.arrow_back_rounded, size: 23)
+                    : const BeeLineIcon('ChevronLeft', size: 22),
                 onPressed: onBack),
             Expanded(
                 child: Align(
@@ -45,6 +47,8 @@ class RecordingHeader extends StatelessWidget {
                         constraints: const BoxConstraints(maxWidth: 240),
                         child: BeeSegmented<int>(
                             dense: true,
+                            emphasize: Theme.of(context).platform ==
+                                TargetPlatform.android,
                             position: position,
                             items: [
                               for (var i = 0; i < labels.length; i++)
@@ -150,8 +154,8 @@ class _AmountHint extends StatelessWidget {
 /// Extra space is used only for active calculations and currency conversion.
 class RecordingCompactBar extends StatelessWidget {
   static const _dividerHeight = 1.0;
-  static const _inputHeight = 44.0;
-  static const _toolbarHeight = 44.0;
+  static const _inputHeight = 48.0;
+  static const _toolbarHeight = 48.0;
   static const inputExtent = _dividerHeight + _inputHeight;
   static const baseHeight = inputExtent + _toolbarHeight;
 
@@ -196,7 +200,9 @@ class RecordingCompactBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                if (categoryLabel != null) _SelectedCategory(categoryLabel!),
+                if (categoryLabel != null &&
+                    Theme.of(context).platform != TargetPlatform.android)
+                  _SelectedCategory(categoryLabel!),
                 if (currency == null) ...[
                   Text(symbol, style: style?.copyWith(fontSize: 16)),
                   const SizedBox(width: 4),
@@ -205,7 +211,9 @@ class RecordingCompactBar extends StatelessWidget {
                     key: const ValueKey('recording-amount'),
                     maxLines: 1,
                     style: style?.copyWith(
-                        fontSize: 27, fontWeight: FontWeight.w600)),
+                        fontSize: 30,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontWeight: FontWeight.w600)),
               ],
             ),
           )),
@@ -215,23 +223,38 @@ class RecordingCompactBar extends StatelessWidget {
   }
 
   Widget _toolbar(BuildContext context, BoxConstraints constraints) {
-    return SingleChildScrollView(
-      key: const ValueKey('recording-toolbar'),
-      scrollDirection: Axis.horizontal,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (account != null) ...[
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * .31),
-            child: account!,
-          ),
-          const SizedBox(width: 6),
-        ],
-        date,
-        const SizedBox(width: 4),
-        tools,
-        SizedBox(width: 40, child: attachment),
-      ]),
-    );
+    // Keep More reachable even when every tool is pinned. Only the
+    // contents to its left scroll, with free space between metadata and tools.
+    return Row(key: const ValueKey('recording-toolbar'), children: [
+      Expanded(
+        child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: viewport.maxWidth),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (account != null) ...[
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth * .34),
+                              child: account!,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          date,
+                          const SizedBox(width: 4),
+                        ]),
+                        tools,
+                      ],
+                    ),
+                  ),
+                )),
+      ),
+      SizedBox(width: 48, child: attachment),
+    ]);
   }
 
   @override
@@ -329,7 +352,9 @@ class RecordingAmountCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              if (categoryLabel != null) _SelectedCategory(categoryLabel!),
+              if (categoryLabel != null &&
+                  Theme.of(context).platform != TargetPlatform.android)
+                _SelectedCategory(categoryLabel!),
               if (!compact) ...[
                 Text(symbol, style: const TextStyle(fontSize: 21)),
                 const SizedBox(width: 6),
@@ -499,7 +524,9 @@ class RecordingCategoryTile extends StatefulWidget {
   static TextStyle? _labelStyle(
           BuildContext context, bool compact, bool selected) =>
       Theme.of(context).textTheme.bodySmall?.copyWith(
-          fontSize: compact ? 10 : 11,
+          fontSize: Theme.of(context).platform == TargetPlatform.android
+              ? 12
+              : (compact ? 10 : 11),
           fontWeight: selected ? FontWeight.w600 : FontWeight.w400);
 
   static double heightFor(
@@ -547,7 +574,10 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final soft = BeeCardTheme.of(context).soft;
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    final base = android ? Colors.transparent : BeeCardTheme.of(context).soft;
+    final fill = android ? colors.primaryContainer : colors.primary;
+    final activeInk = android ? colors.onPrimaryContainer : colors.onPrimary;
     final reduced = BeeMotion.reduced(context);
     final enabled = widget.onTap != null;
     final pressed = enabled && _pointer != null && !reduced;
@@ -595,7 +625,9 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                 duration: BeeMotion.duration(context, BeeMotion.color),
                 curve: BeeMotion.curve,
                 tween: Tween(
-                    end: widget.selected && !widget.automatic ? 1.0 : 0.0),
+                    end: widget.selected && (android || !widget.automatic)
+                        ? 1.0
+                        : 0.0),
                 child: widget.icon,
                 builder: (context, t, icon) => Column(
                   mainAxisSize: MainAxisSize.min,
@@ -606,10 +638,12 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                           pressed ? BeeMotion.press : BeeMotion.release),
                       curve: BeeMotion.curve,
                       child: Container(
-                        width: RecordingCategoryTile._iconExtent,
+                        width: android && !widget.imageIcon
+                            ? 43
+                            : RecordingCategoryTile._iconExtent,
                         height: RecordingCategoryTile._iconExtent,
                         decoration: BoxDecoration(
-                          color: Color.lerp(soft, colors.primary, t),
+                          color: Color.lerp(base, fill, t),
                           borderRadius: radius,
                         ),
                         // Keep the same render structure while changing from the
@@ -619,7 +653,7 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                           border: Border.all(
                             width: 2,
                             color: colors.primary.withValues(
-                                alpha: widget.automatic
+                                alpha: !android && widget.automatic
                                     ? .55
                                     : widget.imageIcon
                                         ? t
@@ -632,7 +666,11 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                             child: IconTheme.merge(
                               data: IconThemeData(
                                 color: Color.lerp(
-                                    colors.onSurface, colors.onPrimary, t),
+                                    android
+                                        ? colors.onSurfaceVariant
+                                        : colors.onSurface,
+                                    activeInk,
+                                    t),
                               ),
                               child: icon!,
                             ),
@@ -649,8 +687,8 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                                 curve: BeeMotion.curve,
                                 child: Icon(Icons.keyboard_arrow_down,
                                     size: 13,
-                                    color: Color.lerp(colors.onSurfaceVariant,
-                                        colors.onPrimary, t)),
+                                    color: Color.lerp(
+                                        colors.onSurfaceVariant, activeInk, t)),
                               ),
                             ),
                         ]),
@@ -663,6 +701,9 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                         style: RecordingCategoryTile._labelStyle(
                                 context, compact, widget.selected)
                             ?.copyWith(
+                                color: android
+                                    ? Color.lerp(colors.onSurface, activeInk, t)
+                                    : null,
                                 fontWeight: FontWeight.lerp(
                                     FontWeight.w400, FontWeight.w600, t))),
                   ],
@@ -803,7 +844,7 @@ class RecordingKeypad extends StatelessWidget {
   static const _rowGap = 5.0;
 
   static double heightFor({required bool compact, double scale = 1.0}) =>
-      4 * (compact ? 44.0 : 46.0) * scale + 3 * _rowGap;
+      4 * (compact ? 48.0 : 52.0) * scale + 3 * _rowGap;
 
   const RecordingKeypad(
       {super.key,
@@ -872,7 +913,7 @@ class RecordingKeypad extends StatelessWidget {
                   theme.colorScheme.primary.withValues(alpha: .12),
                   colors.surface)
               : colors.surface,
-          elevation: .3,
+          elevation: integrated ? 0 : .3,
           shadowColor: Colors.black.withValues(alpha: .08),
           borderRadius: radius,
           child: InkWell(
@@ -925,7 +966,9 @@ class RecordingKeypad extends StatelessWidget {
           ];
     // When a short viewport caps the pad, share the remaining height equally.
     return SizedBox(
-        height: heightFor(compact: compact, scale: heightScale),
+        height: integrated
+            ? heightFor(compact: compact, scale: heightScale)
+            : 4 * (compact ? 44.0 : 46.0) * heightScale + 3 * _rowGap,
         child: Column(children: [
           for (final (index, row) in rows.indexed) ...[
             if (index > 0) const SizedBox(height: _rowGap),

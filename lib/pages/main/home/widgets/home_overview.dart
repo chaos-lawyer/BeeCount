@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../../shared/appearance/bindings/page_skin_composition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../providers/ledger_cover.dart';
+import '../../../../providers/ledger_icons_provider.dart';
+import '../../../shared/selectors/ledger_icon.dart';
 import '../../../../providers/reimbursement_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -15,6 +19,12 @@ import '../../../../utils/month_range.dart';
 import 'home_budget_indicator.dart';
 import '../../../../utils/format_utils.dart';
 import '../../../../utils/currencies.dart';
+
+String homeMonthLabel(AppLocalizations l, DateTime month,
+        {required bool android}) =>
+    android
+        ? DateFormat.yMMM(l.localeName).format(month)
+        : '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}';
 
 final homeBrandVisibleProvider = StateProvider<bool>((ref) => true);
 final homeBrandPreferenceInitProvider = FutureProvider<void>((ref) async {
@@ -32,7 +42,11 @@ Future<void> setHomeBrandVisible(WidgetRef ref, bool value) async {
 
 class HomeIdentityBinding extends ConsumerWidget {
   const HomeIdentityBinding(
-      {super.key, required this.onLedgerTap, required this.actions});
+      {super.key,
+      required this.onLedgerTap,
+      required this.actions,
+      this.ledgerFirst = false});
+  final bool ledgerFirst;
   final VoidCallback onLedgerTap;
   final List<Widget> actions;
 
@@ -41,18 +55,28 @@ class HomeIdentityBinding extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     ref.watch(homeBrandPreferenceInitProvider);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final customIcon = ledgerFirst &&
+            ledger != null &&
+            ledger.id == ref.watch(currentLedgerIdProvider)
+        ? ledgerIconArtwork(ref.watch(ledgerIconProvider(ledger)), size: 28)
+        : null;
     return V4HomeSkinHeader(
         child: BeeHomeIdentity(
+            ledgerFirst: ledgerFirst,
             name: l.homeAppTitle,
             pageTitle: l.tabHome,
             ledger: ledger == null
                 ? l.ledgersNew
                 : translateLedgerName(context, ledger.name),
-            logo:
-                BeeIcon(size: 28, color: Theme.of(context).colorScheme.primary),
+            logo: customIcon == null
+                ? BeeIcon(
+                    size: ledgerFirst ? 32 : 28,
+                    color: Theme.of(context).colorScheme.primary)
+                : Center(child: customIcon),
             onLedgerTap: onLedgerTap,
             actions: actions,
-            showBrand: ref.watch(homeBrandVisibleProvider)));
+            showBrand:
+                customIcon != null || ref.watch(homeBrandVisibleProvider)));
   }
 }
 
@@ -62,10 +86,16 @@ class HomeOverview extends ConsumerWidget {
       {super.key,
       required this.onLedgerTap,
       required this.onMonthTap,
+      this.onMonthStep,
       required this.actions,
       this.jumping = false,
-      this.showIdentity = true});
+      this.showIdentity = true,
+      this.coverPreview});
+
+  /// A null image inside a preview explicitly requests the default artwork.
+  final ({ImageProvider? image})? coverPreview;
   final VoidCallback onLedgerTap, onMonthTap;
+  final ValueChanged<int>? onMonthStep;
   final List<Widget> actions;
   final bool jumping, showIdentity;
   @override
@@ -74,6 +104,10 @@ class HomeOverview extends ConsumerWidget {
     ref.watch(homeSummaryPreferenceInitProvider);
     final style = ref.watch(homeSummaryStyleProvider);
     final fullSummary = style == BeeHomeSummaryStyle.full;
+    // The Android home has a separate, pinned ledger toolbar. Embedded
+    // summaries keep the original presentation and their own identity.
+    final prominent =
+        !showIdentity && Theme.of(context).platform == TargetPlatform.android;
     final showBudget = ref.watch(homeBudgetCardEnabledProvider);
     final budgetInScope = showBudget && ref.watch(homeBudgetInScopeProvider);
     final id = ref.watch(currentLedgerIdProvider);
@@ -97,6 +131,14 @@ class HomeOverview extends ConsumerWidget {
                 Localizations.localeOf(context).languageCode == 'zh',
             signed: false)
         : formatMoneyCompact(value, trimZeros: false);
+    ImageProvider? cover = coverPreview?.image;
+    if (prominent &&
+        coverPreview == null &&
+        ledger != null &&
+        ledger.id == id) {
+      final file = ref.watch(ledgerCoverProvider(ledger)).valueOrNull;
+      if (file != null) cover = FileImage(file);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (showIdentity) ...[
         SizedBox(
@@ -105,40 +147,49 @@ class HomeOverview extends ConsumerWidget {
                 onLedgerTap: onLedgerTap, actions: actions)),
         const SizedBox(height: 5),
       ],
-      BeeSummaryCard(
-        style: style,
-        budgetIndicator:
-            !fullSummary && budgetInScope
+      _SummarySurface(
+          hasCover: cover != null,
+          child: BeeSummaryCard(
+            background: cover == null ? null : _CoverImage(cover),
+            prominent: prominent,
+            style: style,
+            budgetIndicator: !fullSummary && budgetInScope
                 ? HomeBudgetIndicator(
                     diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
                 : null,
-        title:
-            '${l10n.homeYear(month.year)} ${l10n.homeMonth('${month.month}')}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
-        amountLabel: l10n.reportNetExpense,
-        onAmountTap: () =>
-            openSpendingReport(context, id, range.start, range.end),
-        amount: amount(expense),
-        prefix: getCurrencySymbol(currency),
-        currencyLabel: fullSummary
-            ? '${getCurrencyName(currency, context)} · $currency'
-            : currency,
-        expenseLabel: l10n.v4HomeMonthBalance,
-        expense: amount(income - expense),
-        incomeLabel: l10n.v4HomeMonthIncome,
-        income: amount(income),
-        hidden: hidden,
-        onContextTap: jumping ? null : onMonthTap,
-        privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
-        onPrivacyTap: () =>
-            ref.read(hideAmountsProvider.notifier).state = !hidden,
-        budget: fullSummary &&
-                budgetInScope &&
-                ref.watch(budgetOverviewProvider).valueOrNull?.totalBudget !=
-                    null
-            ? const HomeBudgetSummary()
-            : null,
-      ),
-      if (showBudget && !budgetInScope &&
+            title:
+                '${homeMonthLabel(l10n, month, android: prominent)}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
+            amountLabel: l10n.reportNetExpense,
+            onAmountTap: () =>
+                openSpendingReport(context, id, range.start, range.end),
+            amount: amount(expense),
+            prefix: getCurrencySymbol(currency),
+            currencyLabel: fullSummary && !prominent
+                ? '${getCurrencyName(currency, context)} · $currency'
+                : currency,
+            expenseLabel: l10n.v4HomeMonthBalance,
+            expense: amount(income - expense),
+            incomeLabel: l10n.v4HomeMonthIncome,
+            income: amount(income),
+            hidden: hidden,
+            onContextTap: jumping ? null : onMonthTap,
+            onMonthStep: jumping ? null : onMonthStep,
+            monthStepHint: l10n.homeSwipeMonth,
+            privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
+            onPrivacyTap: () =>
+                ref.read(hideAmountsProvider.notifier).state = !hidden,
+            budget: fullSummary &&
+                    budgetInScope &&
+                    ref
+                            .watch(budgetOverviewProvider)
+                            .valueOrNull
+                            ?.totalBudget !=
+                        null
+                ? const HomeBudgetSummary()
+                : null,
+          )),
+      if (showBudget &&
+          !budgetInScope &&
           ref.watch(budgetOverviewProvider).asData?.value?.totalBudget != null)
         Text(l10n.budgetPeriodUnavailable,
             style: Theme.of(context).textTheme.bodySmall),
@@ -172,7 +223,65 @@ class HomeSubsequentRefunds extends ConsumerWidget {
               onPressed: () =>
                   openSpendingReport(context, ledgerId, range.start, range.end),
               icon: const Icon(Icons.undo, size: 16),
-              label: Text('${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
+              label: Text(
+                  '${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
             )));
   }
+}
+
+/// Scope the high-contrast palette to the summary, including the budget strip.
+class _SummarySurface extends StatelessWidget {
+  const _SummarySurface({required this.hasCover, required this.child});
+  final bool hasCover;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasCover) return child;
+    final theme = Theme.of(context);
+    const ink = Colors.white;
+    const muted = Color(0xffeff5f6);
+    return Theme(
+      data: theme.copyWith(
+        hintColor: muted,
+        textTheme: theme.textTheme.apply(bodyColor: ink, displayColor: ink),
+        colorScheme: theme.colorScheme.copyWith(
+          onSurface: ink,
+          onSurfaceVariant: muted,
+          primary: const Color(0xffffdf82),
+          error: const Color(0xffffc5bd),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _CoverImage extends StatelessWidget {
+  const _CoverImage(this.image);
+  final ImageProvider image;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: const Color(0xff173843),
+        child: Stack(fit: StackFit.expand, children: [
+          Image(
+            key: const ValueKey('ledger-cover-image'),
+            image: image,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+          // Keep a bright photo legible under both left and right columns.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomLeft,
+                end: Alignment.topRight,
+                colors: [Color(0xc0091723), Color(0x9505131c)],
+              ),
+            ),
+          ),
+        ]),
+      );
 }

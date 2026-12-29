@@ -65,11 +65,16 @@ class HomeReimbursementEntry extends ConsumerWidget {
         received != null &&
         outstanding.values.every((v) => v == 0) &&
         received.values.every((v) => v == 0);
+    // Android keeps the full history in the home menu, including after settlement.
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    if (android && (activity == null || empty)) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      padding: android
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+          : const EdgeInsets.fromLTRB(17, 0, 17, 8),
       child: Material(
         color: BeeCardTheme.of(context).surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(android ? 16 : 18),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           key: const ValueKey('home-reimbursement-entry'),

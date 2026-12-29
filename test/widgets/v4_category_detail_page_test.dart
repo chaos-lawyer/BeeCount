@@ -4,6 +4,8 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/transaction/category_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
+import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
+import 'package:beecount/pages/shared/transactions/transaction_day_card_row.dart';
 import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/pages/transaction/category_detail/bindings/category_detail.dart';
 import 'package:beecount/pages/transaction/category_detail/widgets/category_detail_sections.dart';
@@ -17,7 +19,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -125,6 +126,73 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('分类按时间双向分卡，金额排序保留全局排名和逐笔日期', (tester) async {
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 30,
+        categoryId: child,
+        happenedAt: DateTime(now.year, now.month, 2, 18));
+    await open(tester, size: const Size(430, 1680));
+    List<DaySectionHeader> days() => tester
+        .widgetList<DaySectionHeader>(find.byType(DaySectionHeader))
+        .toList();
+    List<TransactionDayCardRow> cards() => tester
+        .widgetList<TransactionDayCardRow>(find.byType(TransactionDayCardRow))
+        .toList();
+    expect(days().map((d) => d.expense), [85.2, 33, 9]);
+    expect(cards().map((r) => (r.first, r.last, r.separated)), [
+      (true, true, false),
+      (true, false, true),
+      (false, true, false),
+      (true, true, true),
+    ]);
+    model(tester).chooseSort(CategoryDetailSort.timeAsc);
+    await tester.pumpAndSettle();
+    expect(days().map((d) => d.expense), [9, 33, 85.2]);
+    model(tester).chooseSort(CategoryDetailSort.amountDesc);
+    await tester.pumpAndSettle();
+    expect(days(), isEmpty);
+    expect(cards().where((r) => r.first), hasLength(1));
+    expect(cards().where((r) => r.last), hasLength(1));
+    expect(model(tester).rows.map((r) => r.t.amount), [30, 12, 9, 3]);
+    final rows =
+        tester.widgetList<BeeTransactionRow>(find.byType(BeeTransactionRow));
+    expect(rows, hasLength(4));
+    expect(rows.every((r) => r.showFullDate), isTrue);
+    await close(tester);
+  });
+
+  testWidgets('分类折叠前后整天小计相同，点日期补记沿用分类和日期', (tester) async {
+    final date = DateTime(now.year, now.month, 6);
+    for (var i = 1; i <= 5; i++) {
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: i.toDouble(),
+          categoryId: child,
+          happenedAt: date.add(Duration(hours: i)));
+    }
+    await open(tester, size: const Size(430, 1680));
+    final day = find.byType(DaySectionHeader).first;
+    expect(tester.widget<DaySectionHeader>(day).expense, 15);
+    final section = tester
+        .widget<CategoryDetailSections>(find.byType(CategoryDetailSections));
+    expect(section.showAll, isFalse);
+    section.onShowAll();
+    await tester.pumpAndSettle();
+    expect(tester.widget<DaySectionHeader>(day).expense, 15);
+    expect(find.byType(DaySectionHeader), findsNWidgets(4));
+    await tester.tap(day);
+    await tester.pumpAndSettle();
+    final editor = tester
+        .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
+    expect(editor.initialDate, date);
+    expect(editor.initialCategoryId, parent);
+    expect(editor.initialKind, 'expense');
+    await close(tester);
+  });
 
   testWidgets('分类流水支持长按编辑、删除，删除后刷新分类统计', (tester) async {
     await open(tester, size: const Size(430, 1480));
@@ -416,27 +484,20 @@ void main() {
           scrollable: scrollable);
       await tester.pumpAndSettle();
 
-      final expected2019 =
-          DateFormat.yMMMEd(locale.toLanguageTag()).format(date2019);
-      final expected2015 =
-          DateFormat.yMMMEd(locale.toLanguageTag()).format(date2015);
-      expect(expected2019, contains('2019'));
-      expect(expected2015, contains('2015'));
-
-      final titles = tester
+      final l =
+          AppLocalizations.of(tester.element(find.byType(CategoryDetailPage)));
+      final headers = tester
           .widgetList<BeeTransactionDayHeader>(
               find.byType(BeeTransactionDayHeader))
-          .map((header) => header.title)
           .toList();
-      expect(titles, containsAll([expected2019, expected2015]));
-      expect(find.byKey(ValueKey('category-transaction-$tx2019')),
-          findsOneWidget);
-      expect(find.byKey(ValueKey('category-transaction-$tx2015')),
-          findsOneWidget);
-      if (locale == const Locale('zh')) {
-        expect(expected2019, '2019年10月28日周一');
-        expect(expected2015, '2015年11月24日周二');
-      }
+      expect(headers.map((h) => h.date), ['2019-10-28', '2015-11-24']);
+      expect(headers.map((h) => h.title),
+          [l.commonWeekdayMonday, l.commonWeekdayTuesday]);
+      expect(headers.every((h) => h.prominent), isTrue);
+      expect(
+          find.byKey(ValueKey('category-transaction-$tx2019')), findsOneWidget);
+      expect(
+          find.byKey(ValueKey('category-transaction-$tx2015')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await close(tester);
     });

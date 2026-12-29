@@ -102,6 +102,50 @@ void main() {
     expect(find.byType(BeeDialog), findsNothing);
   }
 
+  testWidgets('Android 个性化页的退出确认和同分类账户开关默认开启、分别保存并可恢复', (t) async {
+    await mount(t);
+    final s = l(t);
+    await reveal(t, s.recordingToolbarTitle);
+    expect(find.widgetWithText(BeeMenuRow, s.recordingToolbarTitle),
+        findsOneWidget);
+    expect(find.text(s.recordingHideTags), findsNothing);
+    for (final (title, hint, setting, key, other) in [
+      (
+        s.recordingConfirmExit,
+        s.recordingConfirmExitHint,
+        confirmRecordingExitProvider,
+        'confirmRecordingExit',
+        preferCategoryAccountProvider,
+      ),
+      (
+        s.recordingUseRecentAccount,
+        s.recordingUseRecentAccountHint,
+        preferCategoryAccountProvider,
+        'preferCategoryAccount',
+        confirmRecordingExitProvider,
+      ),
+    ]) {
+      await reveal(t, title);
+      final row = find.widgetWithText(BeeToggleRow, title);
+      expect(
+          find.descendant(of: row, matching: find.text(hint)), findsOneWidget);
+      expect(t.widget<BeeToggleRow>(row).value, isTrue);
+      expect(prefs.containsKey(key), isFalse);
+      for (final enabled in [false, true]) {
+        await t.tap(find.text(title));
+        await t.pumpAndSettle();
+        expect(t.widget<BeeToggleRow>(row).value, enabled);
+        expect(container.read(setting).requireValue, enabled);
+        expect(container.read(other).requireValue, isTrue);
+        expect(prefs.getBool(key), enabled);
+        container.invalidate(setting);
+        await t.pumpAndSettle();
+        expect(t.widget<BeeToggleRow>(row).value, enabled);
+      }
+    }
+    expect(t.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('Android 多币种记账默认关闭，开关即时生效并从本机恢复', (t) async {
     await mount(t);
     final s = l(t);
@@ -261,10 +305,13 @@ void main() {
     expect(t.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('iOS 个性化设置不显示 Android 多币种和记账键盘高度', (t) async {
+  testWidgets('iOS 保留隐藏标签入口，不显示 Android 专用记账设置', (t) async {
     await mount(t);
     final s = l(t);
     await reveal(t, s.recordingHideTags);
+    expect(find.text(s.recordingToolbarTitle), findsNothing);
+    expect(find.text(s.recordingConfirmExit), findsNothing);
+    expect(find.text(s.recordingUseRecentAccount), findsNothing);
     expect(find.text(s.recordingMultiCurrency), findsNothing);
     expect(find.text(s.recordingKeypadHeight), findsNothing);
     expect(find.text(s.recordingOpenOnLaunch), findsOneWidget);

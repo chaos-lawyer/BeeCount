@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart' show BeeLineIcon;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -354,6 +355,10 @@ class AccountTypeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tint just the glyph. Tinting the cash tile would turn it into a solid block.
+    if (type == 'cash' && monochrome) {
+      return BeeLineIcon('Banknote', size: size, color: color);
+    }
     final generic = SvgPicture.asset(
       _getSvgPath(type),
       width: size,
@@ -390,7 +395,8 @@ class AccountTypeIcon extends StatelessWidget {
         brandIcon: brandIcon);
     if (brand == null) return generic;
     // 通用卡片的方形原图按银行图标的圆角比例裁切。
-    final radius = generalAccountIcons.contains(brand) ? .26 : .22;
+    final radius =
+        brand.key == 'cash' || generalAccountIcons.contains(brand) ? .26 : .22;
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * radius),
       child: Image.asset(

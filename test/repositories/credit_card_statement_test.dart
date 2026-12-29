@@ -1,8 +1,10 @@
+import 'package:beecount/pages/main/home/bindings/credit_card_reminders.dart';
 import 'package:beecount/providers/credit_card_reminder_providers.dart';
 import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/utils/credit_card_statement.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,6 +87,76 @@ void main() {
         CreditCardReminderService.nextReminderDate(
             paymentDueDay: 1, daysBefore: 3, now: DateTime(2026, 12, 10)),
         DateTime(2026, 12, 29, 10));
+  });
+
+  test('到期日当天上午十点提醒，错过后按下一期实际日期调度', () {
+    DateTime next(int due, DateTime now) =>
+        CreditCardReminderService.nextReminderDate(
+            paymentDueDay: due, daysBefore: 0, now: now);
+    expect(next(31, DateTime(2028, 2, 29, 9, 59)), DateTime(2028, 2, 29, 10));
+    expect(next(31, DateTime(2028, 2, 29, 10)), DateTime(2028, 3, 31, 10));
+    expect(next(28, DateTime(2026, 12, 28, 11)), DateTime(2027, 1, 28, 10));
+  });
+
+  test('跨年提醒只认本卡已经发生的转入，跨出账日保留逾期提醒', () async {
+    final id = await repo.createAccount(
+        ledgerId: 1,
+        name: '跨年卡',
+        type: 'credit_card',
+        billingDay: 25,
+        paymentDueDay: 1);
+    final card =
+        (await repo.getAccount(id))!.copyWith(createdAt: const Value(null));
+    final bank = await repo.createAccount(ledgerId: 1, name: '付款账户');
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 120,
+        accountId: id,
+        happenedAt: DateTime(2026, 12, 10));
+    Future<CreditCardNotice?> notice(DateTime now, {int lead = 0}) async =>
+        creditCardNotice(
+            card: card,
+            today: now,
+            daysBefore: lead,
+            statement: await repo.getCreditCardStatement(id, now: now));
+    expect(await notice(DateTime(2026, 12, 28), lead: 3), isNull);
+    expect((await notice(DateTime(2026, 12, 29), lead: 3))?.due,
+        DateTime(2027, 1, 1));
+    expect(await notice(DateTime(2026, 12, 31)), isNull);
+    expect((await notice(DateTime(2027, 1, 1)))?.amount, 120);
+    expect((await notice(DateTime(2027, 1, 25)))?.due, DateTime(2027, 1, 1));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'transfer',
+        amount: 1,
+        accountId: id,
+        toAccountId: bank,
+        happenedAt: DateTime(2026, 12, 26));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'transfer',
+        amount: 1,
+        accountId: id,
+        toAccountId: id,
+        happenedAt: DateTime(2026, 12, 27));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 5,
+        accountId: id,
+        happenedAt: DateTime(2026, 12, 28));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'transfer',
+        amount: 1,
+        accountId: bank,
+        toAccountId: id,
+        happenedAt: DateTime(2027, 1, 3));
+    expect((await notice(DateTime(2027, 1, 2)))?.amount, 120);
+    expect(await notice(DateTime(2027, 1, 3)), isNull);
+    expect(await notice(DateTime(2027, 1, 25)), isNull);
+    expect((await notice(DateTime(2027, 2, 1)))?.due, DateTime(2027, 2, 1));
   });
 
   group('账期边界与纯函数计算', () {
@@ -385,10 +457,12 @@ void main() {
       expect(stmt.paidAfterStatement, 500);
       expect(stmt.remainingDue, 400);
       final due = stmt.cycle.dueDate!;
+      // 仍欠 400，但已记过还款，本期不再打扰。
+      expect(stmt.hasRepaymentSinceStatement, isTrue);
       expect(
           CreditCardReminderService.nextReminderDate(
               paymentDueDay: due.day, daysBefore: 3, now: now, statement: stmt),
-          DateTime(due.year, due.month, due.day - 3, 10));
+          DateTime(due.year, due.month + 1, due.day - 3, 10));
       final list = (await repo.getAllCreditCardStatements(now: now))[card]!;
       expect(list.remainingDue, 400);
       final prefs = await SharedPreferences.getInstance();

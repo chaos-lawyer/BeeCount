@@ -17,7 +17,9 @@ void main() {
 
       expect(
         await container.read(recordingCategoryColumnsProvider.future),
-        saved is int && saved == 5 ? 5 : 4,
+        saved is int && (saved == 4 || saved == 5)
+            ? saved
+            : RecordingCategoryColumns.automatic,
       );
     });
   }

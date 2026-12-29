@@ -310,6 +310,21 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.updateMyProfileAppearance(appearance: appearance);
   }
 
+  Future<BeeCountCloudProfile> updateMyProfileLedgerIcons(
+    Map<String, String?> changes, {
+    required String expectedUserId,
+  }) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileLedgerIcons(
+      changes,
+      expectedUserId: expectedUserId,
+    );
+  }
+
   Future<BeeCountCloudProfile> updateMyProfileAccountGroups(
       Map<String, dynamic> layout) async {
     final storage = _storage;
@@ -2608,7 +2623,26 @@ class BeeCountCloudStorageService implements CloudStorageService {
   Future<BeeCountCloudProfile> updateMyProfileAppearance({
     required Map<String, dynamic> appearance,
   }) async {
-    return _patchMyProfile(body: {'appearance': appearance});
+    // Dedicated profile fields must never be replayed by an older appearance
+    // snapshot, including the legacy category-sort fallback below.
+    final settings = Map<String, dynamic>.of(appearance)
+      ..remove('ledger_icons')
+      ..remove('ledger_icons_version')
+      ..remove('web_navigation')
+      ..remove('web_navigation_version')
+      ..remove('account_groups');
+    return _patchMyProfile(body: {'appearance': settings});
+  }
+
+  /// Changes use stable ledger external IDs. A null value restores the default.
+  Future<BeeCountCloudProfile> updateMyProfileLedgerIcons(
+    Map<String, String?> changes, {
+    required String expectedUserId,
+  }) {
+    return _patchMyProfile(
+      body: {'ledger_icons': changes},
+      expectedUserId: expectedUserId,
+    );
   }
 
   Future<BeeCountCloudProfile> updateMyProfileAccountGroups(
@@ -2639,11 +2673,13 @@ class BeeCountCloudStorageService implements CloudStorageService {
   /// 忽略 None 值，只 merge 显式给出的键。返回 server 上新的 profile。
   Future<BeeCountCloudProfile> _patchMyProfile({
     required Map<String, dynamic> body,
+    String? expectedUserId,
   }) async {
     final response = await _authedRequest(
       method: 'PATCH',
       path: '/profile/me',
       body: body,
+      expectedUserId: expectedUserId,
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudStorageException(
@@ -3631,8 +3667,18 @@ class BeeCountCloudStorageService implements CloudStorageService {
     Map<String, String>? query,
     Map<String, dynamic>? body,
     Map<String, String>? headers,
+    String? expectedUserId,
   }) async {
+    // A queued edit must not follow a token refresh into another account.
+    void checkUser() {
+      if (expectedUserId != null && expectedUserId != auth.currentUserId) {
+        throw CloudNotAuthenticatedException('Account changed.');
+      }
+    }
+
+    checkUser();
     var token = await auth.requireAccessToken();
+    checkUser();
     var response = await _request(
       method: method,
       path: path,
@@ -3649,6 +3695,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
             'Session expired, please login again.');
       }
       token = await auth.requireAccessToken();
+      checkUser();
       response = await _request(
         method: method,
         path: path,

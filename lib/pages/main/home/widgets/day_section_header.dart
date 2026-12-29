@@ -1,25 +1,15 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/local_day_provider.dart';
 import '../../../../providers/theme_providers.dart';
 import '../../../../utils/format_money.dart';
 import '../../../transaction/transaction_editor_page.dart';
 
-/// One local-day clock shared by visible groups, including after app resume.
-final homeTodayProvider = Provider.autoDispose<DateTime>((ref) {
-  final now = DateTime.now();
-  final tomorrow = DateTime(now.year, now.month, now.day + 1);
-  final timer = Timer(tomorrow.difference(now), ref.invalidateSelf);
-  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
-  ref.onCancel(timer.cancel);
-  ref.onResume(ref.invalidateSelf);
-  ref.onDispose(timer.cancel);
-  ref.onDispose(lifecycle.dispose);
-  return DateUtils.dateOnly(now);
-});
+// 保留原有首页日期时钟入口，与信用卡账单共享自然日。
+final homeTodayProvider = localDayProvider;
 
 String _dayTitle(AppLocalizations l, DateTime day, DateTime today) {
   // Compare calendar dates independently of 23- and 25-hour local days.
@@ -46,8 +36,11 @@ class DaySectionHeader extends ConsumerWidget {
   final String dateText; // yyyy-MM-dd
   final double income;
   final double expense;
-  final bool flatSurface;
+  final bool flatSurface, prominent;
   final double advances, receipts;
+  final String? expenseLabel;
+  final bool allowQuickAdd;
+  final ValueChanged<DateTime>? onQuickAdd;
   final bool? hide; // 改为可选,null时使用全局状态
   const DaySectionHeader(
       {super.key,
@@ -55,27 +48,33 @@ class DaySectionHeader extends ConsumerWidget {
       required this.income,
       required this.expense,
       this.hide,
+      this.expenseLabel,
+      this.allowQuickAdd = true,
+      this.onQuickAdd,
       this.advances = 0,
       this.receipts = 0,
+      this.prominent = false,
       this.flatSurface = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shouldHide = hide ?? ref.watch(hideAmountsProvider);
     String fmt(double v) =>
-        v.abs() < 0.005 ? '' : formatMoneyCompact(v, maxDecimals: 2);
+        v.abs() < 0.005 ? '' : formatMoneyCompact(v, trimZeros: !prominent);
     final day = DateTime.tryParse(dateText);
     final l10n = AppLocalizations.of(context);
+    final today = ref.watch(homeTodayProvider);
     final header = Padding(
         padding: EdgeInsets.symmetric(horizontal: flatSurface ? 0 : 21),
         child: BeeTransactionDayHeader(
-            title: day == null
-                ? ''
-                : _dayTitle(l10n, day, ref.watch(homeTodayProvider)),
-            date: dateText,
+            prominent: prominent,
+            title: day == null ? '' : _dayTitle(l10n, day, today),
+            date: prominent && day != null && day.year == today.year
+                ? DateFormat.MMMd(l10n.localeName).format(day)
+                : dateText,
             totals: [
               if (shouldHide == false && fmt(expense).isNotEmpty)
-                '${l10n.reportNetExpense} ${fmt(expense)}',
+                '${expenseLabel ?? l10n.reportNetExpense} ${fmt(expense)}',
               if (shouldHide == false && fmt(income).isNotEmpty)
                 '${l10n.homeIncome} ${fmt(income)}',
               if (shouldHide == false && fmt(advances).isNotEmpty)
@@ -83,7 +82,11 @@ class DaySectionHeader extends ConsumerWidget {
               if (shouldHide == false && fmt(receipts).isNotEmpty)
                 '${l10n.recordingReimbursementReceipt} ${fmt(receipts)}',
             ]));
-    if (day == null) return header;
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: prominent ? 48 : 44),
+      child: Align(alignment: Alignment.centerLeft, child: header),
+    );
+    if (day == null || !allowQuickAdd) return content;
     return Semantics(
       button: true,
       hint: l10n.widgetQuickAddLabel,
@@ -92,6 +95,10 @@ class DaySectionHeader extends ConsumerWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: () {
           if (ModalRoute.isCurrentOf(context) == false) return;
+          if (onQuickAdd != null) {
+            onQuickAdd!(day);
+            return;
+          }
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => TransactionEditorPage(
               initialKind: 'expense',
@@ -101,10 +108,7 @@ class DaySectionHeader extends ConsumerWidget {
             ),
           ));
         },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Align(alignment: Alignment.centerLeft, child: header),
-        ),
+        child: content,
       ),
     );
   }

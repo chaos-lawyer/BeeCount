@@ -16,6 +16,7 @@ class SelectionTrack extends StatelessWidget {
     this.height,
     this.underline = false,
     this.shadow = false,
+    this.capsule = false,
   });
 
   final int index;
@@ -23,7 +24,7 @@ class SelectionTrack extends StatelessWidget {
   final Widget child;
   final Animation<double>? position;
   final double? height;
-  final bool underline, shadow;
+  final bool underline, shadow, capsule;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +32,7 @@ class SelectionTrack extends StatelessWidget {
           color: color,
           height: height,
           underline: underline,
+          capsule: capsule,
           shadow: shadow
         ), selection: selection, child: child);
     final target = _Selection({index: 1});
@@ -81,7 +83,13 @@ class _SelectionTween extends Tween<_Selection> {
   }
 }
 
-typedef _Style = ({Color color, double? height, bool underline, bool shadow});
+typedef _Style = ({
+  Color color,
+  double? height,
+  bool underline,
+  bool capsule,
+  bool shadow
+});
 
 class _Track extends SingleChildRenderObjectWidget {
   const _Track(
@@ -141,7 +149,9 @@ class _RenderTrack extends RenderProxyBox {
                   height: _style.height!);
       if (rect.isEmpty) continue;
       final pill = RRect.fromRectAndRadius(
-          rect.shift(offset), Radius.circular(_style.underline ? 2 : 9));
+          rect.shift(offset),
+          Radius.circular(
+              _style.underline ? 2 : (_style.capsule ? rect.height / 2 : 9)));
       final alpha = opacity.clamp(0.0, 1.0);
       if (_style.shadow) {
         context.canvas.drawRRect(

@@ -139,7 +139,11 @@ class LedgerBackup {
       final manifest =
           jsonDecode(utf8.decode(files.remove(_manifest)!.content as List<int>))
               as Map;
-      check(manifest['format'] == 1 && manifest['schema'] == db.schemaVersion);
+      // v43 added only optional or defaulted recurring columns. Keep backups
+      // made by the previous app verifiable without accepting unknown schemas.
+      final legacyRules = manifest['schema'] == 42 && db.schemaVersion == 43;
+      check(manifest['format'] == 1 &&
+          (manifest['schema'] == db.schemaVersion || legacyRules));
       final hashes = manifest['sha256'] as Map;
       check(hashes.length == files.length);
       List<int> read(String key) {
@@ -158,6 +162,17 @@ class LedgerBackup {
               .$columns
               .map((c) => c.$name)
               .toList();
+          if (legacyRules && table == 'recurring_transactions') {
+            columns.removeWhere(const {
+              'execution_mode',
+              'reminder_days',
+              'notify_after',
+              'posted_notice_at',
+              'posted_notice_amount',
+              'posted_notice_currency',
+              'last_skipped_date',
+            }.contains);
+          }
           final names = columns.map((name) => '"$name"').join(',');
           final sql =
               'INSERT INTO "$table" ($names) VALUES (${List.filled(columns.length, "?").join(",")})';

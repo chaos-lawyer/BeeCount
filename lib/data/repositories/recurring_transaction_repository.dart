@@ -33,12 +33,18 @@ abstract class RecurringTransactionRepository {
     required DateTime startDate,
     DateTime? endDate,
     bool enabled = true,
+    String executionMode = 'auto',
+    int? reminderDays,
+    bool notifyAfter = false,
+    DateTime? lastGeneratedDate,
+    DateTime? lastSkippedDate,
     String? currencyCode,
     List<int>? tagIds,
   });
 
   /// 更新周期记账
   ///
+  /// 若设置 [executionMode]，同时更新 [reminderDays]，null 代表关闭提前提醒。
   /// [tagIds] 为 null 时保留已选标签，空列表清空标签。
   ///
   /// [updateLastGeneratedDate] 默认为 false，保留既有 `lastGeneratedDate` 执行游标；
@@ -60,6 +66,9 @@ abstract class RecurringTransactionRepository {
     required DateTime startDate,
     DateTime? endDate,
     bool? enabled,
+    String? executionMode,
+    int? reminderDays,
+    bool? notifyAfter,
     DateTime? lastGeneratedDate,
     bool updateLastGeneratedDate = false,
     String? currencyCode,

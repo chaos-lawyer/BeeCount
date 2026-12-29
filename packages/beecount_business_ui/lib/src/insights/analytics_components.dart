@@ -39,12 +39,18 @@ class BeeAnalyticsSummary extends StatelessWidget {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, bounds) {
         final theme = Theme.of(context),
+            android = theme.platform == TargetPlatform.android,
             compact = bounds.maxWidth < 330,
             textScale = MediaQuery.textScalerOf(context),
-            muted = theme.hintColor;
+            muted =
+                android ? theme.colorScheme.onSurfaceVariant : theme.hintColor;
         final inset = compact ? 15.0 : 18.0,
             tabWidth = compact ? 139.0 : 168.0,
-            font = compact ? 10.0 : 11.0;
+            font = android
+                ? 12.0
+                : compact
+                    ? 10.0
+                    : 11.0;
         final options = views;
         double widest = 0;
         for (final item in options ?? <BeeSegment<String>>[]) {
@@ -73,7 +79,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(0, 40),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: muted,
+                foregroundColor: android ? theme.colorScheme.onSurface : muted,
                 disabledForegroundColor: muted),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
@@ -81,12 +87,18 @@ class BeeAnalyticsSummary extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: compact ? 10 : 12,
-                          fontWeight: FontWeight.w400))),
+                          fontSize: android
+                              ? 14
+                              : compact
+                                  ? 10
+                                  : 12,
+                          fontWeight:
+                              android ? FontWeight.w600 : FontWeight.w400))),
               if (action != null)
-                const Padding(
-                    padding: EdgeInsets.only(left: 3),
-                    child: BeeLineIcon('ChevronDown', size: 12))
+                Padding(
+                    padding: const EdgeInsets.only(left: 3),
+                    child: BeeLineIcon('ChevronDown',
+                        size: 12, color: android ? muted : null))
             ]));
         Widget metric(String label, String value, {VoidCallback? action}) =>
             Expanded(
@@ -99,7 +111,12 @@ class BeeAnalyticsSummary extends StatelessWidget {
                         Flexible(
                             child: Text(label,
                                 style: TextStyle(
-                                    fontSize: compact ? 9 : 10, color: muted))),
+                                    fontSize: android
+                                        ? 12
+                                        : compact
+                                            ? 9
+                                            : 10,
+                                    color: muted))),
                         if (action != null)
                           Padding(
                               padding: const EdgeInsets.only(left: 4),
@@ -111,14 +128,25 @@ class BeeAnalyticsSummary extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(value,
                           style: TextStyle(
-                              fontSize: compact ? 14 : 15,
+                              fontSize: android
+                                  ? 18
+                                  : compact
+                                      ? 14
+                                      : 15,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
                               fontWeight: FontWeight.w600)))
                 ]));
         final numberStart = RegExp(r'[0-9]').firstMatch(total)?.start ?? 0;
         final heroSize = compact ? 33.0 : 37.0;
         return BeeSurface(
             padding: EdgeInsets.fromLTRB(inset, 16, inset, 17),
-            borderRadius: BorderRadius.circular(compact ? 21 : 23),
+            borderRadius: BorderRadius.circular(android
+                ? 16
+                : compact
+                    ? 21
+                    : 23),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -148,7 +176,8 @@ class BeeAnalyticsSummary extends StatelessWidget {
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: muted)),
+                      style:
+                          TextStyle(fontSize: android ? 12 : 11, color: muted)),
                   const SizedBox(height: 3),
                   InkWell(
                       onTap: onTotal,
@@ -169,14 +198,23 @@ class BeeAnalyticsSummary extends StatelessWidget {
                                   ]),
                                   style: TextStyle(
                                       fontSize: heroSize,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
                                       fontWeight: FontWeight.w600,
                                       height: 1.2,
                                       letterSpacing: -1.0))))),
                   SizedBox(height: compact ? 17 : 20),
                   Row(children: [
-                    metric(countLabel, count),
+                    if (android)
+                      metric(averageLabel, average, action: onAverage)
+                    else
+                      metric(countLabel, count),
                     const SizedBox(width: 12),
-                    metric(averageLabel, average, action: onAverage)
+                    if (android)
+                      metric(countLabel, count)
+                    else
+                      metric(averageLabel, average, action: onAverage)
                   ])
                 ]));
       });

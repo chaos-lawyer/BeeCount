@@ -7,6 +7,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/data/repositories/account_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/account/account_edit_page.dart';
+import 'package:beecount/providers/account_groups_provider.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/utils/account_icon_value.dart';
 import 'package:beecount/utils/credit_card_statement.dart';
@@ -355,8 +356,10 @@ void main() {
           .widgetList<Text>(
               find.descendant(of: currency, matching: find.byType(Text)))
           .toList();
-      expect(rowLabels[0].style!.fontSize, 14);
-      expect(rowLabels[1].style!.fontSize, 11);
+      final android =
+          Theme.of(tester.element(currency)).platform == TargetPlatform.android;
+      expect(rowLabels[0].style!.fontSize, android ? 15 : 14);
+      expect(rowLabels[1].style!.fontSize, android ? 12 : 11);
       expect(tester.takeException(), isNull);
       await close(tester);
     });
@@ -389,6 +392,98 @@ void main() {
     await tester.tap(typeFinder);
     await tester.pumpAndSettle();
   }
+
+  const groups = AccountGroupLayout(groups: [
+    CustomAccountGroup(id: 'home', name: '家庭', accountIds: ['remote']),
+    CustomAccountGroup(id: 'travel', name: '旅行')
+  ], groupOrder: [
+    'travel',
+    'daily',
+    'home'
+  ], removedDefaults: [
+    'daily'
+  ]);
+  final groupPicker = find.byKey(const ValueKey('account-group-picker'));
+
+  Future<void> pickGroup(WidgetTester tester, String label) async {
+    await tester.ensureVisible(groupPicker);
+    await tester.tap(groupPicker);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BeeSheet);
+    final option = find.descendant(of: sheet, matching: find.text(label));
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('新建可选择空组，切换账户类型保留选择，编辑可换组或恢复默认', (tester) async {
+    await container.read(accountGroupsProvider.notifier).save(groups);
+    await open(tester);
+    expect(find.text('按类型归组 · 未分组'), findsOneWidget);
+    await pickGroup(tester, '旅行');
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await selectGroupAndType(
+        tester, l.accountGroupDaily, l.accountTypeBankCard);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '出行卡');
+    expect(find.text('旅行'), findsOneWidget);
+    await save(tester);
+    final card = (await repo.getAllAccounts()).single;
+    expect(card.type, 'bank_card');
+    expect(card.syncId, isNotEmpty);
+    AccountGroupLayout layout() =>
+        container.read(accountGroupsProvider).requireValue;
+    expect(layout().customGroupId(card.syncId), 'travel');
+    expect(layout().groups.first.accountIds, ['remote']);
+    await close(tester);
+
+    await open(tester, account: card);
+    expect(find.text('旅行'), findsOneWidget);
+    await pickGroup(tester, '家庭');
+    await save(tester);
+    expect(layout().groups.last.accountIds, isEmpty);
+    expect(layout().groups.first.accountIds, ['remote', card.syncId]);
+    await close(tester);
+
+    await open(tester, account: card);
+    await pickGroup(tester, '按类型归组 · 未分组');
+    await save(tester);
+    expect(layout().sameContent(groups), isTrue);
+    expect(await repo.getTransactionsByLedger(1), isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('关闭新建表单不修改分组，已删除的选择不能静默保存', (tester) async {
+    final notifier = container.read(accountGroupsProvider.notifier);
+    await notifier.save(groups);
+    await open(tester);
+    await pickGroup(tester, '旅行');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+        container.read(accountGroupsProvider).requireValue.sameContent(groups),
+        isTrue);
+    expect(await repo.getAllAccounts(), isEmpty);
+    await close(tester);
+
+    await open(tester);
+    await pickGroup(tester, '旅行');
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '备用金');
+    await notifier.save(groups.copyWith(groups: [groups.groups.first]));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(await repo.getAllAccounts(), isEmpty);
+    expect(find.byType(AccountEditPage), findsOneWidget);
+    await pickGroup(tester, '家庭');
+    await save(tester);
+    final account = (await repo.getAllAccounts()).single;
+    expect(
+        container
+            .read(accountGroupsProvider)
+            .requireValue
+            .customGroupId(account.syncId),
+        'home');
+    await close(tester);
+  });
 
   for (final overpayment in [false, true]) {
     testWidgets('信用卡欠款与溢缴款符号正确，并保存全部资料 $overpayment', (tester) async {
@@ -485,6 +580,56 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+  testWidgets('信用卡提醒默认提前 3 天，可保存到期日当天、改回提前提醒并关闭', (tester) async {
+    Future<void> tapVisible(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await open(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeCreditCard);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '到期提醒卡');
+    await pickCreditDay(tester, const ValueKey('account-billing-day'), 5);
+    await pickCreditDay(tester, const ValueKey('account-payment-due-day'), 25);
+    final toggle = find.widgetWithText(BeeToggleRow, l.creditCardReminderTitle);
+    final days = find.byKey(const ValueKey('account-credit-reminder-days'));
+    BeeSegmented<int> choices() => tester.widget<BeeSegmented<int>>(days);
+    expect(days, findsNothing);
+    await tapVisible(toggle);
+    expect(choices().value, 3);
+    await tapVisible(find.descendant(
+        of: days, matching: find.text(l.creditCardReminderOnDueDay)));
+    expect(choices().value, 0);
+    await save(tester);
+    final card = (await repo.getAllAccounts()).single;
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('cc_reminder_enabled_${card.id}'), isTrue);
+    expect(prefs.getInt('cc_reminder_days_${card.id}'), 0);
+    await close(tester);
+
+    await open(tester, account: card);
+    expect(choices().value, 0);
+    final advance = choices().items.singleWhere((item) => item.value == 5);
+    await tapVisible(
+        find.descendant(of: days, matching: find.text(advance.label)));
+    await save(tester);
+    expect(prefs.getInt('cc_reminder_days_${card.id}'), 5);
+    await close(tester);
+
+    await open(tester, account: card);
+    expect(choices().value, 5);
+    await tapVisible(toggle);
+    expect(days, findsNothing);
+    await save(tester);
+    expect(prefs.getBool('cc_reminder_enabled_${card.id}'), isFalse);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('新建信用卡未填账单日与还款日时拦截并提示，补全后保存成功', (tester) async {
     await open(tester);
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));

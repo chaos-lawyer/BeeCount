@@ -7,7 +7,8 @@ import 'recurring/bindings/recurring_bill_controls.dart';
 import 'recurring/cloud_recurring_page.dart';
 
 class RecurringTransactionPage extends ConsumerWidget {
-  const RecurringTransactionPage({super.key});
+  const RecurringTransactionPage({super.key, this.initialLedgerId});
+  final int? initialLedgerId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeConfig = ref.watch(activeCloudConfigProvider).valueOrNull;
@@ -17,13 +18,14 @@ class RecurringTransactionPage extends ConsumerWidget {
             modeAsync.asData?.value;
     if (resolved != null) {
       return resolved
-          ? const CloudRecurringPage()
+          ? CloudRecurringPage(initialLedgerId: initialLedgerId)
           : const RecurringBillsControls();
     }
     return modeAsync.when(
       skipLoadingOnReload: true,
-      data: (cloud) =>
-          cloud ? const CloudRecurringPage() : const RecurringBillsControls(),
+      data: (cloud) => cloud
+          ? CloudRecurringPage(initialLedgerId: initialLedgerId)
+          : const RecurringBillsControls(),
       error: (error, _) => Scaffold(
           appBar: AppBar(), body: Center(child: Text(error.toString()))),
       loading: () =>

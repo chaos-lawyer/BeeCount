@@ -11,17 +11,23 @@ import '../../../utils/account_type_utils.dart';
 Future<String?> showAccountIconPicker(
   BuildContext context, {
   String? selected,
+  String? title,
+  String? resetLabel,
   Widget? automaticIcon,
 }) =>
     showBeeSheet<String>(
       context,
-      title: AppLocalizations.of(context).iconPickerTitle,
-      child:
-          _AccountIconPicker(selected: selected, automaticIcon: automaticIcon),
+      title: title ?? AppLocalizations.of(context).iconPickerTitle,
+      child: _AccountIconPicker(
+          selected: selected,
+          resetLabel: resetLabel,
+          automaticIcon: automaticIcon),
     );
 
 class _AccountIconPicker extends StatefulWidget {
-  const _AccountIconPicker({this.selected, this.automaticIcon});
+  const _AccountIconPicker(
+      {this.selected, this.resetLabel, this.automaticIcon});
+  final String? resetLabel;
   final String? selected;
   final Widget? automaticIcon;
 
@@ -89,7 +95,7 @@ class _AccountIconPickerState extends State<_AccountIconPicker> {
                   children: [
                 BeeMenuRow(
                   key: const ValueKey('account-icon-auto'),
-                  title: l.importAutoDetect,
+                  title: widget.resetLabel ?? l.importAutoDetect,
                   leading: widget.automaticIcon ??
                       const Icon(Icons.auto_awesome_outlined),
                   selected: selected == null || selected.isEmpty,

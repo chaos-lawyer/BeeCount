@@ -15,6 +15,7 @@ import '../../../data/repositories/base_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/shared_ledger_picker_filter.dart' show canRecordInLedger;
 import '../../attachment_service.dart';
+import '../../automation/page_rule_ledger.dart';
 import '../../system/logger_service.dart';
 import '../ai_bookkeeper.dart';
 import '../bookkeeping_result.dart';
@@ -45,6 +46,7 @@ class AiTaskQueueService {
 
   final BeeDatabase _db;
   final BaseRepository _repo;
+  final PageRuleLedger? _pageLedger;
   final AiBookkeeper _bookkeeper;
   final AttachmentService? _attachmentService;
   final AiTaskMediaStore _mediaStore;
@@ -71,6 +73,7 @@ class AiTaskQueueService {
   AiTaskQueueService({
     required BeeDatabase db,
     required BaseRepository repository,
+    PageRuleLedger? pageLedger,
     required AiBookkeeper bookkeeper,
     required AppLocalizations Function() l10nResolver,
     AttachmentService? attachmentService,
@@ -84,6 +87,7 @@ class AiTaskQueueService {
     DateTime Function()? now,
   })  : _db = db,
         _repo = repository,
+        _pageLedger = pageLedger,
         _bookkeeper = bookkeeper,
         _attachmentService = attachmentService,
         _mediaStore = mediaStore ?? AiTaskMediaStore(),
@@ -1018,7 +1022,9 @@ class AiTaskQueueService {
   }
 
   Future<({Transaction? booked, AiRecognitionDraft? pending})?> candidateFor(
-      AiRecognitionDraft d) => _possibleDuplicate(
+      AiRecognitionDraft d) => PageRuleLedger.isPageId(d.taskId)
+          ? PageRuleLedger.candidateFor(_db, d)
+          : _possibleDuplicate(
         ledgerId:d.ledgerId, type:d.type, amount:d.amount, happenedAt:d.happenedAt,
         currency:d.currencyCode, accountId:d.accountId, toAccountId:d.toAccountId,
         note:d.note, taskId:d.taskId, index:d.sortIndex);
@@ -1063,6 +1069,12 @@ class AiTaskQueueService {
 
   /// 确认单笔草稿入账（原子 CAS 防双击重入）。返回正式交易 ID，跳过/失败返回 null。
   Future<int?> confirmDraft(String draftId) async {
+    // Page drafts use verified stable ids. Passing through the AI persister
+    // would re-resolve names and potentially choose a different account.
+    if (PageRuleLedger.isPageId(draftId)) {
+      final result = await _pageLedger?.handle({'op':'reviewed', 'taskId':draftId});
+      return result?['status'] == 'booked' ? result!['transactionId'] as int? : null;
+    }
     final draft = await (_db.select(_db.aiRecognitionDrafts)
           ..where((d) => d.id.equals(draftId)))
         .getSingleOrNull();
@@ -1162,6 +1174,7 @@ class AiTaskQueueService {
   Future<({int confirmed, int skipped})> confirmTask(
     String taskId, {
     Set<String>? onlyDraftIds,
+    bool skipWarnings = false,
   }) async {
     final item = await getTaskWithDrafts(taskId);
     if (item == null) return (confirmed: 0, skipped: 0);
@@ -1169,6 +1182,13 @@ class AiTaskQueueService {
     var skipped = 0;
     for (final draft in item.pendingDrafts) {
       if (onlyDraftIds != null && !onlyDraftIds.contains(draft.id)) continue;
+      // A home reminder has no duplicate override. Recheck the live warnings
+      // even if the draft was safe when the confirmation dialog opened.
+      if ((skipWarnings || item.task.sourceType == AiTaskSourceType.pageRule) &&
+          draft.warnings.isNotEmpty) {
+        skipped++;
+        continue;
+      }
       final flagged = draft.warnings.contains(AiDraftWarning.possibleDuplicate);
       if ((flagged && onlyDraftIds == null) ||
           (!flagged && await candidateFor(draft) != null)) {
@@ -1282,6 +1302,10 @@ class AiTaskQueueService {
 
   /// 忽略整个待确认任务（及其未确认草稿）并清理暂存媒体。
   Future<void> discardTask(String taskId) async {
+    if (PageRuleLedger.isPageId(taskId)) {
+      await _pageLedger?.handle({'op':'ignore','taskId':taskId});
+      return;
+    }
     final now = _now();
     await (_db.update(_db.aiRecognitionDrafts)
           ..where((d) =>
@@ -1308,6 +1332,10 @@ class AiTaskQueueService {
 
   /// 忽略多笔任务中的某一条草稿。
   Future<void> discardDraft(String draftId) async {
+    if (PageRuleLedger.isPageId(draftId)) {
+      await _pageLedger?.handle({'op':'ignore','taskId':draftId});
+      return;
+    }
     final draft = await (_db.select(_db.aiRecognitionDrafts)
           ..where((d) => d.id.equals(draftId)))
         .getSingleOrNull();
@@ -1328,7 +1356,7 @@ class AiTaskQueueService {
     final task = await (_db.select(_db.aiRecognitionTasks)
           ..where((t) => t.id.equals(taskId)))
         .getSingleOrNull();
-    if (task == null) return false;
+    if (task == null || task.sourceType == AiTaskSourceType.pageRule) return false;
 
     if (AiTaskSourceType.isImageLike(task.sourceType) ||
         AiTaskSourceType.isAudio(task.sourceType)) {

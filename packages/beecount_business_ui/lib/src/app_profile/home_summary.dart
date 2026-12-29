@@ -21,8 +21,11 @@ class BeeSummaryCard extends StatelessWidget {
       this.style = BeeHomeSummaryStyle.full,
       this.budgetIndicator,
       this.background,
+      this.prominent = false,
       this.hidden = false,
       this.onContextTap,
+      this.onMonthStep,
+      this.monthStepHint = '',
       this.onAmountTap,
       this.onPrivacyTap,
       this.privacyLabel});
@@ -30,11 +33,26 @@ class BeeSummaryCard extends StatelessWidget {
   final String? amountLabel, currencyLabel, prefix, privacyLabel;
   final Widget? budget, background, budgetIndicator;
   final BeeHomeSummaryStyle style;
-  final bool hidden;
+  final bool hidden, prominent;
+  final ValueChanged<int>? onMonthStep;
+  final String monthStepHint;
+
+  Widget _monthControl(Widget child) => onMonthStep == null
+      ? child
+      : Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: BeeVerticalStepper(
+            key: const ValueKey('home-month-stepper'),
+            onStep: onMonthStep!,
+            hint: monthStepHint,
+            child: child,
+          ),
+        );
   final VoidCallback? onContextTap, onPrivacyTap, onAmountTap;
   @override
   Widget build(BuildContext context) => switch (style) {
-        BeeHomeSummaryStyle.full => _full(context),
+        BeeHomeSummaryStyle.full =>
+          prominent ? _ledgerSummary(context) : _full(context),
         BeeHomeSummaryStyle.compact => _compact(context),
         BeeHomeSummaryStyle.sliding => BeeSurface(
             background: background,
@@ -46,6 +64,136 @@ class BeeSummaryCard extends StatelessWidget {
                   _SlidingSummary(card: this),
                 ])),
       };
+
+  /// A translucent skin already supplies its own artwork and foreground
+  /// palette. Keep the measurements stable when switching between skins.
+  Widget _ledgerSummary(BuildContext context) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final ink = cards.surface.a == 1 && background == null;
+    final foreground =
+        ink ? const Color(0xfff7fbfc) : theme.colorScheme.onSurface;
+    final muted =
+        ink ? const Color(0xffc3d4d9) : theme.colorScheme.onSurfaceVariant;
+    final caption = TextStyle(fontSize: 12, height: 1.35, color: muted);
+    Widget metric(String label, String value) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: caption),
+            const SizedBox(height: 3),
+            BeeMoney(
+                amount: value,
+                hidden: hidden,
+                size: 18,
+                lineHeight: 1.25,
+                color: foreground,
+                alignment: Alignment.centerLeft),
+          ],
+        );
+    return BeeSurface(
+      background: ink
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomLeft,
+                  end: Alignment.topRight,
+                  colors: theme.brightness == Brightness.light
+                      ? const [
+                          Color(0xff142f3e),
+                          Color(0xff21525a),
+                          Color(0xff36766e)
+                        ]
+                      : const [
+                          Color(0xff102733),
+                          Color(0xff193e49),
+                          Color(0xff265c5a)
+                        ],
+                ),
+              ),
+              child: const CustomPaint(painter: _Honeycomb()),
+            )
+          : background,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(19, 0, 19, 15),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+              child: _monthControl(InkWell(
+            onTap: onContextTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                    child: Text(title,
+                        style: TextStyle(
+                            fontSize: 14,
+                            color: foreground,
+                            fontWeight: FontWeight.w600))),
+                if (onContextTap != null) ...[
+                  const SizedBox(width: 6),
+                  BeeLineIcon('ChevronDown', size: 15, color: foreground),
+                ],
+              ]),
+            ),
+          ))),
+          if (currencyLabel != null) Text(currencyLabel!, style: caption),
+        ]),
+        if (amountLabel != null)
+          Row(children: [
+            Flexible(child: Text(amountLabel!, style: caption)),
+            if (onPrivacyTap != null)
+              IconButton(
+                  tooltip: privacyLabel,
+                  style:
+                      IconButton.styleFrom(minimumSize: const Size.square(48)),
+                  onPressed: onPrivacyTap,
+                  icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye',
+                      size: 17, color: muted)),
+          ]),
+        InkWell(
+          onTap: onAmountTap,
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: BeeMoney(
+                  amount: amount,
+                  prefix: prefix,
+                  hidden: hidden,
+                  size: 37,
+                  lineHeight: 1.16,
+                  color: foreground,
+                  alignment: Alignment.centerLeft)),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: metric(incomeLabel, income)),
+          const SizedBox(width: 8),
+          Container(
+              width: 1, height: 38, color: foreground.withValues(alpha: .2)),
+          const SizedBox(width: 20),
+          Expanded(child: metric(expenseLabel, expense)),
+        ]),
+        if (budget != null) ...[
+          const SizedBox(height: 12),
+          Divider(height: 1, color: foreground.withValues(alpha: .2)),
+          const SizedBox(height: 8),
+          if (ink)
+            Theme(
+                data: theme.copyWith(
+                  hintColor: muted,
+                  colorScheme: theme.colorScheme.copyWith(
+                      onSurface: foreground, error: const Color(0xffffb4a9)),
+                  extensions: [
+                    ...theme.extensions.values.where((e) => e is! BeeCardTheme),
+                    cards.copyWith(soft: foreground.withValues(alpha: .18)),
+                  ],
+                ),
+                child: budget!)
+          else
+            budget!,
+        ],
+      ]),
+    );
+  }
 
   Widget _full(BuildContext context) => BeeSurface(
       background: background,
@@ -132,12 +280,12 @@ class BeeSummaryCard extends StatelessWidget {
           constraints: BoxConstraints(minHeight: sliding ? 44 : 32),
           child: Row(children: [
             Expanded(
-                child: InkWell(
+                child: _monthControl(InkWell(
                     onTap: onContextTap,
                     child: ConstrainedBox(
                         constraints:
-                            BoxConstraints(minHeight: sliding ? 44 : 0),
-                        child: Row(children: [
+                            BoxConstraints(minHeight: sliding ? 44 : 32),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(
                               child: Text(title,
                                   style: TextStyle(
@@ -148,7 +296,7 @@ class BeeSummaryCard extends StatelessWidget {
                             BeeLineIcon('ChevronDown',
                                 size: 13, color: Theme.of(context).hintColor)
                           ]
-                        ])))),
+                        ]))))),
             if (currencyLabel != null)
               Text(currencyLabel!,
                   style: TextStyle(
@@ -337,4 +485,40 @@ class _SlidingSummaryState extends State<_SlidingSummary> {
       ],
     ]);
   }
+}
+
+/// Decorative outlines fade out well before the amount. The parent surface
+/// clips the pattern, no extra compositing or image resources are needed.
+class _Honeycomb extends CustomPainter {
+  const _Honeycomb();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const halfHeight = 20.785;
+    final honeycomb = Path();
+    for (int col = 0; col < 5; col++) {
+      final x = size.width - col * 36;
+      for (double y = col.isOdd ? halfHeight : 0;
+          y < size.height + halfHeight;
+          y += 2 * halfHeight) {
+        honeycomb.moveTo(x - 24, y);
+        honeycomb.relativeLineTo(12, -halfHeight);
+        honeycomb.relativeLineTo(24, 0);
+        honeycomb.relativeLineTo(12, halfHeight);
+      }
+    }
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8
+      ..shader = const LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [Color(0x26d5f0ec), Color(0x00b2dce0)],
+        stops: [0, .8],
+      ).createShader(Rect.fromLTWH(size.width - 168, 0, 168, size.height));
+    canvas.drawPath(honeycomb, stroke);
+  }
+
+  @override
+  bool shouldRepaint(_Honeycomb oldDelegate) => false;
 }

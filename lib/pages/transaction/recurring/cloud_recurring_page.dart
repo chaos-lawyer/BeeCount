@@ -16,6 +16,8 @@ import '../../../providers.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../shared/selectors/ledger_selector_dialog.dart';
 import 'cloud_rule_editor.dart';
+import 'recurring_options.dart';
+import 'recurring_inbox.dart';
 import 'bindings/recurring_editor_controls.dart';
 import '../../../services/data/recurring_transaction_service.dart';
 
@@ -30,7 +32,8 @@ final _storedCloudDraftsProvider = FutureProvider.autoDispose
 });
 
 class CloudRecurringPage extends ConsumerStatefulWidget {
-  const CloudRecurringPage({super.key});
+  const CloudRecurringPage({super.key, this.initialLedgerId});
+  final int? initialLedgerId;
   @override
   ConsumerState<CloudRecurringPage> createState() => _CloudRecurringPageState();
 }
@@ -44,6 +47,7 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
   @override
   void initState() {
     super.initState();
+    selected = widget.initialLedgerId;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -67,6 +71,7 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
   void refresh() {
     final _ = ref.refresh(cloudRuleBookProvider(ledgerId));
   }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) refresh();
@@ -206,6 +211,7 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
                 : activeBook.schedulerEnabled
                     ? l.cloudRecurringOwner
                     : l.cloudRecurringPausedService),
+        RecurringInbox.cloud(activeBook),
         for (final draft in drafts ?? const <RuleJson>[])
           ListTile(
               title: Text(l.cloudRecurringDraft),
@@ -227,6 +233,12 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
                   row: activeBook.rules
                       .where((r) => r.id == draft['record_id'])
                       .firstOrNull)),
+        if (!activeBook.supportsOccurrenceActions &&
+            old.any((local) =>
+                local.executionMode != 'auto' ||
+                local.reminderDays != null ||
+                local.notifyAfter))
+          BeeStatus(label: l.recurringFeatureUpgrade, tone: BeeTone.warning),
         if (old.isNotEmpty)
           Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -286,7 +298,8 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
                   toggleLabel: l.recurringTransactionTitle,
                   busy: busy ||
                       (!activeBook.offline && row.status == 'executing'),
-                  nextRunCaption: l.cloudRecurringOwner,
+                  nextRunCaption: recurringModeLabel(
+                      l, RecurringOptions.fromJson(row.config).mode),
                   nextRunLabel: row.status == 'paused'
                       ? l.v4RecurringStatusPaused
                       : row.next?.substring(0, 10) ??
@@ -344,6 +357,9 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
 
 String cloudRuleError(BuildContext context, Object error) {
   final l = AppLocalizations.of(context);
+  if (error is StateError && error.message == 'OCCURRENCE_UPGRADE_REQUIRED') {
+    return l.recurringFeatureUpgrade;
+  }
   if (error is StateError && error.message == 'HISTORY_CONFLICT') {
     return l.cloudRecurringManualReview;
   }

@@ -5136,6 +5136,18 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get appearanceThemeMode;
 
+  /// No description provided for @appearanceSystemPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Use system colors'**
+  String get appearanceSystemPalette;
+
+  /// No description provided for @appearanceSystemPaletteDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Match backgrounds and selections to Android. Keep brand and transaction colors.'**
+  String get appearanceSystemPaletteDescription;
+
   /// No description provided for @appearanceThemeModeSystem.
   ///
   /// In en, this message translates to:
@@ -14505,13 +14517,25 @@ abstract class AppLocalizations {
   /// No description provided for @creditCardReminderDesc.
   ///
   /// In en, this message translates to:
-  /// **'Remind before payment due date'**
+  /// **'Show on Home and notify me at 10 AM'**
   String get creditCardReminderDesc;
+
+  /// No description provided for @creditCardReminderPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get creditCardReminderPaid;
+
+  /// No description provided for @creditCardReminderOnDueDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get creditCardReminderOnDueDay;
 
   /// No description provided for @creditCardReminderDaysBefore.
   ///
   /// In en, this message translates to:
-  /// **'{days} days before'**
+  /// **'{days}d early'**
   String creditCardReminderDaysBefore(int days);
 
   /// No description provided for @creditCardInitialBalanceHint.
@@ -16998,10 +17022,16 @@ abstract class AppLocalizations {
   /// **'{accountName} payment due soon'**
   String creditCardReminderDueSoonTitle(String accountName);
 
+  /// No description provided for @creditCardReminderDueTodayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is due today. Check that this statement is paid in full.'**
+  String get creditCardReminderDueTodayBody;
+
   /// No description provided for @creditCardReminderDueBody.
   ///
   /// In en, this message translates to:
-  /// **'Payment due on day {paymentDueDay} of each month, please repay on time'**
+  /// **'Your payment is due on day {paymentDueDay} of the month.'**
   String creditCardReminderDueBody(int paymentDueDay);
 
   /// No description provided for @reminderBackupChannelName.
@@ -18906,6 +18936,72 @@ abstract class AppLocalizations {
   /// **'Summary style'**
   String get v4HomeSummaryStyle;
 
+  /// No description provided for @ledgerIconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger icon'**
+  String get ledgerIconTitle;
+
+  /// No description provided for @ledgerCoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger cover'**
+  String get ledgerCoverTitle;
+
+  /// No description provided for @homeSwipeMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for next month or down for the previous month'**
+  String get homeSwipeMonth;
+
+  /// No description provided for @homePullSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to search'**
+  String get homePullSearch;
+
+  /// No description provided for @homeReleaseSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to search'**
+  String get homeReleaseSearch;
+
+  /// No description provided for @homeJournalTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction options'**
+  String get homeJournalTools;
+
+  /// No description provided for @ledgerCoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device for this ledger’s home summary only.'**
+  String get ledgerCoverHint;
+
+  /// No description provided for @ledgerCoverPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photo'**
+  String get ledgerCoverPick;
+
+  /// No description provided for @ledgerCoverReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get ledgerCoverReset;
+
+  /// No description provided for @ledgerCoverReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read this photo. Try a different one.'**
+  String get ledgerCoverReadError;
+
+  /// No description provided for @ledgerCoverSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the cover. Try again later.'**
+  String get ledgerCoverSaveError;
+
   /// No description provided for @v4HomeSummaryFull.
   ///
   /// In en, this message translates to:
@@ -19077,7 +19173,7 @@ abstract class AppLocalizations {
   /// No description provided for @v4RecurringPreviewPausedHint.
   ///
   /// In en, this message translates to:
-  /// **'This rule is paused; enable it to resume automatic recording.'**
+  /// **'This schedule is paused. Enable it to resume.'**
   String get v4RecurringPreviewPausedHint;
 
   /// No description provided for @v4RecurringPreviewDueToday.
@@ -19161,7 +19257,7 @@ abstract class AppLocalizations {
   /// No description provided for @v4RecurringUsageSummary.
   ///
   /// In en, this message translates to:
-  /// **'Due bills are recorded when you open or return to the app. Tap a rule to edit its schedule.'**
+  /// **'Bills are checked when you open or return to the app. Tap a card to choose how to post and when to remind you.'**
   String get v4RecurringUsageSummary;
 
   /// No description provided for @fullDataExportTitle.
@@ -19329,7 +19425,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudRecurringOwner.
   ///
   /// In en, this message translates to:
-  /// **'Posted by Cloud'**
+  /// **'Managed by Cloud'**
   String get cloudRecurringOwner;
 
   /// No description provided for @cloudRecurringPausedService.
@@ -23112,6 +23208,54 @@ abstract class AppLocalizations {
   /// **'Select Adjustment Category'**
   String get accountReconcileSelectCategory;
 
+  /// No description provided for @recordingToolbarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize recording toolbar'**
+  String get recordingToolbarTitle;
+
+  /// No description provided for @recordingToolbarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder. Switch on a tool to pin it. Hidden tools stay available under More.'**
+  String get recordingToolbarHint;
+
+  /// No description provided for @recordingConfirmExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm before leaving an entry'**
+  String get recordingConfirmExit;
+
+  /// No description provided for @recordingConfirmExitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, going back discards unsaved changes immediately.'**
+  String get recordingConfirmExitHint;
+
+  /// No description provided for @recordingUseRecentAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the last account for this category'**
+  String get recordingUseRecentAccount;
+
+  /// No description provided for @recordingUseRecentAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Within this ledger. An account you choose manually always takes priority.'**
+  String get recordingUseRecentAccountHint;
+
+  /// No description provided for @recordingSwipeAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for the next account or down for the previous account'**
+  String get recordingSwipeAccount;
+
+  /// No description provided for @recordingSwipeDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for the next day or down for the previous day'**
+  String get recordingSwipeDay;
+
   /// No description provided for @recordingHideTags.
   ///
   /// In en, this message translates to:
@@ -23489,6 +23633,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account groups'**
   String get accountGroupsTitle;
+
+  /// No description provided for @accountGroupByType.
+  ///
+  /// In en, this message translates to:
+  /// **'By account type'**
+  String get accountGroupByType;
+
+  /// No description provided for @accountGroupSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved, but the group could not be updated. Edit the account to choose a group again.'**
+  String get accountGroupSaveFailed;
 
   /// No description provided for @accountGroupsCustom.
   ///
@@ -23903,6 +24059,1110 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending in this batch'**
   String get aiSameBatch;
+
+  /// No description provided for @pageProbeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page probe'**
+  String get pageProbeTitle;
+
+  /// No description provided for @pageProbeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check WeChat and Alipay receipts and bill details'**
+  String get pageProbeSubtitle;
+
+  /// No description provided for @pageProbeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe off'**
+  String get pageProbeDisabled;
+
+  /// No description provided for @pageProbeReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility service connected'**
+  String get pageProbeReady;
+
+  /// No description provided for @pageProbeDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Service not connected. Refresh or check accessibility settings.'**
+  String get pageProbeDisconnected;
+
+  /// No description provided for @pageProbeInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks once per tile tap or timer. No screenshots, uploads or ledger entries.'**
+  String get pageProbeInfo;
+
+  /// No description provided for @pageProbeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable page probe'**
+  String get pageProbeEnable;
+
+  /// No description provided for @pageProbeConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow accessibility access?'**
+  String get pageProbeConsentTitle;
+
+  /// No description provided for @pageProbeConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android accessibility services can read screen content. After you trigger a check, BeeCount inspects text, descriptions and layout on the current WeChat or Alipay screen to see whether the amount, merchant, time, payment method and transaction ID are readable. Use only on payment receipts or bill details.\n\nBeeCount will not operate other apps, take screenshots, create entries or upload data. The last 20 redacted reports stay on this device. They contain app versions, check times, field types and node statistics without page text. You can copy or clear reports and withdraw consent at any time.'**
+  String get pageProbeConsentBody;
+
+  /// No description provided for @pageProbeAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree and open settings'**
+  String get pageProbeAgree;
+
+  /// No description provided for @pageProbeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the BeeCount page probe in Android accessibility settings, then return here.'**
+  String get pageProbeSettings;
+
+  /// No description provided for @pageProbeRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw consent'**
+  String get pageProbeRevoke;
+
+  /// No description provided for @pageProbeRevokeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops checks, disables the service and clears local reports. Copies on your clipboard are unaffected.'**
+  String get pageProbeRevokeMessage;
+
+  /// No description provided for @pageProbeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Action failed. Refresh and try again.'**
+  String get pageProbeFailed;
+
+  /// No description provided for @pageProbeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the probe. Check that you installed the probe build.'**
+  String get pageProbeUnavailable;
+
+  /// No description provided for @pageProbeRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh status'**
+  String get pageProbeRefresh;
+
+  /// No description provided for @pageProbeTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Settings tile'**
+  String get pageProbeTile;
+
+  /// No description provided for @pageProbeTileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Quick Settings to add the Page probe tile. On the receipt or bill details screen, tap the tile, close the panel immediately and wait a moment before returning here.'**
+  String get pageProbeTileHelp;
+
+  /// No description provided for @pageProbeTileAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tile'**
+  String get pageProbeTileAdd;
+
+  /// No description provided for @pageProbeTileManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Quick Settings to add the Page probe tile manually.'**
+  String get pageProbeTileManual;
+
+  /// No description provided for @pageProbeTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdown'**
+  String get pageProbeTimer;
+
+  /// No description provided for @pageProbeTimerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare the target screen first. Start the timer here, switch back to WeChat or Alipay and keep the page visible.'**
+  String get pageProbeTimerHelp;
+
+  /// No description provided for @pageProbeSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String pageProbeSeconds(int seconds);
+
+  /// No description provided for @pageProbeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start one check'**
+  String get pageProbeStart;
+
+  /// No description provided for @pageProbeCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the target screen within {seconds} s'**
+  String pageProbeCountdown(int seconds);
+
+  /// No description provided for @pageProbeHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe reports'**
+  String get pageProbeHistory;
+
+  /// No description provided for @pageProbeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reports yet. Try the receipt and bill details screens in both WeChat and Alipay.'**
+  String get pageProbeEmpty;
+
+  /// No description provided for @pageProbeHistoryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest 20 reports are kept. Open each report to label the page you actually tested.'**
+  String get pageProbeHistoryHelp;
+
+  /// No description provided for @pageProbeCopyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all reports'**
+  String get pageProbeCopyAll;
+
+  /// No description provided for @pageProbeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy redacted report'**
+  String get pageProbeCopy;
+
+  /// No description provided for @pageProbeClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all probe reports on this device?'**
+  String get pageProbeClear;
+
+  /// No description provided for @pageProbeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get pageProbeUnknown;
+
+  /// No description provided for @pageProbeUnlabeled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlabeled'**
+  String get pageProbeUnlabeled;
+
+  /// No description provided for @pageProbeSuccessPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt'**
+  String get pageProbeSuccessPage;
+
+  /// No description provided for @pageProbeDetailPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill details'**
+  String get pageProbeDetailPage;
+
+  /// No description provided for @pageProbeActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Page you tested'**
+  String get pageProbeActual;
+
+  /// No description provided for @pageProbeGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated page'**
+  String get pageProbeGuess;
+
+  /// No description provided for @pageProbeTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out waiting for a target screen. Close Quick Settings and retry.'**
+  String get pageProbeTimedOut;
+
+  /// No description provided for @pageProbeUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'No active WeChat or Alipay screen found.'**
+  String get pageProbeUnsupported;
+
+  /// No description provided for @pageProbeLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Device locked. Check skipped.'**
+  String get pageProbeLocked;
+
+  /// No description provided for @pageProbeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped this screen for privacy.'**
+  String get pageProbeBlocked;
+
+  /// No description provided for @pageProbeUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable text or descriptions. The page may be protected.'**
+  String get pageProbeUnreadable;
+
+  /// No description provided for @pageProbeReadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Readable nodes {readable} / {total}'**
+  String pageProbeReadable(int readable, int total);
+
+  /// No description provided for @pageProbeIdCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes with view IDs {count}'**
+  String pageProbeIdCount(int count);
+
+  /// No description provided for @pageProbeMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged text'**
+  String get pageProbeMerged;
+
+  /// No description provided for @pageProbeTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture limit reached. Results may be incomplete.'**
+  String get pageProbeTruncated;
+
+  /// No description provided for @pageProbeCandidates.
+  ///
+  /// In en, this message translates to:
+  /// **'Candidate counts indicate readability only. They do not confirm correct values.'**
+  String get pageProbeCandidates;
+
+  /// No description provided for @pageProbePaymentStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment status'**
+  String get pageProbePaymentStatus;
+
+  /// No description provided for @pageProbePaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount paid'**
+  String get pageProbePaid;
+
+  /// No description provided for @pageProbeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Other amounts'**
+  String get pageProbeAmount;
+
+  /// No description provided for @pageProbeDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get pageProbeDiscount;
+
+  /// No description provided for @pageProbeBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get pageProbeBalance;
+
+  /// No description provided for @pageProbeOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original price'**
+  String get pageProbeOriginal;
+
+  /// No description provided for @pageProbeChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method'**
+  String get pageProbeChannel;
+
+  /// No description provided for @pageProbeMerchant.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant'**
+  String get pageProbeMerchant;
+
+  /// No description provided for @pageProbeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction time'**
+  String get pageProbeTime;
+
+  /// No description provided for @pageProbeOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Full ID'**
+  String get pageProbeOrder;
+
+  /// No description provided for @pageProbeMaskedOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Masked ID'**
+  String get pageProbeMaskedOrder;
+
+  /// No description provided for @pageRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page rules'**
+  String get pageRulesTitle;
+
+  /// No description provided for @pageRulesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose payment screens, fields and how to record them'**
+  String get pageRulesSubtitle;
+
+  /// No description provided for @pageRuleReviewWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the amount, payment method and time'**
+  String get pageRuleReviewWarning;
+
+  /// No description provided for @pageRuleTimeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction time not verified'**
+  String get pageRuleTimeWarning;
+
+  /// No description provided for @pageRuleUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo entry'**
+  String get pageRuleUndo;
+
+  /// No description provided for @pageRuleUndoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry has changed or cannot be undone. Check its details.'**
+  String get pageRuleUndoFailed;
+
+  /// No description provided for @pageRuleUndoQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo this automatic entry? It will be removed from the ledger.'**
+  String get pageRuleUndoQuestion;
+
+  /// No description provided for @pageRulesEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable page rules'**
+  String get pageRulesEnable;
+
+  /// No description provided for @pageRulesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules are paused. Your settings are kept.'**
+  String get pageRulesOff;
+
+  /// No description provided for @pageRulesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Only apps with active rules are checked.'**
+  String get pageRulesOn;
+
+  /// No description provided for @pageRulesDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default action'**
+  String get pageRulesDefault;
+
+  /// No description provided for @pageRulesNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm by notification'**
+  String get pageRulesNotify;
+
+  /// No description provided for @pageRulesNotifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm, edit or ignore from a notification. Dismissing it keeps the draft.'**
+  String get pageRulesNotifyHint;
+
+  /// No description provided for @pageRulesSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for review'**
+  String get pageRulesSilent;
+
+  /// No description provided for @pageRulesSilentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review drafts later in the task center without notifications.'**
+  String get pageRulesSilentHint;
+
+  /// No description provided for @pageRulesPopup.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm on screen'**
+  String get pageRulesPopup;
+
+  /// No description provided for @pageRulesPopupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a card after payment. Dismiss it to review later.'**
+  String get pageRulesPopupHint;
+
+  /// No description provided for @pageRulesAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Record automatically'**
+  String get pageRulesAuto;
+
+  /// No description provided for @pageRulesAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Record only new, complete payments with a matched account and no duplicates. Review the rest.'**
+  String get pageRulesAutoHint;
+
+  /// No description provided for @pageRulesInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use default'**
+  String get pageRulesInherit;
+
+  /// No description provided for @pageRulesBookedNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify after recording'**
+  String get pageRulesBookedNotify;
+
+  /// No description provided for @pageRulesPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide amount and merchant on lock screen'**
+  String get pageRulesPrivate;
+
+  /// No description provided for @pageRulesNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable notifications'**
+  String get pageRulesNotifications;
+
+  /// No description provided for @pageRulesNoNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off. Check the task center for drafts.'**
+  String get pageRulesNoNotifications;
+
+  /// No description provided for @pageRulesPrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get pageRulesPrefs;
+
+  /// No description provided for @pageRulesList.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get pageRulesList;
+
+  /// No description provided for @pageRulesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a page rule'**
+  String get pageRulesAdd;
+
+  /// No description provided for @pageRulesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit page rule'**
+  String get pageRulesEdit;
+
+  /// No description provided for @pageRulesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule name'**
+  String get pageRulesName;
+
+  /// No description provided for @pageRulesActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable this rule'**
+  String get pageRulesActive;
+
+  /// No description provided for @pageRulesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with a WeChat or Alipay receipt and select the amount, merchant and other fields.'**
+  String get pageRulesEmpty;
+
+  /// No description provided for @pageRulesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete rule'**
+  String get pageRulesDelete;
+
+  /// No description provided for @pageRulesDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop checking this page. Existing entries and drafts will be kept.'**
+  String get pageRulesDeleteHint;
+
+  /// No description provided for @pageRulesHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Page rule history'**
+  String get pageRulesHistory;
+
+  /// No description provided for @pageRulesHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review drafts, view history and undo automatic entries'**
+  String get pageRulesHistoryHint;
+
+  /// No description provided for @pageRulesNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No page rule history yet.'**
+  String get pageRulesNoHistory;
+
+  /// No description provided for @pageRulesReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts and history'**
+  String get pageRulesReview;
+
+  /// No description provided for @pageRulesTaskCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Task center'**
+  String get pageRulesTaskCenter;
+
+  /// No description provided for @pageRulesUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get pageRulesUndone;
+
+  /// No description provided for @pageRulesIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored'**
+  String get pageRulesIgnored;
+
+  /// No description provided for @pageRulesConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm entry'**
+  String get pageRulesConfirm;
+
+  /// No description provided for @pageRulesIgnore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get pageRulesIgnore;
+
+  /// No description provided for @pageRulesSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Target screen'**
+  String get pageRulesSource;
+
+  /// No description provided for @pageRulesCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture sample'**
+  String get pageRulesCapture;
+
+  /// No description provided for @pageRulesCaptureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a receipt, then return here to start the timer. Switch back to the receipt before time runs out, wait and return. No entry is created during capture.'**
+  String get pageRulesCaptureHint;
+
+  /// No description provided for @pageRulesCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching receipt found. Check the app and screen and try again.'**
+  String get pageRulesCaptureFailed;
+
+  /// No description provided for @pageRulesBindings.
+  ///
+  /// In en, this message translates to:
+  /// **'Field mapping'**
+  String get pageRulesBindings;
+
+  /// No description provided for @pageRulesBindingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a field to choose an element. Sample values are for preview only. Each new payment uses its own values.'**
+  String get pageRulesBindingsHint;
+
+  /// No description provided for @pageRulesPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get pageRulesPreview;
+
+  /// No description provided for @pageRulesDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry details'**
+  String get pageRulesDestination;
+
+  /// No description provided for @pageRulesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get pageRulesAction;
+
+  /// No description provided for @pageRulesUnbound.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get pageRulesUnbound;
+
+  /// No description provided for @pageRulesChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get pageRulesChoose;
+
+  /// No description provided for @pageRulesNoOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'No options available. Add one in BeeCount first.'**
+  String get pageRulesNoOptions;
+
+  /// No description provided for @pageRulesCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Test another receipt'**
+  String get pageRulesCheckAgain;
+
+  /// No description provided for @pageRulesGlobalReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart billing requires review. Automatic entries will be saved as drafts.'**
+  String get pageRulesGlobalReview;
+
+  /// No description provided for @pageRulesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a page, then check the required fields, ledger and category.'**
+  String get pageRulesInvalid;
+
+  /// No description provided for @pageRulesChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The ledger or rule changed. Refresh and try again.'**
+  String get pageRulesChanged;
+
+  /// No description provided for @pageRulesDetailsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Details require review. The automatic default uses a notification here. Old receipts do not create expenses.'**
+  String get pageRulesDetailsHint;
+
+  /// No description provided for @pageRulesTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Page billing'**
+  String get pageRulesTile;
+
+  /// No description provided for @pageRulesConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow page rules to read receipts?'**
+  String get pageRulesConsent;
+
+  /// No description provided for @pageRulesDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility services can read screen content. When sampling or running enabled rules, BeeCount checks text, descriptions and structure on the current WeChat or Alipay screen locally. It does not take screenshots or simulate taps.\n\nSamples stay in memory for five minutes. Rules store field selectors, payment methods and account mappings. Hashed transaction IDs help prevent duplicates. Matches become drafts or ledger entries according to your settings. Entries follow your ledger sync settings. You can pause or withdraw consent anytime.'**
+  String get pageRulesDisclosure;
+
+  /// No description provided for @pageRulesPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable accessibility'**
+  String get pageRulesPermission;
+
+  /// No description provided for @pageRulesPermissionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable BeeCount in Android accessibility settings, then return here.'**
+  String get pageRulesPermissionHint;
+
+  /// No description provided for @pageRulesRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw rule consent'**
+  String get pageRulesRevoke;
+
+  /// No description provided for @pageRulesRevokeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable and delete all page rules. Existing entries and drafts will be kept.'**
+  String get pageRulesRevokeMessage;
+
+  /// No description provided for @pageRulesTileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can also add Page billing in Quick Settings. Tap it during capture, then close the panel right away.'**
+  String get pageRulesTileHint;
+
+  /// No description provided for @pageRulesArmTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture with tile'**
+  String get pageRulesArmTile;
+
+  /// No description provided for @pageRulesWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a receipt and tap the Page billing tile within two minutes.'**
+  String get pageRulesWaiting;
+
+  /// No description provided for @pageRulesWaitingTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to the receipt and return when capture finishes.'**
+  String get pageRulesWaitingTimer;
+
+  /// No description provided for @pageRulesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Select again'**
+  String get pageRulesMissing;
+
+  /// No description provided for @pageRulesBound.
+  ///
+  /// In en, this message translates to:
+  /// **'Mapped. Capture to change.'**
+  String get pageRulesBound;
+
+  /// No description provided for @pageRulesNoCandidate.
+  ///
+  /// In en, this message translates to:
+  /// **'No elements found'**
+  String get pageRulesNoCandidate;
+
+  /// No description provided for @pageRulesKeyword.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant must contain (optional)'**
+  String get pageRulesKeyword;
+
+  /// No description provided for @pageRulesNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs another sample'**
+  String get pageRulesNotVerified;
+
+  /// No description provided for @pageRulesVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get pageRulesVerified;
+
+  /// No description provided for @pageRulesVerifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture another payment on the same screen using the same payment method. Automatic entry needs two verified receipts.'**
+  String get pageRulesVerifyHint;
+
+  /// No description provided for @pageRulesSameSample.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the same payment. Try a different receipt.'**
+  String get pageRulesSameSample;
+
+  /// No description provided for @pageRulesAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Link the sample payment method to its account. Changes need review.'**
+  String get pageRulesAccountHint;
+
+  /// No description provided for @pageRulesNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'No account. Keep for review.'**
+  String get pageRulesNoAccount;
+
+  /// No description provided for @pageRulesReviewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Review required for this rule'**
+  String get pageRulesReviewOnly;
+
+  /// No description provided for @pageRulesAutoBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified rules still require review.'**
+  String get pageRulesAutoBlocked;
+
+  /// No description provided for @pageRulesWaitingEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule saved. Enable page rules to start.'**
+  String get pageRulesWaitingEnable;
+
+  /// No description provided for @pageRulesConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicting rules or entries. Please review.'**
+  String get pageRulesConflict;
+
+  /// No description provided for @pageRulesAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one match. Select the element again.'**
+  String get pageRulesAmbiguous;
+
+  /// No description provided for @pageRulesStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'The screen has changed. Capture it again.'**
+  String get pageRulesStructure;
+
+  /// No description provided for @pageRulesCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Only CNY receipts and ledgers are supported.'**
+  String get pageRulesCurrency;
+
+  /// No description provided for @pageRulesAmountIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a single amount paid.'**
+  String get pageRulesAmountIssue;
+
+  /// No description provided for @pageRulesIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest alert'**
+  String get pageRulesIssue;
+
+  /// No description provided for @pageRulesNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The sample does not match. Check fields and merchant filter.'**
+  String get pageRulesNoMatch;
+
+  /// No description provided for @pageRulesLedgerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a CNY ledger and add an expense category first.'**
+  String get pageRulesLedgerEmpty;
+
+  /// No description provided for @pageRulesDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get pageRulesDiscard;
+
+  /// No description provided for @pageRulesDiscardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes and sample data will be cleared.'**
+  String get pageRulesDiscardHint;
+
+  /// No description provided for @pageRulesResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get pageRulesResult;
+
+  /// No description provided for @pageRulesProbeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running.'**
+  String get pageRulesProbeNotice;
+
+  /// No description provided for @recurringMode.
+  ///
+  /// In en, this message translates to:
+  /// **'When due'**
+  String get recurringMode;
+
+  /// No description provided for @recurringAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get recurringAuto;
+
+  /// No description provided for @recurringConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm first'**
+  String get recurringConfirm;
+
+  /// No description provided for @recurringRemind.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind only'**
+  String get recurringRemind;
+
+  /// No description provided for @recurringAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Post automatically when due.'**
+  String get recurringAutoHint;
+
+  /// No description provided for @recurringConfirmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm on Home when due. You can adjust this payment only.'**
+  String get recurringConfirmHint;
+
+  /// No description provided for @recurringRemindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a reminder without posting a transaction or reserving budget.'**
+  String get recurringRemindHint;
+
+  /// No description provided for @recurringLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Advance reminder'**
+  String get recurringLead;
+
+  /// No description provided for @recurringLeadOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No advance reminder'**
+  String get recurringLeadOff;
+
+  /// No description provided for @recurringLeadDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days before'**
+  String recurringLeadDays(int days);
+
+  /// No description provided for @recurringLeadCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom number of days'**
+  String get recurringLeadCustom;
+
+  /// No description provided for @recurringLeadToday.
+  ///
+  /// In en, this message translates to:
+  /// **'On the due date'**
+  String get recurringLeadToday;
+
+  /// No description provided for @recurringNotifyAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify after posting'**
+  String get recurringNotifyAfter;
+
+  /// No description provided for @recurringPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get recurringPosted;
+
+  /// No description provided for @recurringDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get recurringDue;
+
+  /// No description provided for @recurringUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get recurringUpcoming;
+
+  /// No description provided for @recurringAwaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get recurringAwaiting;
+
+  /// No description provided for @recurringSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this time'**
+  String get recurringSkip;
+
+  /// No description provided for @recurringSkipQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this occurrence without posting. The next one stays on schedule.'**
+  String get recurringSkipQuestion;
+
+  /// No description provided for @recurringPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm payment'**
+  String get recurringPost;
+
+  /// No description provided for @recurringOnceAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount this time'**
+  String get recurringOnceAmount;
+
+  /// No description provided for @recurringAmountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This amount applies only to this payment.'**
+  String get recurringAmountHint;
+
+  /// No description provided for @recurringOfflineAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to manage this payment.'**
+  String get recurringOfflineAction;
+
+  /// No description provided for @recurringActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process this occurrence. Refresh and check the account or rule.'**
+  String get recurringActionFailed;
+
+  /// No description provided for @recurringReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get recurringReview;
+
+  /// No description provided for @recurringNextDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming due dates'**
+  String get recurringNextDates;
+
+  /// No description provided for @recurringFeatureUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Update BeeCount Cloud to choose how to post and when to send reminders.'**
+  String get recurringFeatureUpgrade;
+
+  /// No description provided for @recurringAlertDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications are off. Reminders are still available on Home.'**
+  String get recurringAlertDenied;
+
+  /// No description provided for @recurringAlertDue.
+  ///
+  /// In en, this message translates to:
+  /// **'A recurring bill is due. Open BeeCount to review it.'**
+  String get recurringAlertDue;
+
+  /// No description provided for @recurringAlertSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'A recurring bill is coming up.'**
+  String get recurringAlertSoon;
+
+  /// No description provided for @recurringAlertPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'A recurring bill was posted. Open BeeCount to review it.'**
+  String get recurringAlertPosted;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

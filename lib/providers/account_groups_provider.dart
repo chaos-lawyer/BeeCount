@@ -72,6 +72,14 @@ class AccountGroupLayout {
   final List<String> accountOrder;
   final List<String> removedDefaults;
 
+  String? customGroupId(String? accountId) {
+    if (accountId == null) return null;
+    for (final group in groups) {
+      if (group.accountIds.contains(accountId)) return group.id;
+    }
+    return null;
+  }
+
   factory AccountGroupLayout.fromJson(Map<String, dynamic> json) =>
       AccountGroupLayout(
         version: json['version'] as int,
@@ -141,6 +149,28 @@ class AccountGroupLayout {
             a.icon == b.icon &&
             listEquals(a.accountIds, b.accountIds);
       });
+}
+
+/// A form edits one membership, never the layout snapshot it opened with.
+/// A null target removes the override and restores type-based grouping.
+class AccountGroupChoice {
+  const AccountGroupChoice({
+    required this.profile,
+    required this.original,
+    required this.target,
+  });
+
+  final String? profile, original, target;
+
+  bool isValid(
+      AccountGroupLayout layout, String? currentProfile, String? accountId) {
+    if (currentProfile != profile ||
+        (target != null && !layout.groups.any((g) => g.id == target))) {
+      return false;
+    }
+    final actual = layout.customGroupId(accountId);
+    return actual == original || actual == target;
+  }
 }
 
 /// All profile reads and writes are scoped to the signed-in user and server.
@@ -295,6 +325,39 @@ class AccountGroupsNotifier extends AsyncNotifier<AccountGroupLayout> {
       await _store(layout, pending: _session != null);
     });
     unawaited(_push());
+  }
+
+  /// Recheck inside the write queue. A sync or reorder may have finished
+  /// between the user picking a group and the new account getting a sync ID.
+  Future<bool> assignAccount(
+      String accountId, AccountGroupChoice choice) async {
+    if (accountId.isEmpty) return false;
+    await future;
+    var applied = false;
+    await _enqueue(() async {
+      final layout = state.requireValue;
+      if (_conflict != null ||
+          !choice.isValid(layout, _session?.key, accountId)) {
+        return;
+      }
+      if (layout.customGroupId(accountId) != choice.target) {
+        final groups = [
+          for (final group in layout.groups)
+            if (group.id == choice.target)
+              group.copyWith(accountIds: [...group.accountIds, accountId])
+            else if (group.accountIds.contains(accountId))
+              group.copyWith(
+                  accountIds: [...group.accountIds]..remove(accountId))
+            else
+              group,
+        ];
+        await _store(layout.copyWith(groups: groups),
+            pending: _session != null);
+      }
+      applied = true;
+    });
+    if (applied) unawaited(_push());
+    return applied;
   }
 
   Future<void> resolveConflict({required bool useLocal}) async {

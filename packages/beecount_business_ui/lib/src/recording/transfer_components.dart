@@ -11,6 +11,7 @@ class BeeTransferAccountPair extends StatelessWidget {
       this.onFrom,
       this.onTo,
       this.onSwap,
+      this.wrapAccount,
       this.swapLabel,
       this.fromDetail,
       this.toDetail,
@@ -21,16 +22,26 @@ class BeeTransferAccountPair extends StatelessWidget {
   final String? swapLabel;
   final String? fromDetail, toDetail;
   final Widget? fromIcon, toIcon;
+  final Widget Function(bool isFrom, Widget row)? wrapAccount;
+
+  Widget _account(bool isFrom) {
+    final label = isFrom ? fromLabel : toLabel;
+    final detail = isFrom ? fromDetail : toDetail;
+    final row = BeeMenuRow(
+      title: isFrom ? fromName : toName,
+      subtitle: [label, if (detail != null) detail].join(' · '),
+      leading:
+          (isFrom ? fromIcon : toIcon) ?? const BeeLineIcon('Wallet', size: 21),
+      onTap: isFrom ? onFrom : onTo,
+    );
+    return wrapAccount?.call(isFrom, row) ?? row;
+  }
+
   @override
   Widget build(BuildContext context) => BeeSurface(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Column(children: [
-        BeeMenuRow(
-            title: fromName,
-            subtitle:
-                [fromLabel, if (fromDetail != null) fromDetail!].join(' · '),
-            leading: fromIcon ?? const BeeLineIcon('Wallet', size: 21),
-            onTap: onFrom),
+        _account(true),
         Row(children: [
           if (swapLabel == null) ...[
             const SizedBox(width: 14),
@@ -48,10 +59,6 @@ class BeeTransferAccountPair extends StatelessWidget {
           Expanded(
               child: Divider(color: Theme.of(context).dividerColor, height: 1))
         ]),
-        BeeMenuRow(
-            title: toName,
-            subtitle: [toLabel, if (toDetail != null) toDetail!].join(' · '),
-            leading: toIcon ?? const BeeLineIcon('Wallet', size: 21),
-            onTap: onTo),
+        _account(false),
       ]));
 }

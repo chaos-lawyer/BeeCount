@@ -6,6 +6,7 @@ import 'notification_util.dart' as util;
 
 /// Android 特定的通知实现
 class AndroidNotificationUtil implements util.NotificationUtil {
+  static const _dailyReminderId = 1001;
   final FlutterLocalNotificationsPlugin _plugin;
   final MethodChannel _channel = const MethodChannel('notification_channel');
   bool _initialized = false;
@@ -142,12 +143,8 @@ class AndroidNotificationUtil implements util.NotificationUtil {
       print('[Android] ✅ 使用调度模式: exactAllowWhileIdle');
       print('[Android] ✅ 每日重复: ${DateTimeComponents.time}');
 
-      // 设置7天备用提醒（防止系统清理定时任务）
-      print('[Android] 🔄 开始设置7天备用提醒...');
-      await _scheduleBackupReminders(id, title, body, hour, minute);
-
-      // 设置 AlarmManager 备用
-      await _scheduleAlarmManagerBackup(id, title, body, scheduledDate);
+      // 插件接收器已可正常投递。成功时移除旧版在同一时刻触发的备用闹钟。
+      await _cancelDailyBackups(id);
     } catch (e) {
       print('[Android] Flutter 通知设置失败: $e');
       // 降级到 AlarmManager
@@ -164,7 +161,11 @@ class AndroidNotificationUtil implements util.NotificationUtil {
   }) async {
     if (!_initialized) await initialize();
 
-    final tzScheduledDate = util.convertToTZDateTime(scheduledDate);
+    // 保留设备本地时间对应的瞬间，即使插件默认时区与设备不同。
+    final tzScheduledDate = tz.TZDateTime.from(scheduledDate, tz.local);
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final exact = await android?.canScheduleExactNotifications() ?? false;
 
     final l10n = resolveAppLocalizations(null);
     await _ensureChannel(
@@ -196,7 +197,9 @@ class AndroidNotificationUtil implements util.NotificationUtil {
       body,
       tzScheduledDate,
       notificationDetails,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
     );
@@ -208,29 +211,24 @@ class AndroidNotificationUtil implements util.NotificationUtil {
   Future<void> cancelNotification(int id) async {
     if (!_initialized) await initialize();
 
-    print('[Android] 🗑️  开始取消所有提醒...');
-
-    // 取消主要提醒
     await _plugin.cancel(id);
-    print('[Android] 🗑️  取消主要提醒 (ID: $id)');
+    // 信用卡的通知 ID 连续分配，只有每日记账提醒曾设置备用闹钟。
+    if (id == _dailyReminderId) await _cancelDailyBackups(id);
+  }
 
-    // 取消所有7天备用提醒
-    print('[Android] 🗑️  取消备用提醒 (ID: ${id + 1} - ${id + 7})');
-    for (int i = 1; i <= 7; i++) {
-      await _plugin.cancel(id + i);
-    }
-
-    // 同时取消 AlarmManager 备用
+  Future<void> _cancelDailyBackups(int id) async {
     try {
-      print('[Android] 🗑️  取消AlarmManager备用提醒 (ID: ${id + 100})');
+      for (final request in await _plugin.pendingNotificationRequests()) {
+        if (request.id > id && request.id <= id + 7) {
+          await _plugin.cancel(request.id);
+        }
+      }
       await _channel.invokeMethod('cancelNotification', {
         'notificationId': id + 100,
       });
     } catch (e) {
-      print('[Android] 取消 AlarmManager 备用失败: $e');
+      print('[Android] 取消旧版备用提醒失败: $e');
     }
-
-    print('[Android] ✅ 所有提醒已取消 (包括备用提醒)');
   }
 
   @override
@@ -288,65 +286,6 @@ class AndroidNotificationUtil implements util.NotificationUtil {
 
     final enabled = await androidPlugin.areNotificationsEnabled();
     return enabled ?? false;
-  }
-
-  /// 调度7天备用提醒（防止系统清理定时任务）
-  Future<void> _scheduleBackupReminders(
-    int id,
-    String title,
-    String body,
-    int hour,
-    int minute,
-  ) async {
-    try {
-      final now = DateTime.now();
-
-      // 调度未来7天的单独提醒作为备用
-      for (int i = 1; i <= 7; i++) {
-        final backupDate = DateTime(now.year, now.month, now.day + i, hour, minute);
-        final tzBackupDate = tz.TZDateTime.from(backupDate, tz.local);
-        final backupId = id + i;
-
-        print('[Android] 📅 设置备用提醒 $i/7 (ID: $backupId): $backupDate');
-
-        final l10n = resolveAppLocalizations(null);
-        await _ensureChannel(
-          'accounting_reminder_backup',
-          l10n.reminderBackupChannelName,
-          l10n.reminderBackupChannelDescription,
-        );
-        final androidDetails = AndroidNotificationDetails(
-          'accounting_reminder_backup',
-          l10n.reminderBackupChannelName,
-          channelDescription: l10n.reminderBackupChannelDescription,
-          importance: Importance.max,
-          priority: Priority.max,
-          ticker: l10n.reminderTitle,
-          icon: '@mipmap/ic_launcher',
-          enableVibration: true,
-          playSound: true,
-          enableLights: true,
-          category: AndroidNotificationCategory.reminder,
-          visibility: NotificationVisibility.public,
-        );
-
-        final notificationDetails = NotificationDetails(android: androidDetails);
-
-        await _plugin.zonedSchedule(
-          backupId,
-          title,
-          body,
-          tzBackupDate,
-          notificationDetails,
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
-        );
-      }
-      print('[Android] ✅ 所有备用提醒设置完成 (共7天)');
-    } catch (e) {
-      print('[Android] ⚠️  设置备用提醒失败: $e');
-    }
   }
 
   /// 使用 AlarmManager 作为备用调度（Android 特有）

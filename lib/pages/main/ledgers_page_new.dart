@@ -25,6 +25,7 @@ import '../../providers/budget_providers.dart';
 
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
+import '../shared/selectors/ledger_icon.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 
 part 'ledgers/bindings/ledger_actions.dart';

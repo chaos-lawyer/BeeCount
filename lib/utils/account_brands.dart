@@ -138,6 +138,51 @@ const generalAccountIcons = [
     "transport card",
     "transit pass"
   ]),
+  AccountBrand("medical", "医疗卡", "醫療卡", "Medical card", [
+    "医保卡",
+    "醫保卡",
+    "健保卡",
+    "就诊卡",
+    "就診卡",
+    "诊疗卡",
+    "診療卡",
+    "门诊卡",
+    "門診卡",
+    "就医卡",
+    "就醫卡",
+    "医院卡",
+    "醫院卡",
+    "医疗储值卡",
+    "醫療儲值卡",
+    "医疗充值卡",
+    "醫療充值卡",
+    "医院充值卡",
+    "醫院儲值卡",
+    "health card",
+    "health insurance card",
+    "medical insurance card",
+    "hospital card"
+  ]),
+  AccountBrand("laundry", "洗衣卡", "洗衣卡", "Laundry card", [
+    "干洗卡",
+    "乾洗卡",
+    "洗衣店",
+    "干洗店",
+    "乾洗店",
+    "洗衣充值卡",
+    "洗衣储值卡",
+    "洗衣儲值卡",
+    "洗衣会员卡",
+    "洗衣會員卡",
+    "洗衣店会员卡",
+    "洗衣店會員卡",
+    "干洗店会员卡",
+    "乾洗店會員卡",
+    "laundromat card",
+    "dry cleaning card",
+    "dry-cleaning card",
+    "laundry pass"
+  ]),
   AccountBrand("topup", "充值卡", "儲值卡", "Top-up card", [
     "储值卡",
     "预付卡",
@@ -192,6 +237,8 @@ const generalAccountIcons = [
 
 /// Stable keys shared by the app and the web client.
 const accountBrands = [
+  // Cash is a manual choice. The account type already provides its default.
+  AccountBrand("cash", "现金", "現金", "Cash", []),
   ...generalAccountIcons,
   ..._serviceBrands,
   ...accountBanks,

@@ -60,35 +60,55 @@ class BeeTransactionStreamHeader extends StatelessWidget {
       {super.key,
       required this.title,
       required this.count,
+      this.prominent = false,
       required this.actions});
   final String title, count;
+  final bool prominent;
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) => Column(children: [
         ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 43),
+            constraints: BoxConstraints(minHeight: prominent ? 55 : 43),
             child: Row(children: [
               Expanded(
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                    Flexible(
-                        flex: 3,
-                        child: Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600))),
-                    const SizedBox(width: 8),
-                    Flexible(
-                        child: Text(count,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context).hintColor))),
-                  ])),
+                  child: prominent
+                      ? Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                              Text(title,
+                                  style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600)),
+                              if (count.isNotEmpty)
+                                Text(count,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant))
+                            ])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                              Flexible(
+                                  flex: 3,
+                                  child: Text(title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600))),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                  child: Text(count,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Theme.of(context).hintColor))),
+                            ])),
               ...actions,
             ])),
         const Divider(height: 1, thickness: .6),
@@ -101,40 +121,55 @@ class BeeTransactionDayHeader extends StatelessWidget {
       required this.title,
       required this.date,
       required this.totals,
+      this.prominent = false,
       this.semanticLabel});
   final String title, date;
+  final bool prominent;
   final List<String> totals;
   final String? semanticLabel;
+
+  Color _secondaryColor(BuildContext context) => prominent
+      ? Theme.of(context).colorScheme.onSurfaceVariant
+      : Theme.of(context).hintColor;
+
   @override
   Widget build(BuildContext context) => Semantics(
       label: semanticLabel,
       child: Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 1),
+          padding: prominent
+              ? const EdgeInsets.symmetric(vertical: 6)
+              : const EdgeInsets.only(top: 8, bottom: 1),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
+                flex: prominent ? 2 : 1,
                 child: Wrap(
                     spacing: 6,
                     runSpacing: 2,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
-                  Text(date,
-                      style: TextStyle(
-                          fontSize: 11, color: Theme.of(context).hintColor)),
-                ])),
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: prominent ? 14 : 13,
+                              fontWeight: FontWeight.w600)),
+                      Text(date,
+                          style: TextStyle(
+                              fontSize: prominent ? 12 : 11,
+                              color: _secondaryColor(context))),
+                    ])),
             const SizedBox(width: 10),
             Expanded(
+                flex: prominent ? 3 : 1,
                 child: Wrap(
                     spacing: 8,
                     runSpacing: 2,
                     alignment: WrapAlignment.end,
                     children: totals
                         .map((value) => Text(value,
+                            textAlign: prominent ? TextAlign.end : null,
                             style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context).hintColor)))
+                                fontSize: prominent ? 13 : 11,
+                                fontWeight: prominent ? FontWeight.w500 : null,
+                                color: _secondaryColor(context))))
                         .toList())),
           ])));
 }

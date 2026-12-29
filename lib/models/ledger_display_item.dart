@@ -26,6 +26,9 @@ class LedgerDisplayItem {
   /// 是否为仅远程账本（本地不存在）
   final bool isRemoteOnly;
 
+  /// 本地账本已分配的跨设备标识，用于在列表中匹配个人图标。
+  final String? syncId;
+
   /// 仅远程账本独有：server 端 external_id（= syncId）。本地账本此字段为 null。
   /// 下载回本地时必须用这个字段去 server 精准拉取，而不是用 `id`，因为
   /// remote-only 项的 `id` 是仅用于 UI 唯一化的占位 hashCode。
@@ -48,6 +51,7 @@ class LedgerDisplayItem {
     required this.balance,
     required this.lastUpdated,
     this.isRemoteOnly = false,
+    this.syncId,
     this.remoteSyncId,
     this.isShared = false,
     this.memberCount = 1,
@@ -60,6 +64,7 @@ class LedgerDisplayItem {
     required String name,
     required String currency,
     required DateTime createdAt,
+    String? syncId,
     required int transactionCount,
     required double balance,
     bool isShared = false,
@@ -73,6 +78,7 @@ class LedgerDisplayItem {
       transactionCount: transactionCount,
       balance: balance,
       lastUpdated: createdAt,
+      syncId: syncId,
       isRemoteOnly: false,
       isShared: isShared,
       memberCount: memberCount,

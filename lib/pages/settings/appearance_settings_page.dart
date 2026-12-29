@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/android_palette_provider.dart';
 import '../../providers/recording_preferences.dart';
 import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
@@ -24,6 +25,7 @@ import 'language_settings_page.dart';
 import 'personalize_page.dart';
 import 'widget_management_page.dart';
 import 'transaction_gesture_settings.dart';
+import 'recording_toolbar_settings.dart';
 
 /// Original preference providers and routes; only presentation is replaced.
 class AppearanceSettingsPage extends ConsumerStatefulWidget {
@@ -104,6 +106,26 @@ class _AppearanceSettingsPageState
       if (mounted && value != null) save(value);
     }
 
+    Widget recordingSwitch(AsyncNotifierProvider<RecordingSwitch, bool> provider,
+        String key, String title, String hint, String icon) {
+      final value = ref.watch(provider);
+      return BeeToggleRow(
+          key: ValueKey(key),
+          title: title,
+          leading: BeeLineIcon(icon),
+          subtitle: hint,
+          value: value.valueOrNull ?? true,
+          onChanged: value.isLoading ? null : (enabled) async {
+            try {
+              await ref.read(provider.notifier).setEnabled(enabled);
+            } catch (_) {
+              if (context.mounted) {
+                showBeeToast(context, l.v4RecordingSaveFailed, tone: BeeTone.error);
+              }
+            }
+          });
+    }
+
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
@@ -135,6 +157,19 @@ class _AppearanceSettingsPageState
                           )
                       ],
                       (v) => ref.read(themeModeProvider.notifier).state = v)),
+              if (!kIsWeb &&
+                  Theme.of(context).platform == TargetPlatform.android &&
+                  ref.watch(androidPaletteSeedProvider).valueOrNull != null)
+                BeeToggleRow(
+                    title: l.appearanceSystemPalette,
+                    subtitle: l.appearanceSystemPaletteDescription,
+                    leading: const BeeLineIcon('SunMoon'),
+                    value:
+                        ref.watch(followAndroidPaletteProvider).valueOrNull ??
+                            false,
+                    onChanged: ref
+                        .read(followAndroidPaletteProvider.notifier)
+                        .setEnabled),
               entry('Palette', l.personalizeTitle, l.personalizeSubtitle,
                   () => open(const PersonalizePage())),
               if (ref.watch(headerSkinsEnabledProvider))
@@ -203,13 +238,24 @@ class _AppearanceSettingsPageState
                   value: ref.watch(showTransactionTimeProvider),
                   onChanged: (v) =>
                       ref.read(showTransactionTimeProvider.notifier).state = v),
-              BeeToggleRow(
-                  title: l.recordingHideTags,
-                  leading: const BeeLineIcon('Tag'),
-                  value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
-                  onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden),
-              if (!kIsWeb &&
-                  Theme.of(context).platform == TargetPlatform.android) ...[
+              if (kIsWeb || Theme.of(context).platform != TargetPlatform.android)
+                BeeToggleRow(
+                    title: l.recordingHideTags,
+                    leading: const BeeLineIcon('Tag'),
+                    value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
+                    onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden)
+              else ...[
+                BeeMenuRow(
+                    key: const ValueKey('recording-toolbar-settings'),
+                    title: l.recordingToolbarTitle,
+                    leading: const BeeLineIcon('SlidersHorizontal'),
+                    onTap: () => showRecordingToolbarSettings(context)),
+                recordingSwitch(confirmRecordingExitProvider,
+                    'recording-confirm-exit', l.recordingConfirmExit,
+                    l.recordingConfirmExitHint, 'ShieldCheck'),
+                recordingSwitch(preferCategoryAccountProvider,
+                    'recording-prefer-category-account', l.recordingUseRecentAccount,
+                    l.recordingUseRecentAccountHint, 'Wallet'),
                 BeeToggleRow(
                     title: l.recordingMultiCurrency,
                     subtitle: l.recordingMultiCurrencyDesc,

@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_manage_page.dart';
 import '../../../../providers.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/currencies.dart';
 import '../bindings/analytics_data.dart';
 import 'analytics_ranking.dart';
 import 'category_changes_panel.dart';
@@ -45,6 +46,7 @@ class AnalyticsContent extends ConsumerWidget {
         unconverted =
             ref.watch(ledgerUnconvertedForeignTxCountProvider).valueOrNull ?? 0,
         foreign = ref.watch(ledgerForeignTxCountProvider).valueOrNull ?? 0;
+    final android = theme.platform == TargetPlatform.android;
     final customEndInclusive =
         DateTime(data.end.year, data.end.month, data.end.day - 1);
     final period = scope == 'all'
@@ -66,6 +68,9 @@ class AnalyticsContent extends ConsumerWidget {
         ? '****'
         : formatDisplayAmount(v,
             signed: false, showCurrency: true, currencyCode: base);
+    String summaryMoney(double value) => android && !hide
+        ? '${getCurrencySymbol(base)}${formatMoneyCompact(value, trimZeros: false)}'
+        : money(value);
     final averageLabel = scope == 'year'
         ? l.analyticsMonthlyAvg
         : scope == 'all'
@@ -127,20 +132,55 @@ class AnalyticsContent extends ConsumerWidget {
                 ]));
     Widget card(String title, Widget child, {Widget? action}) => BeeSurface(
         padding: const EdgeInsets.all(18),
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(android ? 16 : 23),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
                 child: Text(title,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600))),
+                    style: TextStyle(
+                        fontSize: android ? 16 : 14,
+                        fontWeight: FontWeight.w600))),
             if (action != null)
               Flexible(
                   child: Align(alignment: Alignment.centerRight, child: action))
           ]),
           const SizedBox(height: 16),
           child
+        ]));
+    final ranking = AnalyticsRanking(
+        key: ValueKey((scope, month, type, data.total)),
+        data: data,
+        scope: scope,
+        month: month);
+    final pie =
+        AnalyticsPie(key: ValueKey((scope, month, type, data)), data: data);
+    final manage = TextButton(
+        style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: Size(0, android ? 48 : 24),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor:
+                android ? theme.colorScheme.onSurfaceVariant : theme.hintColor),
+        onPressed: () async {
+          await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => CategoryManagePage(
+                      initialTabIndex: type == 'income' ? 1 : 0)));
+          if (context.mounted) {
+            ref.read(statsRefreshProvider.notifier).state++;
+          }
+        },
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+              child: Text(l.categoryTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: android ? 12 : 10))),
+          BeeLineIcon('ChevronRight',
+              size: 12,
+              color: android ? theme.colorScheme.onSurfaceVariant : null)
         ]));
     final children = <Widget>[
       if (unconverted > 0)
@@ -192,11 +232,13 @@ class AnalyticsContent extends ConsumerWidget {
                       rangeLabel,
                       if (ledger?.name.isNotEmpty == true) ledger!.name
                     ].join(' · '),
-          total: money(data.total),
+          total: summaryMoney(data.total),
           countLabel: l.sharePosterRecordCount,
           count: '${data.count}',
-          averageLabel: '$averageLabel$label',
-          average: money(data.average),
+          averageLabel: Localizations.localeOf(context).languageCode == 'zh'
+              ? '$averageLabel$label'
+              : averageLabel,
+          average: summaryMoney(data.average),
           onAverage: average),
       if (foreign > 0)
         Text(l.statsConvertedFootnote(base),
@@ -231,7 +273,8 @@ class AnalyticsContent extends ConsumerWidget {
             onAverage: average,
             onPrevious: onPrevious,
             onNext: onNext),
-        CategoryChangesPanel(type: type, scope: scope, data: data),
+        if (!android)
+          CategoryChangesPanel(type: type, scope: scope, data: data),
         if (type == 'balance')
           card(
               l.v4InsightsBalanceComposition,
@@ -248,46 +291,19 @@ class AnalyticsContent extends ConsumerWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 10, color: theme.hintColor))
               ]))
+        else if (android)
+          _CategoryBreakdown(
+              ranking: ranking,
+              pie: data.total > 0 ? pie : null,
+              manage: manage)
         else ...[
           if (data.total > 0)
-            card(
-                l.v4InsightsCategoryShare,
-                AnalyticsPie(
-                    key: ValueKey((scope, month, type, data)), data: data),
-                action: TextButton(
-                    style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 24),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: theme.hintColor),
-                    onPressed: () async {
-                      await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                              builder: (_) => CategoryManagePage(
-                                  initialTabIndex: type == 'income' ? 1 : 0)));
-                      if (context.mounted) {
-                        ref.read(statsRefreshProvider.notifier).state++;
-                      }
-                    },
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(
-                          child: Text(l.categoryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10))),
-                      const BeeLineIcon('ChevronRight', size: 12)
-                    ]))),
-          card(
-              l.analyticsCategoryRanking,
-              AnalyticsRanking(
-                  key: ValueKey((scope, month, type, data.total)),
-                  data: data,
-                  scope: scope,
-                  month: month),
+            card(l.v4InsightsCategoryShare, pie, action: manage),
+          card(l.analyticsCategoryRanking, ranking,
               action: Text(l.v4InsightsSortedByAmount,
                   style: TextStyle(fontSize: 10, color: theme.hintColor)))
-        ]
+        ],
+        if (android) CategoryChangesPanel(type: type, scope: scope, data: data),
       ],
       BeeSurface(
           padding: EdgeInsets.zero,
@@ -295,9 +311,9 @@ class AnalyticsContent extends ConsumerWidget {
             ListTile(
                 leading: const BeeLineIcon('ChartNoAxesCombined', size: 20),
                 title: Text(l.annualReportTitle,
-                    style: const TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: android ? 14 : 12)),
                 subtitle: Text(l.annualReportEntrySubtitle,
-                    style: const TextStyle(fontSize: 10)),
+                    style: TextStyle(fontSize: android ? 12 : 10)),
                 trailing: const BeeLineIcon('ChevronRight', size: 14),
                 onTap: onAnnual),
             Divider(
@@ -308,7 +324,7 @@ class AnalyticsContent extends ConsumerWidget {
             ListTile(
                 leading: const BeeLineIcon('Image', size: 20),
                 title: Text(l.annualReportShareButton,
-                    style: const TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: android ? 14 : 12)),
                 trailing: const BeeLineIcon('ChevronRight', size: 14),
                 onTap: onShare)
           ]))
@@ -328,5 +344,67 @@ class AnalyticsContent extends ConsumerWidget {
                     children[i]
                   ]
                 ])));
+  }
+}
+
+/// Keep the expanded rows mounted while comparing their shares in the chart.
+class _CategoryBreakdown extends StatefulWidget {
+  const _CategoryBreakdown(
+      {required this.ranking, required this.pie, required this.manage});
+  final Widget ranking, manage;
+  final Widget? pie;
+
+  @override
+  State<_CategoryBreakdown> createState() => _CategoryBreakdownState();
+}
+
+class _CategoryBreakdownState extends State<_CategoryBreakdown> {
+  bool _showChart = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final chart = _showChart && widget.pie != null;
+    return BeeSurface(
+        borderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+                flex: 3,
+                child: Row(children: [
+                  Flexible(
+                    child: Text(
+                        chart
+                            ? l.v4InsightsCategoryShare
+                            : l.analyticsCategoryRanking,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600)),
+                  ),
+                  if (widget.pie != null)
+                    IconButton(
+                      key: const ValueKey('analytics-category-view'),
+                      tooltip: chart
+                          ? l.analyticsCategoryRanking
+                          : l.v4InsightsCategoryShare,
+                      icon: BeeLineIcon(chart ? 'List' : 'ChartPie',
+                          size: 20, color: colors.secondary),
+                      onPressed: () => setState(() => _showChart = !chart),
+                    ),
+                ])),
+            Flexible(
+                flex: 2,
+                child: Align(
+                    alignment: Alignment.centerRight, child: widget.manage))
+          ]),
+          Visibility(
+              visible: !chart, maintainState: true, child: widget.ranking),
+          if (chart)
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: widget.pie),
+        ]));
   }
 }

@@ -83,6 +83,7 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
       }
     }
     final count = _displayCount ?? 0;
+    final scrollBuilder = widget.scrollBuilder;
     final heading = BeeTransactionStreamHeader(
         title: widget.periodOnly
             ? l10n.reportThisPeriod
@@ -105,7 +106,6 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
                   style: TextStyle(
                       fontSize: 11, color: Theme.of(context).hintColor))),
         ]);
-    final scrollBuilder = widget.scrollBuilder;
     if (scrollBuilder != null) {
       return scrollBuilder(
           Padding(
@@ -148,5 +148,76 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
                   child: widget.childBuilder?.call(_onPreviewReady) ??
                       widget.child!),
             ])));
+  }
+}
+
+/// The filter indicator stays visible when narrowing the journal to one cycle.
+class HomeJournalToolsButton extends ConsumerWidget {
+  const HomeJournalToolsButton({
+    super.key,
+    required this.periodOnly,
+    required this.onTool,
+  });
+
+  final bool periodOnly;
+  final ValueChanged<String> onTool;
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final selected = await showBeeSheet<String>(
+      context,
+      title: l.homeJournalTools,
+      child: Consumer(builder: (sheet, inner, _) {
+        final count =
+            inner.watch(countsForLedgerProvider(ledgerId)).valueOrNull?.txCount;
+        Widget tool(String action, String title, String icon) => BeeMenuRow(
+              key: ValueKey('home-tool-$action'),
+              title: title,
+              leading: BeeLineIcon(icon, size: 20),
+              onTap: () => Navigator.pop(sheet, action),
+            );
+        return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+          BeeToggleRow(
+            key: const ValueKey('home-period-toggle'),
+            title: l.reportThisPeriod,
+            subtitle: count == null
+                ? l.v4HomeAllTransactions
+                : [l.v4HomeAllTransactions, l.tagTransactionCount(count)]
+                    .join(' · '),
+            leading: const BeeLineIcon('CalendarDays', size: 20),
+            value: periodOnly,
+            onChanged: (_) => Navigator.pop(sheet, 'period'),
+          ),
+          const Divider(height: 12),
+          tool('filter', l.searchFilterTitle, 'SlidersHorizontal'),
+          tool('calendar', l.calendarTitle, 'CalendarDays'),
+          tool('batch', l.v4HomeBatch, 'List'),
+        ]);
+      }),
+    );
+    if (context.mounted &&
+        selected != null &&
+        ledgerId == ref.read(currentLedgerIdProvider)) {
+      onTool(selected);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    return BeeIconButton(
+      key: const ValueKey('home-journal-tools'),
+      label: periodOnly
+          ? [l.homeJournalTools, l.reportThisPeriod].join(' · ')
+          : l.homeJournalTools,
+      selected: periodOnly,
+      icon: Badge(
+        isLabelVisible: periodOnly,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        child: const BeeLineIcon('SlidersHorizontal', size: 20),
+      ),
+      onPressed: () => _open(context, ref),
+    );
   }
 }

@@ -1,0 +1,71 @@
+package com.tntlikely.beecount
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import com.tntlikely.beecount.probe.*
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
+
+internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesService> {
+    val prefs = RuleSettings(applicationContext)
+    RuleRunner.attach(applicationContext, engine)
+    MethodChannel(engine.dartExecutor.binaryMessenger, "com.tntlikely.beecount/page_rules")
+        .setMethodCallHandler { call, result ->
+            val service = PageProbeService.connected as? PageRulesService
+            try {
+                val value: Any = when (call.method) {
+                    "state" -> prefs.state().apply {
+                        put("notifications", RuleAlerts.allowed(this@bindRules))
+                        put("connected", service != null)
+                        put("capturing", false)
+                        if (prefs.consented) service?.state(this)
+                    }.toString()
+                    "save" -> {
+                        prefs.save(JSONObject(call.arguments as String))
+                        service?.refreshRules()
+                        RuleRunner.onSettingsChanged(applicationContext)
+                        true
+                    }
+                    "consent" -> { prefs.accept(); true }
+                    "revoke" -> {
+                        prefs.revoke()
+                        RuleRunner.clear(applicationContext)
+                        RuleAlerts.clear(this)
+                        service?.refreshRules()
+                        if (!ProbeReports(this).consented) service?.disableSelf()
+                        true
+                    }
+                    "accessibility" -> {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        true
+                    }
+                    "notifications" -> {
+                        val primary = if (android.os.Build.VERSION.SDK_INT >= 26)
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        else null
+                        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        startActivity(primary?.takeIf { it.resolveActivity(packageManager) != null } ?: fallback)
+                        true
+                    }
+                    "addTile" -> prefs.consented && requestProbeTile()
+                    "capture" -> service?.capture((call.arguments as Number).toInt()) == true
+                    "preview" -> service?.preview(JSONObject(call.arguments as String).asData()) ?: "{}"
+                    "cancel" -> { service?.cancel(); true }
+                    "popOpen" -> {
+                        val key = intent?.getStringExtra(RuleAlerts.OPEN)
+                        intent?.removeExtra(RuleAlerts.OPEN)
+                        if (prefs.consented && key != null && key.length <= 200) key else ""
+                    }
+                    "dismiss" -> { RuleAlerts.cancel(this, call.arguments as String); true }
+                    else -> { result.notImplemented(); return@setMethodCallHandler }
+                }
+                result.success(value)
+            } catch (_: Exception) {
+                result.error("rule_unavailable", null, null)
+            }
+        }
+    return PageRulesService::class.java
+}

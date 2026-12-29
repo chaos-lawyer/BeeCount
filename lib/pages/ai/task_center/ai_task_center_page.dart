@@ -4,12 +4,14 @@ import 'dart:io';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/status_pill.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../data/db.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
+import '../../../services/automation/page_rule_ledger.dart';
 import '../../../services/ai/task_center/ai_task_models.dart';
 import '../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../services/ai/task_center/ai_task_queue_service.dart';
@@ -47,6 +49,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   bool _duplicate(AiRecognitionDraft draft) =>
       draft.warnings.contains(AiDraftWarning.possibleDuplicate);
   bool _selected(AiRecognitionDraft draft) =>
+      (!PageRuleLedger.isPageId(draft.taskId) || draft.warnings.isEmpty) &&
       !_excludedDraftIds.contains(draft.id) &&
       (!_duplicate(draft) || _acceptedDuplicates.contains(draft.id));
   Timer? _elapsedTicker;
@@ -113,7 +116,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       body: Column(
         children: [
           BeePageHeader(
-            title: l.aiTaskCenterTitle,
+            title: appFlavor == 'rules' ? l.pageRulesTaskCenter : l.aiTaskCenterTitle,
             leading: const BackButton(),
             actions: [
               BeeIconButton(
@@ -167,6 +170,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                     .where((e) => AiTaskStatus.isDone(e.task.status))
                     .toList();
 
+                // A notification can point to an older item. Scroll targets
+                // remain stable by putting it at the top of its tab.
+                for (final list in [pendingItems, doneItems]) {
+                  final index = list.indexWhere((i) => i.task.id == widget.focusTaskId);
+                  if (index > 0) list.insert(0, list.removeAt(index));
+                }
                 final selectedPendingDraftIds = <String>{
                   for (final item in pendingItems)
                     for (final d in item.pendingDrafts)
@@ -265,6 +274,9 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     final task = item.task;
     final drafts = item.pendingDrafts;
     final isMulti = drafts.length > 1;
+    final needsEdit = task.sourceType == AiTaskSourceType.pageRule &&
+        drafts.first.warnings.any((w) => w == AiDraftWarning.fallbackCategory ||
+            w == AiDraftWarning.missingAccount || w == AiDraftWarning.pageTime);
     final selectedIds = drafts
         .where((d) => _selected(d))
         .map((d) => d.id)
@@ -353,8 +365,8 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                             ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
+                if (!needsEdit) const SizedBox(width: 8),
+                if (!needsEdit) Expanded(
                   child: BeeButton(
                     label: _duplicate(drafts.first) ? l.aiCompareDuplicate : l.aiTaskActionConfirm,
                     icon: const BeeLineIcon('Check', size: 15),
@@ -871,12 +883,13 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _sourceTag(ctx, task.sourceType),
-                    const SizedBox(width: 6),
                     BeeStatusPill(label: badgeText, tone: badgeTone),
-                    const Spacer(),
                     Text(
                       DateFormat('MM-dd HH:mm').format(task.updatedAt),
                       style: TextStyle(fontSize: 11.5, color: theme.hintColor),
@@ -897,6 +910,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                         ),
                       ),
                     ),
+                    if (task.sourceType == AiTaskSourceType.pageRule &&
+                        task.status == AiTaskStatus.autoBooked)
+                      TextButton(
+                        onPressed: _busy ? null : () => _undoPageEntry(task.id),
+                        child: Text(l.pageRuleUndo),
+                      ),
                     if (firstTxId != null)
                       BeeLineIcon('ChevronRight',
                           size: 16, color: theme.hintColor),
@@ -974,6 +993,20 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     required String trailing,
   }) {
     final theme = Theme.of(context);
+    if (sourceType == AiTaskSourceType.pageRule) {
+      final style = TextStyle(fontSize: 11.5, color: theme.hintColor);
+      return Wrap(
+        spacing: 8,
+        runSpacing: 5,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _sourceTag(context, sourceType),
+          if (providerLabel != null && providerLabel.isNotEmpty)
+            Text(providerLabel, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(trailing, style: style),
+        ],
+      );
+    }
     return Row(
       children: [
         _sourceTag(context, sourceType),
@@ -1008,6 +1041,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       AiTaskSourceType.screenshot => 'ScanLine',
       AiTaskSourceType.share => 'Share2',
       AiTaskSourceType.shortcutText => 'Command',
+      AiTaskSourceType.pageRule => 'MousePointerClick',
       _ => 'Image',
     };
     return Container(
@@ -1313,6 +1347,24 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     }
   }
 
+  Future<void> _undoPageEntry(String taskId) async {
+    final l = AppLocalizations.of(context);
+    final ok = await showBeeConfirm(context,
+        title: l.pageRuleUndo, message: l.pageRuleUndoQuestion,
+        confirmLabel: l.pageRuleUndo, cancelLabel: l.commonCancel);
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final result = await PageRuleLedger(ProviderScope.containerOf(context,listen:false))
+          .handle({'op':'undo','taskId':taskId});
+      if (mounted && result['status'] != 'undone') {
+        showBeeToast(context, l.pageRuleUndoFailed, tone: BeeTone.warning);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _confirmSingleDraft(String draftId) async {
     setState(() => _busy = true);
     try {
@@ -1324,7 +1376,8 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         showBeeToast(context, l.aiTaskToastConfirmedCount(1),
             tone: BeeTone.success);
       } else {
-        showBeeToast(context, l.aiTaskWarningLedgerMissing,
+        showBeeToast(context, PageRuleLedger.isPageId(draftId)
+            ? l.pageRuleReviewWarning : l.aiTaskWarningLedgerMissing,
             tone: BeeTone.warning);
       }
     } catch (e) {
@@ -1493,6 +1546,8 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         AiDraftWarning.missingRate => l.aiTaskWarningMissingRate,
         AiDraftWarning.possibleDuplicate => l.aiTaskWarningPossibleDuplicate,
         AiDraftWarning.ledgerMissing => l.aiTaskWarningLedgerMissing,
+        AiDraftWarning.pageTime => l.pageRuleTimeWarning,
+        AiDraftWarning.pageReview => l.pageRuleReviewWarning,
         _ => code,
       };
 }

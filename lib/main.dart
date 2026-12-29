@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'services/automation/page_rules_runtime.dart';
 import 'skins/premium_skin_canvas.dart';
 import 'skins/premium_skins.dart';
 import 'pages/auth/bindings/login_2fa_challenge_view.dart';
 import 'theme.dart';
 import 'styles/android_theme_polish.dart';
 import 'providers.dart';
+import 'providers/android_palette_provider.dart';
 import 'providers/font_scale_provider.dart';
 import 'utils/app_localizations_resolver.dart';
 import 'providers/cloud_mode_providers.dart';
@@ -25,6 +27,7 @@ import 'providers/security_providers.dart';
 import 'services/system/reminder_monitor_service.dart';
 import 'services/system/legacy_upstream_cache.dart';
 import 'providers/credit_card_reminder_providers.dart';
+import 'providers/local_day_provider.dart';
 import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
 import 'services/platform/app_link_service.dart';
@@ -44,6 +47,17 @@ final GlobalKey<NavigatorState> globalNavigatorKey =
     GlobalKey<NavigatorState>();
 
 Future<void> main() => runBeeCount();
+
+/// A payment receipt or notification can arrive after the Android Activity
+/// was destroyed. Avoid the normal UI, onboarding, network and notification setup.
+@pragma('vm:entry-point')
+Future<void> pageRulesBackground() async {
+  if (appFlavor != 'rules') return;
+  WidgetsFlutterBinding.ensureInitialized();
+  final container = ProviderContainer();
+  await _initializeAppMode(container);
+  PageRulesRuntime.connect(container);
+}
 
 Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,6 +118,9 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   // 初始化应用模式（需要在生成重复交易之前，确保模式正确）
   // 直接从 SharedPreferences 读取并设置到 appModeProvider
   await _initializeAppMode(container);
+  if (appFlavor == 'rules' && Platform.isAndroid) {
+    PageRulesRuntime.connect(container);
+  }
 
   // 注意：不再在启动时生成重复交易
   // 周期交易生成已移至 appSplashInitProvider 中（等待数据库完全初始化后执行）
@@ -127,6 +144,11 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
 
   container.listen(statsRefreshProvider, (_, __) => scheduleCreditRefresh());
   container.listen(syncGenerationProvider, (_, __) => scheduleCreditRefresh());
+  container.listen(localDayProvider, (previous, today) {
+    if (previous == today) return;
+    container.invalidate(creditCardStatementClockProvider);
+    scheduleCreditRefresh();
+  });
   unawaited(refreshCreditReminders());
 
   // [已删除] v1.15.0 账户独立迁移 & v2.7.1 转账分类迁移
@@ -479,6 +501,10 @@ class MainApp extends ConsumerWidget {
 
     final primary = ref.watch(displaySkinPrimaryColorProvider);
     final platform = Theme.of(context).platform; // 当前平台
+    final systemSeed = platform == TargetPlatform.android &&
+            ref.watch(followAndroidPaletteProvider).valueOrNull == true
+        ? ref.watch(androidPaletteSeedProvider).valueOrNull
+        : null;
     final base = BeeTheme.lightTheme(platform: platform);
     final baseTextTheme = base.textTheme;
 
@@ -547,14 +573,16 @@ class MainApp extends ConsumerWidget {
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         scrollBehavior: const AndroidStretchScrollBehavior(),
         debugShowCheckedModeBanner: false,
-        theme: applyAndroidMaterialPolish(applyBeeCardTheme(theme)),
+        theme: applyAndroidMaterialPolish(applyBeeCardTheme(theme),
+            systemSeed: systemSeed),
         darkTheme: applyAndroidMaterialPolish(
             applyBeeCardTheme(BeeTheme.darkTheme(platform: platform).copyWith(
-          colorScheme: BeeTheme.darkTheme(platform: platform)
-              .colorScheme
-              .copyWith(primary: primary),
-          primaryColor: primary,
-        ))), // ⭐ 暗黑主题（使用动态主题色）
+              colorScheme: BeeTheme.darkTheme(platform: platform)
+                  .colorScheme
+                  .copyWith(primary: primary),
+              primaryColor: primary,
+            )),
+            systemSeed: systemSeed), // ⭐ 暗黑主题（使用动态主题色）
         themeMode: ref.watch(themeModeProvider), // ⭐ 使用 provider 支持手动切换
         localizationsDelegates: const [
           AppLocalizations.delegate,

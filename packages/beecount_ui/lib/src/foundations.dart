@@ -83,6 +83,7 @@ class BeeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final android = Theme.of(context).platform == TargetPlatform.android;
     final bg = switch (kind) {
       BeeButtonKind.primary => scheme.primary,
       BeeButtonKind.secondary => BeeCardTheme.of(context).soft,
@@ -104,17 +105,19 @@ class BeeButton extends StatelessWidget {
                 iconColor: fg,
                 disabledIconColor:
                     loading ? fg : scheme.onSurface.withValues(alpha: .35),
-                minimumSize: const Size(44, 44),
+                minimumSize: android ? const Size(48, 48) : const Size(44, 44),
                 disabledBackgroundColor:
                     loading ? bg : BeeCardTheme.of(context).soft,
                 disabledForegroundColor:
                     loading ? fg : scheme.onSurface.withValues(alpha: .35),
                 textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontSize: compact ? 11 : 13, fontWeight: FontWeight.w500),
+                    fontSize:
+                        android ? (compact ? 12 : 14) : (compact ? 11 : 13),
+                    fontWeight: FontWeight.w500),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15))),
+                    borderRadius: BorderRadius.circular(android ? 12 : 15))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (loading)
                 SizedBox(
@@ -239,6 +242,7 @@ class BeeSegmented<T> extends StatelessWidget {
       required this.value,
       required this.onChanged,
       this.dense = false,
+      this.emphasize = false,
       this.position,
       this.scrollController});
   final List<BeeSegment<T>> items;
@@ -247,6 +251,7 @@ class BeeSegmented<T> extends StatelessWidget {
 
   /// Compact editor toolbars keep the same selection style in a 42px track.
   final bool dense;
+  final bool emphasize;
   final ScrollController? scrollController;
 
   /// Continuous page or drag position in segment units.
@@ -254,8 +259,11 @@ class BeeSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, bounds) {
-        final style =
-            Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13);
+        final colors = Theme.of(context).colorScheme;
+        final style = Theme.of(context)
+            .textTheme
+            .bodyMedium!
+            .copyWith(fontSize: emphasize ? 14 : 13);
         double widest = 0;
         for (final item in items) {
           final painter = TextPainter(
@@ -275,6 +283,29 @@ class BeeSegmented<T> extends StatelessWidget {
             (widest + horizontalPad * 2) * items.length + 8 <= bounds.maxWidth;
         Widget segment(BeeSegment<T> item) {
           final enabled = onChanged != null && item.enabled;
+          Widget label(bool highlighted) => Text(item.label,
+              style: dense
+                  ? style.copyWith(
+                      fontWeight: item.value == value
+                          ? FontWeight.w500
+                          : FontWeight.w400,
+                      color: highlighted
+                          ? (emphasize ? colors.onTertiary : colors.onSurface)
+                          : colors.onSurfaceVariant)
+                  : style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis);
+          // Keep contrasting text over the moving pill, even when a swipe
+          // reverses or crosses the middle tab. Semantics reflect selection.
+          final track = position;
+          final index = items.indexOf(item);
+          final caption = emphasize &&
+                  track != null &&
+                  !BeeMotion.reduced(context)
+              ? AnimatedBuilder(
+                  animation: track,
+                  builder: (context, _) => label(track.value.round() == index))
+              : label(item.value == value);
           return Semantics(
               selected: item.value == value,
               enabled: enabled,
@@ -290,37 +321,25 @@ class BeeSegmented<T> extends StatelessWidget {
                           onTap: enabled ? () => onChanged!(item.value) : null,
                           borderRadius: BorderRadius.circular(9),
                           child: ConstrainedBox(
-                              constraints:
-                                  BoxConstraints(minHeight: dense ? 34 : 44),
+                              constraints: BoxConstraints(
+                                  minHeight:
+                                      emphasize ? 48 : (dense ? 34 : 44)),
                               child: Center(
                                   child: Padding(
                                       padding: EdgeInsets.symmetric(
                                           horizontal: horizontalPad,
                                           vertical: dense ? 0 : 8),
-                                      child: Text(item.label,
-                                          style: dense
-                                              ? style.copyWith(
-                                                  fontWeight:
-                                                      item.value == value
-                                                          ? FontWeight.w500
-                                                          : FontWeight.w400,
-                                                  color: item.value == value
-                                                      ? Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurface
-                                                      : Theme.of(context)
-                                                          .hintColor)
-                                              : style,
-                                          maxLines: 1,
-                                          overflow:
-                                              TextOverflow.ellipsis))))))));
+                                      child: caption)))))));
         }
 
         final row = SelectionTrack(
             index: items.indexWhere((item) => item.value == value),
             position: position,
-            color: BeeCardTheme.of(context).surface,
-            shadow: dense,
+            color:
+                emphasize ? colors.tertiary : BeeCardTheme.of(context).surface,
+            height: emphasize ? 40 : null,
+            capsule: emphasize,
+            shadow: dense && !emphasize,
             child: Row(
                 mainAxisSize: equal ? MainAxisSize.max : MainAxisSize.min,
                 children: items
@@ -339,9 +358,11 @@ class BeeSegmented<T> extends StatelessWidget {
         return DecoratedBox(
             decoration: BoxDecoration(
                 color: BeeCardTheme.of(context).soft,
-                borderRadius: BorderRadius.circular(13)),
+                borderRadius: BorderRadius.circular(emphasize ? 26 : 13)),
             child: Padding(
-                padding: const EdgeInsets.all(4),
+                padding: emphasize
+                    ? const EdgeInsets.symmetric(horizontal: 2)
+                    : const EdgeInsets.all(4),
                 child: equal
                     ? row
                     : SingleChildScrollView(
@@ -447,21 +468,32 @@ class BeeMenuRow extends StatelessWidget {
                         children: [
                       Text(title,
                           style: TextStyle(
-                              fontSize: 14,
+                              fontSize: Theme.of(context).platform ==
+                                      TargetPlatform.android
+                                  ? 15
+                                  : 14,
                               color: danger
                                   ? Theme.of(context).colorScheme.error
                                   : null)),
                       if (subtitle != null)
                         Text(subtitle!,
                             style: TextStyle(
-                                fontSize: 11,
+                                fontSize: Theme.of(context).platform ==
+                                        TargetPlatform.android
+                                    ? 12
+                                    : 11,
                                 color: Theme.of(context).hintColor)),
                     ])),
                 const SizedBox(width: 8),
                 if (trailing != null)
                   trailing!
                 else if (selected)
-                  const BeeLineIcon('Check', size: 18)
+                  BeeLineIcon('Check',
+                      size: 18,
+                      color:
+                          Theme.of(context).platform == TargetPlatform.android
+                              ? Theme.of(context).colorScheme.secondary
+                              : null)
                 else if (onTap != null)
                   const BeeLineIcon('ChevronRight', size: 16),
               ]))));
@@ -475,7 +507,11 @@ class BeeSectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.fromLTRB(3, 3, 3, 0),
       child: Text(label,
-          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)));
+          style: TextStyle(
+              fontSize: Theme.of(context).platform == TargetPlatform.android
+                  ? 12
+                  : 11,
+              color: Theme.of(context).hintColor)));
 }
 
 class BeeSection extends StatelessWidget {

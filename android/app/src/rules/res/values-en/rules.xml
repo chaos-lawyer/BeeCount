@@ -1,0 +1,28 @@
+<resources>
+    <string name="rule_app_name">BeeCount Personal</string>
+    <string name="rule_service_name">BeeCount · Page billing</string>
+    <string name="rule_tile">Page billing</string>
+    <string name="rule_description">Read matching WeChat and Alipay receipts on this device using your enabled rules. Pause or withdraw consent under Me.</string>
+    <string name="rule_setup">Set up a rule or start sampling in Me → Page rules</string>
+    <string name="rule_miss">No matching receipt. Return to the app for details.</string>
+    <string name="rule_captured">Captured. Return to BeeCount to select fields.</string>
+    <string name="rule_pending">Payment to review</string>
+    <string name="rule_success">Expense recorded automatically</string>
+    <string name="rule_saved">Expense saved</string>
+    <string name="rule_undo">Undo</string>
+    <string name="rule_undone">Entry undone</string>
+    <string name="rule_review">Open to review the payment</string>
+    <string name="rule_confirm">Confirm</string>
+    <string name="rule_ignore">Ignore</string>
+    <string name="rule_edit">Edit</string>
+    <string name="rule_view">View</string>
+    <string name="rule_later">Later</string>
+    <string name="rule_more">Review</string>
+    <string name="rule_note">Note</string>
+    <string name="rule_category">Category</string>
+    <string name="rule_account">Account</string>
+    <string name="rule_failed">Open the task center to review this entry.</string>
+    <string name="rule_channels">Page billing alerts</string>
+    <string name="rule_unlock">Unlock to continue</string>
+    <string name="rule_private">Open BeeCount to view</string>
+</resources>

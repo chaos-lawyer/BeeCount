@@ -74,6 +74,7 @@ class CreditCardStatement {
     required this.unbilledExpense,
     required this.totalTransactionCount,
     this.payments = const [],
+    this.lastRepaymentAt,
   });
 
   final int accountId;
@@ -123,6 +124,14 @@ class CreditCardStatement {
   /// Kept separate from statementDue: repayments never rewrite the
   /// closing snapshot or the next cycle's opening balance.
   final List<StatementPayment> payments;
+
+  /// 最近一笔已发生的转入还款。提醒按记账事实判断，不改变实际应还金额。
+  final DateTime? lastRepaymentAt;
+
+  bool get hasRepaymentSinceStatement =>
+      lastRepaymentAt != null &&
+      !lastRepaymentAt!.isBefore(cycle.statementDate);
+
   double get paidAfterStatement => math.min(
       statementDue, payments.fold<int>(0, (n, p) => n + p.appliedMinor) / 100);
   double get remainingDue => _cleanZero(statementDue - paidAfterStatement);
@@ -272,6 +281,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
   final todayEndExclusive = DateTime(now.year, now.month, now.day + 1);
 
   final payments = <StatementPayment>[];
+  DateTime? lastRepaymentAt;
   var totalCount = 0;
   var openingDelta = 0.0;
   var normalExpense = 0.0;
@@ -289,6 +299,13 @@ CreditCardStatement? computeCreditCardStatementFromRows({
 
     totalCount++;
     final at = tx.happenedAt;
+    if (isTo &&
+        tx.type == 'transfer' &&
+        tx.amount > 0 &&
+        at.isBefore(todayEndExclusive) &&
+        (lastRepaymentAt == null || at.isAfter(lastRepaymentAt))) {
+      lastRepaymentAt = at;
+    }
 
     if (at.isBefore(cycle.start)) {
       if (isFrom) {
@@ -360,6 +377,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     repayment: repayment,
     unbilledExpense: unbilledExpense,
     totalTransactionCount: totalCount,
+    lastRepaymentAt: lastRepaymentAt,
     payments: List.unmodifiable(payments),
   );
 }

@@ -55,6 +55,7 @@ class TransactionListItem extends ConsumerWidget {
   /// v30 多币种:折账本本位币快照。外币交易在金额右下角显示 ≈ 折算小字(反馈13)。
   final double? nativeAmount;
   final double? horizontalInset;
+  final bool journal;
   final bool isExpense; // 决定正负号
   final bool isTransfer; // 是否为转账（转账不显示正负号）
   /// Account history: -1 out, 1 in, 0 same account. Other lists stay neutral.
@@ -91,6 +92,7 @@ class TransactionListItem extends ConsumerWidget {
 
   const TransactionListItem({
     super.key,
+    this.journal = false,
     required this.icon,
     this.category,
     required this.title,
@@ -140,21 +142,42 @@ class TransactionListItem extends ConsumerWidget {
         : Color(parsed);
   }
 
-  Widget _transactionIcon(BuildContext context, {required bool receipt}) {
-    final color = BeeTokens.textSecondary(context);
+  Widget _transactionIcon(BuildContext context,
+      {required bool receipt, required Color color}) {
     if (receipt) return Icon(Icons.call_received, size: 19, color: color);
     final source = category;
     if (source == null) return Icon(icon, size: 19, color: color);
-    final glyph = RecordingCategoryIcon(category: source, size: 19, color: color);
-    if (source.iconType != 'custom') return glyph;
+    final glyph =
+        RecordingCategoryIcon(category: source, size: 19, color: color);
+    if (source.iconType != 'custom' ||
+        journal ||
+        Theme.of(context).platform == TargetPlatform.android) {
+      return glyph;
+    }
 
     // Preserve shading and transparency in custom artwork, only in this list.
     return ColorFiltered(
       colorFilter: const ColorFilter.matrix([
-        .2126, .7152, .0722, 0, 0,
-        .2126, .7152, .0722, 0, 0,
-        .2126, .7152, .0722, 0, 0,
-        0, 0, 0, 1, 0,
+        .2126,
+        .7152,
+        .0722,
+        0,
+        0,
+        .2126,
+        .7152,
+        .0722,
+        0,
+        0,
+        .2126,
+        .7152,
+        .0722,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
       ]),
       child: glyph,
     );
@@ -261,8 +284,15 @@ class TransactionListItem extends ConsumerWidget {
     final preferences = transaction == null || isSelectionMode
         ? null
         : ref.watch(transactionGesturePreferencesProvider).valueOrNull;
-    final tap = preferences?[TransactionGesture.tap] ??
+    final region = journal ? JournalDetailRegion.of(context) : null;
+    final requestedTap = preferences?[TransactionGesture.tap] ??
         TransactionGestureAction.pageDefault;
+    final tap = region != null &&
+            transaction != null &&
+            !isSelectionMode &&
+            requestedTap == TransactionGestureAction.pageDefault
+        ? TransactionGestureAction.details
+        : requestedTap;
 
     final refundEnabled = supportsExpenseSettlement(transaction) &&
         (preferences?.containsValue(TransactionGestureAction.refund) ??
@@ -275,11 +305,16 @@ class TransactionListItem extends ConsumerWidget {
       beforeGestureAction?.call();
       switch (action) {
         case TransactionGestureAction.details:
-          await Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => TransactionDetailPage(
-                  transactionId: transaction.id,
-                  ledgerId: transaction.ledgerId,
-                  allLedgers: gestureAllLedgers)));
+          final page = TransactionDetailPage(
+              transactionId: transaction.id,
+              ledgerId: transaction.ledgerId,
+              allLedgers: gestureAllLedgers);
+          if (region != null) {
+            await region.open(context, page);
+          } else {
+            await Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => page));
+          }
         case TransactionGestureAction.edit:
           await TransactionEditUtils.editTransaction(
               context, ref, transaction, category);
@@ -327,7 +362,8 @@ class TransactionListItem extends ConsumerWidget {
         return null;
       }
       final linked = action == TransactionGestureAction.copy &&
-          transaction != null && TransactionEditUtils.linksToOriginal(transaction);
+          transaction != null &&
+          TransactionEditUtils.linksToOriginal(transaction);
       return (
         label: linked ? l10n.settlementViewOriginal : action.label(l10n),
         icon: linked ? 'Link' : action.icon,
@@ -344,7 +380,25 @@ class TransactionListItem extends ConsumerWidget {
       TransactionGestureAction.refund when !refundEnabled => null,
       _ => () => open(tap),
     };
+    final kind = isTransfer
+        ? BeeTransactionKind.transfer
+        : isExpense
+            ? BeeTransactionKind.expense
+            : BeeTransactionKind.income;
+    final incomeIsRed = ref.watch(incomeExpenseColorSchemeProvider);
+    // One resolved tint covers both ordinary amounts and settlement overrides.
+    // Only the backing tile is tinted for user-supplied images.
+    final amountColor = reimbursementColor ??
+        beeTransactionColor(context, kind, incomeIsRed: incomeIsRed);
+    final theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
+    final iconColor = android ? amountColor : BeeTokens.textSecondary(context);
+    final iconSurface = android
+        ? amountColor.withValues(
+            alpha: theme.brightness == Brightness.dark ? .15 : .10)
+        : BeeCardTheme.of(context).soft;
     final row = BeeTransactionRow(
+      journal: journal,
       compact: ref.watch(compactJournalProvider).valueOrNull ?? false,
       horizontalInset: horizontalInset,
       title: reimbursementCount != null
@@ -362,11 +416,11 @@ class TransactionListItem extends ConsumerWidget {
               ? financialTransaction?.note
               : composed.parenNote,
       detailsNote: title.isEmpty ? null : title,
-      amountColor: reimbursementColor,
+      amountColor: amountColor,
       labels: transactionRowLabels(context),
       amount: money,
       hidden: hidden,
-      incomeIsRed: ref.watch(incomeExpenseColorSchemeProvider),
+      incomeIsRed: incomeIsRed,
       converted: hasConversion
           ? '≈ ${getDistinctCurrencySymbol(base)}${formatMoneyCompact(nativeAmount!, trimZeros: false)}'
           : null,
@@ -374,18 +428,13 @@ class TransactionListItem extends ConsumerWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-              color: BeeCardTheme.of(context).soft,
-              borderRadius: BorderRadius.circular(12)),
+              color: iconSurface, borderRadius: BorderRadius.circular(12)),
           child: Center(
               child: refund
-                  ? Icon(Icons.undo_rounded,
-                      size: 19, color: BeeTokens.textSecondary(context))
-                  : _transactionIcon(context, receipt: receipt))),
-      kind: isTransfer
-          ? BeeTransactionKind.transfer
-          : isExpense
-              ? BeeTransactionKind.expense
-              : BeeTransactionKind.income,
+                  ? Icon(Icons.undo_rounded, size: 19, color: iconColor)
+                  : _transactionIcon(context,
+                      receipt: receipt, color: iconColor))),
+      kind: kind,
       accountName: accountName,
       categoryLabel: receipt || refund ? null : categoryName,
       categoryActionLabel: categoryName,

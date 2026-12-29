@@ -12,6 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'recording_amount_calculator.dart';
 import 'recording_batch.dart';
+import 'recording_accounts.dart';
+import 'transfer_inline_accounts.dart';
+import '../../../../providers/recording_toolbar.dart';
+import '../../../settings/recording_toolbar_settings.dart';
 import '../../../../utils/category_utils.dart';
 import 'recording_input_sheets.dart';
 import 'expense_allocation.dart';
@@ -37,6 +41,7 @@ import '../../../tag/widgets/tag_selector.dart';
 import '../../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
 import 'note_picker_dialog.dart';
 import '../../../shared/selectors/account_selector.dart';
+import '../../../shared/selectors/recording_account_choices.dart';
 import '../../../shared/selectors/currency_picker_sheet.dart';
 import '../../../shared/currency/currency_flag.dart';
 import '../../../shared/appearance/page_skin_scope.dart';
@@ -194,6 +199,7 @@ class _RecordingCategoryPreferenceControl<T> extends ConsumerStatefulWidget {
     required this.items,
     required this.preference,
     required this.defaultValue,
+    this.resolve,
     required this.save,
   });
 
@@ -203,6 +209,7 @@ class _RecordingCategoryPreferenceControl<T> extends ConsumerStatefulWidget {
   final List<BeeSegment<T>> items;
   final ProviderListenable<AsyncValue<T>> preference;
   final T defaultValue;
+  final T Function(BuildContext, T?)? resolve;
   final Future<void> Function(WidgetRef, T) save;
 
   @override
@@ -248,7 +255,9 @@ class _RecordingCategoryPreferenceControlState<T>
         const SizedBox(height: 8),
         BeeSegmented<T>(
           items: widget.items,
-          value: preference.valueOrNull ?? widget.defaultValue,
+          value: widget.resolve?.call(context, preference.valueOrNull) ??
+              preference.valueOrNull ??
+              widget.defaultValue,
           onChanged: _saving || preference.isLoading ? null : _select,
         ),
         const SizedBox(height: 6),
@@ -309,6 +318,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   final double? initialAmount;
   final String? initialNote;
   final int? initialAccountId;
+  final bool useCategoryAccount;
   final List<int>? initialTagIds; // 初始标签ID列表
   final List<File>? initialPendingAttachments; // 新建交易时预填的待保存附件（如 AI 任务暂存原图）
   final bool showAccountPicker; // 是否显示账户选择
@@ -347,6 +357,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.initialAmount,
     this.initialNote,
     this.initialAccountId,
+    this.useCategoryAccount = false,
     this.initialTagIds,
     this.initialPendingAttachments,
     this.showAccountPicker = false,
@@ -621,6 +632,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void didUpdateWidget(covariant AmountEditorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.useCategoryAccount &&
+        oldWidget.initialAccountId != widget.initialAccountId &&
+        !_isSubmitting && !hasAccountOrCurrencyChoice &&
+        widget.batch?.account != true) {
+      _selectedAccountId = widget.initialAccountId;
+      _selectedAccountCurrency = null;
+      if (_selectedAccountId != null) _loadAccountCurrency(_selectedAccountId!);
+    }
     // Keep tracking the IME while it animates out, even if Done already
     // released focus. Android Back can also hide the IME without a route pop.
     if (widget.cardLayout && _androidCompact) {
@@ -1045,12 +1064,42 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final l10n = AppLocalizations.of(context);
     return switch (date) {
       _ when DateUtils.isSameDay(date, now) => l10n.calendarToday,
+      _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(now, 1)) =>
+        l10n.v4RecurringPreviewTomorrow,
       _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(now, -1)) =>
         l10n.commonYesterday,
       _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(now, -2)) =>
         l10n.recordingDayBeforeYesterday,
       _ => DateFormat.MMMd(l10n.localeName).format(date),
     };
+  }
+
+  DateTime _lastRecordingDay(DateTime today) {
+    final limit = DateUtils.addDaysToDate(today, 365);
+    final original = widget.initialDate;
+    return original.isAfter(limit) ? DateUtils.dateOnly(original) : limit;
+  }
+
+  void _stepDate(int step) {
+    final next = _date.copyWith(day: _date.day + step);
+    final first = widget.initialDate.year < 2000 ? widget.initialDate.year : 2000;
+    if (_isSubmitting || next.year < first ||
+        DateUtils.dateOnly(next).isAfter(_lastRecordingDay(DateTime.now()))) {
+      return;
+    }
+    setState(() => _date = next);
+    HapticFeedback.selectionClick();
+  }
+
+  void _stepAccount(int step, List<Account> available) {
+    if (_isSubmitting || available.isEmpty) return;
+    final index = available.indexWhere((account) => account.id == _selectedAccountId);
+    final next = index < 0
+        ? (step > 0 ? available.first : available.last)
+        : available[(index + step) % available.length];
+    if (next.id != _selectedAccountId && applyPinnedAccount(next)) {
+      HapticFeedback.selectionClick();
+    }
   }
 
   Future<void> _pickCardDate({required bool showTimeAction}) async {
@@ -1064,7 +1113,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           now: now,
           hadTime: _hasTime,
           firstDate: firstDate,
-          lastDate: lastDate,
+          lastDate: _lastRecordingDay(today),
           relativeDateLabel: _relativeDateLabel);
       if (mounted && result != null) setState(() => _date = result);
       return;
@@ -1658,6 +1707,143 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             '${l10n.attachmentAdd}${attachmentCount == 0 ? '' : ' · $attachmentCount'}',
         count: attachmentCount,
         onTap: () => _handleAttachmentTap(savedAttachments));
+    final financialEnabled =
+        ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ??
+            false;
+    final isExpense = widget.transactionKind == 'expense';
+    final transfer = widget.transactionKind == 'transfer';
+    final toolbar = inlineAmount
+        ? ref.watch(recordingToolbarProvider).valueOrNull ?? const RecordingToolbar()
+        : const RecordingToolbar();
+    final actions = <RecordingTool, VoidCallback>{
+      RecordingTool.tags: _pickCardTags,
+      if (financialEnabled && (transfer || isExpense))
+        RecordingTool.discount: () => _editAdjustment(fee: false),
+      if (financialEnabled && isExpense) ...{
+        RecordingTool.reimburse: () {
+          setState(() => _financial = _financial.copyWith(
+              reimbursable: !_financial.reimbursable, reimbursementClosed: false));
+        },
+        RecordingTool.allocate: _editAllocations,
+      },
+      RecordingTool.attachments: attachment.onTap,
+      if (configure != null) RecordingTool.batch: configure,
+      if (financialEnabled && transfer) ...{
+        RecordingTool.fee: () => _editAdjustment(fee: true),
+        if (_financial.debtOriginId == null) RecordingTool.debt: _chooseDebtType,
+      },
+    };
+    final active = {
+      if (tags.isNotEmpty) RecordingTool.tags,
+      if (_financial.discount > 0) RecordingTool.discount,
+      if (_financial.reimbursable) RecordingTool.reimburse,
+      if (_financial.hasAllocations) RecordingTool.allocate,
+      if (attachmentCount > 0) RecordingTool.attachments,
+      if (batch?.configured == true) RecordingTool.batch,
+      if (_financial.fee > 0) RecordingTool.fee,
+      if (_financial.debtKind != null) RecordingTool.debt,
+    };
+    final available = toolbar.order.where(actions.containsKey);
+    final pinned = available.where(toolbar.visible.contains);
+    final hidden = available.where((tool) => !toolbar.visible.contains(tool));
+    final activeCount = hidden.where(active.contains).length;
+
+    String? summary(RecordingTool tool) {
+      if (!active.contains(tool)) return null;
+      switch (tool) {
+        case RecordingTool.tags:
+          return tags.map((tag) => tag.name).join(' · ');
+        case RecordingTool.batch:
+          return [
+            l10n.recordingPinned,
+            if (batch?.account == true) account?.name ?? l10n.accountNone,
+            if (batch?.tags == true)
+              ...tags.isEmpty ? [l10n.exportCsvHeaderTags] : tags.map((t) => t.name),
+            if (batch?.date == true) dateLabel,
+          ].join(' · ');
+        default:
+          return null;
+      }
+    }
+
+    String actionKey(RecordingTool tool) =>
+        'recording-${tool == RecordingTool.batch ? 'lock-batch' : tool.name}';
+    Widget shortcut(RecordingTool tool) {
+      final selected = active.contains(tool);
+      final count = tool == RecordingTool.attachments ? attachmentCount : 0;
+      final colors = Theme.of(context).colorScheme;
+      if (tool == RecordingTool.tags && tags.isNotEmpty) {
+        return InkWell(
+          key: ValueKey(actionKey(tool)),
+          onTap: actions[tool],
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 48, maxWidth: 96),
+            height: 48,
+            alignment: Alignment.center,
+            child: RecordingTagSummary(
+              count: tags.length,
+              first: BeeTag(
+                compact: true,
+                tag: BeeTagData('${tags.first.id}', tags.first.name,
+                    tagDetailColor(tags.first.color, colors.primary)),
+              ),
+            ),
+          ),
+        );
+      }
+      return IconButton(
+        key: ValueKey(actionKey(tool)),
+        tooltip: summary(tool) ?? tool.label(l10n),
+        onPressed: actions[tool],
+        isSelected: selected,
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        style: IconButton.styleFrom(
+            foregroundColor: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+            backgroundColor: selected ? colors.primaryContainer : null),
+        icon: Badge(
+            isLabelVisible: count > 0,
+            label: Text('$count'),
+            child: BeeLineIcon(tool.icon, size: 18)),
+      );
+    }
+
+    Future<void> more() async {
+      final action = await showBeeSheet<VoidCallback>(
+        context,
+        title: l10n.commonMore,
+        child: Builder(builder: (sheetContext) => ListView(
+          shrinkWrap: true,
+          children: [
+            for (final tool in hidden)
+              BeeMenuRow(
+                key: ValueKey(actionKey(tool)),
+                title: tool == RecordingTool.attachments
+                    ? attachment.label : tool.label(l10n),
+                subtitle: summary(tool),
+                leading: BeeLineIcon(tool.icon),
+                selected: active.contains(tool),
+                onTap: () => Navigator.pop(sheetContext, actions[tool]),
+              ),
+            BeeMenuRow(
+              key: const ValueKey('recording-customize-toolbar'),
+              title: l10n.recordingToolbarTitle,
+              leading: const BeeLineIcon('SlidersHorizontal'),
+              divider: hidden.isNotEmpty,
+              onTap: () => Navigator.pop<VoidCallback>(
+                  sheetContext, () => showRecordingToolbarSettings(context)),
+            ),
+          ],
+        )),
+      );
+      if (mounted && action != null) action();
+    }
+
+    final swipeAccounts = inlineAmount && accountsEnabled
+        ? ref.watch(transferInlineAccountsProvider((
+            ledgerId: widget.ledgerId, fromPin: null, toPin: null,
+          ))).asData?.value ?? const <Account>[]
+        : const <Account>[];
+    final swipeLayout = ref.watch(recordingAccountLayoutProvider);
     final accountControl = accountsEnabled
         ? RecordingAccountControl(
             key: const ValueKey('recording-account'),
@@ -1690,14 +1876,32 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   compactInline:
                       recordedAmountHint != null || calculationHint != null)
               : null,
-          account: accountControl,
-          date: Semantics(
-            label: l10n.recordingDateTime,
-            child: meta('recording-date', _hasTime ? '' : 'CalendarDays', label,
-                () => _pickCardDate(showTimeAction: true)),
+          account: accountControl == null ? null : BeeVerticalStepper(
+            hint: l10n.recordingSwipeAccount,
+            onStep: (step) => _stepAccount(step,
+                recordingSwipeAccounts(swipeAccounts, _txCurrency(), swipeLayout)),
+            child: accountControl,
           ),
-          tools: _recordingTools(tags, inline: true),
-          attachment: attachment,
+          date: BeeVerticalStepper(
+            hint: l10n.recordingSwipeDay,
+            onStep: _stepDate,
+            child: Semantics(
+              label: l10n.recordingDateTime,
+              child: meta('recording-date', 'CalendarDays', label,
+                  () => _pickCardDate(showTimeAction: true)),
+            ),
+          ),
+          tools: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final tool in pinned) shortcut(tool),
+          ]),
+          attachment: BeeIconButton(
+              key: const ValueKey('recording-more-tools'),
+              label: l10n.commonMore,
+              icon: Badge(
+                  isLabelVisible: activeCount > 0,
+                  label: Text('$activeCount'),
+                  child: const BeeLineIcon('Ellipsis', size: 21)),
+              onPressed: more),
           categoryAction: categoryAction,
         );
       }
@@ -1751,10 +1955,13 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             builder: (context, action, child) => metadata(action == null
                 ? null
                 : RecordingMoreCategoriesButton(onPressed: action)));
+    final confirmExit = !inlineAmount ||
+        (ref.watch(confirmRecordingExitProvider).valueOrNull ?? true);
     return PopScope(
       canPop: !_isSubmitting &&
           (_discardConfirmed ||
-              (!_hasCardDraft && !(inlineAmount && _noteFieldHasFocus))),
+              ((!confirmExit || !_hasCardDraft) &&
+                  !(inlineAmount && _noteFieldHasFocus))),
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmCardDiscard();
       },
@@ -1814,7 +2021,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               noteKeyboardInset:
                   inlineAmount && _noteImeOpen ? widget.systemKeyboardInset : 0,
               compactSpacing: recordedAmountHint != null,
-              transparentDock: PageSkinBackdropScope.contains(context),
+              transparentDock: inlineAmount
+                  ? PageSkinBackdropScope.hasSkinOf(context)
+                  : PageSkinBackdropScope.contains(context),
               keypad: RecordingKeypad(
                   heightScale: keypadScale,
                   compact: compact,
@@ -1957,6 +2166,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                             BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
                           ],
                           preference: recordingCategoryColumnsProvider,
+                          resolve: RecordingCategoryColumns.resolve,
                           defaultValue: 4,
                           save: (ref, value) => ref
                               .read(recordingCategoryColumnsProvider.notifier)
@@ -2020,11 +2230,11 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  Widget _recordingTools(List<Tag> tags, {bool inline = false}) {
+  Widget _recordingTools(List<Tag> tags) {
     final l = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final toolWidth =
-        inline ? 40.0 : (MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0);
+        MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0;
     final hideTags = ref.watch(hideRecordingTagsProvider).valueOrNull ?? false;
     final financialEnabled =
         ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ??
@@ -2035,20 +2245,20 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           key: ValueKey(key),
           tooltip: label,
           isSelected: selected,
-          style: inline
-              ? IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap)
-              : null,
-          constraints: BoxConstraints.tightFor(width: toolWidth, height: 44),
+          constraints: BoxConstraints.tightFor(
+              width: toolWidth, height: 44),
           padding: EdgeInsets.zero,
           onPressed: onPressed,
           icon: BeeLineIcon(icon,
               size: 18,
-              color: selected ? colors.primary : colors.onSurfaceVariant),
+              color: selected
+                  ? colors.onPrimaryContainer
+                  : colors.onSurfaceVariant),
         );
     final batch = widget.batch;
-    final account = _selectedAccountId == null ? null :
-        ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
+    final account = _selectedAccountId == null
+        ? null
+        : ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
     final fixed = [
       if (batch?.account == true) account?.name ?? l.accountNone,
       if (batch?.tags == true) ...tags.isEmpty ? [l.exportCsvHeaderTags] : tags.map((t) => t.name),
@@ -2101,10 +2311,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         tool('recording-allocate', l.allocationTitle, 'Network',
             _financial.hasAllocations, _editAllocations),
       if (batch != null && (!batch.configured || fixed.isEmpty))
-        IconButton(key:const ValueKey('recording-lock-batch'),
-          tooltip:l.recordingLockBatch, onPressed:_configureBatch, icon:const Icon(Icons.lock_outline,size:18)),
+        IconButton(
+            key: const ValueKey('recording-lock-batch'),
+            tooltip: l.recordingLockBatch,
+            onPressed: _configureBatch,
+            icon: const Icon(Icons.lock_outline, size: 18)),
     ]);
-    if (inline) return tools;
     return Align(
         alignment: AlignmentDirectional.centerEnd,
         widthFactor: 1,

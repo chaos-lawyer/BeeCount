@@ -4,6 +4,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_edit_page.dart';
+import 'package:beecount/pages/transaction/recurring/bindings/recurring_bill_controls.dart';
 import 'package:beecount/pages/transaction/recurring/bindings/recurring_editor_controls.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/services/data/recurring_transaction_service.dart';
@@ -38,6 +39,11 @@ class _Repository extends LocalRepository {
       required DateTime startDate,
       DateTime? endDate,
       bool enabled = true,
+      String executionMode = 'auto',
+      int? reminderDays,
+      bool notifyAfter = false,
+      DateTime? lastGeneratedDate,
+      DateTime? lastSkippedDate,
       String? currencyCode,
       List<int>? tagIds}) async {
     if (addGate != null) await addGate!.future;
@@ -57,6 +63,11 @@ class _Repository extends LocalRepository {
         startDate: startDate,
         endDate: endDate,
         enabled: enabled,
+        executionMode: executionMode,
+        reminderDays: reminderDays,
+        notifyAfter: notifyAfter,
+        lastGeneratedDate: lastGeneratedDate,
+        lastSkippedDate: lastSkippedDate,
         currencyCode: currencyCode,
         tagIds: tagIds);
   }
@@ -135,6 +146,7 @@ void main() {
 
   Widget host(Widget page) => ProviderScope(
           overrides: [
+            databaseProvider.overrideWithValue(db),
             repositoryProvider.overrideWithValue(repo),
             currentLedgerCurrencyProvider.overrideWithValue('CNY'),
             currencyPickerRatesProvider
@@ -220,6 +232,84 @@ void main() {
         l.recurringTransactionEveryNMonths(12));
     expect(recurringEditorIntervalLabel(l, RecurringFrequency.yearly, 12),
         l.recurringTransactionEveryNYears(12));
+  });
+
+  Future<void> tapOption(WidgetTester t, Finder target) async {
+    await t.ensureVisible(target);
+    await t.pumpAndSettle();
+    await t.tap(target);
+    await t.pumpAndSettle();
+  }
+
+  scenario('周期执行方式可切换，提前天数可自定义和清空，仅提醒不保留入账通知', (t) async {
+    final lead = find.byKey(const ValueKey('recurring-lead'));
+    final after = find.byKey(const ValueKey('recurring-after'));
+    await open(t, await seed());
+    expect(find.text(l.recurringAutoHint), findsOneWidget);
+    await tapOption(t, find.text(l.recurringConfirm));
+    await tapOption(t, lead);
+    await tapOption(t, find.text(l.recurringLeadDays(3)));
+    expect(find.text(l.recurringLeadDays(3)), findsOneWidget);
+    await tapOption(t, lead);
+    await tapOption(t, find.text(l.recurringLeadCustom));
+    await wheel(t, 11);
+    await tapOption(t, after);
+    await save(t);
+    final edited = (await repo.getAllRecurringTransactions()).single;
+    expect(edited.executionMode, 'confirm');
+    expect(edited.reminderDays, 12);
+    expect(edited.notifyAfter, isTrue);
+
+    await open(t, edited);
+    expect(find.text(l.recurringConfirmHint), findsOneWidget);
+    expect(find.text(l.recurringLeadDays(12)), findsOneWidget);
+    expect(t.widget<Switch>(after).value, isTrue);
+    await tapOption(t, find.text(l.recurringRemind));
+    expect(find.text(l.recurringRemindHint), findsOneWidget);
+    expect(after, findsNothing);
+    await tapOption(t, lead);
+    await tapOption(t, find.text(l.recurringLeadOff));
+    await save(t);
+    final reminder = (await repo.getAllRecurringTransactions()).single;
+    expect(reminder.executionMode, 'remind');
+    expect(reminder.reminderDays, isNull);
+    expect(reminder.notifyAfter, isFalse);
+  });
+
+  scenario('周期执行方式为确认后入账时，单次改金额只影响本次交易和入账通知', (t) async {
+    await open(t);
+    await amount(t, '32.50');
+    await pick(t, BeeRecurringEditorField.category);
+    await t.tap(find.text('QA coffee'));
+    await t.pumpAndSettle();
+    await tapOption(t, find.text(l.recurringConfirm));
+    await tapOption(t, find.byKey(const ValueKey('recurring-after')));
+    expect(find.textContaining(l.recurringAwaiting), findsOneWidget);
+    await save(t);
+    expect(await db.select(db.transactions).get(), isEmpty);
+
+    await t.pumpWidget(host(const Scaffold(body: RecurringBillsControls())));
+    await t.pumpAndSettle();
+    await tapOption(t, find.byKey(const ValueKey('recurring-confirm')));
+    final field = find.byKey(const ValueKey('recurring-amount-once'));
+    final submit = find.widgetWithText(FilledButton, l.recurringPost);
+    await t.enterText(field, '0');
+    await t.pumpAndSettle();
+    expect(t.widget<FilledButton>(submit).onPressed, isNull);
+    await t.enterText(field, '48.12');
+    await t.pumpAndSettle();
+    await tapOption(t, submit);
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.amount, 48.12);
+    final rule = (await repo.getAllRecurringTransactions()).single;
+    expect(rule.amount, 32.50);
+    expect(rule.postedNoticeAmount, 48.12);
+    final inbox = find.byKey(const ValueKey('recurring-inbox'));
+    expect(find.descendant(of: inbox, matching: find.textContaining('48.12')),
+        findsOneWidget);
+    await tapOption(t, find.byKey(const ValueKey('recurring-dismiss')));
+    expect(inbox, findsNothing);
+    expect(await db.select(db.transactions).get(), hasLength(1));
   });
 
   scenario('周期账单可以多选、回显并清空标签', (t) async {

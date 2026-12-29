@@ -64,7 +64,7 @@ class MainActivity: FlutterFragmentActivity() {
             for (active in manager.activeNotifications) {
                 val notification = active.notification
                 // 每份银行账单都有独立的待核对入口，普通启动不代表用户已经处理。
-                if (active.tag == StatementReminders.CHANNEL ||
+                if (active.tag == "page_rules" || active.tag == StatementReminders.CHANNEL ||
                     (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         notification.channelId == StatementReminders.CHANNEL)) continue
                 // Android 的角标来自已投递通知。保留持续任务和不显示角标的渠道，
@@ -181,6 +181,16 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        bindPageProbe(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.system_palette")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "accent") {
+                    result.success(systemPaletteAccent(this))
+                } else {
+                    result.notImplemented()
+                }
+            }
 
         statementChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "com.beecount.statement_reminders").apply {

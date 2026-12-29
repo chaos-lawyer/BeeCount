@@ -34,8 +34,10 @@ import 'services/platform/app_link_service.dart';
 import 'services/platform/quick_actions_service.dart';
 import 'services/billing/post_processor.dart';
 import 'services/data/recurring_transaction_service.dart';
+import 'pages/transaction/recurring_transaction_page.dart';
 import 'services/system/logger_service.dart';
 import 'services/security/app_lock_service.dart';
+import 'services/automation/page_rules_runtime.dart';
 import 'providers/security_providers.dart';
 import 'styles/header_skins.dart';
 
@@ -144,7 +146,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   /// 如用户开启「打开应用直接记账」，冷启动首帧完成后自动进入记账页（不抢占深链/快捷操作）。
   Future<void> _maybeOpenRecordingOnLaunch() async {
-    if (await _resumeStatementReminders()) {
+    if (await PageRulesRuntime.openPending(context, ref) ||
+        await _resumeStatementReminders()) {
       _handledOpenRecordingOnLaunch = true;
       return;
     }
@@ -670,6 +673,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
       case 'budget':
         nav.push(MaterialPageRoute(builder: (_) => const BudgetPage()));
         break;
+      case 'recurring':
+        nav.push(MaterialPageRoute(
+            builder: (_) => RecurringTransactionPage(
+                initialLedgerId: int.tryParse(taskId ?? ''))));
+        break;
       case 'ai_tasks':
         nav.push(MaterialPageRoute(
             builder: (_) => AiTaskCenterPage(focusTaskId: taskId)));
@@ -874,8 +882,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final shouldLock = await AppLockService.shouldLockOnResume();
     if (shouldLock && mounted) {
       ref.read(isAppLockedProvider.notifier).state = true;
-    } else {
-      await _resumeStatementReminders();
+    } else if (mounted) {
+      if (!await PageRulesRuntime.openPending(context, ref)) {
+        await _resumeStatementReminders();
+      }
     }
   }
 
@@ -905,6 +915,51 @@ class _BeeAppState extends ConsumerState<BeeApp>
     // 头部皮肤可附带悬浮 tab 装饰层(如一周年皮肤),随皮肤选择联动。
     final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
 
+    final viewport = MediaQuery.sizeOf(context);
+    final rail = Theme.of(context).platform == TargetPlatform.android &&
+        viewport.width >= 680 &&
+        viewport.height >= 420;
+    final navigation = LedgerTabBar(
+      rail: rail,
+      currentIndex: idx,
+      primaryColor: primaryColor,
+      isDark: isDark,
+      bottomPadding: bottomPadding,
+      l10n: l10n,
+      skin: headerSkin,
+      centerButtonKey: _centerButtonKey,
+      onTabTap: (index) {
+        final now = DateTime.now();
+        if (_lastTappedIndex == index &&
+            _lastTapTime != null &&
+            now.difference(_lastTapTime!) < const Duration(milliseconds: 300)) {
+          if (index == 0) {
+            ref.read(homeTabReselectProvider.notifier).state++;
+          }
+          _lastTapTime = null;
+          _lastTappedIndex = null;
+        } else {
+          _lastTapTime = now;
+          _lastTappedIndex = index;
+          ref.read(bottomTabIndexProvider.notifier).state = index;
+        }
+      },
+      onCenterTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const TransactionEditorPage(
+              initialKind: 'expense',
+              quickAdd: true,
+            ),
+          ),
+        );
+      },
+      onCenterLongPressStart: _onLongPressStart,
+      onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
+      onCenterLongPressEnd: _onLongPressEnd,
+      onCenterCancel: _dismissOverlay,
+    );
     return PopScope(
       // Android 14+ 预测性返回：在首页 Tab 时放行给系统以展示原生缩回桌面动画；
       // 在其他 Tab 时先返回首页 Tab。
@@ -924,54 +979,19 @@ class _BeeAppState extends ConsumerState<BeeApp>
         // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
         // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
         // 暴露这个问题的,但收益覆盖所有页内动画。
-        body: IndexedStack(
-          index: idx,
-          children: [
-            for (var i = 0; i < _pages.length; i++)
-              TickerMode(enabled: i == idx, child: _pages[i]),
-          ],
-        ),
-        bottomNavigationBar: LedgerTabBar(
-          currentIndex: idx,
-          primaryColor: primaryColor,
-          isDark: isDark,
-          bottomPadding: bottomPadding,
-          l10n: l10n,
-          skin: headerSkin,
-          centerButtonKey: _centerButtonKey,
-          onTabTap: (index) {
-            final now = DateTime.now();
-            if (_lastTappedIndex == index &&
-                _lastTapTime != null &&
-                now.difference(_lastTapTime!) <
-                    const Duration(milliseconds: 300)) {
-              if (index == 0) {
-                ref.read(homeTabReselectProvider.notifier).state++;
-              }
-              _lastTapTime = null;
-              _lastTappedIndex = null;
-            } else {
-              _lastTapTime = now;
-              _lastTappedIndex = index;
-              ref.read(bottomTabIndexProvider.notifier).state = index;
-            }
-          },
-          onCenterTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const TransactionEditorPage(
-                  initialKind: 'expense',
-                  quickAdd: true,
-                ),
-              ),
-            );
-          },
-          onCenterLongPressStart: _onLongPressStart,
-          onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
-          onCenterLongPressEnd: _onLongPressEnd,
-          onCenterCancel: _dismissOverlay,
-        ),
+        // Preserve the same page elements on rotation or multi-window resize.
+        body: Row(children: [
+          if (rail) navigation,
+          Expanded(
+              child: IndexedStack(
+            index: idx,
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                TickerMode(enabled: i == idx, child: _pages[i]),
+            ],
+          )),
+        ]),
+        bottomNavigationBar: rail ? null : navigation,
         // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
         floatingActionButton: kDebugMode &&
                 !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')

@@ -125,14 +125,14 @@ class RecordingMetaControl extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(pill ? 16 : 8),
       child: SizedBox(
-        height: 44,
+        height: pill ? 48 : 44,
         child: pill
             ? Container(
                 margin: const EdgeInsets.symmetric(vertical: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 7),
                 decoration: BoxDecoration(
-                  color: BeeCardTheme.of(context).soft,
-                  borderRadius: BorderRadius.circular(16),
+                  color: BeeCardTheme.of(context).surface,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: content,
               )

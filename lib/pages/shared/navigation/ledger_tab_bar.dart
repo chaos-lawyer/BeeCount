@@ -17,6 +17,7 @@ import '../widgets/feature_dot.dart';
 /// The ledger’s floating navigation bar, also used for a read-only skin trial.
 class LedgerTabBar extends ConsumerWidget {
   final int currentIndex;
+  final bool rail;
   final Color primaryColor;
   final bool isDark;
   final double bottomPadding;
@@ -34,6 +35,7 @@ class LedgerTabBar extends ConsumerWidget {
   const LedgerTabBar({
     super.key,
     required this.currentIndex,
+    this.rail = false,
     required this.primaryColor,
     required this.isDark,
     required this.bottomPadding,
@@ -57,6 +59,52 @@ class LedgerTabBar extends ConsumerWidget {
     final active = previewPaidSkin ||
         (runtime.active && ref.watch(headerSkinsEnabledProvider));
     final avatarPath = ref.watch(avatarPathProvider).asData?.value;
+    // Illustrated skins retain their artwork and the matching capsule.
+    if (rail ||
+        (Theme.of(context).platform == TargetPlatform.android &&
+            !active &&
+            skin?.tabBarBuilder == null)) {
+      final navigation = [
+        _buildTabItem(0, Icons.receipt_long_outlined, Icons.receipt_long,
+            l10n.tabHome, colors.onSurfaceVariant,
+            modern: true),
+        _buildTabItem(
+            2,
+            Icons.account_balance_wallet_outlined,
+            Icons.account_balance_wallet,
+            l10n.tabAssets,
+            colors.onSurfaceVariant,
+            modern: true),
+        _buildCenterTabItem(colors.onSurfaceVariant, modern: true),
+        _buildTabItem(1, Icons.pie_chart_outline_rounded,
+            Icons.pie_chart_rounded, l10n.tabInsights, colors.onSurfaceVariant,
+            modern: true),
+        _buildTabItem(3, Icons.person_outline_rounded, Icons.person_rounded,
+            l10n.tabMine, colors.onSurfaceVariant,
+            modern: true, dotAnchor: 'tab_mine', avatarPath: avatarPath),
+      ];
+      final line = BorderSide(color: colors.outlineVariant, width: .75);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: fallback,
+          border: rail ? BorderDirectional(end: line) : Border(top: line),
+        ),
+        child: SafeArea(
+          top: rail,
+          bottom: rail,
+          child: rail
+              ? Center(
+                  child: SizedBox(
+                      width: 82,
+                      height: 410,
+                      child: Column(children: navigation)))
+              : Padding(
+                  padding: EdgeInsets.only(bottom: bottomPadding),
+                  child:
+                      SizedBox(height: 66, child: Row(children: navigation))),
+        ),
+      );
+    }
     final bgColor = active
         ? Color.lerp(colors.surface, colors.primary, isDark ? .13 : .075)!
             .withValues(alpha: .96 + BeeCardTheme.of(context).surface.a * .04)
@@ -130,7 +178,7 @@ class LedgerTabBar extends ConsumerWidget {
 
   Widget _buildTabItem(int index, IconData icon, IconData activeIcon,
       String label, Color inactiveColor,
-      {String? dotAnchor, String? avatarPath}) {
+      {String? dotAnchor, String? avatarPath, bool modern = false}) {
     final selected = index == currentIndex;
     final target = selected ? 1.0 : 0.0;
     final size = index == 3 ? 24.0 : 22.0;
@@ -157,8 +205,12 @@ class LedgerTabBar extends ConsumerWidget {
                         curve: BeeMotion.curve,
                         tween: Tween(begin: target, end: target),
                         builder: (context, t, _) {
-                          final color =
-                              Color.lerp(inactiveColor, primaryColor, t)!;
+                          final color = Color.lerp(
+                              inactiveColor,
+                              modern
+                                  ? Theme.of(context).colorScheme.onSurface
+                                  : primaryColor,
+                              t)!;
                           final glyph = avatar != null
                               ? Container(
                                   width: size,
@@ -184,6 +236,43 @@ class LedgerTabBar extends ConsumerWidget {
                                         color: color.withValues(
                                             alpha: color.a * t)),
                                 ]);
+                          if (modern) {
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 54,
+                                  height: 30,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer
+                                        .withValues(alpha: t),
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: dotAnchor == null
+                                      ? glyph
+                                      : FeatureDot(
+                                          anchor: dotAnchor,
+                                          offset: const Offset(-2, -1),
+                                          child: glyph),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.2,
+                                        color: color,
+                                        fontWeight: FontWeight.lerp(
+                                            FontWeight.w500,
+                                            FontWeight.w700,
+                                            t))),
+                              ],
+                            );
+                          }
                           return Container(
                             padding: _tabPadding,
                             decoration: BoxDecoration(
@@ -226,7 +315,7 @@ class LedgerTabBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildCenterTabItem(Color inactiveColor) {
+  Widget _buildCenterTabItem(Color inactiveColor, {bool modern = false}) {
     return Expanded(
       child: Material(
         type: MaterialType.transparency,
@@ -252,27 +341,45 @@ class LedgerTabBar extends ConsumerWidget {
               onLongPressMoveUpdate: onCenterLongPressMoveUpdate,
               onLongPressEnd: onCenterLongPressEnd,
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.add_circle_outline,
-                        color: inactiveColor, size: 22),
-                    const SizedBox(height: 1),
-                    Text(
-                      l10n.tabRecord,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: inactiveColor,
-                        fontWeight: FontWeight.w400,
+                child: modern
+                    ? Semantics(
+                        button: true,
+                        label: l10n.tabRecord,
+                        child: Container(
+                          width: 58,
+                          height: 51,
+                          decoration: BoxDecoration(
+                            color: primaryColor,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Builder(
+                              builder: (context) => Icon(Icons.add,
+                                  size: 29,
+                                  color:
+                                      Theme.of(context).colorScheme.onPrimary)),
+                        ),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_circle_outline,
+                              color: inactiveColor, size: 22),
+                          const SizedBox(height: 1),
+                          Text(
+                            l10n.tabRecord,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            softWrap: false,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: inactiveColor,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ),

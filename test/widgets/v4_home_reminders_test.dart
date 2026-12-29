@@ -47,11 +47,11 @@ void main() {
         budgetOverviewProvider.overrideWith((ref) async => null),
       ]);
       addTearDown(container.dispose);
-      Future<void> open(int instance) async {
+      Future<void> open(int instance, TargetPlatform platform) async {
         await tester.pumpWidget(UncontrolledProviderScope(
             container: container,
             child: MaterialApp(
-                theme: beeTheme(),
+                theme: beeTheme().copyWith(platform: platform),
                 locale: const Locale('zh'),
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
@@ -69,10 +69,14 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await open(0);
-      expect(find.byType(BeeStatus), findsNWidgets(2));
+      await open(0, TargetPlatform.android);
       final l10n =
           AppLocalizations.of(tester.element(find.byType(HomeReminders)));
+      expect(find.text(l10n.budgetSetupAction), findsNothing);
+      expect(find.text(l10n.homeLastMonthReportView), findsOneWidget);
+
+      await open(1, TargetPlatform.iOS);
+      expect(find.byType(BeeStatus), findsNWidgets(2));
       await tester.tap(find.text(l10n.homeLastMonthReportView).first);
       await tester.pumpAndSettle();
       // 自定义每月10日起算：1月5日属于12月，查看其前一个月11月。
@@ -85,7 +89,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(budgetVisits, 1);
       expect(find.byType(BeeStatus), findsOneWidget);
-      await open(1);
+      await open(2, TargetPlatform.iOS);
       expect(find.byType(BeeStatus), findsNWidgets(2));
       final close =
           MaterialLocalizations.of(tester.element(find.byType(HomeReminders)))
@@ -94,7 +98,7 @@ void main() {
       await tester.pumpAndSettle();
       prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(HomeReminderPolicy.monthlyKey), '2027-1');
-      await open(2);
+      await open(3, TargetPlatform.iOS);
       expect(find.byType(BeeStatus), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

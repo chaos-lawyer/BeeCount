@@ -121,10 +121,12 @@ class BeeLedgerActions extends StatelessWidget {
     required this.actions,
     required this.onSelected,
     this.shared = false,
+    this.icon,
     this.details,
   });
   final String name, subtitle;
   final bool shared;
+  final Widget? icon;
   final Widget? details;
   final List<BeeAction> actions;
   final ValueChanged<String> onSelected;
@@ -145,8 +147,9 @@ class BeeLedgerActions extends StatelessWidget {
                           .withValues(alpha: .1),
                       borderRadius: BorderRadius.circular(14)),
                   child: Center(
-                      child: BeeLineIcon(shared ? 'Users' : 'BookOpen',
-                          size: 21))),
+                      child: icon ??
+                          BeeLineIcon(shared ? 'Users' : 'BookOpen',
+                              size: 21))),
               const SizedBox(width: 10),
               Expanded(
                   child: Column(

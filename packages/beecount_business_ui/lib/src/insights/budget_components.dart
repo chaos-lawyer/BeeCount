@@ -90,6 +90,7 @@ class BeeBudgetOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), statusColor = _budgetColor(context, tone);
+    final android = theme.platform == TargetPlatform.android;
     Widget money(String value, double size,
             {Color? color, Alignment alignment = Alignment.centerLeft}) =>
         FittedBox(
@@ -104,9 +105,12 @@ class BeeBudgetOverview extends StatelessWidget {
                     color: color,
                     fontFeatures: const [FontFeature.tabularFigures()])));
     Widget caption(String text) => Text(text,
-        style: TextStyle(fontSize: 11, height: 1.5, color: theme.hintColor));
+        style: TextStyle(
+            fontSize: android ? 13 : 11, height: 1.5, color: theme.hintColor));
     return BeeSurface(
-        padding: const EdgeInsets.all(20),
+        padding: android
+            ? const EdgeInsets.symmetric(horizontal: 18, vertical: 12)
+            : const EdgeInsets.all(20),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ConstrainedBox(
@@ -119,63 +123,83 @@ class BeeBudgetOverview extends StatelessWidget {
                 if (onEdit != null)
                   TextButton(onPressed: onEdit, child: Text(editLabel))
               ])),
-          const SizedBox(height: 12),
-          LayoutBuilder(builder: (context, box) {
-            final ringSize = box.maxWidth < 290 ? 104.0 : 128.0;
-            final color = tone == BeeBudgetTone.normal
-                ? theme.colorScheme.primary
-                : statusColor;
-            return Row(children: [
-              SizedBox.square(
-                  key: const ValueKey('budget-usage-ring'),
-                  dimension: ringSize,
-                  child: Semantics(
-                      label: '$usedLabel $progressLabel',
-                      child: ExcludeSemantics(
-                          child: Stack(alignment: Alignment.center, children: [
-                        Positioned.fill(
-                            child: Padding(
-                                padding: const EdgeInsets.all(5),
-                                child: _budgetIndicator(
-                                    context,
-                                    color,
-                                    (color) => CircularProgressIndicator(
-                                        value: progress.isFinite
-                                            ? progress.clamp(0, 1)
-                                            : 0,
-                                        strokeWidth: 10,
-                                        color: color,
-                                        backgroundColor:
-                                            color.withValues(alpha: .14))))),
-                        Padding(
-                            padding: const EdgeInsets.all(22),
-                            child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      caption(usedLabel),
-                                      const SizedBox(height: 4),
-                                      money(progressLabel, 24,
-                                          alignment: Alignment.center)
-                                    ])))
-                      ])))),
-              const SizedBox(width: 18),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                    caption(remainingLabel),
-                    const SizedBox(height: 5),
-                    money(remaining, 24,
-                        color:
-                            negativeRemaining ? theme.colorScheme.error : null),
-                    const SizedBox(height: 8),
-                    caption('$totalLabel $amount')
-                  ]))
-            ]);
-          }),
-          const SizedBox(height: 18),
+          if (android) ...[
+            caption(remainingLabel),
+            const SizedBox(height: 4),
+            money(remaining, 34,
+                color: negativeRemaining ? theme.colorScheme.error : null),
+            const SizedBox(height: 14),
+            BeeBudgetProgress(
+                key: const ValueKey('budget-usage-bar'),
+                progress: progress,
+                tone: tone,
+                label: '$usedLabel $progressLabel'),
+            const SizedBox(height: 8),
+            Wrap(alignment: WrapAlignment.spaceBetween, spacing: 8, children: [
+              caption('$totalLabel $amount'),
+              caption('$usedLabel $progressLabel')
+            ])
+          ] else ...[
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, box) {
+              final ringSize = box.maxWidth < 290 ? 104.0 : 128.0;
+              final color = tone == BeeBudgetTone.normal
+                  ? theme.colorScheme.primary
+                  : statusColor;
+              return Row(children: [
+                SizedBox.square(
+                    key: const ValueKey('budget-usage-ring'),
+                    dimension: ringSize,
+                    child: Semantics(
+                        label: '$usedLabel $progressLabel',
+                        child: ExcludeSemantics(
+                            child:
+                                Stack(alignment: Alignment.center, children: [
+                          Positioned.fill(
+                              child: Padding(
+                                  padding: const EdgeInsets.all(5),
+                                  child: _budgetIndicator(
+                                      context,
+                                      color,
+                                      (color) => CircularProgressIndicator(
+                                          value: progress.isFinite
+                                              ? progress.clamp(0, 1)
+                                              : 0,
+                                          strokeWidth: 10,
+                                          color: color,
+                                          backgroundColor:
+                                              color.withValues(alpha: .14))))),
+                          Padding(
+                              padding: const EdgeInsets.all(22),
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        caption(usedLabel),
+                                        const SizedBox(height: 4),
+                                        money(progressLabel, 24,
+                                            alignment: Alignment.center)
+                                      ])))
+                        ])))),
+                const SizedBox(width: 18),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                      caption(remainingLabel),
+                      const SizedBox(height: 5),
+                      money(remaining, 24,
+                          color: negativeRemaining
+                              ? theme.colorScheme.error
+                              : null),
+                      const SizedBox(height: 8),
+                      caption('$totalLabel $amount')
+                    ]))
+              ]);
+            })
+          ],
+          const SizedBox(height: 16),
           Divider(height: 1, color: BeeCardTheme.of(context).divider),
           const SizedBox(height: 16),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

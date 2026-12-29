@@ -14,6 +14,7 @@ export 'src/hsv_color_picker.dart';
 export 'src/foundations.dart';
 export 'src/dialogs.dart';
 export 'src/controls.dart';
+export 'src/vertical_stepper.dart';
 export 'src/code_components.dart';
 export 'src/form_components.dart';
 export 'src/selection_components.dart';
@@ -97,11 +98,11 @@ class BeeSurface extends StatelessWidget {
       {super.key,
       required this.child,
       this.padding = const EdgeInsets.all(16),
-      this.borderRadius = const BorderRadius.all(Radius.circular(22)),
+      this.borderRadius,
       this.background});
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final BorderRadius borderRadius;
+  final BorderRadius? borderRadius;
 
   /// Optional controlled decoration; the content keeps its layout and hit targets.
   final Widget? background;
@@ -109,6 +110,9 @@ class BeeSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = BeeCardTheme.of(context);
+    final radius = borderRadius ??
+        BorderRadius.circular(
+            Theme.of(context).platform == TargetPlatform.android ? 16 : 22);
     final ownsBackdrop =
         context.dependOnInheritedWidgetOfExactType<_BeeSurfaceBackdrop>() ==
             null;
@@ -120,7 +124,7 @@ class BeeSurface extends StatelessWidget {
         ModalRoute.of(context) is! PopupRoute;
     Widget content = Material(
       color: background == null ? cards.surface : Colors.transparent,
-      borderRadius: borderRadius,
+      borderRadius: radius,
       clipBehavior: background == null ? Clip.none : Clip.antiAlias,
       child: background == null
           ? Padding(padding: padding, child: child)
@@ -133,7 +137,7 @@ class BeeSurface extends StatelessWidget {
     );
     if (needsBlur) {
       content = ClipRRect(
-          borderRadius: borderRadius,
+          borderRadius: radius,
           child: BackdropFilter(
               filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
               child: content));

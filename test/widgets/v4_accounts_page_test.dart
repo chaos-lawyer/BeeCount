@@ -483,6 +483,8 @@ void main() {
     final restore =
         find.descendant(of: card, matching: find.text(l.accountRestore));
     await tester.ensureVisible(restore);
+    await tester.pumpAndSettle();
+    expect(restore.hitTestable(), findsOneWidget);
     await tester.tap(restore);
     await tester.pumpAndSettle();
     await tester

@@ -10,6 +10,8 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/recording_preferences.dart';
+import 'recording/bindings/recording_accounts.dart';
 import '../../data/db.dart';
 import '../../models/financial_amounts.dart';
 import '../../data/repositories/local/local_repository.dart';
@@ -174,7 +176,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   @override
   void initState() {
     super.initState();
-    _cardInitialDate = widget.initialDate ?? DateUtils.dateOnly(DateTime.now());
+
     _selectedType = widget.initialKind == 'income'
         ? 1
         : widget.initialKind == 'transfer'
@@ -190,6 +192,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     super.didChangeDependencies();
     if (!_cardStarted) {
       _cardStarted = true;
+      final now = DateTime.now();
+      _cardInitialDate = widget.initialDate ??
+          (_androidRecording ? now : DateUtils.dateOnly(now));
       _initializeCardEditor();
     }
     if (BeeMotion.reduced(context)) {
@@ -297,10 +302,13 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cards = BeeCardTheme.fromBrightness(theme.brightness);
+    final cards = _androidRecording
+        ? BeeCardTheme.of(context).copyWith(surfaceBlur: 0)
+        : BeeCardTheme.fromBrightness(theme.brightness);
     final l10n = AppLocalizations.of(context);
-    final onPrimary =
-        ThemeData.estimateBrightnessForColor(theme.colorScheme.primary) ==
+    final onPrimary = _androidRecording
+        ? theme.colorScheme.onPrimary
+        : ThemeData.estimateBrightnessForColor(theme.colorScheme.primary) ==
                 Brightness.light
             ? const Color(0xff262829)
             : Colors.white;
@@ -323,6 +331,28 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         !widget.isCopy &&
         widget.editingTransactionId == null &&
         widget.onTransactionSaved == null;
+    // Only suggest an account for a new, unpinned draft. Existing entries,
+    // AI prefills, explicit "no account" and transfer drafts keep their choice.
+    final suggestAccount = _androidRecording &&
+        !_updatingAccount &&
+        allowBatch &&
+        _useDefaultAccount &&
+        !_batch.account &&
+        _carriedDraft == null &&
+        _retryTransactionId == null &&
+        ref.watch(accountFeatureEnabledProvider).valueOrNull == true &&
+        (ref.watch(preferCategoryAccountProvider).valueOrNull ?? true);
+    final suggestion = suggestAccount && category != null
+        ? ref.watch(recordingCategoryAccountProvider((
+            ledgerId: _cardLedgerId,
+            kind: kind,
+            categoryId: category.id,
+            categorySyncId: category.syncId,
+            draft: _cardEditorKey,
+          )))
+        : null;
+    final resolvingAccount = _updatingAccount ||
+        (suggestion?.isLoading == true && suggestion?.hasValue != true);
     final ledger = allowBatch
         ? ref.watch(ledgerByIdProvider(_cardLedgerId)).valueOrNull
         : null;
@@ -348,8 +378,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
             .select((value) => value.isLoading && !value.hasValue));
     final preferredColumns = kind == 'transfer'
         ? 4
-        : ref.watch(recordingCategoryColumnsProvider
-            .select((preference) => preference.valueOrNull ?? 4));
+        : RecordingCategoryColumns.resolve(
+            context, ref.watch(recordingCategoryColumnsProvider).valueOrNull);
     // Android draws the keypad under the IME. The bottom safe area remains
     // reserved, so only the part above it overlaps the recording frame.
     final inset = MediaQuery.viewInsetsOf(context).bottom;
@@ -380,18 +410,20 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
           ]),
       child: V4PageScaffold(
         resizeToAvoidBottomInset: !_androidRecording,
-        backgroundColor: cards.canvas,
+        backgroundColor: _androidRecording ? cards.surface : cards.canvas,
         body: SafeArea(
           maintainBottomViewPadding: _androidRecording,
           child: AbsorbPointer(
             absorbing: _cardSaving,
             child: Column(children: [
               RecordingHeader(
-                  height: MediaQuery.sizeOf(context).height -
-                              MediaQuery.viewPaddingOf(context).vertical <
-                          720
-                      ? (MediaQuery.sizeOf(context).width <= 340 ? 44 : 46)
-                      : 50,
+                  height: _androidRecording
+                      ? 52
+                      : MediaQuery.sizeOf(context).height -
+                                  MediaQuery.viewPaddingOf(context).vertical <
+                              720
+                          ? (MediaQuery.sizeOf(context).width <= 340 ? 44 : 46)
+                          : 50,
                   labels: [
                     l10n.categoryExpense,
                     l10n.categoryIncome,
@@ -541,9 +573,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 moreCategoriesFallback: _moreCategoriesFallback,
                                 canSubmit:
                                     (category != null || linkedReceipt) &&
-                                        !_updatingAccount,
+                                        !resolvingAccount,
                                 blockedSubmitLabel:
-                                    pendingCategory || _updatingAccount
+                                    pendingCategory || resolvingAccount
                                         ? l10n.commonSave
                                         : null,
                                 onLedgerChanged:
@@ -554,7 +586,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                     _cardReset ? null : widget.initialAmount,
                                 initialNote:
                                     _cardReset ? null : widget.initialNote,
-                                initialAccountId: _cardInitialAccountId,
+                                useCategoryAccount: suggestAccount,
+                                initialAccountId: suggestion?.valueOrNull ??
+                                    _cardInitialAccountId,
                                 initialTagIds: _cardReset
                                     ? _batch.retained
                                     : widget.initialTagIds,
@@ -587,7 +621,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                       categoryDraft.ledgerId != _cardLedgerId ||
                                       (category == null && !linkedReceipt) ||
                                       _cardSaving ||
-                                      _updatingAccount) {
+                                      resolvingAccount) {
                                     return;
                                   }
                                   setState(() => _cardSaving = true);
@@ -960,8 +994,14 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         _cardCategory = null;
         _cardDirty = false;
         _retryTransactionId = null;
-        _cardInitialDate =
-            DateUtils.dateOnly(_batch.date ? res.date : DateTime.now());
+        final now = DateTime.now();
+        final retainedDay = _batch.date ? res.date : now;
+        _cardInitialDate = _androidRecording &&
+                (!_batch.date ||
+                    (DateUtils.isSameDay(now, retainedDay) &&
+                        retainedDay != DateUtils.dateOnly(retainedDay)))
+            ? now
+            : DateUtils.dateOnly(retainedDay);
       });
     }
     if (!res.continueAdding && mounted && Navigator.of(context).canPop()) {

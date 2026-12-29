@@ -6,9 +6,11 @@ class BeeLedgerChoice {
       {required this.id,
       required this.name,
       required this.currency,
+      this.icon,
       this.detail});
   final String id, name, currency;
   final String? detail;
+  final Widget? icon;
 }
 
 class BeeLedgerPicker extends StatelessWidget {
@@ -44,7 +46,7 @@ class BeeLedgerPicker extends StatelessWidget {
                           if (l.detail != null) l.detail!,
                           if (l.id == currentId) currentLabel
                         ].join(' · '),
-                        leading: const BeeLineIcon('BookOpen')))
+                        leading: l.icon ?? const BeeLineIcon('BookOpen')))
                     .toList(),
                 selected: currentId,
                 searchLabel: searchLabel,

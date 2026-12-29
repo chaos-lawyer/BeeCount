@@ -398,7 +398,7 @@ void main() {
     });
   }
 
-  testWidgets('应用冬日皮肤前后保留原版胶囊尺寸、标签与五个点击区域', (t) async {
+  testWidgets('安卓默认底栏与冬日胶囊皮肤均有五个可用点击区域', (t) async {
     final runtime = _TestPremiumSkins();
     container.dispose();
     container = await makeContainer(premium: runtime);
@@ -419,13 +419,22 @@ void main() {
         ));
     final dock = find.byType(LedgerTabBar);
     final art = find.byKey(const ValueKey('test-navigation-artwork'));
-    final original = checkTabGeometry(t, dock);
+    final plain = find.descendant(of: dock, matching: find.byType(InkWell));
+    expect(plain, findsNWidgets(5));
+    expect(find.bySemanticsLabel(t.widget<LedgerTabBar>(dock).l10n.tabRecord),
+        findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      expect(t.getSize(plain.at(i)).height, greaterThanOrEqualTo(48));
+      await t.tap(plain.at(i));
+    }
+    expect(taps, [0, 2, -1, 1, 3]);
+    taps.clear();
     expect(art, findsNothing);
     runtime.grants.add(_TestPremiumSkins.secondPack);
     await runtime.select(_TestPremiumSkins.otherId,
         const SkinAppearance(skinId: _TestPremiumSkins.otherId));
     await t.pumpAndSettle();
-    expect(checkTabGeometry(t, dock), original);
+    checkTabGeometry(t, dock);
     expect(art, findsOneWidget);
     expect(t.getSize(art),
         t.getSize(find.descendant(of: dock, matching: find.byType(ClipRRect))));

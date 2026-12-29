@@ -1,0 +1,13 @@
+<resources>
+    <string name="probe_app_name">BeeCount Probe</string>
+    <string name="probe_service_name">BeeCount · Page probe</string>
+    <string name="probe_tile">Page probe</string>
+    <string name="probe_description">Check payment results or bill details in WeChat and Alipay. Read once after a tile tap or countdown. Only redacted field statistics are saved. No screenshots, uploads or entries.</string>
+    <string name="probe_setup">Open Me → Page probe to consent and enable the service</string>
+    <string name="probe_collapse">Close Quick Settings and stay on the receipt</string>
+    <string name="probe_cancel">Probe cancelled</string>
+    <string name="probe_done">Probe complete. View the redacted report in Me.</string>
+    <string name="probe_failed">Page not read. See Me for details.</string>
+    <string name="probe_locked">Unlock and try again</string>
+    <string name="probe_active">Tap to cancel</string>
+</resources>

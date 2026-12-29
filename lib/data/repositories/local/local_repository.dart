@@ -10,6 +10,7 @@ import '../../db.dart';
 import '../../../cloud/sync/change_tracker.dart';
 import '../../../cloud/sync/transaction_sync_payload.dart' show readTransactionSyncTags;
 import '../../../services/currency/rate_math.dart';
+import '../../../services/data/recurring_transaction_service.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../../../utils/credit_card_statement.dart';
@@ -2801,6 +2802,11 @@ class LocalRepository extends BaseRepository {
     required DateTime startDate,
     DateTime? endDate,
     bool enabled = true,
+    String executionMode = 'auto',
+    int? reminderDays,
+    bool notifyAfter = false,
+    DateTime? lastGeneratedDate,
+    DateTime? lastSkippedDate,
     String? currencyCode,
     List<int>? tagIds,
   }) =>
@@ -2820,6 +2826,11 @@ class LocalRepository extends BaseRepository {
         startDate: startDate,
         endDate: endDate,
         enabled: enabled,
+        executionMode: executionMode,
+        reminderDays: reminderDays,
+        notifyAfter: notifyAfter,
+        lastGeneratedDate: lastGeneratedDate,
+        lastSkippedDate: lastSkippedDate,
         currencyCode: currencyCode,
         tagIds: tagIds,
       );
@@ -2842,6 +2853,9 @@ class LocalRepository extends BaseRepository {
     required DateTime startDate,
     DateTime? endDate,
     bool? enabled,
+    String? executionMode,
+    int? reminderDays,
+    bool? notifyAfter,
     DateTime? lastGeneratedDate,
     bool updateLastGeneratedDate = false,
     String? currencyCode,
@@ -2864,6 +2878,9 @@ class LocalRepository extends BaseRepository {
         startDate: startDate,
         endDate: endDate,
         enabled: enabled,
+        executionMode: executionMode,
+        reminderDays: reminderDays,
+        notifyAfter: notifyAfter,
         lastGeneratedDate: lastGeneratedDate,
         updateLastGeneratedDate: updateLastGeneratedDate,
         currencyCode: currencyCode,
@@ -2875,72 +2892,134 @@ class LocalRepository extends BaseRepository {
     required int recurringId,
     required DateTime scheduledDate,
   }) async {
-    // Local-First: check Cloud ownership before acquiring the SQLite write
-    // transaction lock so a network version probe never stalls DB writes.
+    // Run any capability probe before acquiring the SQLite write lock.
     if (await cloudExecutesRecurring()) return null;
-    final targetDay =
-        DateTime(scheduledDate.year, scheduledDate.month, scheduledDate.day);
+    final day = RecurringTransactionService.dateOnly(scheduledDate);
     return db.transaction(() async {
-      final current = await (db.select(db.recurringTransactions)
-            ..where((r) => r.id.equals(recurringId)))
-          .getSingleOrNull();
+      final current = await _localRuleForAction(recurringId);
       if (current == null ||
           !current.enabled ||
-          current.cloudRuleId != null ||
-          current.cloudHandoffKey != null) {
+          current.executionMode != 'auto' ||
+          RecurringTransactionService.nextActionDate(current, day) != day) {
         return null;
       }
-      // Recheck inside the same transaction as the posting and cursor advance
-      // (using a local-only check by default so no network I/O happens under
-      // the SQLite write lock) to prevent duplicate local postings if Cloud
-      // took ownership while this call was queued.
-      if (await _recheckCloudExecutesRecurring()) return null;
-
-      if (current.lastGeneratedDate != null) {
-        final lastDay = DateTime(
-          current.lastGeneratedDate!.year,
-          current.lastGeneratedDate!.month,
-          current.lastGeneratedDate!.day,
-        );
-        if (!targetDay.isAfter(lastDay)) return null;
-      }
-
-      final ledger = await getLedgerById(current.ledgerId);
-      if (ledger == null) return null;
-
-      final fromAccount = current.accountId != null
-          ? await getAccount(current.accountId!)
-          : null;
-      final toAccount = current.toAccountId != null
-          ? await getAccount(current.toAccountId!)
-          : null;
-      if ((fromAccount?.hidden ?? false) || (toAccount?.hidden ?? false)) {
-        return null;
-      }
-      if ((current.accountId != null && fromAccount == null) ||
-          (current.toAccountId != null && toAccount == null)) {
-        return null;
-      }
-
-      final txCurrency =
-          current.accountId != null ? null : current.currencyCode;
-      final tags = await db.resolveTagsBySyncIds(ledger, current.tagSyncIds);
-      final txId = await addTransaction(
-        ledgerId: current.ledgerId,
-        type: current.type,
-        amount: current.amount,
-        categoryId: current.categoryId,
-        accountId: current.accountId,
-        toAccountId: current.toAccountId,
-        happenedAt: targetDay,
-        note: current.note,
-        recurringId: current.id,
-        currencyCode: txCurrency,
-        tagIds: tags.map((tag) => tag.id).toList(),
-      );
-      await updateLastGeneratedDate(current.id, targetDay);
-      return await _transactionRepo.getTransactionById(txId);
+      return _postRecurring(current, day, current.amount);
     });
+  }
+
+  Future<RecurringTransaction?> _localRuleForAction(int id) async {
+    final current = await (db.select(db.recurringTransactions)
+          ..where((r) => r.id.equals(id)))
+        .getSingleOrNull();
+    // Recheck ownership inside the same SQLite transaction as the posting.
+    // Only consult the locally persisted Cloud capability while holding a lock.
+    if (current == null ||
+        current.cloudRuleId != null ||
+        current.cloudHandoffKey != null ||
+        await _recheckCloudExecutesRecurring()) {
+      return null;
+    }
+    return current;
+  }
+
+  @override
+  Future<bool> resolveRecurringOccurrence({
+    required RecurringTransaction rule,
+    required DateTime scheduledDate,
+    required String action,
+    double? amount,
+  }) =>
+      db.transaction(() async {
+        final current = await _localRuleForAction(rule.id);
+        // Compare the complete persisted snapshot, not just updatedAt (SQLite
+        // timestamps can have only second precision).
+        if (current == null || current != rule) return false;
+        final day = RecurringTransactionService.dateOnly(scheduledDate);
+        final now = DateTime.now();
+        if (action == 'dismiss_notice') {
+          if (day != current.postedNoticeAt || amount != null) return false;
+          await (db.update(db.recurringTransactions)
+                ..where((r) => r.id.equals(rule.id)))
+              .write(RecurringTransactionsCompanion(
+            postedNoticeAt: const d.Value(null),
+            postedNoticeAmount: const d.Value(null),
+            postedNoticeCurrency: const d.Value(null),
+            updatedAt: d.Value(now),
+          ));
+          return true;
+        }
+        if (RecurringTransactionService.nextActionDate(current, now) != day) {
+          return false;
+        }
+        if (action == 'skip_occurrence' && amount == null) {
+          await (db.update(db.recurringTransactions)
+                ..where((r) => r.id.equals(rule.id)))
+              .write(RecurringTransactionsCompanion(
+            lastSkippedDate: d.Value(day),
+            updatedAt: d.Value(now),
+          ));
+          return true;
+        }
+        if (action != 'confirm_occurrence' ||
+            current.executionMode != 'confirm' ||
+            day.isAfter(now)) {
+          return false;
+        }
+        final value = amount ?? current.amount;
+        if (!value.isFinite || value <= 0) return false;
+        return await _postRecurring(current, day, value) != null;
+      });
+
+  /// Both automatic and confirmed entries use the same account, tag, FX and
+  /// sync path. The optional single payment amount never edits the template.
+  Future<Transaction?> _postRecurring(
+      RecurringTransaction current, DateTime targetDay, double amount) async {
+    final ledger = await getLedgerById(current.ledgerId);
+    if (ledger == null) return null;
+
+    final fromAccount = current.accountId != null
+        ? await getAccount(current.accountId!)
+        : null;
+    final toAccount = current.toAccountId != null
+        ? await getAccount(current.toAccountId!)
+        : null;
+    if ((fromAccount?.hidden ?? false) || (toAccount?.hidden ?? false)) {
+      return null;
+    }
+    if ((current.accountId != null && fromAccount == null) ||
+        (current.toAccountId != null && toAccount == null)) {
+      return null;
+    }
+
+    final txCurrency =
+        current.accountId != null ? null : current.currencyCode;
+    final tags = await db.resolveTagsBySyncIds(ledger, current.tagSyncIds);
+    final txId = await addTransaction(
+      ledgerId: current.ledgerId,
+      type: current.type,
+      amount: amount,
+      categoryId: current.categoryId,
+      accountId: current.accountId,
+      toAccountId: current.toAccountId,
+      happenedAt: targetDay,
+      note: current.note,
+      recurringId: current.id,
+      currencyCode: txCurrency,
+      tagIds: tags.map((tag) => tag.id).toList(),
+    );
+    final posted = await _transactionRepo.getTransactionById(txId);
+    if (posted == null) throw StateError('Missing recurring transaction');
+    await (db.update(db.recurringTransactions)
+          ..where((r) => r.id.equals(current.id)))
+        .write(RecurringTransactionsCompanion(
+      lastGeneratedDate: d.Value(targetDay),
+      postedNoticeAt: d.Value(current.notifyAfter ? targetDay : null),
+      postedNoticeAmount: d.Value(current.notifyAfter ? posted.amount : null),
+      postedNoticeCurrency:
+          d.Value(current.notifyAfter ? posted.currencyCode : null),
+      updatedAt: d.Value(DateTime.now()),
+    ));
+    return posted;
   }
 
   @override

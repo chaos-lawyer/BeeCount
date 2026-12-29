@@ -13,6 +13,7 @@ enum BeeTransactionKind { expense, income, transfer }
 Color beeTransactionColor(BuildContext context, BeeTransactionKind kind,
     {bool incomeIsRed = true}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
+  final android = Theme.of(context).platform == TargetPlatform.android;
   final mapped = incomeIsRed
       ? kind
       : switch (kind) {
@@ -21,6 +22,10 @@ Color beeTransactionColor(BuildContext context, BeeTransactionKind kind,
           BeeTransactionKind.transfer => BeeTransactionKind.transfer,
         };
   return switch (mapped) {
+    BeeTransactionKind.expense when android =>
+      dark ? const Color(0xff77d5be) : const Color(0xff087361),
+    BeeTransactionKind.income when android =>
+      dark ? const Color(0xffff9993) : const Color(0xffb03e3e),
     BeeTransactionKind.expense =>
       dark ? const Color(0xff79c8ad) : const Color(0xff25856d),
     BeeTransactionKind.income =>

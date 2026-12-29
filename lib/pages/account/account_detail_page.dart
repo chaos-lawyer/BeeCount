@@ -15,7 +15,9 @@ import 'detail/widgets/account_detail_sections.dart';
 import 'detail/widgets/account_reconcile_sheet.dart';
 import '../shared/resources/widgets/detail_period_controls.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import '../main/home/widgets/day_section_header.dart';
 import '../shared/transactions/bindings/transaction_tile.dart';
+import '../shared/transactions/transaction_day_card_row.dart';
 import '../../providers.dart';
 import '../../services/billing/post_processor.dart';
 import '../../utils/account_type_utils.dart';
@@ -100,7 +102,8 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         final tx = row.t;
         if (tx.accountId != c.account.id ||
             c.start != null && tx.happenedAt.isBefore(c.start!) ||
-            c.endExclusive != null && !tx.happenedAt.isBefore(c.endExclusive!)) {
+            c.endExclusive != null &&
+                !tx.happenedAt.isBefore(c.endExclusive!)) {
           continue;
         }
         if (query.isNotEmpty &&
@@ -115,6 +118,31 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         index: ReimbursementBatch.index(txs.values));
   }
 
+  // Use the same original-currency amounts and inclusion rules as the
+  // account cashflow card. Count individual receipts before merging their rows.
+  Map<DateTime, ({double income, double expense})> _dailyTotals() {
+    final totals = <DateTime, ({double income, double expense})>{};
+    for (final tx in c.rows) {
+      if (tx.excludeFromStats ||
+          tx.accountId != c.account.id ||
+          tx.type == 'transfer') {
+        continue;
+      }
+      final day = DateUtils.dateOnly(tx.happenedAt.toLocal());
+      final previous = totals[day] ?? (income: 0.0, expense: 0.0);
+      totals[day] = (
+        income: previous.income + (tx.type == 'income' ? tx.amount : 0),
+        expense: previous.expense + (tx.type == 'expense' ? tx.amount : 0),
+      );
+    }
+    // Without the next page we cannot know whether its first row belongs
+    // to the same day. Never label a partial sum as a daily total.
+    if (c.hasMore && c.rows.isNotEmpty) {
+      totals.remove(DateUtils.dateOnly(c.rows.last.happenedAt.toLocal()));
+    }
+    return totals;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -126,9 +154,13 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         builder: (context, _) => Consumer(builder: (context, ref, _) {
               final grouped = _visibleRows(ref);
               final rows = grouped.rows;
+              // A global amount ranking can interleave days.
+              final byDay = !c.sort.startsWith('amount');
+              final hidden = ref.watch(hideAmountsProvider);
+              final totals = byDay && !hidden ? _dailyTotals() : null;
               final metadata = ref.watch(
                   accountRowMetadataProvider(rows.map((t) => t.id).join(',')));
-              final hidden = ref.watch(hideAmountsProvider);
+
               final valuationStyle =
                   isValuationStyleAccountType(c.account.type);
               final leftActionLabel = switch (c.account.type) {
@@ -452,20 +484,40 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                   t.accountId != c.account.id
                                               ? 1
                                               : 0;
-                                  return Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 16),
-                                      decoration: BoxDecoration(
-                                          color:
-                                              BeeCardTheme.of(context).surface,
-                                          borderRadius: BorderRadius.vertical(
-                                              top: index == 1
-                                                  ? const Radius.circular(22)
-                                                  : Radius.zero,
-                                              bottom: index == rows.length
-                                                  ? const Radius.circular(22)
-                                                  : Radius.zero)),
+                                  final day = DateUtils.dateOnly(
+                                      t.happenedAt.toLocal());
+                                  bool sameDay(int i) => DateUtils.isSameDay(
+                                      day, rows[i].happenedAt.toLocal());
+                                  final first = index == 1 ||
+                                      (byDay && !sameDay(index - 2));
+                                  final last = index == rows.length ||
+                                      (byDay && !sameDay(index));
+                                  final total = totals?[day];
+                                  return TransactionDayCardRow(
+                                      first: first,
+                                      last: last,
+                                      separated: first && index > 1,
                                       child: Column(children: [
+                                        if (byDay && first) ...[
+                                          DaySectionHeader(
+                                            dateText: day
+                                                .toIso8601String()
+                                                .split('T')
+                                                .first,
+                                            prominent: true,
+                                            flatSurface: true,
+                                            expenseLabel: l.homeExpense,
+                                            income: total?.income ?? 0,
+                                            expense: total?.expense ?? 0,
+                                            hide: hidden,
+                                            allowQuickAdd: !c.account.hidden &&
+                                                c.account.id >= 0,
+                                            onQuickAdd: (date) => _perform(
+                                                () => _record(date: date)),
+                                          ),
+                                          const Divider(
+                                              height: 1, thickness: .6),
+                                        ],
                                         TransactionTileBinding(
                                             key: ValueKey(
                                                 'account-transaction-${t.id}'),
@@ -486,7 +538,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                     .valueOrNull
                                                     ?.attachments[t.id] ??
                                                 0,
-                                            fullDate: true,
+                                            fullDate: !byDay,
                                             allLedgers: true,
                                             allowManagement: ledger != null &&
                                                 canRecordInLedger(ledger),
@@ -494,8 +546,11 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                             baseCurrency: ledger?.currency,
                                             transferDirection: direction,
                                             onReturned: _refresh),
-                                        if (index < rows.length)
-                                          const Divider(height: 1, indent: 46)
+                                        if (!last)
+                                          const Divider(
+                                              height: 1,
+                                              thickness: .6,
+                                              indent: 48)
                                       ]));
                                 }))
               ]));

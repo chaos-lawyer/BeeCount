@@ -140,7 +140,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
     if (mounted) _refresh();
   }
 
-  Future<void> _record() async {
+  Future<void> _record({DateTime? date}) async {
     if (c.account.hidden || c.account.id < 0) return;
     final ledgerSwitch = await _resolveEditorLedger();
     if (ledgerSwitch == null || !mounted) return;
@@ -150,6 +150,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
           MaterialPageRoute(
               builder: (_) => TransactionEditorPage(
                   initialKind: 'expense',
+                  initialDate: date,
                   initialAccountId: c.account.id,
                   initialCurrencyCode: c.account.currency)));
     } finally {

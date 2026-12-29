@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db.dart';
 import '../../../providers.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/ledger_icons_provider.dart';
+import 'ledger_icon.dart';
 
 /// Keeps the original immediate-result dialog contract for chat and recurring bills.
 Future<int?> showLedgerSelector(
@@ -55,6 +57,9 @@ class _LedgerSelectorDialogState extends ConsumerState<LedgerSelectorDialog> {
                   BeeLedgerChoice(
                       id: '${ledger.id}',
                       name: ledger.name,
+                      icon: LedgerListIcon(
+                          syncId: ledgerIconKey(ledger.id, ledger.syncId),
+                          shared: ledger.isShared),
                       currency: ledger.currency)
               ],
               currentId: widget.currentLedgerId?.toString(),

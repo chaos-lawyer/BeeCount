@@ -5,18 +5,24 @@ import '../../dev/component_gallery/component_gallery_page.dart';
 import 'home/widgets/home_reminders.dart';
 import 'home/widgets/home_overview.dart';
 import 'home/widgets/home_journal.dart';
+import 'home/widgets/home_pull_search.dart';
+import 'home/widgets/home_pending_billing.dart';
+import 'home/widgets/home_recurring.dart';
 import 'home/bindings/home_transaction_feed.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:async';
 import '../budget/budget_page.dart';
 import '../../providers.dart';
+import '../../models/home_transaction_preview.dart';
 import 'home/widgets/home_header.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import 'home/bindings/transaction_list.dart';
 import '../transaction/search_page.dart';
+import '../transaction/transaction_detail_page.dart';
 import '../transaction/search/bindings/transaction_search.dart';
 import '../ai/ai_chat_page.dart';
 import '../ai/task_center/ai_task_center_page.dart';
@@ -187,47 +193,106 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   // FlutterListView不需要手动计算偏移量，直接使用jumpToIndex即可！
 
-  // 日期选择处理
+  DateTime get _lastMonthDate =>
+      Theme.of(context).platform == TargetPlatform.android
+          ? DateUtils.addDaysToDate(DateTime.now(), 365)
+          : DateTime.now();
+
   Future<void> _handleDateSelection() async {
-    final month = ref.read(selectedMonthProvider);
     final res = await showWheelDatePicker(
       context,
-      initial: month,
+      initial: ref.read(selectedMonthProvider),
       mode: WheelDatePickerMode.ym,
-      maxDate: DateTime.now(),
+      maxDate: _lastMonthDate,
     );
+    if (mounted && res != null) _selectMonth(DateTime(res.year, res.month));
+  }
 
-    if (res != null) {
-      final targetMonth = DateTime(res.year, res.month, 1);
-      ref.read(selectedMonthProvider.notifier).state = targetMonth;
+  void _stepMonth(int step) {
+    if (_isJumping) return;
+    final current = ref.read(selectedMonthProvider);
+    final next = DateTime(current.year, current.month + step);
+    if (next.year < 2000 || next.isAfter(_lastMonthDate)) return;
+    HapticFeedback.selectionClick();
+    _selectMonth(next);
+  }
 
-      // 使用FlutterListView的精准跳转
-      if (_periodOnly) {
-        _transactionListKey.currentState?.jumpToTop();
-      } else {
-        await _jumpToTargetMonth(targetMonth);
-      }
+  void _selectMonth(DateTime month) {
+    // A pending notification about the old visible rows must not undo a swipe.
+    _debounceTimer?.cancel();
+    ref.read(selectedMonthProvider.notifier).state = month;
+    if (_periodOnly) {
+      _transactionListKey.currentState?.jumpToTop();
+    } else {
+      unawaited(_jumpToTargetMonth(month));
     }
   }
 
-  void _openJournalSearch({bool batch = false, bool filters = false}) {
+  void _togglePeriod() {
+    _visibleHeaders.clear();
+    _debounceTimer?.cancel();
+    setState(() => _periodOnly = !_periodOnly);
+    _transactionListKey.currentState?.jumpToTop();
+  }
+
+  void _openJournalSearch(
+      {bool batch = false, bool filters = false, bool pulled = false}) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     _transactionListKey.currentState?.switchToStreamMode();
     final scope = _periodOnly || batch || filters
         ? TransactionSearchFilter.period(ref.read(selectedMonthProvider),
             ref.read(currentMonthStartDayProvider))
         : const TransactionSearchFilter();
+    final page = SearchPage(
+      initialBatchMode: batch,
+      initialFilter: scope,
+      initialOpenFilter: filters,
+      autofocus: pulled,
+    );
+    if (!pulled) {
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+      return;
+    }
+    // Continue the downward motion into the search field without sliding
+    // the whole journal sideways. The reverse transition restores its offset.
     Navigator.push(
         context,
-        MaterialPageRoute(
-            builder: (_) => SearchPage(
-                initialBatchMode: batch, initialFilter: scope, initialOpenFilter: filters)));
+        PageRouteBuilder<void>(
+          transitionDuration:
+              BeeMotion.duration(context, const Duration(milliseconds: 230)),
+          reverseTransitionDuration:
+              BeeMotion.duration(context, BeeMotion.standard),
+          pageBuilder: (_, __, ___) => page,
+          transitionsBuilder: (_, animation, __, child) {
+            final enter = animation.drive(CurveTween(curve: BeeMotion.curve));
+            return FadeTransition(
+              opacity: enter,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, -.035), end: Offset.zero)
+                    .animate(enter),
+                child: child,
+              ),
+            );
+          },
+        ));
   }
 
   void _openHomeTool(String value) {
     final month = ref.read(selectedMonthProvider);
     switch (value) {
+      case 'period':
+        _togglePeriod();
       case 'filter':
         _openJournalSearch(filters: true);
+      case 'reimbursement':
+        final ledgerId = ref.read(currentLedgerIdProvider);
+        Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) => ReimbursementPage(ledgerId: ledgerId)));
+      case 'budget':
+        Navigator.push(
+            context, MaterialPageRoute(builder: (_) => const BudgetPage()));
       case 'batch':
         _openJournalSearch(batch: true);
       case 'calendar':
@@ -327,6 +392,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ? null
         : periodForLabel(periodMonth.year, periodMonth.month,
             ref.watch(currentMonthStartDayProvider));
+    final android = Theme.of(context).platform == TargetPlatform.android;
     final overview = NotificationListener<SizeChangedLayoutNotification>(
         onNotification: (_) {
           _scheduleHeaderUpdate();
@@ -335,16 +401,22 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: SizeChangedLayoutNotifier(
             child: Column(key: _overviewKey, children: [
           Padding(
-              padding: const EdgeInsets.fromLTRB(17, 2, 17, 8),
+              padding: android
+                  ? const EdgeInsets.fromLTRB(16, 6, 16, 12)
+                  : const EdgeInsets.fromLTRB(17, 2, 17, 8),
               child: HomeOverview(
                   showIdentity: false,
                   jumping: _isJumping,
                   onLedgerTap: openLedger,
                   onMonthTap: _handleDateSelection,
+                  onMonthStep: android ? _stepMonth : null,
                   actions: const [])),
           HomeSubsequentRefunds(ledgerId: ledgerId),
           HomeReimbursementEntry(ledgerId: ledgerId),
+          HomeRecurring(ledgerId: ledgerId),
+          if (android) HomePendingBilling(ledgerId: ledgerId),
           HomeReminders(
+              pendingInOverview: android,
               onMonthly: (month) =>
                   SharePosterService.showPosterCarouselPreview(context,
                       year: month.year, month: month.month),
@@ -362,56 +434,105 @@ class _HomePageState extends ConsumerState<HomePage> {
                   MaterialPageRoute(builder: (_) => const AiTaskCenterPage()))),
         ])));
 
+    Widget journal(bool split) {
+      Widget feed(
+              Widget? heading, ValueChanged<HomeTransactionPreview> onReady) =>
+          HomeTransactionFeed(
+            startupPreview: initialPreview,
+            visiblePeriod: visiblePeriod,
+            onPreviewReady: onReady,
+            ledgerId: ledgerId,
+            hideAmounts: hide,
+            listKey: _transactionListKey,
+            controller: _listController,
+            leading: Column(children: [
+              if (!split) overview,
+              if (heading != null) heading,
+            ]),
+            onDateVisibilityChanged: _onHeaderVisibilityChanged,
+            emptyWidget: BeeEmptyState(
+              title: AppLocalizations.of(context).homeNoRecords,
+              message: AppLocalizations.of(context).homeNoRecordsSubtext,
+            ),
+          );
+
+      return NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0) _scheduleHeaderUpdate();
+          return false;
+        },
+        // The Android toolbar reads counts only when its sheet is opened.
+        // Reject any count cached before this preview without rebuilding rows.
+        child: android
+            ? feed(
+                null,
+                (preview) =>
+                    ref.invalidate(countsForLedgerProvider(preview.ledgerId)))
+            : HomeJournalFrame(
+                initialPreview: initialPreview?.preview,
+                periodOnly: _periodOnly,
+                onTogglePeriod: _togglePeriod,
+                onCalendar: () => _openHomeTool('calendar'),
+                onFilter: () => _openJournalSearch(filters: true),
+                onBatch: () => _openJournalSearch(batch: true),
+                scrollBuilder: feed,
+              ),
+      );
+    }
+
     return V4PageScaffold(
       locallyComposedSkin: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Column(children: [
-        ValueListenableBuilder<double>(
-          valueListenable: _headerProgress,
-          builder: (context, progress, _) => HomeHeaderBinding(
-              collapseProgress: progress,
-              jumping: _isJumping,
-              onMonth: _handleDateSelection,
-              onAI: _openAIChat,
-              onSearch: _openJournalSearch,
-              onTool: _openHomeTool,
-              onLedger: openLedger),
-        ),
-        Expanded(
-            child: NotificationListener<ScrollMetricsNotification>(
-                onNotification: (notification) {
-                  if (notification.depth == 0) _scheduleHeaderUpdate();
-                  return false;
-                },
-                child: HomeJournalFrame(
-                    initialPreview: initialPreview?.preview,
-                    periodOnly: _periodOnly,
-                    onTogglePeriod: () {
-                      _visibleHeaders.clear();
-                      _debounceTimer?.cancel();
-                      setState(() => _periodOnly = !_periodOnly);
-                      _transactionListKey.currentState?.jumpToTop();
-                    },
-                    onCalendar: () => _openHomeTool('calendar'),
-                    onFilter: () => _openJournalSearch(filters: true),
-                    onBatch: () => _openJournalSearch(batch: true),
-                    scrollBuilder: (heading, onPreviewReady) =>
-                        HomeTransactionFeed(
-                            startupPreview: initialPreview,
-                            visiblePeriod: visiblePeriod,
-                            onPreviewReady: onPreviewReady,
-                            ledgerId: ledgerId,
-                            hideAmounts: hide,
-                            listKey: _transactionListKey,
-                            controller: _listController,
-                            leading: Column(children: [overview, heading]),
-                            onDateVisibilityChanged: _onHeaderVisibilityChanged,
-                            emptyWidget: BeeEmptyState(
-                              title: AppLocalizations.of(context).homeNoRecords,
-                              message: AppLocalizations.of(context)
-                                  .homeNoRecordsSubtext,
-                            ))))),
-      ]),
+      body: LayoutBuilder(builder: (context, constraints) {
+        // Use the width left after the rail, including in split-screen windows.
+        final split =
+            android && constraints.maxWidth >= JournalDetailRegion.minimumWidth;
+        return Column(children: [
+          // A virtualized header is disposed when scrolled out of view.
+          RecurringMonitor(ledgerId: ledgerId),
+          ValueListenableBuilder<double>(
+            valueListenable: _headerProgress,
+            builder: (context, progress, _) => HomeHeaderBinding(
+                collapseProgress: split ? 0 : progress,
+                jumping: _isJumping,
+                periodOnly: _periodOnly,
+                onMonth: _handleDateSelection,
+                onMonthStep: android ? _stepMonth : null,
+                onAI: _openAIChat,
+                onSearch: _openJournalSearch,
+                onTool: _openHomeTool,
+                onLedger: openLedger),
+          ),
+          Expanded(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                if (split)
+                  SizedBox(
+                      width: JournalDetailRegion.summaryWidth(
+                          constraints.maxWidth),
+                      child: SingleChildScrollView(
+                          primary: false, child: overview)),
+                Expanded(
+                    key: const ValueKey('home-journal'),
+                    child: Padding(
+                        padding: split
+                            ? const EdgeInsets.only(top: 6)
+                            : EdgeInsets.zero,
+                        child: JournalDetailRegion(
+                            split: split,
+                            leadingInset: MediaQuery.sizeOf(context).width -
+                                constraints.maxWidth,
+                            child: android
+                                ? HomePullSearch(
+                                    onSearch: () =>
+                                        _openJournalSearch(pulled: true),
+                                    child: journal(split),
+                                  )
+                                : journal(split)))),
+              ])),
+        ]);
+      }),
     );
   }
 }

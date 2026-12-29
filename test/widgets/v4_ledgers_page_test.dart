@@ -266,14 +266,33 @@ void main() {
     expect(File('${directory.path}/owned.png').existsSync(), isFalse);
   });
 
-  testWidgets('编辑者不显示所有者操作，但保留预算与仅删除本地', (tester) async {
+  testWidgets('账本菜单修改非当前账本图标，不切换账本或改变流水', (tester) async {
+    await db.customStatement("UPDATE ledgers SET sync_id='travel-2026' WHERE id=2");
+    await open(tester);
+    await menu(tester, name: '旅游');
+    await tester.tap(find.text('账本图标'));
+    final editor = find.byKey(const ValueKey('account-icon-emoji'));
+    await ready(tester, editor);
+    await tester.enterText(editor, '🌊');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('account-icon-emoji-confirm')));
+    await tester.pumpAndSettle();
+    final cards = find.byType(BeeLedgerCard);
+    expect(find.descendant(of: cards.first, matching: find.text('🌊')), findsNothing);
+    expect(find.descendant(of: cards.last, matching: find.text('🌊')), findsOneWidget);
+    expect(container.read(currentLedgerIdProvider), 1);
+    expect((await db.select(db.transactions).get()).length, 3);
+  });
+
+  testWidgets('编辑者不显示所有者操作，保留个人图标、预算与仅删除本地', (tester) async {
     await db.customStatement(
         "UPDATE ledgers SET my_role='editor',is_shared=1,member_count=2 WHERE id=1");
     await open(tester);
     await menu(tester);
     final menuWidget =
         tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions));
-    expect(menuWidget.actions.map((a) => a.id), ['budget', 'deleteLocal']);
+    expect(menuWidget.actions.map((a) => a.id),
+        ['icon', 'budget', 'deleteLocal']);
     expect(find.text('成员管理'), findsNothing);
   });
 
