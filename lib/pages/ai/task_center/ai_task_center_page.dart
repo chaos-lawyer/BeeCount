@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../../data/db.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
+import '../../../providers/security_providers.dart';
 import '../../../services/automation/page_rule_ledger.dart';
 import '../../../services/ai/task_center/ai_task_models.dart';
 import '../../../services/ai/task_center/ai_task_providers.dart';
@@ -31,8 +32,16 @@ class AiTaskCenterPage extends ConsumerStatefulWidget {
     super.key,
     this.initialTab,
     this.focusTaskId,
-  });
+  }) : pageRuleLedgerId = null;
 
+  const AiTaskCenterPage.pageRulePending({
+    super.key,
+    required int ledgerId,
+    this.focusTaskId,
+  })  : pageRuleLedgerId = ledgerId,
+        initialTab = AiTaskCenterTab.pending;
+
+  final int? pageRuleLedgerId;
   final AiTaskCenterTab? initialTab;
   final String? focusTaskId;
 
@@ -44,6 +53,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   AiTaskCenterTab _tab = AiTaskCenterTab.pending;
   bool _initialTabResolved = false;
   bool _busy = false;
+  bool _showReceipts = false;
   final Set<String> _excludedDraftIds = {};
   final Set<String> _acceptedDuplicates = {};
   bool _duplicate(AiRecognitionDraft draft) =>
@@ -61,6 +71,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       _tab = widget.initialTab!;
       _initialTabResolved = true;
     }
+    if (widget.pageRuleLedgerId != null) return;
     _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final summary = ref.read(aiTaskSummaryProvider);
@@ -111,6 +122,40 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final tasksAsync = ref.watch(aiTasksStreamProvider);
+    final ledger = widget.pageRuleLedgerId;
+    if (ledger != null) {
+      final visible = ref.watch(currentLedgerIdProvider) == ledger &&
+          !ref.watch(isAppLockedProvider) &&
+          !ref.watch(showPrivacyScreenProvider);
+      final hidden = ref.watch(hideAmountsProvider) && !_showReceipts;
+      final receipts = [
+        if (visible)
+          for (final item in tasksAsync.asData?.value ?? const <AiTaskWithDrafts>[])
+            if (item.isPendingPageRuleFor(ledger)) item,
+      ];
+      _moveFocusFirst(receipts);
+      return V4PageScaffold(
+        body: Column(children: [
+          BeePageHeader(
+            title: l.pageRulesTitle,
+            subtitle: visible ? l.aiTaskBadgePending(receipts.length) : null,
+            leading: const BackButton(),
+          ),
+          Expanded(
+            child: !visible
+                ? const SizedBox.shrink()
+                : hidden && receipts.isNotEmpty
+                    ? Center(
+                        child: TextButton(
+                          onPressed: () => setState(() => _showReceipts = true),
+                          child: Text(l.v4AmountsShow),
+                        ),
+                      )
+                    : _buildPendingList(context, receipts),
+          ),
+        ]),
+      );
+    }
 
     return V4PageScaffold(
       body: Column(
@@ -172,10 +217,8 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
 
                 // A notification can point to an older item. Scroll targets
                 // remain stable by putting it at the top of its tab.
-                for (final list in [pendingItems, doneItems]) {
-                  final index = list.indexWhere((i) => i.task.id == widget.focusTaskId);
-                  if (index > 0) list.insert(0, list.removeAt(index));
-                }
+                _moveFocusFirst(pendingItems);
+                _moveFocusFirst(doneItems);
                 final selectedPendingDraftIds = <String>{
                   for (final item in pendingItems)
                     for (final d in item.pendingDrafts)
@@ -241,11 +284,20 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     );
   }
 
+  void _moveFocusFirst(List<AiTaskWithDrafts> items) {
+    if (widget.focusTaskId == null) return;
+    final index = items.indexWhere((i) => i.task.id == widget.focusTaskId);
+    if (index > 0) items.insert(0, items.removeAt(index));
+  }
+
   Widget _buildPendingList(
     BuildContext context,
     List<AiTaskWithDrafts> items,
   ) {
     final l = AppLocalizations.of(context);
+    if (items.isEmpty && widget.pageRuleLedgerId != null) {
+      return Center(child: Text(l.aiTaskEmptyPendingTitle));
+    }
     if (items.isEmpty) {
       final reviewOn = ref.watch(smartBillingReviewBeforeSaveProvider);
       return Center(
@@ -264,7 +316,10 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
       itemCount: items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
-      itemBuilder: (ctx, i) => _buildPendingCard(ctx, items[i]),
+      itemBuilder: (ctx, i) => KeyedSubtree(
+        key: ValueKey(items[i].task.id),
+        child: _buildPendingCard(ctx, items[i]),
+      ),
     );
   }
 
@@ -340,50 +395,65 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
               ],
             )
           else
-            Row(
-              children: [
-                BeeButton(
-                  label: l.aiTaskActionDiscard,
-                  kind: BeeButtonKind.quiet,
-                  compact: true,
-                  onPressed: _busy ? null : () => _discardTask(task.id),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: BeeButton(
-                    label: l.aiTaskActionEdit,
-                    icon: const BeeLineIcon('Pencil', size: 14),
-                    kind: BeeButtonKind.secondary,
-                    compact: true,
-                    onPressed: _busy
-                        ? null
-                        : () => AiTaskEditorLauncher.openDraftInEditor(
-                              context,
-                              ref,
-                              item: item,
-                              draft: drafts.first,
-                            ),
-                  ),
-                ),
-                if (!needsEdit) const SizedBox(width: 8),
-                if (!needsEdit) Expanded(
-                  child: BeeButton(
-                    label: _duplicate(drafts.first) ? l.aiCompareDuplicate : l.aiTaskActionConfirm,
-                    icon: const BeeLineIcon('Check', size: 15),
-                    kind: BeeButtonKind.primary,
-                    compact: true,
-                    onPressed: _busy
-                        ? null
-                        : () => _duplicate(drafts.first)
-                            ? _compareDuplicate(item, drafts.first)
-                            : _confirmSingleDraft(drafts.first.id),
-                  ),
-                ),
-              ],
-            ),
+            _singleActions(context, item, drafts.first, needsEdit),
         ],
       ),
     );
+  }
+
+  Widget _singleActions(BuildContext context, AiTaskWithDrafts item,
+      AiRecognitionDraft draft, bool needsEdit) {
+    final l = AppLocalizations.of(context);
+    final discard = BeeButton(
+      label: l.aiTaskActionDiscard,
+      kind: BeeButtonKind.quiet,
+      compact: true,
+      onPressed: _busy ? null : () => _discardTask(item.task.id),
+    );
+    final edit = BeeButton(
+      label: l.aiTaskActionEdit,
+      icon: const BeeLineIcon('Pencil', size: 14),
+      kind: BeeButtonKind.secondary,
+      compact: true,
+      onPressed: _busy
+          ? null
+          : () => AiTaskEditorLauncher.openDraftInEditor(
+                context,
+                ref,
+                item: item,
+                draft: draft,
+              ),
+    );
+    final confirm = BeeButton(
+      label: _duplicate(draft) ? l.aiCompareDuplicate : l.aiTaskActionConfirm,
+      icon: const BeeLineIcon('Check', size: 15),
+      compact: true,
+      onPressed: _busy
+          ? null
+          : () => _duplicate(draft)
+              ? _compareDuplicate(item, draft)
+              : _confirmSingleDraft(draft.id),
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 300 ||
+          MediaQuery.textScalerOf(context).scale(12) > 15) {
+        return Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 6,
+          runSpacing: 6,
+          children: [discard, edit, if (!needsEdit) confirm],
+        );
+      }
+      return Row(children: [
+        discard,
+        const SizedBox(width: 6),
+        Expanded(child: edit),
+        if (!needsEdit) ...[
+          const SizedBox(width: 8),
+          Expanded(child: confirm),
+        ],
+      ]);
+    });
   }
 
   Widget _buildDraftRow(

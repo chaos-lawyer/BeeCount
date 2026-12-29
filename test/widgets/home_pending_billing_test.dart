@@ -22,7 +22,7 @@ void main() {
   late LocalRepository repo;
   late ProviderContainer container;
   late PageRuleLedger service;
-  late int ledgerId, categoryId;
+  late int ledgerId, categoryId, receiptNumber;
   final now = DateTime(2026, 12, 29, 13, 28);
   final card = find.byKey(const ValueKey('home-pending-billing'));
   final ignore = find.byKey(const ValueKey('home-pending-ignore'));
@@ -40,7 +40,9 @@ void main() {
       repositoryProvider.overrideWithValue(repo),
       currentLedgerIdProvider.overrideWith((_) => ledgerId),
     ]);
-    service = PageRuleLedger(container, clock: () => now);
+    receiptNumber = 0;
+    service = PageRuleLedger(container,
+        clock: () => now.add(Duration(seconds: receiptNumber)));
   });
 
   tearDown(() async {
@@ -48,9 +50,16 @@ void main() {
     await db.close();
   });
 
-  Future<String> receipt({bool uncertain = false}) async {
+  Future<String> receipt({
+    bool uncertain = false,
+    int cents = 2850,
+    int? inLedger,
+  }) async {
+    receiptNumber++;
     final options = await service.handle({'op': 'options'});
-    final ledger = (options['ledgers'] as List).first as Map;
+    final ledger = (options['ledgers'] as List)
+        .cast<Map>()
+        .singleWhere((e) => e['id'] == (inLedger ?? ledgerId));
     final account = (ledger['accounts'] as List).first as Map;
     final category = (ledger['categories'] as List).first as Map;
     final result = await service.handle({
@@ -66,7 +75,7 @@ void main() {
         'enabled': true,
         'verified': true,
         'owner': options['owner'],
-        'ledgerId': ledgerId,
+        'ledgerId': ledger['id'],
         'ledgerKey': ledger['key'],
         'currency': 'CNY',
         'accountId': account['id'],
@@ -78,11 +87,11 @@ void main() {
       'occurredAt': now.millisecondsSinceEpoch - 3000,
       'capturedAt': now.millisecondsSinceEpoch,
       'merchant': '合成面馆',
-      'amountCents': 2850,
+      'amountCents': cents,
       'channel': '微信钱包',
       'mode': 'silent',
       'safe': !uncertain,
-      'orderHash': 'a' * 64,
+      'orderHash': receiptNumber.toRadixString(16).padLeft(64, '0'),
       'reason': '',
     });
     expect(result['status'], 'pending');
@@ -132,11 +141,13 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: beeTheme().copyWith(platform: TargetPlatform.android),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
         home: Scaffold(
-            body: MediaQuery(
-          data: MediaQueryData(
-              size: Size(width, 768), textScaler: TextScaler.linear(scale)),
-          child: Column(children: [
+          body: Column(children: [
             Consumer(
                 builder: (_, ref, __) => HomePendingBilling(
                     ledgerId: ref.watch(currentLedgerIdProvider))),
@@ -149,7 +160,7 @@ void main() {
                   onAnnual: (_) {},
                   onAiTasks: () {}),
           ]),
-        )),
+        ),
       ),
     ));
     await tester.pumpAndSettle();
@@ -195,6 +206,107 @@ void main() {
     await tester.pumpAndSettle();
     expect(await db.select(db.transactions).get(), hasLength(1));
     expect(card, findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('两笔同额但订单不同的页面账单都展示，隐藏金额与锁屏保护全部待办', (tester) async {
+    await receipt();
+    await receipt();
+    await mount(tester);
+    expect(find.text('2 笔待确认'), findsOneWidget);
+    expect(find.textContaining('28.50'), findsNWidgets(2));
+    expect(find.text('合成面馆'), findsNothing);
+    expect(ignore, findsNWidgets(2));
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('28.50'), findsNothing);
+    expect(find.text('餐饮'), findsNothing);
+    expect(ignore, findsNothing);
+    container.read(isAppLockedProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    expect(find.text('2 笔待确认'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('三笔逐行展示，确认第二笔时又收到第四笔，只保存原先选中的订单', (tester) async {
+    await receipt(cents: 1101);
+    final target = await receipt(cents: 2202);
+    await receipt(cents: 3303);
+    await mount(tester);
+    expect(find.text('3 笔待确认'), findsOneWidget);
+    expect(confirm.hitTestable(), findsNWidgets(3));
+    for (final amount in ['11.01', '22.02', '33.03']) {
+      expect(find.textContaining(amount), findsOneWidget);
+    }
+    await tester.tap(confirm.at(1));
+    await tester.pumpAndSettle();
+    await receipt(cents: 4404);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('22.02'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.amount, 22.02);
+    final drafts = await db.select(db.aiRecognitionDrafts).get();
+    expect(drafts.singleWhere((d) => d.taskId == target).confirmedTransactionId,
+        tx.id);
+    expect(find.textContaining('22.02'), findsNothing);
+    expect(find.textContaining('44.04'), findsOneWidget);
+    expect(find.text('3 笔待确认'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('四笔页面待办折叠，专页只处理本账本页面账单，忽略一笔后首页恢复三行', (tester) async {
+    final other = await repo.createLedger(name: '其他');
+    await receipt(cents: 1101);
+    await receipt(cents: 2202);
+    await receipt(cents: 3303);
+    final newest = await receipt(cents: 4404);
+    await receipt(cents: 5505, inLedger: other);
+    await aiDrafts(ledgerId, 'ai');
+    await mount(tester, reminders: true);
+    expect(find.text('4 笔待确认'), findsOneWidget);
+    expect(find.text('2 笔待确认'), findsOneWidget);
+    expect(find.textContaining('15.50'), findsOneWidget);
+    expect(find.textContaining('44.04'), findsNothing);
+    expect(find.textContaining('55.05'), findsNothing);
+    expect(find.byKey(const ValueKey('home-ai-task-banner')), findsNothing);
+    expect(ignore, findsOneWidget);
+    expect(confirm, findsOneWidget);
+
+    await tester.tap(find.text('4 笔待确认'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+    expect(find.textContaining('44.04'), findsOneWidget);
+    expect(find.textContaining('55.05'), findsNothing);
+    expect(find.textContaining('15.50'), findsNothing);
+    expect(find.text('全部确认入账'), findsNothing);
+    expect(find.text('修改'), findsWidgets);
+    await tester.tap(find.text('忽略').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('44.04'), findsNothing);
+    expect(find.textContaining('33.03'), findsOneWidget);
+    final drafts = await db.select(db.aiRecognitionDrafts).get();
+    expect(
+        drafts.singleWhere((d) => d.status == AiDraftStatus.discarded).taskId,
+        newest);
+    expect(await db.select(db.transactions).get(), isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('3 笔待确认'), findsOneWidget);
+    expect(find.text('2 笔待确认'), findsOneWidget);
+    expect(ignore, findsNWidgets(4));
+    for (final amount in ['11.01', '22.02', '33.03', '15.50']) {
+      expect(find.textContaining(amount), findsOneWidget);
+    }
+    container.read(currentLedgerIdProvider.notifier).state = other;
+    await tester.pumpAndSettle();
+    expect(find.text('1 笔待确认'), findsOneWidget);
+    expect(find.textContaining('55.05'), findsOneWidget);
+    expect(find.textContaining('15.50'), findsNothing);
+    expect(ignore, findsOneWidget);
     await close(tester);
   });
 
@@ -248,6 +360,54 @@ void main() {
     await mount(tester, lang: 'en', width: 320, scale: 1.5);
     expect(ignore.hitTestable(), findsOneWidget);
     expect(confirm.hitTestable(), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('点较早回单金额进入专页时置顶该笔，确认只处理对应草稿', (tester) async {
+    final target = await receipt(cents: 1101);
+    await receipt(cents: 2202);
+    await mount(tester);
+    await tester.tap(find.textContaining('11.01'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.textContaining('11.01')).dy,
+        lessThan(tester.getTopLeft(find.textContaining('22.02')).dy));
+    await tester.tap(find.text('确认入账').first);
+    await tester.pumpAndSettle();
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.amount, 11.01);
+    final drafts = await db.select(db.aiRecognitionDrafts).get();
+    expect(drafts.singleWhere((d) => d.taskId == target).confirmedTransactionId,
+        tx.id);
+    expect(find.text('1 笔待确认'), findsOneWidget);
+    expect(find.textContaining('22.02'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('折叠列表隐藏金额，显式查看后可逐笔处理到空列表', (tester) async {
+    for (var n = 1; n <= 4; n++) {
+      await receipt(cents: n * 1001);
+    }
+    container.read(hideAmountsProvider.notifier).state = true;
+    await mount(tester, lang: 'en', width: 320, scale: 1.5);
+    expect(confirm, findsNothing);
+    expect(ignore, findsNothing);
+    await tester.tap(find.text('4 to review'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('40.04'), findsNothing);
+    expect(find.text('Ignore'), findsNothing);
+    await tester.tap(find.text('Show amounts'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('40.04'), findsOneWidget);
+    for (var n = 4; n > 0; n--) {
+      expect(find.text('$n to review'), findsOneWidget);
+      await tester.tap(find.text('Ignore').first);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('0 to review'), findsOneWidget);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
     await close(tester);
   });
 }

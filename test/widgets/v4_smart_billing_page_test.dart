@@ -6,6 +6,8 @@ import 'package:beecount/pages/settings/smart_billing/bindings/smart_billing_ent
 import 'package:beecount/providers/attachment_settings_providers.dart';
 import 'package:beecount/providers/smart_billing_providers.dart';
 import 'package:beecount/providers/voice_billing_providers.dart';
+import 'package:beecount/services/ai/task_center/ai_task_models.dart';
+import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -17,8 +19,12 @@ void main() {
   late ProviderContainer c;
   late SharedPreferences prefs;
   var configChanges = 0;
-  ProviderContainer container(SmartBillingAvailability p) => ProviderContainer(
-      overrides: [smartBillingAvailabilityProvider.overrideWithValue(p)]);
+  List<Override> overrides(SmartBillingAvailability p) => [
+        smartBillingAvailabilityProvider.overrideWithValue(p),
+        aiTaskSummaryProvider.overrideWithValue(AiTaskSummaryCounts.empty),
+      ];
+  ProviderContainer container(SmartBillingAvailability p) =>
+      ProviderContainer(overrides: overrides(p));
   Future<void> initialize() async {
     await c.read(smartBillingAutoTagsInitProvider.future);
     await c.read(smartBillingAutoAttachmentInitProvider.future);
@@ -48,8 +54,7 @@ void main() {
   Future<void> open(WidgetTester t,
       {bool narrow = false, SmartBillingAvailability? policy}) async {
     if (policy != null) {
-      c.updateOverrides(
-          [smartBillingAvailabilityProvider.overrideWithValue(policy)]);
+      c.updateOverrides(overrides(policy));
     }
     t.view.physicalSize = narrow ? const Size(320, 568) : const Size(398, 1100);
     t.view.devicePixelRatio = 1;

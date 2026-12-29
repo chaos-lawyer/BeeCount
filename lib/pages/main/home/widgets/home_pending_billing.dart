@@ -16,34 +16,9 @@ import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../ai/task_center/ai_task_center_page.dart';
 import '../../../ai/task_center/ai_task_editor_launcher.dart';
 
-typedef _Pending = ({
-  AiRecognitionTask task,
-  AiRecognitionDraft draft,
-  int count
-});
+typedef _Pending = ({AiRecognitionTask task, AiRecognitionDraft draft});
 
-// The shared stream already filters page receipts by local session, orders
-// tasks newest first and preserves the source order within each batch.
-_Pending? _pending(List<AiTaskWithDrafts>? items, int ledgerId) {
-  if (items == null) return null;
-  AiRecognitionTask? task;
-  AiRecognitionDraft? draft;
-  var count = 0;
-  for (final item in items) {
-    if (item.task.status != AiTaskStatus.pendingReview ||
-        item.task.targetLedgerId != ledgerId) {
-      continue;
-    }
-    for (final d in item.drafts) {
-      if (d.status != AiDraftStatus.pending || d.ledgerId != ledgerId) continue;
-      task ??= item.task;
-      draft ??= d;
-      count++;
-    }
-  }
-  if (task == null || draft == null) return null;
-  return (task: task, draft: draft, count: count);
-}
+const _inlineLimit = 3;
 
 class HomePendingBilling extends ConsumerStatefulWidget {
   const HomePendingBilling({super.key, required this.ledgerId});
@@ -62,12 +37,16 @@ class _HomePendingBillingState extends ConsumerState<HomePendingBilling> {
       !ref.read(isAppLockedProvider) &&
       !ref.read(showPrivacyScreenProvider);
 
-  void _review(_Pending bill) {
+  void _review(_Pending bill, {bool focus = true}) {
     if (!mounted || !_current(bill)) return;
     Navigator.push(
         context,
         MaterialPageRoute<void>(
-            builder: (_) => AiTaskCenterPage(focusTaskId: bill.task.id)));
+            builder: (_) => bill.task.sourceType == AiTaskSourceType.pageRule
+                ? AiTaskCenterPage.pageRulePending(
+                    ledgerId: bill.draft.ledgerId,
+                    focusTaskId: focus ? bill.task.id : null)
+                : AiTaskCenterPage(focusTaskId: bill.task.id)));
   }
 
   Future<void> _act(_Pending bill, {String? confirmation}) async {
@@ -120,9 +99,101 @@ class _HomePendingBillingState extends ConsumerState<HomePendingBilling> {
         ref.watch(showPrivacyScreenProvider)) {
       return const SizedBox.shrink();
     }
-    final bill = ref.watch(aiTasksStreamProvider
-        .select((state) => _pending(state.asData?.value, widget.ledgerId)));
-    if (bill == null) return const SizedBox.shrink();
+    // The shared stream is owner-filtered, newest first. Keep the existing
+    // one-row preview for multi-draft AI tasks separate from page receipts.
+    final items = ref.watch(aiTasksStreamProvider).asData?.value;
+    if (items == null) return const SizedBox.shrink();
+    final receipts = <_Pending>[];
+    var ruleCount = 0;
+    _Pending? firstOther;
+    var otherCount = 0;
+    for (final item in items) {
+      if (item.task.sourceType == AiTaskSourceType.pageRule) {
+        if (item.isPendingPageRuleFor(widget.ledgerId)) {
+          ruleCount++;
+          if (ruleCount <= _inlineLimit) {
+            receipts.add((task: item.task, draft: item.drafts.single));
+          }
+        }
+        continue;
+      }
+      if (item.task.status != AiTaskStatus.pendingReview ||
+          item.task.targetLedgerId != widget.ledgerId) {
+        continue;
+      }
+      for (final draft in item.drafts) {
+        if (draft.status != AiDraftStatus.pending ||
+            draft.ledgerId != widget.ledgerId) {
+          continue;
+        }
+        firstOther ??= (task: item.task, draft: draft);
+        otherCount++;
+      }
+    }
+    if (receipts.isEmpty && firstOther == null) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    return Column(
+        key: const ValueKey('home-pending-billing'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (receipts.isNotEmpty)
+            _card(l.pageRulesTitle, receipts, ruleCount,
+                folded: ruleCount > _inlineLimit),
+          if (firstOther != null)
+            _card(l.autoBilling, [firstOther], otherCount),
+        ]);
+  }
+
+  Widget _card(String title, List<_Pending> bills, int count,
+      {bool folded = false}) {
+    final l = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: BeeSurface(
+        borderRadius: BorderRadius.circular(16),
+        padding: EdgeInsets.fromLTRB(14, 0, 12, folded ? 0 : 5),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            key: const ValueKey('home-pending-open'),
+            onTap: _busy ? null : () => _review(bills.first, focus: false),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(children: [
+                Expanded(
+                    child: Text(title,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600))),
+                Expanded(
+                    child: Text(l.aiTaskBadgePending(count),
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                            fontSize: 12, color: colors.onSurfaceVariant))),
+                const SizedBox(width: 4),
+                BeeLineIcon('ChevronRight',
+                    size: 15, color: colors.onSurfaceVariant),
+              ]),
+            ),
+          ),
+          if (!folded)
+            for (final bill in bills) ...[
+              if (bill != bills.first)
+                Divider(
+                    height: 1,
+                    thickness: 0.6,
+                    color: Theme.of(context).dividerColor),
+              KeyedSubtree(
+                key: ValueKey(bill.draft.id),
+                child: _row(bill, showTime: bills.length > 1),
+              ),
+            ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _row(_Pending bill, {required bool showTime}) {
     final l = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final draft = bill.draft;
@@ -161,7 +232,7 @@ class _HomePendingBillingState extends ConsumerState<HomePendingBilling> {
           ].where((v) => v.isNotEmpty).join('\n'));
     }
 
-    final details = Wrap(
+    final info = Wrap(
         spacing: 10,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
@@ -174,8 +245,24 @@ class _HomePendingBillingState extends ConsumerState<HomePendingBilling> {
               style: TextStyle(
                   color: color, fontSize: 14, fontWeight: FontWeight.w600)),
         ]);
-    final actions =
-        Wrap(key: ValueKey(draft.id), alignment: WrapAlignment.end, children: [
+    final details = InkWell(
+      onTap: _busy ? null : () => _review(bill),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            info,
+            if (showTime && !hidden)
+              Text(DateFormat('MM-dd HH:mm').format(draft.happenedAt.toLocal()),
+                  style:
+                      TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+    final actions = Wrap(alignment: WrapAlignment.end, children: [
       if (!hidden)
         TextButton(
             key: const ValueKey('home-pending-ignore'),
@@ -199,55 +286,19 @@ class _HomePendingBillingState extends ConsumerState<HomePendingBilling> {
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
     ]);
 
-    return Padding(
-      key: const ValueKey('home-pending-billing'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: BeeSurface(
-        borderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.fromLTRB(14, 0, 12, 5),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          InkWell(
-            key: const ValueKey('home-pending-open'),
-            onTap: _busy ? null : () => _review(bill),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(children: [
-                Expanded(
-                    child: Text(l.autoBilling,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600))),
-                Expanded(
-                    child: Text(l.aiTaskBadgePending(bill.count),
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                            fontSize: 12, color: colors.onSurfaceVariant))),
-                const SizedBox(width: 4),
-                BeeLineIcon('ChevronRight',
-                    size: 15, color: colors.onSurfaceVariant),
-              ]),
-            ),
-          ),
-          LayoutBuilder(builder: (context, constraints) {
-            if (constraints.maxWidth < 290 ||
-                MediaQuery.textScalerOf(context).scale(13) > 16) {
-              return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    details,
-                    Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: actions),
-                  ]);
-            }
-            return Row(children: [
-              Expanded(child: details),
-              const SizedBox(width: 4),
-              actions,
-            ]);
-          }),
-        ]),
-      ),
-    );
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 290 ||
+          MediaQuery.textScalerOf(context).scale(13) > 16) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          details,
+          Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+        ]);
+      }
+      return Row(children: [
+        Expanded(child: details),
+        const SizedBox(width: 4),
+        actions,
+      ]);
+    });
   }
 }
