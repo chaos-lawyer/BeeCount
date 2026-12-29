@@ -48,12 +48,14 @@ class HomeReminders extends ConsumerStatefulWidget {
       required this.onBudget,
       this.onCloudVersion,
       this.onAiTasks,
+      this.pendingInOverview = false,
       this.now});
   final ValueChanged<DateTime> onMonthly;
   final ValueChanged<int> onAnnual;
   final VoidCallback onBudget;
   final VoidCallback? onCloudVersion;
   final VoidCallback? onAiTasks;
+  final bool pendingInOverview;
   final DateTime? now;
   @override
   ConsumerState<HomeReminders> createState() => _HomeRemindersState();
@@ -86,6 +88,11 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     if (mounted) setState(hide);
   }
 
+  EdgeInsets _insets(BuildContext context) =>
+      Theme.of(context).platform == TargetPlatform.android
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+          : const EdgeInsets.fromLTRB(17, 0, 17, 8);
+
   @override
   Widget build(BuildContext context) {
     final current = policy;
@@ -115,12 +122,17 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     final aiTaskSummary =
         widget.onAiTasks != null ? ref.watch(aiTaskSummaryProvider) : null;
     Widget? aiTaskBanner;
-    if (aiTaskSummary != null && aiTaskSummary.hasHomeBanner) {
+    final showPending = !widget.pendingInOverview &&
+        (aiTaskSummary?.pendingDraftCount ?? 0) > 0;
+    if (aiTaskSummary != null &&
+        (showPending ||
+            aiTaskSummary.activeCount > 0 ||
+            aiTaskSummary.anomalyCount > 0)) {
       late final String iconName;
       late final String labelText;
       late final String detailText;
       late final String actionText;
-      if (aiTaskSummary.pendingDraftCount > 0) {
+      if (showPending) {
         iconName = 'Inbox';
         labelText = appFlavor == 'rules'
             ? l10n.aiTaskBadgePending(aiTaskSummary.pendingDraftCount)
@@ -154,7 +166,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
       }
       aiTaskBanner = Padding(
         key: const ValueKey('home-ai-task-banner'),
-        padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+        padding: _insets(context),
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
           onTap: widget.onAiTasks,
@@ -184,14 +196,14 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
       if (android)
         for (final notice in creditReminders) _creditReminder(context, notice),
       AnnualInvitation(
-        blocked: aiTaskBanner != null || showCloudVersion,
+        blocked: (aiTaskSummary?.hasHomeBanner ?? false) || showCloudVersion,
         onClassic: widget.onAnnual,
         now: widget.now,
       ),
       if (aiTaskBanner != null) aiTaskBanner,
       if (showCloudVersion)
         Padding(
-          padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+          padding: _insets(context),
           child: CloudVersionNoticeCard(
             compatibility: cloudCompat,
             compact: true,
@@ -275,7 +287,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     final colors = Theme.of(context).colorScheme;
     return Padding(
       key: key,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: _insets(context),
       child: BeeSurface(
         borderRadius: BorderRadius.circular(16),
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
@@ -351,7 +363,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
           VoidCallback? onDismiss}) =>
       Padding(
           key: key,
-          padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+          padding: _insets(context),
           child: BeeSurface(
               padding: const EdgeInsets.fromLTRB(12, 4, 2, 4),
               child: BeeStatus(

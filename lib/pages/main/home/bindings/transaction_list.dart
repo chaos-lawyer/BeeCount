@@ -602,7 +602,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
         Theme.of(context).platform == TargetPlatform.android;
     final list = FlutterListView(
       controller: _controller,
-      physics: const BouncingScrollPhysics(),
+      physics: journal
+          ? const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
+          : const BouncingScrollPhysics(),
       delegate: FlutterListViewDelegate(
         (BuildContext context, int index) {
           if (_leadingCount > 0 && index == 0) return widget.leading!;
@@ -615,6 +617,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
                       Padding(
                           padding: const EdgeInsets.symmetric(vertical: 24),
                           child: _emptyContent(context)),
+                      first: true,
                       last: true),
                   _bottomSpacer(context),
                 ]);
@@ -624,7 +627,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
           final type = item.$1 as String;
 
           if (type == 'loadStatus') {
-            return _homeRow(context, _buildLoadStatus(context), last: true);
+            final status = _buildLoadStatus(context);
+            if (journal && status == null) return const SizedBox.shrink();
+            return _homeRow(context, status ?? const SizedBox.shrink(),
+                first: true, last: true, separated: true);
           }
 
           if (type == 'bottomSpacer') return _bottomSpacer(context);
@@ -672,11 +678,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
             Widget header = Column(
               children: [
-                if (!isFirst)
-                  if (journal)
-                    const Divider(height: 1, thickness: .6)
-                  else
-                    const SizedBox(height: 4),
+                if (!isFirst && !journal) const SizedBox(height: 4),
                 DaySectionHeader(
                   prominent: journal,
                   dateText: dateKey,
@@ -687,6 +689,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
                   hide: widget.hideAmounts,
                   flatSurface: widget.flatSurface,
                 ),
+                if (journal) const Divider(height: 1, thickness: .6),
               ],
             );
 
@@ -704,7 +707,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
               );
             }
 
-            return _homeRow(context, header);
+            return _homeRow(context, header,
+                first: true, separated: !isFirst);
           } else {
             // 渲染交易项
             final it = item.$2 as ({
@@ -799,7 +803,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         refundedMinor: isExpense && it.t.syncId != null
                             ? _refunded[(it.t.ledgerId, it.t.syncId!)] : null,
                         beforeGestureAction: switchToStreamMode,
-                        // Flat lists inherit the frame's 15px gutter. Standalone
+                        // Flat lists inherit the frame's gutter. Standalone
                         // cards start at 17px, so add 4px to match the 21px header.
                         horizontalInset: widget.flatSurface ? 0 : 4,
                         canDelete: true,
@@ -891,13 +895,14 @@ class TransactionListState extends ConsumerState<TransactionList> {
                     },
                   ),
                   if (!isLastInGroup)
-                    BeeDivider.short(
-                        indent: journal ? 48 : 56 + 16,
-                        endIndent: journal ? 0 : 16),
+                    if (journal)
+                      const Divider(height: 1, thickness: .6, indent: 48)
+                    else
+                      BeeDivider.short(indent: 56 + 16, endIndent: 16),
                 ],
               ),
             );
-            return _homeRow(context, row);
+            return _homeRow(context, row, last: journal && isLastInGroup);
           }
         },
         childCount:
@@ -925,22 +930,40 @@ class TransactionListState extends ConsumerState<TransactionList> {
   Widget _bottomSpacer(BuildContext context) =>
       SizedBox(height: MediaQuery.paddingOf(context).bottom + 16);
 
-  Widget _homeRow(BuildContext context, Widget child, {bool last = false}) {
+  Widget _homeRow(BuildContext context, Widget child,
+      {bool first = false, bool last = false, bool separated = false}) {
     if (widget.leading == null) return child;
+    // Assemble the daily card from virtual rows, preserving per-row layout,
+    // month jumps and the visibility detector on each individual header.
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    const corner = Radius.circular(16);
+    final radius = android
+        ? BorderRadius.vertical(
+            top: first ? corner : Radius.zero,
+            bottom: last ? corner : Radius.zero,
+          )
+        : last
+            ? const BorderRadius.vertical(bottom: Radius.circular(22))
+            : null;
     return Padding(
-        padding: Theme.of(context).platform == TargetPlatform.android
-            ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(horizontal: 17),
-        child: Material(
-            color: BeeCardTheme.of(context).surface,
-            borderRadius: last
-                ? const BorderRadius.vertical(bottom: Radius.circular(22))
-                : null,
-            child: SizedBox(
-                width: double.infinity,
-                child: Padding(
-                    padding: EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
-                    child: child))));
+      padding: android
+          ? EdgeInsets.fromLTRB(16, separated ? 12 : 0, 16, 0)
+          : const EdgeInsets.symmetric(horizontal: 17),
+      child: Material(
+        color: BeeCardTheme.of(context).surface,
+        borderRadius: radius,
+        clipBehavior: android && (first || last) ? Clip.antiAlias : Clip.none,
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: android
+                ? EdgeInsets.fromLTRB(12, 0, 12, last && !first ? 5 : 0)
+                : EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
+            child: child,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _emptyContent(BuildContext context) {
@@ -984,16 +1007,19 @@ class TransactionListState extends ConsumerState<TransactionList> {
     }
   }
 
-  Widget _buildLoadStatus(BuildContext context) {
+  Widget? _buildLoadStatus(BuildContext context) {
     final l = AppLocalizations.of(context);
     if (_detailsError != null || widget.sourceError != null) {
       return Padding(
           key: const ValueKey('transaction-feed-error'),
           padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(l.commonError),
-            TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
-          ]));
+          child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l.commonError),
+                TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
+              ]));
     }
     if (_loadingDetails ||
         _publishedIsPreview ||
@@ -1001,9 +1027,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
         widget.sourceLoading) {
       // The home preview already shows useful entries while the complete
       // snapshot is loading. Short ledgers can have the tail on screen.
-      if (widget.leading != null && _publishedIsPreview) {
-        return const SizedBox.shrink();
-      }
+      if (widget.leading != null && _publishedIsPreview) return null;
       return const Padding(
           key: ValueKey('transaction-feed-loading'),
           padding: EdgeInsets.all(16),
@@ -1012,6 +1036,6 @@ class TransactionListState extends ConsumerState<TransactionList> {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2))));
     }
-    return const SizedBox.shrink();
+    return null;
   }
 }

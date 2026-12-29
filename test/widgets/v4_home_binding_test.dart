@@ -7,6 +7,7 @@ import 'package:beecount/styles/header_skins.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:beecount/pages/main/home_page.dart';
 import 'package:beecount/pages/transaction/transaction_detail_page.dart';
+import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'dart:convert';
@@ -233,6 +234,53 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('顶部下拉进入搜索并聚焦，保留当前月份范围，返回后仍是首页', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: beeTheme().copyWith(platform: TargetPlatform.android),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomePage(),
+        )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-journal-tools')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-period-toggle')));
+    await tester.pumpAndSettle();
+    final list = find.byType(FlutterListView);
+    final gesture = await tester.startGesture(tester.getCenter(list));
+    for (var i = 0; i < 9; i++) {
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('松开搜索'), findsOneWidget);
+    expect(find.byType(SearchPage), findsNothing);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final page = tester.widget<SearchPage>(find.byType(SearchPage));
+    expect(page.autofocus, isTrue);
+    expect(page.initialFilter.start, DateTime(2026, 10));
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchPage), findsNothing);
+    expect(find.byKey(const ValueKey('home-pull-search-hint')), findsNothing);
+    expect(tester.widget<TransactionList>(find.byType(TransactionList))
+        .visiblePeriod!.start, DateTime(2026, 10));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('安卓三种汇总样式按月上下滑，跨年、取消和点选不干扰本期明细', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -251,6 +299,8 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: const HomePage(),
         )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-journal-tools')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-period-toggle'),
         skipOffstage: false));
@@ -293,7 +343,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Android 首页聚焦账本，周期筛选同排，日历、批量和预算可达', (tester) async {
+  testWidgets('Android 首页将本期和统计移至右上角，日历、批量和预算可达', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -322,11 +372,17 @@ void main() {
             .ledgerFirst,
         isTrue);
     expect(find.text(l.homeAppTitle), findsNothing);
-    final toggle =
-        find.byKey(const ValueKey('home-period-toggle'), skipOffstage: false);
-    final heading =
-        find.byType(BeeTransactionStreamHeader, skipOffstage: false);
-    expect(tester.getRect(heading).contains(tester.getCenter(toggle)), isTrue);
+    final tools = find.byKey(const ValueKey('home-journal-tools'));
+    final toggle = find.byKey(const ValueKey('home-period-toggle'));
+    final heading = find.byType(BeeTransactionDayHeader, skipOffstage: false).first;
+    expect(find.byType(BeeTransactionStreamHeader, skipOffstage: false), findsNothing);
+    expect(toggle, findsNothing);
+    expect(tester.getRect(tools).bottom, lessThan(tester.getRect(summary).top));
+    expect(tester.getCenter(tools).dx, greaterThan(260));
+    await tester.tap(tools);
+    await tester.pumpAndSettle();
+    expect(find.text('全部明细 · 2笔'), findsOneWidget);
+    expect(tester.widget<BeeToggleRow>(toggle).value, isFalse);
     final feed =
         tester.state<TransactionListState>(find.byType(TransactionList));
     await tester.tap(toggle);
@@ -336,6 +392,10 @@ void main() {
             .widget<TransactionList>(find.byType(TransactionList))
             .visiblePeriod,
         isNotNull);
+    expect(tester.widget<BeeIconButton>(tools).selected, isTrue);
+    await tester.tap(tools);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeToggleRow>(toggle).value, isTrue);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(
@@ -388,6 +448,9 @@ void main() {
 
   for (final width in [320.0, 398.0]) {
     testWidgets('首页分类图标与星期表头共用左边界 $width', (tester) async {
+      // Isolate the standard two-line layout. With Ahem's fixed-width
+      // digits, a five-figure amount uses the wide-amount fallback at 320.
+      await db.customStatement('UPDATE transactions SET amount=12 WHERE ledger_id=1');
       tester.view.physicalSize = Size(width, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -723,7 +786,7 @@ void main() {
     expect(find.byType(TransactionListItem, skipOffstage: false), findsNothing);
     final l10n = AppLocalizations.of(tester.element(find.byType(HomePage)));
     expect(find.text(l10n.homeNoRecords, skipOffstage: false), findsOneWidget);
-    // 核对绘制背景的两块材质，单看列表或外层 Column 的宽度无法发现空态收窄。
+    // 核对实际绘制背景的材质，不仅仅是外层列表的宽度。
     Rect cardRect(Type content) => tester.getRect(find
         .ancestor(
             of: find.byType(content, skipOffstage: false),
@@ -732,14 +795,16 @@ void main() {
     for (final width in [398.0, 320.0, 890.0]) {
       tester.view.physicalSize = Size(width, 900);
       await tester.pumpAndSettle();
-      final heading = cardRect(BeeTransactionStreamHeader);
       final empty = cardRect(BeeEmptyState);
       final list = tester.getRect(find.byType(TransactionList));
-      expect(heading.left, closeTo(list.left, .1));
-      expect(heading.right, closeTo(list.right, .1));
-      expect(empty.left, closeTo(heading.left, .1));
-      expect(empty.right, closeTo(heading.right, .1));
-      expect(empty.top, closeTo(heading.bottom, .1));
+      expect(empty.left, closeTo(list.left + 16, .1));
+      expect(empty.right, closeTo(list.right - 16, .1));
+      expect(find.byType(BeeTransactionStreamHeader, skipOffstage: false), findsNothing);
+      if (width < 800) {
+        final overview = tester.getRect(find.byType(BeeSummaryCard, skipOffstage: false));
+        expect(empty.left, closeTo(overview.left, .1));
+        expect(empty.right, closeTo(overview.right, .1));
+      }
     }
     // 启动缓存有意保留为旧值，验证真实空流的优先级而非清缓存掩盖问题。
     expect(container.read(cachedTransactionsProvider), hasLength(2));
@@ -936,7 +1001,7 @@ void main() {
             find.byKey(const Key('header-2020-01-31'), skipOffstage: false);
         expect(target, findsOneWidget);
         expect(tester.getRect(target).top,
-            closeTo(tester.getRect(journal).top, 1));
+            closeTo(tester.getRect(journal).top + 12, 1), reason: '跳转后保留日卡上边距');
         expect(compactToolbar, findsOneWidget);
         expect(find.text('记账').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);

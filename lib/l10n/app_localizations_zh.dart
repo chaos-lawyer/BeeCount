@@ -10098,6 +10098,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeSwipeMonth => '上滑到下个月，下滑到上个月';
 
   @override
+  String get homePullSearch => '下拉搜索';
+
+  @override
+  String get homeReleaseSearch => '松开搜索';
+
+  @override
+  String get homeJournalTools => '明细选项';
+
+  @override
   String get ledgerCoverHint => '图片仅保存在本机，只用于当前账本的首页汇总卡。';
 
   @override
@@ -23471,6 +23480,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get homeSwipeMonth => '上滑到下個月，下滑到上個月';
+
+  @override
+  String get homePullSearch => '下拉搜尋';
+
+  @override
+  String get homeReleaseSearch => '放開搜尋';
+
+  @override
+  String get homeJournalTools => '明細選項';
 
   @override
   String get ledgerCoverHint => '圖片只儲存在本機，僅用於目前帳本的首頁彙總卡。';

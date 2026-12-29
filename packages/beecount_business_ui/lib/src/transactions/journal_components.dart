@@ -127,39 +127,49 @@ class BeeTransactionDayHeader extends StatelessWidget {
   final bool prominent;
   final List<String> totals;
   final String? semanticLabel;
+
+  Color _secondaryColor(BuildContext context) => prominent
+      ? Theme.of(context).colorScheme.onSurfaceVariant
+      : Theme.of(context).hintColor;
+
   @override
   Widget build(BuildContext context) => Semantics(
       label: semanticLabel,
       child: Padding(
           padding: prominent
-              ? EdgeInsets.zero
+              ? const EdgeInsets.symmetric(vertical: 6)
               : const EdgeInsets.only(top: 8, bottom: 1),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
+                flex: prominent ? 2 : 1,
                 child: Wrap(
                     spacing: 6,
                     runSpacing: 2,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
-                  Text(date,
-                      style: TextStyle(
-                          fontSize: prominent ? 12 : 11,
-                          color: Theme.of(context).hintColor)),
-                ])),
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: prominent ? 14 : 13,
+                              fontWeight: FontWeight.w600)),
+                      Text(date,
+                          style: TextStyle(
+                              fontSize: prominent ? 12 : 11,
+                              color: _secondaryColor(context))),
+                    ])),
             const SizedBox(width: 10),
             Expanded(
+                flex: prominent ? 3 : 1,
                 child: Wrap(
                     spacing: 8,
                     runSpacing: 2,
                     alignment: WrapAlignment.end,
                     children: totals
                         .map((value) => Text(value,
+                            textAlign: prominent ? TextAlign.end : null,
                             style: TextStyle(
-                                fontSize: prominent ? 12 : 11,
-                                color: Theme.of(context).hintColor)))
+                                fontSize: prominent ? 13 : 11,
+                                fontWeight: prominent ? FontWeight.w500 : null,
+                                color: _secondaryColor(context))))
                         .toList())),
           ])));
 }

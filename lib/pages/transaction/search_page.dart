@@ -32,7 +32,9 @@ class SearchPage extends ConsumerStatefulWidget {
       {super.key,
       this.initialBatchMode = false,
       this.initialFilter = const TransactionSearchFilter(),
-      this.initialOpenFilter = false});
+      this.initialOpenFilter = false,
+      this.autofocus = false});
+  final bool autofocus;
   final bool initialBatchMode, initialOpenFilter;
   final TransactionSearchFilter initialFilter;
   @override
@@ -463,6 +465,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               BeeSearchField(
+                                  autofocus: widget.autofocus,
                                   controller: _text,
                                   hint: l.v4SearchHint,
                                   clearLabel: l.commonRemove,

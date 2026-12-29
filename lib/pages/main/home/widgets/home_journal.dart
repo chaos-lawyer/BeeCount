@@ -65,58 +65,6 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
     ref.invalidate(countsForLedgerProvider(preview.ledgerId));
   }
 
-  Future<void> _journalTools(BuildContext context) async {
-    final l = AppLocalizations.of(context);
-    final action = await showBeeSheet<VoidCallback>(
-      context,
-      title: l.v4HomeAllTransactions,
-      child: Builder(builder: (sheet) {
-        Widget tool(String icon, String label, VoidCallback open) => BeeMenuRow(
-            title: label,
-            leading: BeeLineIcon(icon, size: 20),
-            onTap: () => Navigator.pop(sheet, open));
-        return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-          tool('SlidersHorizontal', l.searchFilterTitle, widget.onFilter),
-          tool('CalendarDays', l.calendarTitle, widget.onCalendar),
-          tool('List', l.v4HomeBatch, widget.onBatch),
-        ]);
-      }),
-    );
-    if (mounted) action?.call();
-  }
-
-  Widget _periodToggle(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final selected = widget.periodOnly;
-    return Semantics(
-        toggled: selected,
-        child: TextButton.icon(
-          key: const ValueKey('home-period-toggle'),
-          onPressed: widget.onTogglePeriod,
-          style: TextButton.styleFrom(
-            backgroundColor: selected
-                ? colors.primaryContainer
-                : BeeCardTheme.of(context).soft,
-            foregroundColor:
-                selected ? colors.onPrimaryContainer : colors.onSurface,
-            minimumSize: const Size(48, 30),
-            tapTargetSize: MaterialTapTargetSize.padded,
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-          ),
-          icon: BeeLineIcon(selected ? 'Check' : 'CalendarDays',
-              size: 14,
-              color: selected ? colors.onPrimaryContainer : colors.onSurface),
-          label: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 86),
-              child: Text(l.reportThisPeriod,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12))),
-        ));
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -135,60 +83,30 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
       }
     }
     final count = _displayCount ?? 0;
-    final android = widget.scrollBuilder != null &&
-        Theme.of(context).platform == TargetPlatform.android;
-    final english =
-        android && Localizations.localeOf(context).languageCode == 'en';
-    final heading = BeeTransactionStreamHeader(
-        prominent: android,
-        title: english
-            ? l10n.mineTotalRecords
-            : widget.periodOnly
-                ? (android ? l10n.tabHome : l10n.reportThisPeriod)
-                : l10n.v4HomeAllTransactions,
-        count: widget.periodOnly
-            ? ''
-            : english
-                ? '($count)'
-                : l10n.tagTransactionCount(count),
-        actions: android
-            ? [
-                if (widget.onTogglePeriod != null) _periodToggle(context),
-                BeeIconButton(
-                    key: const ValueKey('home-journal-tools'),
-                    label: l10n.searchFilterTitle,
-                    icon: const BeeLineIcon('SlidersHorizontal', size: 19),
-                    onPressed: () => _journalTools(context)),
-              ]
-            : [
-                BeeIconButton(
-                    label: l10n.calendarTitle,
-                    icon: const BeeLineIcon('CalendarDays', size: 17),
-                    onPressed: widget.onCalendar),
-                BeeIconButton(
-                    label: l10n.searchFilterTitle,
-                    icon: const BeeLineIcon('SlidersHorizontal', size: 17),
-                    onPressed: widget.onFilter),
-                TextButton(
-                    onPressed: widget.onBatch,
-                    style: TextButton.styleFrom(
-                        minimumSize: const Size(36, 44),
-                        padding: EdgeInsets.zero),
-                    child: Text(l10n.v4HomeBatch,
-                        style: TextStyle(
-                            fontSize: 11, color: Theme.of(context).hintColor))),
-              ]);
     final scrollBuilder = widget.scrollBuilder;
+    final heading = BeeTransactionStreamHeader(
+        title: widget.periodOnly
+            ? l10n.reportThisPeriod
+            : l10n.v4HomeAllTransactions,
+        count: widget.periodOnly ? '' : l10n.tagTransactionCount(count),
+        actions: [
+          BeeIconButton(
+              label: l10n.calendarTitle,
+              icon: const BeeLineIcon('CalendarDays', size: 17),
+              onPressed: widget.onCalendar),
+          BeeIconButton(
+              label: l10n.searchFilterTitle,
+              icon: const BeeLineIcon('SlidersHorizontal', size: 17),
+              onPressed: widget.onFilter),
+          TextButton(
+              onPressed: widget.onBatch,
+              style: TextButton.styleFrom(
+                  minimumSize: const Size(36, 44), padding: EdgeInsets.zero),
+              child: Text(l10n.v4HomeBatch,
+                  style: TextStyle(
+                      fontSize: 11, color: Theme.of(context).hintColor))),
+        ]);
     if (scrollBuilder != null) {
-      if (android) {
-        return scrollBuilder(
-            BeeSurface(
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 6, 0),
-                child: heading),
-            _onPreviewReady);
-      }
       return scrollBuilder(
           Padding(
               padding: const EdgeInsets.fromLTRB(17, 5, 17, 0),
@@ -230,5 +148,76 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
                   child: widget.childBuilder?.call(_onPreviewReady) ??
                       widget.child!),
             ])));
+  }
+}
+
+/// The filter indicator stays visible when narrowing the journal to one cycle.
+class HomeJournalToolsButton extends ConsumerWidget {
+  const HomeJournalToolsButton({
+    super.key,
+    required this.periodOnly,
+    required this.onTool,
+  });
+
+  final bool periodOnly;
+  final ValueChanged<String> onTool;
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final selected = await showBeeSheet<String>(
+      context,
+      title: l.homeJournalTools,
+      child: Consumer(builder: (sheet, inner, _) {
+        final count =
+            inner.watch(countsForLedgerProvider(ledgerId)).valueOrNull?.txCount;
+        Widget tool(String action, String title, String icon) => BeeMenuRow(
+              key: ValueKey('home-tool-$action'),
+              title: title,
+              leading: BeeLineIcon(icon, size: 20),
+              onTap: () => Navigator.pop(sheet, action),
+            );
+        return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+          BeeToggleRow(
+            key: const ValueKey('home-period-toggle'),
+            title: l.reportThisPeriod,
+            subtitle: count == null
+                ? l.v4HomeAllTransactions
+                : [l.v4HomeAllTransactions, l.tagTransactionCount(count)]
+                    .join(' · '),
+            leading: const BeeLineIcon('CalendarDays', size: 20),
+            value: periodOnly,
+            onChanged: (_) => Navigator.pop(sheet, 'period'),
+          ),
+          const Divider(height: 12),
+          tool('filter', l.searchFilterTitle, 'SlidersHorizontal'),
+          tool('calendar', l.calendarTitle, 'CalendarDays'),
+          tool('batch', l.v4HomeBatch, 'List'),
+        ]);
+      }),
+    );
+    if (context.mounted &&
+        selected != null &&
+        ledgerId == ref.read(currentLedgerIdProvider)) {
+      onTool(selected);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    return BeeIconButton(
+      key: const ValueKey('home-journal-tools'),
+      label: periodOnly
+          ? [l.homeJournalTools, l.reportThisPeriod].join(' · ')
+          : l.homeJournalTools,
+      selected: periodOnly,
+      icon: Badge(
+        isLabelVisible: periodOnly,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        child: const BeeLineIcon('SlidersHorizontal', size: 20),
+      ),
+      onPressed: () => _open(context, ref),
+    );
   }
 }

@@ -289,7 +289,9 @@ class _AnnualInvitationState extends ConsumerState<AnnualInvitation>
       builder: (context, state, _) => !state.showBar(year, _now)
           ? const SizedBox.shrink()
           : Padding(
-              padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+              padding: Theme.of(context).platform == TargetPlatform.android
+                  ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+                  : const EdgeInsets.fromLTRB(17, 0, 17, 8),
               child: BeeSurface(
                   padding: const EdgeInsets.only(left: 14),
                   child: Row(children: [

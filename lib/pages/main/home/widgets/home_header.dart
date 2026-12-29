@@ -12,6 +12,7 @@ import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
+import 'home_journal.dart';
 import 'ledger_cover_editor.dart';
 import '../../../../utils/format_utils.dart';
 
@@ -23,12 +24,14 @@ class HomeHeaderBinding extends ConsumerWidget {
       required this.jumping,
       required this.onMonth,
       this.onMonthStep,
+      this.periodOnly = false,
       required this.onLedger,
       required this.onAI,
       required this.onSearch,
       required this.onTool,
       this.collapseProgress = 0});
   final bool jumping;
+  final bool periodOnly;
   final ValueChanged<int>? onMonthStep;
   final double collapseProgress;
   final VoidCallback onMonth, onLedger, onAI, onSearch;
@@ -124,8 +127,9 @@ class HomeHeaderBinding extends ConsumerWidget {
         ? 0.0
         : collapseProgress;
     final collapsed = progress >= .5;
+    final compactActions = android && MediaQuery.sizeOf(context).width < 380;
     final identityActions = <Widget>[
-      if (ai)
+      if (ai && !compactActions)
         Tooltip(
             message: l.aiChatTitle,
             child: TextButton.icon(
@@ -147,6 +151,8 @@ class HomeHeaderBinding extends ConsumerWidget {
           label: l.homeSearch,
           icon: const BeeLineIcon('Search', size: 21),
           onPressed: onSearch),
+      if (android)
+        HomeJournalToolsButton(periodOnly: periodOnly, onTool: onTool),
       BeeMenuButton<String>(
           label: l.commonMore,
           onSelected: (value) {
@@ -161,7 +167,7 @@ class HomeHeaderBinding extends ConsumerWidget {
             }
           },
           items: [
-            if (collapsed) ...[
+            if (collapsed && !android) ...[
               BeeMenuAction(
                   value: 'filter',
                   label: l.searchFilterTitle,
@@ -170,12 +176,12 @@ class HomeHeaderBinding extends ConsumerWidget {
                   value: 'batch',
                   label: l.v4HomeBatch,
                   icon: const BeeLineIcon('List', size: 20)),
-              if (ai)
-                BeeMenuAction(
-                    value: 'ai',
-                    label: l.aiChatTitle,
-                    icon: const BeeLineIcon('Sparkles', size: 20)),
             ],
+            if (ai && (collapsed || compactActions))
+              BeeMenuAction(
+                  value: 'ai',
+                  label: l.aiChatTitle,
+                  icon: const BeeLineIcon('Sparkles', size: 20)),
             BeeMenuAction(
                 value: 'calendar',
                 label: l.calendarTitle,

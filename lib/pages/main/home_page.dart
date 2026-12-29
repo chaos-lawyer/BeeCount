@@ -5,6 +5,8 @@ import '../../dev/component_gallery/component_gallery_page.dart';
 import 'home/widgets/home_reminders.dart';
 import 'home/widgets/home_overview.dart';
 import 'home/widgets/home_journal.dart';
+import 'home/widgets/home_pull_search.dart';
+import 'home/widgets/home_pending_billing.dart';
 import 'home/bindings/home_transaction_feed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -14,6 +16,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:async';
 import '../budget/budget_page.dart';
 import '../../providers.dart';
+import '../../models/home_transaction_preview.dart';
 import 'home/widgets/home_header.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import 'home/bindings/transaction_list.dart';
@@ -224,24 +227,60 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _openJournalSearch({bool batch = false, bool filters = false}) {
+  void _togglePeriod() {
+    _visibleHeaders.clear();
+    _debounceTimer?.cancel();
+    setState(() => _periodOnly = !_periodOnly);
+    _transactionListKey.currentState?.jumpToTop();
+  }
+
+  void _openJournalSearch(
+      {bool batch = false, bool filters = false, bool pulled = false}) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     _transactionListKey.currentState?.switchToStreamMode();
     final scope = _periodOnly || batch || filters
         ? TransactionSearchFilter.period(ref.read(selectedMonthProvider),
             ref.read(currentMonthStartDayProvider))
         : const TransactionSearchFilter();
+    final page = SearchPage(
+      initialBatchMode: batch,
+      initialFilter: scope,
+      initialOpenFilter: filters,
+      autofocus: pulled,
+    );
+    if (!pulled) {
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+      return;
+    }
+    // Continue the downward motion into the search field without sliding
+    // the whole journal sideways. The reverse transition restores its offset.
     Navigator.push(
         context,
-        MaterialPageRoute(
-            builder: (_) => SearchPage(
-                initialBatchMode: batch,
-                initialFilter: scope,
-                initialOpenFilter: filters)));
+        PageRouteBuilder<void>(
+          transitionDuration:
+              BeeMotion.duration(context, const Duration(milliseconds: 230)),
+          reverseTransitionDuration:
+              BeeMotion.duration(context, BeeMotion.standard),
+          pageBuilder: (_, __, ___) => page,
+          transitionsBuilder: (_, animation, __, child) {
+            final enter = animation.drive(CurveTween(curve: BeeMotion.curve));
+            return FadeTransition(
+              opacity: enter,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, -.035), end: Offset.zero)
+                    .animate(enter),
+                child: child,
+              ),
+            );
+          },
+        ));
   }
 
   void _openHomeTool(String value) {
     final month = ref.read(selectedMonthProvider);
     switch (value) {
+      case 'period':
+        _togglePeriod();
       case 'filter':
         _openJournalSearch(filters: true);
       case 'reimbursement':
@@ -373,7 +412,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   actions: const [])),
           HomeSubsequentRefunds(ledgerId: ledgerId),
           HomeReimbursementEntry(ledgerId: ledgerId),
+          if (android) HomePendingBilling(ledgerId: ledgerId),
           HomeReminders(
+              pendingInOverview: android,
               onMonthly: (month) =>
                   SharePosterService.showPosterCarouselPreview(context,
                       year: month.year, month: month.month),
@@ -391,41 +432,51 @@ class _HomePageState extends ConsumerState<HomePage> {
                   MaterialPageRoute(builder: (_) => const AiTaskCenterPage()))),
         ])));
 
-    Widget journal(bool split) =>
-        NotificationListener<ScrollMetricsNotification>(
-            onNotification: (notification) {
-              if (notification.depth == 0) {
-                _scheduleHeaderUpdate();
-              }
-              return false;
-            },
-            child: HomeJournalFrame(
+    Widget journal(bool split) {
+      Widget feed(
+              Widget? heading, ValueChanged<HomeTransactionPreview> onReady) =>
+          HomeTransactionFeed(
+            startupPreview: initialPreview,
+            visiblePeriod: visiblePeriod,
+            onPreviewReady: onReady,
+            ledgerId: ledgerId,
+            hideAmounts: hide,
+            listKey: _transactionListKey,
+            controller: _listController,
+            leading: Column(children: [
+              if (!split) overview,
+              if (heading != null) heading,
+            ]),
+            onDateVisibilityChanged: _onHeaderVisibilityChanged,
+            emptyWidget: BeeEmptyState(
+              title: AppLocalizations.of(context).homeNoRecords,
+              message: AppLocalizations.of(context).homeNoRecordsSubtext,
+            ),
+          );
+
+      return NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0) _scheduleHeaderUpdate();
+          return false;
+        },
+        // The Android toolbar reads counts only when its sheet is opened.
+        // Reject any count cached before this preview without rebuilding rows.
+        child: android
+            ? feed(
+                null,
+                (preview) =>
+                    ref.invalidate(countsForLedgerProvider(preview.ledgerId)))
+            : HomeJournalFrame(
                 initialPreview: initialPreview?.preview,
                 periodOnly: _periodOnly,
-                onTogglePeriod: () {
-                  _visibleHeaders.clear();
-                  _debounceTimer?.cancel();
-                  setState(() => _periodOnly = !_periodOnly);
-                  _transactionListKey.currentState?.jumpToTop();
-                },
+                onTogglePeriod: _togglePeriod,
                 onCalendar: () => _openHomeTool('calendar'),
                 onFilter: () => _openJournalSearch(filters: true),
                 onBatch: () => _openJournalSearch(batch: true),
-                scrollBuilder: (heading, onPreviewReady) => HomeTransactionFeed(
-                    startupPreview: initialPreview,
-                    visiblePeriod: visiblePeriod,
-                    onPreviewReady: onPreviewReady,
-                    ledgerId: ledgerId,
-                    hideAmounts: hide,
-                    listKey: _transactionListKey,
-                    controller: _listController,
-                    leading: Column(children: [if (!split) overview, heading]),
-                    onDateVisibilityChanged: _onHeaderVisibilityChanged,
-                    emptyWidget: BeeEmptyState(
-                      title: AppLocalizations.of(context).homeNoRecords,
-                      message:
-                          AppLocalizations.of(context).homeNoRecordsSubtext,
-                    ))));
+                scrollBuilder: feed,
+              ),
+      );
+    }
 
     return V4PageScaffold(
       locallyComposedSkin: true,
@@ -440,6 +491,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             builder: (context, progress, _) => HomeHeaderBinding(
                 collapseProgress: split ? 0 : progress,
                 jumping: _isJumping,
+                periodOnly: _periodOnly,
                 onMonth: _handleDateSelection,
                 onMonthStep: android ? _stepMonth : null,
                 onAI: _openAIChat,
@@ -461,13 +513,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                     key: const ValueKey('home-journal'),
                     child: Padding(
                         padding: split
-                            ? const EdgeInsets.only(top: 6, right: 16)
+                            ? const EdgeInsets.only(top: 6)
                             : EdgeInsets.zero,
                         child: JournalDetailRegion(
                             split: split,
                             leadingInset: MediaQuery.sizeOf(context).width -
                                 constraints.maxWidth,
-                            child: journal(split)))),
+                            child: android
+                                ? HomePullSearch(
+                                    onSearch: () =>
+                                        _openJournalSearch(pulled: true),
+                                    child: journal(split),
+                                  )
+                                : journal(split)))),
               ])),
         ]);
       }),

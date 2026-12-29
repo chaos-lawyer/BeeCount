@@ -10124,6 +10124,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String get homeSwipeMonth => 'Swipe up for next month or down for the previous month';
 
   @override
+  String get homePullSearch => 'Pull down to search';
+
+  @override
+  String get homeReleaseSearch => 'Release to search';
+
+  @override
+  String get homeJournalTools => 'Transaction options';
+
+  @override
   String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
 
   @override

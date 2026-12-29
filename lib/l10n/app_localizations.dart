@@ -18948,6 +18948,24 @@ abstract class AppLocalizations {
   /// **'Swipe up for next month or down for the previous month'**
   String get homeSwipeMonth;
 
+  /// No description provided for @homePullSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to search'**
+  String get homePullSearch;
+
+  /// No description provided for @homeReleaseSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to search'**
+  String get homeReleaseSearch;
+
+  /// No description provided for @homeJournalTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction options'**
+  String get homeJournalTools;
+
   /// No description provided for @ledgerCoverHint.
   ///
   /// In en, this message translates to:

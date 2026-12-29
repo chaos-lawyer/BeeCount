@@ -1174,6 +1174,7 @@ class AiTaskQueueService {
   Future<({int confirmed, int skipped})> confirmTask(
     String taskId, {
     Set<String>? onlyDraftIds,
+    bool skipWarnings = false,
   }) async {
     final item = await getTaskWithDrafts(taskId);
     if (item == null) return (confirmed: 0, skipped: 0);
@@ -1181,8 +1182,9 @@ class AiTaskQueueService {
     var skipped = 0;
     for (final draft in item.pendingDrafts) {
       if (onlyDraftIds != null && !onlyDraftIds.contains(draft.id)) continue;
-      // Never bulk-accept a page with an uncertain date, channel or identity.
-      if (item.task.sourceType == AiTaskSourceType.pageRule &&
+      // A home reminder has no duplicate override. Recheck the live warnings
+      // even if the draft was safe when the confirmation dialog opened.
+      if ((skipWarnings || item.task.sourceType == AiTaskSourceType.pageRule) &&
           draft.warnings.isNotEmpty) {
         skipped++;
         continue;

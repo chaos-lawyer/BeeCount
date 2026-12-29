@@ -144,6 +144,16 @@ void main() {
     fail('Home never became ready');
   }
 
+  Future<void> checkMenuCount(WidgetTester tester, int count) async {
+    expect(find.byType(BeeTransactionStreamHeader, skipOffstage: false), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('home-journal-tools')));
+    await tester.pumpAndSettle();
+    await tick(tester, 2);
+    expect(find.text('全部明细 · $count笔'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
   Future<void> close(WidgetTester tester) async {
     if (repo.fullGate?.isCompleted == false) repo.fullGate!.complete();
     await tester.pumpWidget(const SizedBox.shrink());
@@ -203,7 +213,7 @@ void main() {
       expect(row.attachmentCount, 1);
       expect(row.accountName, 'USD account');
       expect(row.converted, isNotNull);
-      expect(find.text('42笔', skipOffstage: false), findsOneWidget);
+      await checkMenuCount(tester, 42);
       expect(
           tester
               .widget<DaySectionHeader>(
@@ -244,7 +254,7 @@ void main() {
                 find.byType(TransactionListItem, skipOffstage: false).first)
             .nativeAmount,
         18);
-    expect(find.text('42笔', skipOffstage: false), findsOneWidget);
+    await checkMenuCount(tester, 42);
     expect(
         find
             .byType(CircularProgressIndicator, skipOffstage: false)
@@ -270,7 +280,7 @@ void main() {
     await waitForHome(tester);
     expect(repo.preparedCounts, [43],
         reason: 'No obsolete pre-recurring snapshot may reach Home');
-    expect(find.text('43笔', skipOffstage: false), findsOneWidget);
+    await checkMenuCount(tester, 43);
     final list = tester.widget<TransactionList>(find.byType(TransactionList));
     expect(list.previewDayTotals!.values.single.income, 9);
     expect(list.previewDayTotals!.values.single.expense, 42 * 14);
@@ -291,7 +301,7 @@ void main() {
     expect(list.ledgerId, 2);
     expect(list.transactionsWithDetails, hasLength(1));
     expect(list.transactionsWithDetails!.single.t.ledgerId, 2);
-    expect(find.text('1笔', skipOffstage: false), findsOneWidget);
+    await checkMenuCount(tester, 1);
     expect(repo.preparedCounts, [1]);
     expect(
         find
@@ -316,7 +326,7 @@ void main() {
     repo.failPreview = false;
     await tester.tap(find.text('重试'));
     await waitForHome(tester);
-    expect(find.text('42笔', skipOffstage: false), findsOneWidget);
+    await checkMenuCount(tester, 42);
     expect(tester.takeException(), isNull);
     await close(tester);
   });
@@ -330,7 +340,7 @@ void main() {
     repo.failSecondPreview = true;
     await mount(tester, const HomeStartupGate(child: HomePage()));
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('0笔', skipOffstage: false), findsOneWidget);
+    await checkMenuCount(tester, 0);
     expect(find.byType(BeeEmptyState, skipOffstage: false), findsOneWidget);
     expect(
         find
