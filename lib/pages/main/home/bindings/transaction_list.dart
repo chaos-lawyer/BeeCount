@@ -4,6 +4,7 @@ import '../../../../providers/reimbursement_provider.dart';
 import '../../../transaction/reimbursement/reimbursement_batch_page.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../shared/branding/bee_artwork.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -603,6 +604,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
         Theme.of(context).platform == TargetPlatform.android;
     final list = FlutterListView(
       controller: _controller,
+      // Keep the first drag delta when the list wins against a row tap.
+      // A fast pull may have no further updates before release.
+      dragStartBehavior:
+          journal ? DragStartBehavior.down : DragStartBehavior.start,
       physics: journal
           ? const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
           : const BouncingScrollPhysics(),
