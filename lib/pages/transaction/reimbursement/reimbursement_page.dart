@@ -51,23 +51,25 @@ class HomeReimbursementEntry extends ConsumerWidget {
     if (ledger == null || ledger.id != ledgerId) return const SizedBox.shrink();
     final activity =
         ref.watch(reimbursementActivityProvider(ledgerId)).valueOrNull;
+    if (activity == null ||
+        (activity.advances.isEmpty && activity.receipts.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     final l = AppLocalizations.of(context);
     final month = ref.watch(selectedMonthProvider);
     final hidden = ref.watch(hideAmountsProvider);
     final currency = ledger.currency;
     final period =
         periodForLabel(month.year, month.month, ledger.monthStartDay);
-    final outstanding = activity?.outstanding(currency);
+    final outstanding = activity.outstanding(currency);
     final received =
-        activity?.receivedBetween(period.start, period.end, currency);
+        activity.receivedBetween(period.start, period.end, currency);
 
-    final empty = outstanding != null &&
-        received != null &&
-        outstanding.values.every((v) => v == 0) &&
+    final empty = outstanding.values.every((v) => v == 0) &&
         received.values.every((v) => v == 0);
     // Android keeps the full history in the home menu, including after settlement.
     final android = Theme.of(context).platform == TargetPlatform.android;
-    if (android && (activity == null || empty)) return const SizedBox.shrink();
+    if (android && empty) return const SizedBox.shrink();
     return Padding(
       padding: android
           ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
@@ -82,7 +84,7 @@ class HomeReimbursementEntry extends ConsumerWidget {
           leading: const Icon(Icons.receipt_long_outlined),
           title: Text(l.recordingReimbursement),
           dense: empty,
-          subtitle: empty || outstanding == null || received == null
+          subtitle: empty
               ? null
               : Text(
                   '${l.reimbursementOutstanding} ${_summaryAmounts(outstanding, currency, hidden)}\n'

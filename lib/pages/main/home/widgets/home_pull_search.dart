@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -24,16 +23,22 @@ class HomePullSearch extends StatefulWidget {
 }
 
 class _HomePullSearchState extends State<HomePullSearch> {
-  static const _threshold = 68.0;
+  // The same finger travel produces different overscroll at different event
+  // rates. Use the gap for layout only, and allow a small wobble on release.
+  static const _armDistance = 88.0;
+  static const _cancelDistance = 72.0;
   final _pointers = <int>{};
   bool _tracking = false;
   bool _buzzed = false;
+  double? _downY;
   double _gap = 0;
+  double _progress = 0;
 
   void _finish(PointerEvent event) {
     if (!_pointers.remove(event.pointer)) return;
-    final open = event is PointerUpEvent && _tracking && _gap >= _threshold;
+    final open = event is PointerUpEvent && _tracking && _progress == 1;
     _tracking = false;
+    _downY = null;
     if (open) {
       // Let the scroll recognizer handle the same up event before navigating.
       scheduleMicrotask(() {
@@ -52,22 +57,35 @@ class _HomePullSearchState extends State<HomePullSearch> {
     final metrics = notification.metrics;
     final distance = metrics.minScrollExtent - metrics.pixels;
     if (notification is ScrollStartNotification) {
-      // Swiping back to the top from a later day must never open search.
+      // Allow catching a spring already above the top. Never count that gap
+      // toward the new gesture, or start a search by scrolling back to the top.
       _tracking = notification.dragDetails != null &&
-          _pointers.length == 1 &&
-          distance.abs() < 0.5;
+          _downY != null &&
+          distance >= -0.5;
+      _progress = 0;
       _buzzed = false;
     } else if (notification is ScrollUpdateNotification) {
-      if (notification.dragDetails == null || distance < -0.5) {
-        _tracking = false;
-      }
+      final drag = notification.dragDetails;
+      if (drag == null || distance < -0.5) _tracking = false;
       // A fling may overshoot after release. It can only shrink the hint.
-      final next = distance.clamp(0.0, _tracking ? 104.0 : _gap);
-      if (_tracking && !_buzzed && next >= _threshold) {
-        _buzzed = true;
-        HapticFeedback.selectionClick();
+      final gap = distance.clamp(0.0, _tracking ? 104.0 : _gap);
+      var progress = _progress;
+      if (_tracking && drag != null) {
+        final travel = drag.globalPosition.dy - _downY!;
+        final ready =
+            travel >= (_progress == 1 ? _cancelDistance : _armDistance);
+        progress = ready ? 1.0 : (travel / _armDistance).clamp(0.0, 1.0);
+        if (ready && !_buzzed) {
+          _buzzed = true;
+          HapticFeedback.selectionClick();
+        }
       }
-      if (_gap != next) setState(() => _gap = next);
+      if (_gap != gap || _progress != progress) {
+        setState(() {
+          _gap = gap;
+          _progress = progress;
+        });
+      }
     } else if (notification is ScrollEndNotification) {
       _tracking = false;
       if (_gap != 0) setState(() => _gap = 0);
@@ -80,7 +98,11 @@ class _HomePullSearchState extends State<HomePullSearch> {
     return Listener(
       onPointerDown: (event) {
         _pointers.add(event.pointer);
-        if (_pointers.length > 1) _tracking = false;
+        _downY = _pointers.length == 1 ? event.position.dy : null;
+        if (_downY == null) {
+          _tracking = false;
+          if (_gap != 0) setState(() => _gap = 0);
+        }
       },
       onPointerUp: _finish,
       onPointerCancel: _finish,
@@ -95,7 +117,7 @@ class _HomePullSearchState extends State<HomePullSearch> {
               right: 16,
               height: _gap,
               child: IgnorePointer(
-                child: _PullHint(progress: math.min(1, _gap / _threshold)),
+                child: _PullHint(progress: _progress),
               ),
             ),
         ]),

@@ -88,6 +88,74 @@ void main() {
     return gesture;
   }
 
+  Future<TestGesture> stroke(WidgetTester tester, double dy, int steps) async {
+    final gesture = await tester.startGesture(const Offset(160, 160));
+    for (var i = 0; i < steps; i++) {
+      await gesture.moveBy(Offset(0, dy / steps));
+      await tester.pump(const Duration(milliseconds: 12));
+    }
+    return gesture;
+  }
+
+  testWidgets('相同下拉距离不因事件分段和列表回弹阻尼改变触发结果', (tester) async {
+    await open(tester, count: 32);
+    for (final steps in [1, 2, 4, 6, 12, 24]) {
+      final before = searches;
+      final gesture = await stroke(tester, 108, steps);
+      expect(find.text('松开搜索'), findsOneWidget, reason: '分 $steps 次移动');
+      expect(tester.getRect(hint).bottom,
+          lessThanOrEqualTo(tester.getRect(month).top));
+      expect(searches, before);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(searches, before + 1);
+      expect(hint, findsNothing);
+    }
+  });
+
+  testWidgets('快速短拉不误触，刚达到触发距离即可松手搜索', (tester) async {
+    await open(tester);
+    await (await stroke(tester, 80, 1)).up();
+    await tester.pumpAndSettle();
+    expect(searches, 0);
+    await (await stroke(tester, 88, 8)).up();
+    await tester.pumpAndSettle();
+    expect(searches, 1);
+  });
+
+  testWidgets('越过阈值后轻微回抖仍然触发，明显回撤可取消', (tester) async {
+    await open(tester);
+    final gesture = await stroke(tester, 96, 12);
+    expect(find.text('松开搜索'), findsOneWidget);
+    await gesture.moveBy(const Offset(0, -12));
+    await tester.pump();
+    expect(find.text('松开搜索'), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(searches, 1);
+    final reverse = await stroke(tester, 96, 12);
+    await reverse.moveBy(const Offset(0, -40));
+    await tester.pump();
+    expect(find.text('松开搜索'), findsNothing);
+    await reverse.up();
+    await tester.pumpAndSettle();
+    expect(searches, 1);
+  });
+
+  testWidgets('回弹中重新起拉只计算新手势的距离', (tester) async {
+    await open(tester);
+    for (final distance in [48.0, 108.0]) {
+      await (await stroke(tester, 60, 1)).up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.offset, lessThan(-1));
+      final next = await stroke(tester, distance, 6);
+      expect(find.text('松开搜索'), distance == 48 ? findsNothing : findsOneWidget);
+      await next.up();
+      await tester.pumpAndSettle();
+      expect(searches, distance == 48 ? 0 : 1);
+    }
+  });
+
   testWidgets('短列表跟随下拉显示提示，松手即打开一次，回弹与返回均不重复', (tester) async {
     await open(tester, navigate: true);
     final calls = <MethodCall>[];
@@ -172,6 +240,8 @@ void main() {
     await open(tester);
     final one = await pull(tester, 104);
     final two = await tester.startGesture(const Offset(100, 210));
+    await tester.pump();
+    expect(hint, findsNothing);
     await two.up();
     await one.up();
     await tester.pumpAndSettle();

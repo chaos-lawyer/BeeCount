@@ -259,9 +259,9 @@ void main() {
     await tester.pumpAndSettle();
     final list = find.byType(FlutterListView);
     final gesture = await tester.startGesture(tester.getCenter(list));
-    for (var i = 0; i < 9; i++) {
-      await gesture.moveBy(const Offset(0, 30));
-      await tester.pump(const Duration(milliseconds: 20));
+    for (var i = 0; i < 12; i++) {
+      await gesture.moveBy(const Offset(0, 9));
+      await tester.pump(const Duration(milliseconds: 12));
     }
     expect(find.text('松开搜索'), findsOneWidget);
     expect(find.byType(SearchPage), findsNothing);
@@ -277,6 +277,16 @@ void main() {
     expect(find.byKey(const ValueKey('home-pull-search-hint')), findsNothing);
     expect(tester.widget<TransactionList>(find.byType(TransactionList))
         .visiblePeriod!.start, DateTime(2026, 10));
+
+    // The tile's tap recognizer competes for the very first drag update.
+    final tile = find.byType(TransactionListItem, skipOffstage: false).first;
+    final fast = await tester.startGesture(tester.getCenter(tile));
+    await fast.moveBy(const Offset(0, 108));
+    await fast.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await close(tester);
   });
