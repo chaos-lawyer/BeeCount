@@ -12939,4 +12939,186 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSameBatch => 'Pending in this batch';
+
+  @override
+  String get pageProbeTitle => 'Page probe';
+
+  @override
+  String get pageProbeSubtitle => 'Check WeChat and Alipay receipts and bill details';
+
+  @override
+  String get pageProbeDisabled => 'Probe off';
+
+  @override
+  String get pageProbeReady => 'Accessibility service connected';
+
+  @override
+  String get pageProbeDisconnected => 'Service not connected. Refresh or check accessibility settings.';
+
+  @override
+  String get pageProbeInfo => 'Checks once per tile tap or timer. No screenshots, uploads or ledger entries.';
+
+  @override
+  String get pageProbeEnable => 'Enable page probe';
+
+  @override
+  String get pageProbeConsentTitle => 'Allow accessibility access?';
+
+  @override
+  String get pageProbeConsentBody => 'Android accessibility services can read screen content. After you trigger a check, BeeCount inspects text, descriptions and layout on the current WeChat or Alipay screen to see whether the amount, merchant, time, payment method and transaction ID are readable. Use only on payment receipts or bill details.\n\nBeeCount will not operate other apps, take screenshots, create entries or upload data. The last 20 redacted reports stay on this device. They contain app versions, check times, field types and node statistics without page text. You can copy or clear reports and withdraw consent at any time.';
+
+  @override
+  String get pageProbeAgree => 'Agree and open settings';
+
+  @override
+  String get pageProbeSettings => 'Enable the BeeCount page probe in Android accessibility settings, then return here.';
+
+  @override
+  String get pageProbeRevoke => 'Withdraw consent';
+
+  @override
+  String get pageProbeRevokeMessage => 'This stops checks, disables the service and clears local reports. Copies on your clipboard are unaffected.';
+
+  @override
+  String get pageProbeFailed => 'Action failed. Refresh and try again.';
+
+  @override
+  String get pageProbeUnavailable => 'Cannot reach the probe. Check that you installed the probe build.';
+
+  @override
+  String get pageProbeRefresh => 'Refresh status';
+
+  @override
+  String get pageProbeTile => 'Quick Settings tile';
+
+  @override
+  String get pageProbeTileHelp => 'Edit Quick Settings to add the Page probe tile. On the receipt or bill details screen, tap the tile, close the panel immediately and wait a moment before returning here.';
+
+  @override
+  String get pageProbeTileAdd => 'Add tile';
+
+  @override
+  String get pageProbeTileManual => 'Edit Quick Settings to add the Page probe tile manually.';
+
+  @override
+  String get pageProbeTimer => 'Countdown';
+
+  @override
+  String get pageProbeTimerHelp => 'Prepare the target screen first. Start the timer here, switch back to WeChat or Alipay and keep the page visible.';
+
+  @override
+  String pageProbeSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get pageProbeStart => 'Start one check';
+
+  @override
+  String pageProbeCountdown(int seconds) {
+    return 'Return to the target screen within $seconds s';
+  }
+
+  @override
+  String get pageProbeHistory => 'Probe reports';
+
+  @override
+  String get pageProbeEmpty => 'No reports yet. Try the receipt and bill details screens in both WeChat and Alipay.';
+
+  @override
+  String get pageProbeHistoryHelp => 'The latest 20 reports are kept. Open each report to label the page you actually tested.';
+
+  @override
+  String get pageProbeCopyAll => 'Copy all reports';
+
+  @override
+  String get pageProbeCopy => 'Copy redacted report';
+
+  @override
+  String get pageProbeClear => 'Clear all probe reports on this device?';
+
+  @override
+  String get pageProbeUnknown => 'Unknown';
+
+  @override
+  String get pageProbeUnlabeled => 'Unlabeled';
+
+  @override
+  String get pageProbeSuccessPage => 'Payment receipt';
+
+  @override
+  String get pageProbeDetailPage => 'Bill details';
+
+  @override
+  String get pageProbeActual => 'Page you tested';
+
+  @override
+  String get pageProbeGuess => 'Estimated page';
+
+  @override
+  String get pageProbeTimedOut => 'Timed out waiting for a target screen. Close Quick Settings and retry.';
+
+  @override
+  String get pageProbeUnsupported => 'No active WeChat or Alipay screen found.';
+
+  @override
+  String get pageProbeLocked => 'Device locked. Check skipped.';
+
+  @override
+  String get pageProbeBlocked => 'Skipped this screen for privacy.';
+
+  @override
+  String get pageProbeUnreadable => 'No readable text or descriptions. The page may be protected.';
+
+  @override
+  String pageProbeReadable(int readable, int total) {
+    return 'Readable nodes $readable / $total';
+  }
+
+  @override
+  String pageProbeIdCount(int count) {
+    return 'Nodes with view IDs $count';
+  }
+
+  @override
+  String get pageProbeMerged => 'Merged text';
+
+  @override
+  String get pageProbeTruncated => 'Capture limit reached. Results may be incomplete.';
+
+  @override
+  String get pageProbeCandidates => 'Candidate counts indicate readability only. They do not confirm correct values.';
+
+  @override
+  String get pageProbePaymentStatus => 'Payment status';
+
+  @override
+  String get pageProbePaid => 'Amount paid';
+
+  @override
+  String get pageProbeAmount => 'Other amounts';
+
+  @override
+  String get pageProbeDiscount => 'Discount';
+
+  @override
+  String get pageProbeBalance => 'Balance';
+
+  @override
+  String get pageProbeOriginal => 'Original price';
+
+  @override
+  String get pageProbeChannel => 'Payment method';
+
+  @override
+  String get pageProbeMerchant => 'Merchant';
+
+  @override
+  String get pageProbeTime => 'Transaction time';
+
+  @override
+  String get pageProbeOrder => 'Full ID';
+
+  @override
+  String get pageProbeMaskedOrder => 'Masked ID';
 }

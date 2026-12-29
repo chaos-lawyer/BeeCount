@@ -181,6 +181,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        bindPageProbe(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.system_palette")
             .setMethodCallHandler { call, result ->

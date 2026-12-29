@@ -12865,6 +12865,188 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSameBatch => '同批待确认';
+
+  @override
+  String get pageProbeTitle => '页面元素探测';
+
+  @override
+  String get pageProbeSubtitle => '测试微信和支付宝的支付成功页、账单详情页';
+
+  @override
+  String get pageProbeDisabled => '探测未开启';
+
+  @override
+  String get pageProbeReady => '无障碍服务已连接';
+
+  @override
+  String get pageProbeDisconnected => '无障碍服务尚未连接，请刷新或检查设置';
+
+  @override
+  String get pageProbeInfo => '仅在你点击磁贴或倒计时结束时探测一次。不会截图、上传或记账。';
+
+  @override
+  String get pageProbeEnable => '开启页面探测';
+
+  @override
+  String get pageProbeConsentTitle => '允许使用无障碍服务？';
+
+  @override
+  String get pageProbeConsentBody => '此服务有读取屏幕内容的能力。你主动触发后，蜜蜂记账只检查微信或支付宝当前页面的文字、控件描述与结构，判断金额、商户、时间、付款方式和单号等字段能否读取。请只在支付成功页或账单详情页使用。\n\n不会操作其他应用、截图、记账或上传。最近 20 份脱敏报告保存在本机，包含应用版本、探测时间、字段类型和节点统计，不含页面原文。你可以复制报告、清空记录或随时撤回同意。';
+
+  @override
+  String get pageProbeAgree => '同意并前往设置';
+
+  @override
+  String get pageProbeSettings => '在系统无障碍设置中开启「蜜蜂记账 · 页面探测」，然后返回。';
+
+  @override
+  String get pageProbeRevoke => '撤回同意';
+
+  @override
+  String get pageProbeRevokeMessage => '将停止探测、关闭服务并清空本机报告。已复制到剪贴板的内容不受影响。';
+
+  @override
+  String get pageProbeFailed => '操作未完成，请刷新后重试。';
+
+  @override
+  String get pageProbeUnavailable => '无法连接探测工具，请确认已安装探测版。';
+
+  @override
+  String get pageProbeRefresh => '刷新状态';
+
+  @override
+  String get pageProbeTile => '快捷设置磁贴';
+
+  @override
+  String get pageProbeTileHelp => '下拉并编辑快捷设置，添加「页面探测」。停在目标页面，下拉点磁贴后立即收起面板，稍等片刻再回来查看报告。';
+
+  @override
+  String get pageProbeTileAdd => '添加磁贴';
+
+  @override
+  String get pageProbeTileManual => '请下拉编辑快捷设置，手动添加「页面探测」。';
+
+  @override
+  String get pageProbeTimer => '倒计时探测';
+
+  @override
+  String get pageProbeTimerHelp => '先打开目标页面，再回来启动倒计时。结束前切回微信或支付宝，保持目标页面可见。';
+
+  @override
+  String pageProbeSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get pageProbeStart => '开始单次探测';
+
+  @override
+  String pageProbeCountdown(int seconds) {
+    return '还剩 $seconds 秒，请切回目标页面';
+  }
+
+  @override
+  String get pageProbeHistory => '探测报告';
+
+  @override
+  String get pageProbeEmpty => '暂无报告。请分别测试微信和支付宝的支付成功页、账单详情页。';
+
+  @override
+  String get pageProbeHistoryHelp => '仅保留最近 20 份。展开报告标注实际页面，便于对照探测结果。';
+
+  @override
+  String get pageProbeCopyAll => '复制全部报告';
+
+  @override
+  String get pageProbeCopy => '复制脱敏报告';
+
+  @override
+  String get pageProbeClear => '清空本机的全部探测报告？';
+
+  @override
+  String get pageProbeUnknown => '未识别';
+
+  @override
+  String get pageProbeUnlabeled => '未标注';
+
+  @override
+  String get pageProbeSuccessPage => '支付成功页';
+
+  @override
+  String get pageProbeDetailPage => '账单详情页';
+
+  @override
+  String get pageProbeActual => '实际页面';
+
+  @override
+  String get pageProbeGuess => '推测页面';
+
+  @override
+  String get pageProbeTimedOut => '未等到目标页面，请收起快捷面板后重试。';
+
+  @override
+  String get pageProbeUnsupported => '未找到微信或支付宝的活动页面。';
+
+  @override
+  String get pageProbeLocked => '设备已锁定，已跳过。';
+
+  @override
+  String get pageProbeBlocked => '为保护隐私，已跳过此页面。';
+
+  @override
+  String get pageProbeUnreadable => '未读到文字或控件描述，页面可能受保护。';
+
+  @override
+  String pageProbeReadable(int readable, int total) {
+    return '可读节点 $readable / $total';
+  }
+
+  @override
+  String pageProbeIdCount(int count) {
+    return '带控件 ID 的节点 $count 个';
+  }
+
+  @override
+  String get pageProbeMerged => '合并文本';
+
+  @override
+  String get pageProbeTruncated => '已达采集上限，结果可能不完整。';
+
+  @override
+  String get pageProbeCandidates => '字段候选数量仅供判断可读性，不代表内容正确。';
+
+  @override
+  String get pageProbePaymentStatus => '支付状态';
+
+  @override
+  String get pageProbePaid => '实付金额';
+
+  @override
+  String get pageProbeAmount => '其他金额';
+
+  @override
+  String get pageProbeDiscount => '优惠';
+
+  @override
+  String get pageProbeBalance => '余额';
+
+  @override
+  String get pageProbeOriginal => '原价';
+
+  @override
+  String get pageProbeChannel => '付款方式';
+
+  @override
+  String get pageProbeMerchant => '商户';
+
+  @override
+  String get pageProbeTime => '交易时间';
+
+  @override
+  String get pageProbeOrder => '完整单号';
+
+  @override
+  String get pageProbeMaskedOrder => '掩码单号';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -25728,4 +25910,186 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aiSameBatch => '同批待確認';
+
+  @override
+  String get pageProbeTitle => '頁面元素探測';
+
+  @override
+  String get pageProbeSubtitle => '測試微信和支付寶的付款成功頁、帳單明細頁';
+
+  @override
+  String get pageProbeDisabled => '探測未開啟';
+
+  @override
+  String get pageProbeReady => '無障礙服務已連線';
+
+  @override
+  String get pageProbeDisconnected => '無障礙服務尚未連線，請重新整理或檢查設定';
+
+  @override
+  String get pageProbeInfo => '僅在你點按圖塊或倒數結束時探測一次。不會截圖、上傳或記帳。';
+
+  @override
+  String get pageProbeEnable => '開啟頁面探測';
+
+  @override
+  String get pageProbeConsentTitle => '允許使用無障礙服務？';
+
+  @override
+  String get pageProbeConsentBody => '此服務有讀取螢幕內容的能力。你主動觸發後，蜜蜂記帳只檢查微信或支付寶目前頁面的文字、控制項描述與結構，判斷金額、商戶、時間、付款方式和單號等欄位能否讀取。請只在付款成功頁或帳單明細頁使用。\n\n不會操作其他應用程式、截圖、記帳或上傳。最近 20 份去識別化報告儲存在本機，包含應用程式版本、探測時間、欄位類型和節點統計，不含頁面原文。你可以複製報告、清空紀錄或隨時撤回同意。';
+
+  @override
+  String get pageProbeAgree => '同意並前往設定';
+
+  @override
+  String get pageProbeSettings => '在系統無障礙設定中開啟「蜜蜂記帳 · 頁面探測」，然後返回。';
+
+  @override
+  String get pageProbeRevoke => '撤回同意';
+
+  @override
+  String get pageProbeRevokeMessage => '將停止探測、關閉服務並清空本機報告。已複製到剪貼簿的內容不受影響。';
+
+  @override
+  String get pageProbeFailed => '操作未完成，請重新整理後重試。';
+
+  @override
+  String get pageProbeUnavailable => '無法連接探測工具，請確認已安裝探測版。';
+
+  @override
+  String get pageProbeRefresh => '重新整理狀態';
+
+  @override
+  String get pageProbeTile => '快速設定圖塊';
+
+  @override
+  String get pageProbeTileHelp => '下拉並編輯快速設定，新增「頁面探測」。停在目標頁面，下拉點按圖塊後立即收起面板，稍候再回來查看報告。';
+
+  @override
+  String get pageProbeTileAdd => '新增圖塊';
+
+  @override
+  String get pageProbeTileManual => '請下拉編輯快速設定，手動新增「頁面探測」。';
+
+  @override
+  String get pageProbeTimer => '倒數探測';
+
+  @override
+  String get pageProbeTimerHelp => '先開啟目標頁面，再回來啟動倒數。結束前切回微信或支付寶，保持目標頁面可見。';
+
+  @override
+  String pageProbeSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get pageProbeStart => '開始單次探測';
+
+  @override
+  String pageProbeCountdown(int seconds) {
+    return '還剩 $seconds 秒，請切回目標頁面';
+  }
+
+  @override
+  String get pageProbeHistory => '探測報告';
+
+  @override
+  String get pageProbeEmpty => '尚無報告。請分別測試微信和支付寶的付款成功頁、帳單明細頁。';
+
+  @override
+  String get pageProbeHistoryHelp => '僅保留最近 20 份。展開報告標註實際頁面，方便對照探測結果。';
+
+  @override
+  String get pageProbeCopyAll => '複製全部報告';
+
+  @override
+  String get pageProbeCopy => '複製去識別化報告';
+
+  @override
+  String get pageProbeClear => '清空本機的所有探測報告？';
+
+  @override
+  String get pageProbeUnknown => '未辨識';
+
+  @override
+  String get pageProbeUnlabeled => '未標註';
+
+  @override
+  String get pageProbeSuccessPage => '付款成功頁';
+
+  @override
+  String get pageProbeDetailPage => '帳單明細頁';
+
+  @override
+  String get pageProbeActual => '實際頁面';
+
+  @override
+  String get pageProbeGuess => '推測頁面';
+
+  @override
+  String get pageProbeTimedOut => '未等到目標頁面，請收起快速設定面板後重試。';
+
+  @override
+  String get pageProbeUnsupported => '未找到微信或支付寶的使用中頁面。';
+
+  @override
+  String get pageProbeLocked => '裝置已鎖定，已略過。';
+
+  @override
+  String get pageProbeBlocked => '為保護隱私，已略過此頁面。';
+
+  @override
+  String get pageProbeUnreadable => '未讀到文字或控制項描述，頁面可能受保護。';
+
+  @override
+  String pageProbeReadable(int readable, int total) {
+    return '可讀節點 $readable / $total';
+  }
+
+  @override
+  String pageProbeIdCount(int count) {
+    return '有控制項 ID 的節點 $count 個';
+  }
+
+  @override
+  String get pageProbeMerged => '合併文字';
+
+  @override
+  String get pageProbeTruncated => '已達擷取上限，結果可能不完整。';
+
+  @override
+  String get pageProbeCandidates => '欄位候選數量僅供判斷可讀性，不代表內容正確。';
+
+  @override
+  String get pageProbePaymentStatus => '付款狀態';
+
+  @override
+  String get pageProbePaid => '實付金額';
+
+  @override
+  String get pageProbeAmount => '其他金額';
+
+  @override
+  String get pageProbeDiscount => '優惠';
+
+  @override
+  String get pageProbeBalance => '餘額';
+
+  @override
+  String get pageProbeOriginal => '原價';
+
+  @override
+  String get pageProbeChannel => '付款方式';
+
+  @override
+  String get pageProbeMerchant => '商戶';
+
+  @override
+  String get pageProbeTime => '交易時間';
+
+  @override
+  String get pageProbeOrder => '完整單號';
+
+  @override
+  String get pageProbeMaskedOrder => '遮罩單號';
 }

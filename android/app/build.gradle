@@ -88,6 +88,23 @@ android {
         prod {
             dimension "env"
         }
+        // Explicit opt-in only. Ordinary builds must not package a screen reader.
+        if (System.getenv('BEECOUNT_PAGE_PROBE') == '1') {
+            probe {
+                dimension "env"
+                // Both TileService and AccessibilityService.disableSelf require Android 7.
+                minSdk = 24
+                applicationIdSuffix ".probe"
+                // Keep the probe unit tests on this flavor instead of the dev stub.
+                missingDimensionStrategy "env", "probe"
+                versionNameSuffix "-probe"
+                manifestPlaceholders += [appName: "@string/probe_app_name"]
+            }
+        }
+    }
+    sourceSets {
+        dev.java.srcDir 'src/standard/kotlin'
+        prod.java.srcDir 'src/standard/kotlin'
     }
 
     // 按 ABI 拆 APK 产出多个独立分发包(2026-05-24):

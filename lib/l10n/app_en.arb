@@ -7185,5 +7185,94 @@
   "aiOnlyAttach": "Attach only",
   "aiIgnoreDuplicate": "Ignore this entry",
   "aiCompareDuplicate": "Review duplicates",
-  "aiSameBatch": "Pending in this batch"
+  "aiSameBatch": "Pending in this batch",
+  "pageProbeTitle": "Page probe",
+  "pageProbeSubtitle": "Check WeChat and Alipay receipts and bill details",
+  "pageProbeDisabled": "Probe off",
+  "pageProbeReady": "Accessibility service connected",
+  "pageProbeDisconnected": "Service not connected. Refresh or check accessibility settings.",
+  "pageProbeInfo": "Checks once per tile tap or timer. No screenshots, uploads or ledger entries.",
+  "pageProbeEnable": "Enable page probe",
+  "pageProbeConsentTitle": "Allow accessibility access?",
+  "pageProbeConsentBody": "Android accessibility services can read screen content. After you trigger a check, BeeCount inspects text, descriptions and layout on the current WeChat or Alipay screen to see whether the amount, merchant, time, payment method and transaction ID are readable. Use only on payment receipts or bill details.\n\nBeeCount will not operate other apps, take screenshots, create entries or upload data. The last 20 redacted reports stay on this device. They contain app versions, check times, field types and node statistics without page text. You can copy or clear reports and withdraw consent at any time.",
+  "pageProbeAgree": "Agree and open settings",
+  "pageProbeSettings": "Enable the BeeCount page probe in Android accessibility settings, then return here.",
+  "pageProbeRevoke": "Withdraw consent",
+  "pageProbeRevokeMessage": "This stops checks, disables the service and clears local reports. Copies on your clipboard are unaffected.",
+  "pageProbeFailed": "Action failed. Refresh and try again.",
+  "pageProbeUnavailable": "Cannot reach the probe. Check that you installed the probe build.",
+  "pageProbeRefresh": "Refresh status",
+  "pageProbeTile": "Quick Settings tile",
+  "pageProbeTileHelp": "Edit Quick Settings to add the Page probe tile. On the receipt or bill details screen, tap the tile, close the panel immediately and wait a moment before returning here.",
+  "pageProbeTileAdd": "Add tile",
+  "pageProbeTileManual": "Edit Quick Settings to add the Page probe tile manually.",
+  "pageProbeTimer": "Countdown",
+  "pageProbeTimerHelp": "Prepare the target screen first. Start the timer here, switch back to WeChat or Alipay and keep the page visible.",
+  "pageProbeSeconds": "{seconds} s",
+  "@pageProbeSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "pageProbeStart": "Start one check",
+  "pageProbeCountdown": "Return to the target screen within {seconds} s",
+  "@pageProbeCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "pageProbeHistory": "Probe reports",
+  "pageProbeEmpty": "No reports yet. Try the receipt and bill details screens in both WeChat and Alipay.",
+  "pageProbeHistoryHelp": "The latest 20 reports are kept. Open each report to label the page you actually tested.",
+  "pageProbeCopyAll": "Copy all reports",
+  "pageProbeCopy": "Copy redacted report",
+  "pageProbeClear": "Clear all probe reports on this device?",
+  "pageProbeUnknown": "Unknown",
+  "pageProbeUnlabeled": "Unlabeled",
+  "pageProbeSuccessPage": "Payment receipt",
+  "pageProbeDetailPage": "Bill details",
+  "pageProbeActual": "Page you tested",
+  "pageProbeGuess": "Estimated page",
+  "pageProbeTimedOut": "Timed out waiting for a target screen. Close Quick Settings and retry.",
+  "pageProbeUnsupported": "No active WeChat or Alipay screen found.",
+  "pageProbeLocked": "Device locked. Check skipped.",
+  "pageProbeBlocked": "Skipped this screen for privacy.",
+  "pageProbeUnreadable": "No readable text or descriptions. The page may be protected.",
+  "pageProbeReadable": "Readable nodes {readable} / {total}",
+  "@pageProbeReadable": {
+    "placeholders": {
+      "readable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pageProbeIdCount": "Nodes with view IDs {count}",
+  "@pageProbeIdCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageProbeMerged": "Merged text",
+  "pageProbeTruncated": "Capture limit reached. Results may be incomplete.",
+  "pageProbeCandidates": "Candidate counts indicate readability only. They do not confirm correct values.",
+  "pageProbePaymentStatus": "Payment status",
+  "pageProbePaid": "Amount paid",
+  "pageProbeAmount": "Other amounts",
+  "pageProbeDiscount": "Discount",
+  "pageProbeBalance": "Balance",
+  "pageProbeOriginal": "Original price",
+  "pageProbeChannel": "Payment method",
+  "pageProbeMerchant": "Merchant",
+  "pageProbeTime": "Transaction time",
+  "pageProbeOrder": "Full ID",
+  "pageProbeMaskedOrder": "Masked ID"
 }

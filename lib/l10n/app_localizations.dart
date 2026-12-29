@@ -23933,6 +23933,354 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending in this batch'**
   String get aiSameBatch;
+
+  /// No description provided for @pageProbeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page probe'**
+  String get pageProbeTitle;
+
+  /// No description provided for @pageProbeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check WeChat and Alipay receipts and bill details'**
+  String get pageProbeSubtitle;
+
+  /// No description provided for @pageProbeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe off'**
+  String get pageProbeDisabled;
+
+  /// No description provided for @pageProbeReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility service connected'**
+  String get pageProbeReady;
+
+  /// No description provided for @pageProbeDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Service not connected. Refresh or check accessibility settings.'**
+  String get pageProbeDisconnected;
+
+  /// No description provided for @pageProbeInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks once per tile tap or timer. No screenshots, uploads or ledger entries.'**
+  String get pageProbeInfo;
+
+  /// No description provided for @pageProbeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable page probe'**
+  String get pageProbeEnable;
+
+  /// No description provided for @pageProbeConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow accessibility access?'**
+  String get pageProbeConsentTitle;
+
+  /// No description provided for @pageProbeConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android accessibility services can read screen content. After you trigger a check, BeeCount inspects text, descriptions and layout on the current WeChat or Alipay screen to see whether the amount, merchant, time, payment method and transaction ID are readable. Use only on payment receipts or bill details.\n\nBeeCount will not operate other apps, take screenshots, create entries or upload data. The last 20 redacted reports stay on this device. They contain app versions, check times, field types and node statistics without page text. You can copy or clear reports and withdraw consent at any time.'**
+  String get pageProbeConsentBody;
+
+  /// No description provided for @pageProbeAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree and open settings'**
+  String get pageProbeAgree;
+
+  /// No description provided for @pageProbeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the BeeCount page probe in Android accessibility settings, then return here.'**
+  String get pageProbeSettings;
+
+  /// No description provided for @pageProbeRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw consent'**
+  String get pageProbeRevoke;
+
+  /// No description provided for @pageProbeRevokeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops checks, disables the service and clears local reports. Copies on your clipboard are unaffected.'**
+  String get pageProbeRevokeMessage;
+
+  /// No description provided for @pageProbeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Action failed. Refresh and try again.'**
+  String get pageProbeFailed;
+
+  /// No description provided for @pageProbeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the probe. Check that you installed the probe build.'**
+  String get pageProbeUnavailable;
+
+  /// No description provided for @pageProbeRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh status'**
+  String get pageProbeRefresh;
+
+  /// No description provided for @pageProbeTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Settings tile'**
+  String get pageProbeTile;
+
+  /// No description provided for @pageProbeTileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Quick Settings to add the Page probe tile. On the receipt or bill details screen, tap the tile, close the panel immediately and wait a moment before returning here.'**
+  String get pageProbeTileHelp;
+
+  /// No description provided for @pageProbeTileAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tile'**
+  String get pageProbeTileAdd;
+
+  /// No description provided for @pageProbeTileManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Quick Settings to add the Page probe tile manually.'**
+  String get pageProbeTileManual;
+
+  /// No description provided for @pageProbeTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdown'**
+  String get pageProbeTimer;
+
+  /// No description provided for @pageProbeTimerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare the target screen first. Start the timer here, switch back to WeChat or Alipay and keep the page visible.'**
+  String get pageProbeTimerHelp;
+
+  /// No description provided for @pageProbeSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String pageProbeSeconds(int seconds);
+
+  /// No description provided for @pageProbeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start one check'**
+  String get pageProbeStart;
+
+  /// No description provided for @pageProbeCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the target screen within {seconds} s'**
+  String pageProbeCountdown(int seconds);
+
+  /// No description provided for @pageProbeHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe reports'**
+  String get pageProbeHistory;
+
+  /// No description provided for @pageProbeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reports yet. Try the receipt and bill details screens in both WeChat and Alipay.'**
+  String get pageProbeEmpty;
+
+  /// No description provided for @pageProbeHistoryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest 20 reports are kept. Open each report to label the page you actually tested.'**
+  String get pageProbeHistoryHelp;
+
+  /// No description provided for @pageProbeCopyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all reports'**
+  String get pageProbeCopyAll;
+
+  /// No description provided for @pageProbeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy redacted report'**
+  String get pageProbeCopy;
+
+  /// No description provided for @pageProbeClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all probe reports on this device?'**
+  String get pageProbeClear;
+
+  /// No description provided for @pageProbeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get pageProbeUnknown;
+
+  /// No description provided for @pageProbeUnlabeled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlabeled'**
+  String get pageProbeUnlabeled;
+
+  /// No description provided for @pageProbeSuccessPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt'**
+  String get pageProbeSuccessPage;
+
+  /// No description provided for @pageProbeDetailPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill details'**
+  String get pageProbeDetailPage;
+
+  /// No description provided for @pageProbeActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Page you tested'**
+  String get pageProbeActual;
+
+  /// No description provided for @pageProbeGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated page'**
+  String get pageProbeGuess;
+
+  /// No description provided for @pageProbeTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out waiting for a target screen. Close Quick Settings and retry.'**
+  String get pageProbeTimedOut;
+
+  /// No description provided for @pageProbeUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'No active WeChat or Alipay screen found.'**
+  String get pageProbeUnsupported;
+
+  /// No description provided for @pageProbeLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Device locked. Check skipped.'**
+  String get pageProbeLocked;
+
+  /// No description provided for @pageProbeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped this screen for privacy.'**
+  String get pageProbeBlocked;
+
+  /// No description provided for @pageProbeUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable text or descriptions. The page may be protected.'**
+  String get pageProbeUnreadable;
+
+  /// No description provided for @pageProbeReadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Readable nodes {readable} / {total}'**
+  String pageProbeReadable(int readable, int total);
+
+  /// No description provided for @pageProbeIdCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes with view IDs {count}'**
+  String pageProbeIdCount(int count);
+
+  /// No description provided for @pageProbeMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged text'**
+  String get pageProbeMerged;
+
+  /// No description provided for @pageProbeTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture limit reached. Results may be incomplete.'**
+  String get pageProbeTruncated;
+
+  /// No description provided for @pageProbeCandidates.
+  ///
+  /// In en, this message translates to:
+  /// **'Candidate counts indicate readability only. They do not confirm correct values.'**
+  String get pageProbeCandidates;
+
+  /// No description provided for @pageProbePaymentStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment status'**
+  String get pageProbePaymentStatus;
+
+  /// No description provided for @pageProbePaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount paid'**
+  String get pageProbePaid;
+
+  /// No description provided for @pageProbeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Other amounts'**
+  String get pageProbeAmount;
+
+  /// No description provided for @pageProbeDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get pageProbeDiscount;
+
+  /// No description provided for @pageProbeBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get pageProbeBalance;
+
+  /// No description provided for @pageProbeOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original price'**
+  String get pageProbeOriginal;
+
+  /// No description provided for @pageProbeChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method'**
+  String get pageProbeChannel;
+
+  /// No description provided for @pageProbeMerchant.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant'**
+  String get pageProbeMerchant;
+
+  /// No description provided for @pageProbeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction time'**
+  String get pageProbeTime;
+
+  /// No description provided for @pageProbeOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Full ID'**
+  String get pageProbeOrder;
+
+  /// No description provided for @pageProbeMaskedOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Masked ID'**
+  String get pageProbeMaskedOrder;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -1,5 +1,7 @@
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/status_pill.dart';
@@ -12,6 +14,7 @@ import '../shared/widgets/feature_dot.dart';
 import '../settings/data_management_page.dart';
 import '../settings/appearance_settings_page.dart';
 import '../settings/smart_billing_page.dart';
+import '../automation/android/page_probe_page.dart';
 import '../settings/automation_page.dart';
 import '../settings/about_page.dart';
 import '../report/annual_report_page.dart';
@@ -114,6 +117,9 @@ class MinePage extends ConsumerWidget {
                 group(l.v4MineCloudGroup, [const MineCloudBinding()]),
                 group(l.v4MineFeaturesGroup, [
                   smartBillingRow(),
+                  if (appFlavor == 'probe' && Platform.isAndroid)
+                    row(l.pageProbeTitle, l.pageProbeSubtitle,
+                        'MousePointerClick', () => open(const PageProbePage())),
                   row(l.dataManagement, l.dataManagementDesc, 'Database',
                       () => open(const DataManagementPage())),
                   row(l.automation, l.automationDesc, 'Clock',
