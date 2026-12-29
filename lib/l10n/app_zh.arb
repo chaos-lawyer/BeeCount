@@ -4624,7 +4624,7 @@
     }
   },
   "v4RecurringPreviewEmptyEnded": "已超过结束日期，后续不再产生新的记账排期。",
-  "v4RecurringPreviewPausedHint": "当前规则处于已暂停状态，开启后将按周期恢复自动记账。",
+  "v4RecurringPreviewPausedHint": "规则已暂停，开启后恢复排期。",
   "v4RecurringPreviewDueToday": "今天 · 保存后立即生成",
   "v4RecurringPreviewPendingCatchUp": "待补记 · 保存后立即生成",
   "v4RecurringPreviewTomorrow": "明天",
@@ -4666,7 +4666,7 @@
   "v4RecurringAmountTransfer": "每次转账",
   "v4RecurringAutomatic": "自动记账",
   "v4RecurringNextCaption": "下次记账 · {when}",
-  "v4RecurringUsageSummary": "打开或回到 App 时，自动补记到期账单。点击卡片可编辑规则。",
+  "v4RecurringUsageSummary": "打开或回到 App 时检查到期账单。点击卡片可设置执行方式和提醒。",
   "fullDataExportTitle": "导出全部数据",
   "fullDataExportSubtitle": "所有账本、图片附件和配置 · ZIP",
   "fullDataExportDescription": "将此设备上的所有账本打包成一个 ZIP。解压后可按账本名称浏览账单 CSV 和图片附件。",
@@ -4694,7 +4694,7 @@
   "transactionMoveUnsynced": "请先同步两个账本及附件，再移动账单。",
   "transactionMovePending": "等待云端确认。联网后将继续恢复。",
   "transactionMoveFailed": "移动账单失败，请检查连接后重试。",
-  "cloudRecurringOwner": "由 Cloud 按期入账",
+  "cloudRecurringOwner": "由 Cloud 按规则处理",
   "cloudRecurringPausedService": "Cloud 自动记账已停用，请检查服务器设置。",
   "cloudRecurringPending": "本机周期账单",
   "cloudRecurringWaiting": "等待同步",
@@ -6131,5 +6131,43 @@
   "pageRulesDiscard": "放弃本次修改？",
   "pageRulesDiscardHint": "尚未保存的规则修改和回单样本将清除。",
   "pageRulesResult": "已记账",
-  "pageRulesProbeNotice": "单次探测与页面规则分别授权。撤回单次探测会清空报告，已启用的记账规则仍可运行。"
+  "pageRulesProbeNotice": "单次探测与页面规则分别授权。撤回单次探测会清空报告，已启用的记账规则仍可运行。",
+  "recurringMode": "执行方式",
+  "recurringAuto": "自动入账",
+  "recurringConfirm": "确认后入账",
+  "recurringRemind": "仅提醒",
+  "recurringAutoHint": "到期后自动记入账本。",
+  "recurringConfirmHint": "到期后在首页确认，可单独修改本次金额。",
+  "recurringRemindHint": "到期后提醒你，不生成账目，也不占用预算。",
+  "recurringLead": "提前提醒",
+  "recurringLeadOff": "不提前提醒",
+  "recurringLeadDays": "提前 {days} 天",
+  "@recurringLeadDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "recurringLeadCustom": "自定义天数",
+  "recurringLeadToday": "到期当天",
+  "recurringNotifyAfter": "入账后通知",
+  "recurringPosted": "已入账",
+  "recurringDue": "已到期",
+  "recurringUpcoming": "即将到期",
+  "recurringAwaiting": "待确认",
+  "recurringSkip": "跳过本期",
+  "recurringSkipQuestion": "本期不会入账，下一期仍按原计划执行。",
+  "recurringPost": "确认入账",
+  "recurringOnceAmount": "本次金额",
+  "recurringAmountHint": "仅修改本期金额，后续仍按原规则执行。",
+  "recurringOfflineAction": "联网后可处理云端账单",
+  "recurringActionFailed": "本期未处理，请刷新并检查账户或规则。",
+  "recurringReview": "查看待办",
+  "recurringNextDates": "接下来的到期日",
+  "recurringFeatureUpgrade": "升级 BeeCount Cloud 后可设置执行方式和提醒。",
+  "recurringAlertDenied": "系统通知未开启，仍可在首页查看提醒。",
+  "recurringAlertDue": "有周期账单到期，请打开应用查看。",
+  "recurringAlertSoon": "有周期账单即将到期。",
+  "recurringAlertPosted": "周期账单已入账，请打开应用查看。"
 }

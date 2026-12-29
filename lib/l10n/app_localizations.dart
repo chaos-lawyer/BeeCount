@@ -19167,7 +19167,7 @@ abstract class AppLocalizations {
   /// No description provided for @v4RecurringPreviewPausedHint.
   ///
   /// In en, this message translates to:
-  /// **'This rule is paused; enable it to resume automatic recording.'**
+  /// **'This schedule is paused. Enable it to resume.'**
   String get v4RecurringPreviewPausedHint;
 
   /// No description provided for @v4RecurringPreviewDueToday.
@@ -19251,7 +19251,7 @@ abstract class AppLocalizations {
   /// No description provided for @v4RecurringUsageSummary.
   ///
   /// In en, this message translates to:
-  /// **'Due bills are recorded when you open or return to the app. Tap a rule to edit its schedule.'**
+  /// **'Bills are checked when you open or return to the app. Tap a card to choose how to post and when to remind you.'**
   String get v4RecurringUsageSummary;
 
   /// No description provided for @fullDataExportTitle.
@@ -19419,7 +19419,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudRecurringOwner.
   ///
   /// In en, this message translates to:
-  /// **'Posted by Cloud'**
+  /// **'Managed by Cloud'**
   String get cloudRecurringOwner;
 
   /// No description provided for @cloudRecurringPausedService.
@@ -24959,6 +24959,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running.'**
   String get pageRulesProbeNotice;
+
+  /// No description provided for @recurringMode.
+  ///
+  /// In en, this message translates to:
+  /// **'When due'**
+  String get recurringMode;
+
+  /// No description provided for @recurringAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get recurringAuto;
+
+  /// No description provided for @recurringConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm first'**
+  String get recurringConfirm;
+
+  /// No description provided for @recurringRemind.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind only'**
+  String get recurringRemind;
+
+  /// No description provided for @recurringAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Post automatically when due.'**
+  String get recurringAutoHint;
+
+  /// No description provided for @recurringConfirmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm on Home when due. You can adjust this payment only.'**
+  String get recurringConfirmHint;
+
+  /// No description provided for @recurringRemindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a reminder without posting a transaction or reserving budget.'**
+  String get recurringRemindHint;
+
+  /// No description provided for @recurringLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Advance reminder'**
+  String get recurringLead;
+
+  /// No description provided for @recurringLeadOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No advance reminder'**
+  String get recurringLeadOff;
+
+  /// No description provided for @recurringLeadDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days before'**
+  String recurringLeadDays(int days);
+
+  /// No description provided for @recurringLeadCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom number of days'**
+  String get recurringLeadCustom;
+
+  /// No description provided for @recurringLeadToday.
+  ///
+  /// In en, this message translates to:
+  /// **'On the due date'**
+  String get recurringLeadToday;
+
+  /// No description provided for @recurringNotifyAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify after posting'**
+  String get recurringNotifyAfter;
+
+  /// No description provided for @recurringPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get recurringPosted;
+
+  /// No description provided for @recurringDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get recurringDue;
+
+  /// No description provided for @recurringUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get recurringUpcoming;
+
+  /// No description provided for @recurringAwaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get recurringAwaiting;
+
+  /// No description provided for @recurringSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this time'**
+  String get recurringSkip;
+
+  /// No description provided for @recurringSkipQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this occurrence without posting. The next one stays on schedule.'**
+  String get recurringSkipQuestion;
+
+  /// No description provided for @recurringPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm payment'**
+  String get recurringPost;
+
+  /// No description provided for @recurringOnceAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount this time'**
+  String get recurringOnceAmount;
+
+  /// No description provided for @recurringAmountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This amount applies only to this payment.'**
+  String get recurringAmountHint;
+
+  /// No description provided for @recurringOfflineAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to manage this payment.'**
+  String get recurringOfflineAction;
+
+  /// No description provided for @recurringActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process this occurrence. Refresh and check the account or rule.'**
+  String get recurringActionFailed;
+
+  /// No description provided for @recurringReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get recurringReview;
+
+  /// No description provided for @recurringNextDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming due dates'**
+  String get recurringNextDates;
+
+  /// No description provided for @recurringFeatureUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Update BeeCount Cloud to choose how to post and when to send reminders.'**
+  String get recurringFeatureUpgrade;
+
+  /// No description provided for @recurringAlertDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications are off. Reminders are still available on Home.'**
+  String get recurringAlertDenied;
+
+  /// No description provided for @recurringAlertDue.
+  ///
+  /// In en, this message translates to:
+  /// **'A recurring bill is due. Open BeeCount to review it.'**
+  String get recurringAlertDue;
+
+  /// No description provided for @recurringAlertSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'A recurring bill is coming up.'**
+  String get recurringAlertSoon;
+
+  /// No description provided for @recurringAlertPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'A recurring bill was posted. Open BeeCount to review it.'**
+  String get recurringAlertPosted;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

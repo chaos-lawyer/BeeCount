@@ -1,6 +1,6 @@
 import 'ledger_repository.dart';
 import 'transaction_repository.dart';
-import '../db.dart' show Transaction;
+import '../db.dart' show RecurringTransaction, Transaction;
 import 'category_repository.dart';
 import 'account_deletion.dart';
 import 'account_repository.dart'
@@ -116,5 +116,14 @@ abstract class BaseRepository
   Future<Transaction?> generateRecurringOccurrence({
     required int recurringId,
     required DateTime scheduledDate,
+  });
+
+  /// Resolve exactly the displayed local occurrence. A stale rule, wrong date,
+  /// or rejected action returns false without modifying the ledger.
+  Future<bool> resolveRecurringOccurrence({
+    required RecurringTransaction rule,
+    required DateTime scheduledDate,
+    required String action,
+    double? amount,
   });
 }

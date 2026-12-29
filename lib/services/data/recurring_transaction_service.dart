@@ -33,6 +33,7 @@ class RecurringScheduleSpec {
     this.endDate,
     this.lastGeneratedDate,
     this.enabled = true,
+    this.executionMode = 'auto',
   });
 
   factory RecurringScheduleSpec.fromModel(RecurringTransaction model) {
@@ -44,7 +45,8 @@ class RecurringScheduleSpec {
       dayOfWeek: model.dayOfWeek,
       monthOfYear: model.monthOfYear,
       endDate: model.endDate,
-      lastGeneratedDate: model.lastGeneratedDate,
+      lastGeneratedDate: model.consumedThrough,
+      executionMode: model.executionMode,
       enabled: model.enabled,
     );
   }
@@ -58,6 +60,7 @@ class RecurringScheduleSpec {
   final DateTime? endDate;
   final DateTime? lastGeneratedDate;
   final bool enabled;
+  final String executionMode;
 
   RecurringScheduleSpec copyWith({
     DateTime? lastGeneratedDate,
@@ -75,6 +78,7 @@ class RecurringScheduleSpec {
           ? lastGeneratedDate
           : this.lastGeneratedDate,
       enabled: enabled,
+      executionMode: executionMode,
     );
   }
 }
@@ -300,7 +304,11 @@ class RecurringTransactionService {
       if (cur.date.isAfter(today)) return null;
       if (endDay != null && cur.date.isAfter(endDay)) return null;
 
-      // 从未生成过的规则（firstGen）：
+      // A pending manual decision must not roll over to a later date when
+      // the user reopens the app. Only automatic first runs fast-forward.
+      if (spec.executionMode != 'auto') return cur;
+
+      // 从未生成过的自动规则（firstGen）：
       // 定位 <= min(today, endDay) 的最近一期：
       // 1) 正常当月新建（如 11/1 建每月 15 日，11/16 打开）→ 命中 11/15，不再跨日漏单（#584）；
       // 2) 远古历史开始日（如 30 天前建每天）→ 直接快进到最近到期日（今天），只生成 1 笔不刷历史脏数据（#135）。
@@ -424,6 +432,16 @@ class RecurringTransactionService {
     return out;
   }
 
+  /// Earliest unresolved occurrence, including an overdue manual decision.
+  static DateTime? nextActionDate(RecurringTransaction rule, DateTime now) {
+    final preview = previewUpcomingOccurrences(
+      RecurringScheduleSpec.fromModel(rule),
+      count: 1,
+      now: now,
+    );
+    return preview.isEmpty ? null : preview.first.date;
+  }
+
   /// 计算下一次应该立即生成交易的自然日。返回 null 表示当前时刻无需生成。
   ///
   /// [now] 仅用于测试注入当前时间；正常调用走 `DateTime.now()`。
@@ -457,7 +475,7 @@ class RecurringTransactionService {
     final generatedTransactions = <Transaction>[];
 
     for (final recurring in allRecurring) {
-      if (!recurring.enabled) continue;
+      if (!recurring.enabled || recurring.executionMode != 'auto') continue;
       if (!ledgerIds.contains(recurring.ledgerId)) {
         logger.warning(_tag,
             '周期交易 id=${recurring.id} 跳过:所属账本 ledgerId=${recurring.ledgerId} 不存在');
@@ -489,7 +507,8 @@ class RecurringTransactionService {
 
         var currentRecurring = recurring;
         var loopGuard = 0;
-        while (true) {
+        while (currentRecurring.enabled &&
+            currentRecurring.executionMode == 'auto') {
           if (++loopGuard > 1000) {
             logger.warning(
                 _tag, '周期交易 id=${recurring.id} 单次生成超过 1000 笔，中止防死循环');

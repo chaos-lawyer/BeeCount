@@ -3985,7 +3985,7 @@
     "v4RecurringAmountTransfer": "每次轉帳",
     "v4RecurringAutomatic": "自動記帳",
     "v4RecurringNextCaption": "下次記帳 · {when}",
-    "v4RecurringUsageSummary": "開啟或回到 App 時，自動補記到期帳單。點擊卡片可編輯規則。",
+    "v4RecurringUsageSummary": "開啟或返回 App 時檢查到期帳單。點選卡片可設定執行方式和提醒。",
     "v4RecurringPreviewTitle": "接下來的記帳日期",
     "transactionMoveAction": "移至帳本",
     "transactionMoveChooseLedger": "選擇目標帳本",
@@ -3999,7 +3999,7 @@
     "transactionMoveUnsynced": "請先同步兩本帳本及附件，再移動帳單。",
     "transactionMovePending": "等待雲端確認。重新連線後會繼續恢復。",
     "transactionMoveFailed": "無法移動帳單，請確認連線後再試一次。",
-    "cloudRecurringOwner": "由 Cloud 按期入帳",
+    "cloudRecurringOwner": "由 Cloud 按規則處理",
     "cloudRecurringPausedService": "Cloud 自動記帳已停用，請檢查伺服器設定。",
     "cloudRecurringPending": "本機週期帳單",
     "cloudRecurringWaiting": "等待同步",
@@ -5208,7 +5208,7 @@
         }
     },
     "v4RecurringPreviewEmptyEnded": "已超過結束日期，後續不再產生新的記帳排程。",
-    "v4RecurringPreviewPausedHint": "目前規則處於已暫停狀態，開啟後將按週期恢復自動記帳。",
+    "v4RecurringPreviewPausedHint": "規則已暫停，開啟後恢復排程。",
     "v4RecurringPreviewDueToday": "今天 · 儲存後立即產生",
     "v4RecurringPreviewPendingCatchUp": "待補記 · 儲存後立即產生",
     "v4RecurringPreviewTomorrow": "明天",
@@ -5612,5 +5612,43 @@
     "pageRulesDiscard": "放棄本次修改？",
     "pageRulesDiscardHint": "尚未儲存的規則修改和收據樣本將清除。",
     "pageRulesResult": "已記帳",
-    "pageRulesProbeNotice": "單次探測與頁面規則分別授權。撤回單次探測會清空報告，已啟用的記帳規則仍可執行。"
+    "pageRulesProbeNotice": "單次探測與頁面規則分別授權。撤回單次探測會清空報告，已啟用的記帳規則仍可執行。",
+  "recurringMode": "執行方式",
+  "recurringAuto": "自動入帳",
+  "recurringConfirm": "確認後入帳",
+  "recurringRemind": "僅提醒",
+  "recurringAutoHint": "到期後自動記入帳本。",
+  "recurringConfirmHint": "到期後在首頁確認，可單獨修改本次金額。",
+  "recurringRemindHint": "到期後提醒你，不產生帳目，也不佔用預算。",
+  "recurringLead": "提前提醒",
+  "recurringLeadOff": "不提前提醒",
+  "recurringLeadDays": "提前 {days} 天",
+  "@recurringLeadDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "recurringLeadCustom": "自訂天數",
+  "recurringLeadToday": "到期當天",
+  "recurringNotifyAfter": "入帳後通知",
+  "recurringPosted": "已入帳",
+  "recurringDue": "已到期",
+  "recurringUpcoming": "即將到期",
+  "recurringAwaiting": "待確認",
+  "recurringSkip": "跳過本期",
+  "recurringSkipQuestion": "本期不會入帳，下一期仍按原計畫執行。",
+  "recurringPost": "確認入帳",
+  "recurringOnceAmount": "本次金額",
+  "recurringAmountHint": "僅修改本期金額，後續仍按原規則執行。",
+  "recurringOfflineAction": "連線後可處理雲端帳單",
+  "recurringActionFailed": "本期未處理，請重新整理並檢查帳戶或規則。",
+  "recurringReview": "檢視待辦",
+  "recurringNextDates": "接下來的到期日",
+  "recurringFeatureUpgrade": "升級 BeeCount Cloud 後可設定執行方式和提醒。",
+  "recurringAlertDenied": "系統通知未開啟，仍可在首頁檢視提醒。",
+  "recurringAlertDue": "有週期帳單到期，請開啟應用程式檢視。",
+  "recurringAlertSoon": "有週期帳單即將到期。",
+  "recurringAlertPosted": "週期帳單已入帳，請開啟應用程式檢視。"
 }

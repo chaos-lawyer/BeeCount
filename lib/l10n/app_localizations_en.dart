@@ -10244,7 +10244,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4RecurringPreviewEmptyEnded => 'Past the end date; no further bills will be scheduled.';
 
   @override
-  String get v4RecurringPreviewPausedHint => 'This rule is paused; enable it to resume automatic recording.';
+  String get v4RecurringPreviewPausedHint => 'This schedule is paused. Enable it to resume.';
 
   @override
   String get v4RecurringPreviewDueToday => 'Today · Generates on save';
@@ -10296,7 +10296,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get v4RecurringUsageSummary => 'Due bills are recorded when you open or return to the app. Tap a rule to edit its schedule.';
+  String get v4RecurringUsageSummary => 'Bills are checked when you open or return to the app. Tap a card to choose how to post and when to remind you.';
 
   @override
   String get fullDataExportTitle => 'Export all data';
@@ -10418,7 +10418,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionMoveFailed => 'Could not move the transactions. Check your connection and try again.';
 
   @override
-  String get cloudRecurringOwner => 'Posted by Cloud';
+  String get cloudRecurringOwner => 'Managed by Cloud';
 
   @override
   String get cloudRecurringPausedService => 'Automatic posting is disabled on this server.';
@@ -13460,4 +13460,99 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageRulesProbeNotice => 'One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running.';
+
+  @override
+  String get recurringMode => 'When due';
+
+  @override
+  String get recurringAuto => 'Automatic';
+
+  @override
+  String get recurringConfirm => 'Confirm first';
+
+  @override
+  String get recurringRemind => 'Remind only';
+
+  @override
+  String get recurringAutoHint => 'Post automatically when due.';
+
+  @override
+  String get recurringConfirmHint => 'Confirm on Home when due. You can adjust this payment only.';
+
+  @override
+  String get recurringRemindHint => 'Get a reminder without posting a transaction or reserving budget.';
+
+  @override
+  String get recurringLead => 'Advance reminder';
+
+  @override
+  String get recurringLeadOff => 'No advance reminder';
+
+  @override
+  String recurringLeadDays(int days) {
+    return '$days days before';
+  }
+
+  @override
+  String get recurringLeadCustom => 'Custom number of days';
+
+  @override
+  String get recurringLeadToday => 'On the due date';
+
+  @override
+  String get recurringNotifyAfter => 'Notify after posting';
+
+  @override
+  String get recurringPosted => 'Posted';
+
+  @override
+  String get recurringDue => 'Due';
+
+  @override
+  String get recurringUpcoming => 'Upcoming';
+
+  @override
+  String get recurringAwaiting => 'Awaiting confirmation';
+
+  @override
+  String get recurringSkip => 'Skip this time';
+
+  @override
+  String get recurringSkipQuestion => 'Skip this occurrence without posting. The next one stays on schedule.';
+
+  @override
+  String get recurringPost => 'Confirm payment';
+
+  @override
+  String get recurringOnceAmount => 'Amount this time';
+
+  @override
+  String get recurringAmountHint => 'This amount applies only to this payment.';
+
+  @override
+  String get recurringOfflineAction => 'Connect to manage this payment.';
+
+  @override
+  String get recurringActionFailed => 'Could not process this occurrence. Refresh and check the account or rule.';
+
+  @override
+  String get recurringReview => 'Review';
+
+  @override
+  String get recurringNextDates => 'Upcoming due dates';
+
+  @override
+  String get recurringFeatureUpgrade => 'Update BeeCount Cloud to choose how to post and when to send reminders.';
+
+  @override
+  String get recurringAlertDenied => 'System notifications are off. Reminders are still available on Home.';
+
+  @override
+  String get recurringAlertDue => 'A recurring bill is due. Open BeeCount to review it.';
+
+  @override
+  String get recurringAlertSoon => 'A recurring bill is coming up.';
+
+  @override
+  String get recurringAlertPosted => 'A recurring bill was posted. Open BeeCount to review it.';
 }

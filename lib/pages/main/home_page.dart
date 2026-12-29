@@ -7,6 +7,7 @@ import 'home/widgets/home_overview.dart';
 import 'home/widgets/home_journal.dart';
 import 'home/widgets/home_pull_search.dart';
 import 'home/widgets/home_pending_billing.dart';
+import 'home/widgets/home_recurring.dart';
 import 'home/bindings/home_transaction_feed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -412,6 +413,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   actions: const [])),
           HomeSubsequentRefunds(ledgerId: ledgerId),
           HomeReimbursementEntry(ledgerId: ledgerId),
+          HomeRecurring(ledgerId: ledgerId),
           if (android) HomePendingBilling(ledgerId: ledgerId),
           HomeReminders(
               pendingInOverview: android,
@@ -486,6 +488,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         final split =
             android && constraints.maxWidth >= JournalDetailRegion.minimumWidth;
         return Column(children: [
+          // A virtualized header is disposed when scrolled out of view.
+          RecurringMonitor(ledgerId: ledgerId),
           ValueListenableBuilder<double>(
             valueListenable: _headerProgress,
             builder: (context, progress, _) => HomeHeaderBinding(

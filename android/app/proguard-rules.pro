@@ -29,6 +29,11 @@
 -keepattributes InnerClasses
 -keepattributes EnclosingMethod
 
+# R8 full mode needs both ends of the generic signature when Gson reloads
+# scheduled notifications after a restart, re-install or device boot.
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken { *; }
+
 # Keep timezone data for notifications
 -keep class net.danlew.android.joda.** { *; }
 

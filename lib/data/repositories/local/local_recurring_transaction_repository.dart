@@ -87,10 +87,16 @@ class LocalRecurringTransactionRepository
     required DateTime startDate,
     DateTime? endDate,
     bool enabled = true,
+    String executionMode = 'auto',
+    int? reminderDays,
+    bool notifyAfter = false,
+    DateTime? lastGeneratedDate,
+    DateTime? lastSkippedDate,
     String? currencyCode,
     List<int>? tagIds,
   }) =>
       db.transaction(() async {
+        _validateOptions(executionMode, reminderDays);
         final tags =
             tagIds == null ? null : await _encodeTags(ledgerId, tagIds);
         return db.into(db.recurringTransactions).insert(
@@ -110,12 +116,30 @@ class LocalRecurringTransactionRepository
                 startDate: _dateOnly(startDate),
                 endDate: d.Value(endDate == null ? null : _dateOnly(endDate)),
                 enabled: d.Value(enabled),
+                executionMode: d.Value(executionMode),
+                reminderDays: d.Value(reminderDays),
+                notifyAfter: d.Value(executionMode != 'remind' && notifyAfter),
+                lastGeneratedDate: d.Value(lastGeneratedDate == null
+                    ? null
+                    : _dateOnly(lastGeneratedDate)),
+                lastSkippedDate: d.Value(lastSkippedDate == null
+                    ? null
+                    : _dateOnly(lastSkippedDate)),
                 currencyCode: d.Value(_normalizeCurrency(currencyCode)),
                 tagSyncIdsJson:
                     tags == null ? const d.Value.absent() : d.Value(tags),
               ),
             );
       });
+
+  static void _validateOptions(String? mode, int? days) {
+    if (mode != null && !const {'auto', 'confirm', 'remind'}.contains(mode)) {
+      throw ArgumentError.value(mode, 'executionMode');
+    }
+    if (days != null) {
+      RangeError.checkValueInInterval(days, 0, 365, 'reminderDays');
+    }
+  }
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -144,14 +168,32 @@ class LocalRecurringTransactionRepository
     required DateTime startDate,
     DateTime? endDate,
     bool? enabled,
+    String? executionMode,
+    int? reminderDays,
+    bool? notifyAfter,
     DateTime? lastGeneratedDate,
     bool updateLastGeneratedDate = false,
     String? currencyCode,
     List<int>? tagIds,
   }) =>
       db.transaction(() async {
+        _validateOptions(executionMode, reminderDays);
         final tags =
             tagIds == null ? null : await _encodeTags(ledgerId, tagIds);
+        final notify = executionMode == 'remind' ? false : notifyAfter;
+        // A receipt belongs to the original ledger and transaction. Do not
+        // relabel a previous posting with a new payee, category or account.
+        final previous = await (db.select(db.recurringTransactions)
+              ..where((r) => r.id.equals(id)))
+            .getSingleOrNull();
+        final clearNotice = notify == false ||
+            updateLastGeneratedDate ||
+            previous?.ledgerId != ledgerId ||
+            previous?.type != type ||
+            previous?.categoryId != categoryId ||
+            previous?.accountId != accountId ||
+            previous?.toAccountId != toAccountId ||
+            previous?.note != note;
         await (db.update(db.recurringTransactions)
               ..where((t) => t.id.equals(id) & t.cloudHandoffKey.isNull()))
             .write(
@@ -172,6 +214,20 @@ class LocalRecurringTransactionRepository
             endDate: d.Value(endDate == null ? null : _dateOnly(endDate)),
             enabled:
                 enabled != null ? d.Value(enabled) : const d.Value.absent(),
+            executionMode: d.Value.absentIfNull(executionMode),
+            reminderDays: executionMode != null || reminderDays != null
+                ? d.Value(reminderDays)
+                : const d.Value.absent(),
+            notifyAfter: d.Value.absentIfNull(notify),
+            postedNoticeAt:
+                clearNotice ? const d.Value(null) : const d.Value.absent(),
+            postedNoticeAmount:
+                clearNotice ? const d.Value(null) : const d.Value.absent(),
+            postedNoticeCurrency:
+                clearNotice ? const d.Value(null) : const d.Value.absent(),
+            lastSkippedDate: updateLastGeneratedDate
+                ? const d.Value(null)
+                : const d.Value.absent(),
             lastGeneratedDate: updateLastGeneratedDate
                 ? d.Value(lastGeneratedDate == null
                     ? null

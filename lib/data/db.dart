@@ -197,6 +197,14 @@ class RecurringTransactions extends Table {
   DateTimeColumn get endDate => dateTime().nullable()(); // 为空表示永久
   DateTimeColumn get lastGeneratedDate =>
       dateTime().nullable()(); // 最后一次生成交易的日期
+  // Skips consume a slot without claiming a transaction was created.
+  DateTimeColumn get lastSkippedDate => dateTime().nullable()();
+  TextColumn get executionMode => text().withDefault(const Constant('auto'))();
+  IntColumn get reminderDays => integer().nullable()();
+  BoolColumn get notifyAfter => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get postedNoticeAt => dateTime().nullable()();
+  RealColumn get postedNoticeAmount => real().nullable()();
+  TextColumn get postedNoticeCurrency => text().nullable()();
 
   // 状态
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
@@ -206,6 +214,14 @@ class RecurringTransactions extends Table {
 }
 
 extension RecurringTransactionTags on RecurringTransaction {
+  DateTime? get consumedThrough {
+    final posted = lastGeneratedDate;
+    final skipped = lastSkippedDate;
+    if (posted == null) return skipped;
+    if (skipped == null) return posted;
+    return skipped.isAfter(posted) ? skipped : posted;
+  }
+
   List<String> get tagSyncIds {
     final raw = tagSyncIdsJson;
     return raw == null ? const [] : (jsonDecode(raw) as List).cast<String>();
@@ -636,7 +652,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 43;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1464,6 +1480,26 @@ class BeeDatabase extends _$BeeDatabase {
                 'brand_icon',
                 'ALTER TABLE $table ADD COLUMN brand_icon TEXT',
               );
+            }
+          }
+          if (from < 43) {
+            // Older migration paths may already have created today's table.
+            final columns = await customSelect(
+                    'PRAGMA table_info(recurring_transactions)')
+                .map((row) => row.read<String>('name'))
+                .get();
+            for (final column in [
+              recurringTransactions.executionMode,
+              recurringTransactions.reminderDays,
+              recurringTransactions.notifyAfter,
+              recurringTransactions.postedNoticeAt,
+              recurringTransactions.postedNoticeAmount,
+              recurringTransactions.postedNoticeCurrency,
+              recurringTransactions.lastSkippedDate,
+            ]) {
+              if (!columns.contains(column.name)) {
+                await migrator.addColumn(recurringTransactions, column);
+              }
             }
           }
         },

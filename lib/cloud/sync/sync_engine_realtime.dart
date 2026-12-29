@@ -17,6 +17,11 @@ extension SyncEngineRealtime on SyncEngine {
       if (event.type == 'sync_change' || event.type == 'backup_restore') {
         logger.info('SyncEngine',
             '收到实时事件: type=${event.type}, ledgerId=${event.ledgerId}');
+        if (event.rawData['resource'] == 'recurring_rule') {
+          // A skip or a notice acknowledgement has no transaction to pull.
+          // Warm this specific book even when another book wins the debounce.
+          unawaited(_reloadRecurringBook(event.ledgerId));
+        }
         _schedulePull(event.ledgerId);
       } else if (event.type == 'profile_change') {
         // A 设备改主题色 / 收支配色 / 外观 / 头像 → server 广播。这里拉一下

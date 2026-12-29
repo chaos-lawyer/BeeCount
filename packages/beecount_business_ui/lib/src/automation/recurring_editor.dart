@@ -82,6 +82,7 @@ class BeeRecurringEditorForm extends StatelessWidget {
     this.onType,
     this.amountValidator,
     this.schedulePreview,
+    this.executionOptions,
     this.showInterval = true,
     this.showDayOfMonth = true,
     this.enabled = true,
@@ -93,6 +94,7 @@ class BeeRecurringEditorForm extends StatelessWidget {
   final ValueChanged<String>? onType;
   final FormFieldValidator<String>? amountValidator;
   final BeeRecurringSchedulePreviewData? schedulePreview;
+  final Widget? executionOptions;
   final bool showInterval, showDayOfMonth, enabled;
 
   @override
@@ -145,6 +147,10 @@ class BeeRecurringEditorForm extends StatelessWidget {
           BeeRecurringEditorField.tags,
       ]),
       const SizedBox(height: 12),
+      if (executionOptions != null) ...[
+        executionOptions!,
+        const SizedBox(height: 12)
+      ],
       group(
         [
           BeeRecurringEditorField.frequency,

@@ -14,6 +14,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
   int? _selectedAccountId, _selectedToAccountId, _selectedLedgerId;
   Set<int>? _tagIds;
   late bool _enabled;
+  late RecurringOptions _options;
   bool _hasAttemptedSave = false, _saving = false, _initializing = true;
   bool _accountHidden = false, _toAccountHidden = false;
   String? _currencyCode,
@@ -25,7 +26,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
   bool get _isEditing => widget.recurring != null;
 
   DateTime? _effectiveDraftLastGenerated() {
-    final prev = widget.recurring?.lastGeneratedDate;
+    final prev = widget.recurring?.consumedThrough;
     if (prev == null) return null;
     final prevDay = RecurringTransactionService.dateOnly(prev);
     final startDay = RecurringTransactionService.dateOnly(_startDate);
@@ -54,6 +55,10 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
     _selectedAccountId = rule?.accountId;
     _selectedToAccountId = rule?.toAccountId;
     _enabled = rule?.enabled ?? true;
+    _options = RecurringOptions(
+        mode: rule?.executionMode ?? 'auto',
+        days: rule?.reminderDays,
+        after: rule?.notifyAfter ?? false);
     _selectedLedgerId = rule?.ledgerId ?? ref.read(currentLedgerIdProvider);
     _currencyCode = rule?.currencyCode?.toUpperCase();
     if (rule != null) {
@@ -462,8 +467,10 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       _writeError = null;
     });
     try {
+      if (_enabled) await _options.requestAlerts(context);
+      if (!mounted) return;
       if (_isEditing) {
-        final prevLast = widget.recurring!.lastGeneratedDate;
+        final prevLast = widget.recurring!.consumedThrough;
         final shouldResetCursor = prevLast != null &&
             normalizedStart
                 .isAfter(RecurringTransactionService.dateOnly(prevLast));
@@ -484,6 +491,9 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
           monthOfYear: null,
           startDate: normalizedStart,
           endDate: normalizedEnd,
+          executionMode: _options.mode,
+          reminderDays: _options.days,
+          notifyAfter: _options.after,
           enabled: _enabled,
           lastGeneratedDate: null,
           updateLastGeneratedDate: shouldResetCursor,
@@ -506,6 +516,9 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
           monthOfYear: null,
           startDate: normalizedStart,
           endDate: normalizedEnd,
+          executionMode: _options.mode,
+          reminderDays: _options.days,
+          notifyAfter: _options.after,
           currencyCode: _currencyCode,
           tagIds: _tagIds?.toList(),
         );

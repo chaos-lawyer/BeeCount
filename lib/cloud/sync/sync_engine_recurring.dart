@@ -146,7 +146,10 @@ extension RecurringHandoffSync on SyncEngine {
           rethrow;
         }
       } on StateError catch (e) {
-        if (e.message == 'HISTORY_CONFLICT') {
+        if (e.message == 'OCCURRENCE_UPGRADE_REQUIRED') {
+          // Keep this local rule pending rather than migrating it as automatic.
+          continue;
+        } else if (e.message == 'HISTORY_CONFLICT') {
           await _flagRecurring(local.id, scope, 'history');
         } else if (e.message ==
             'Sync the linked categories and accounts first') {
@@ -167,6 +170,15 @@ extension RecurringHandoffSync on SyncEngine {
             (r.cloudHandoffKey.isNull() | r.cloudHandoffScope.equals(scope))))
       .write(RecurringTransactionsCompanion(cloudHandoffIssue: d.Value(issue)));
 
+  Future<void> _reloadRecurringBook(String? externalId) async {
+    try {
+      final localId = await _resolveLedgerIdBySyncId(externalId);
+      if (localId != null) await _warmRecurringRulesCache(localId);
+    } catch (_) {
+      // A concurrent account switch or logout can dispose the old database.
+    }
+  }
+
   Future<void> _warmRecurringRulesCache(int ledgerId) async {
     try {
       if (!await CloudServiceStore().usesCloudRecurringRules(allowNetworkProbe: false)) return;
@@ -174,7 +186,7 @@ extension RecurringHandoffSync on SyncEngine {
       final userId = auth is BeeCountCloudAuthService ? auth.currentUserId : null;
       final ledger = await repo.getLedgerById(ledgerId);
       if (userId == null || ledger?.syncId == null) return;
-      await refreshRecurringRuleBook(api: provider, ledger: ledger!, repo: repo, userId: userId);
+      await refreshRecurringRuleBook(api: provider, ledger: ledger!, repo: repo, userId: userId, fromSync: true);
     } catch (_) {
       // Cache warmup is best effort and leaves the sync result untouched.
     }

@@ -5404,7 +5404,7 @@
     }
   },
   "v4RecurringPreviewEmptyEnded": "Past the end date; no further bills will be scheduled.",
-  "v4RecurringPreviewPausedHint": "This rule is paused; enable it to resume automatic recording.",
+  "v4RecurringPreviewPausedHint": "This schedule is paused. Enable it to resume.",
   "v4RecurringPreviewDueToday": "Today · Generates on save",
   "v4RecurringPreviewPendingCatchUp": "Overdue · Generates on save",
   "v4RecurringPreviewTomorrow": "Tomorrow",
@@ -5446,7 +5446,7 @@
   "v4RecurringAmountTransfer": "Per transfer",
   "v4RecurringAutomatic": "Auto-recording",
   "v4RecurringNextCaption": "Next bill · {when}",
-  "v4RecurringUsageSummary": "Due bills are recorded when you open or return to the app. Tap a rule to edit its schedule.",
+  "v4RecurringUsageSummary": "Bills are checked when you open or return to the app. Tap a card to choose how to post and when to remind you.",
   "@v4RecurringNextCaption": {
     "placeholders": {
       "when": {
@@ -5518,7 +5518,7 @@
       }
     }
   },
-  "cloudRecurringOwner": "Posted by Cloud",
+  "cloudRecurringOwner": "Managed by Cloud",
   "cloudRecurringPausedService": "Automatic posting is disabled on this server.",
   "cloudRecurringPending": "Local recurring bills",
   "cloudRecurringWaiting": "Waiting for sync",
@@ -7387,5 +7387,43 @@
   "pageRulesDiscard": "Discard changes?",
   "pageRulesDiscardHint": "Unsaved changes and sample data will be cleared.",
   "pageRulesResult": "Recorded",
-  "pageRulesProbeNotice": "One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running."
+  "pageRulesProbeNotice": "One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running.",
+  "recurringMode": "When due",
+  "recurringAuto": "Automatic",
+  "recurringConfirm": "Confirm first",
+  "recurringRemind": "Remind only",
+  "recurringAutoHint": "Post automatically when due.",
+  "recurringConfirmHint": "Confirm on Home when due. You can adjust this payment only.",
+  "recurringRemindHint": "Get a reminder without posting a transaction or reserving budget.",
+  "recurringLead": "Advance reminder",
+  "recurringLeadOff": "No advance reminder",
+  "recurringLeadDays": "{days} days before",
+  "@recurringLeadDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "recurringLeadCustom": "Custom number of days",
+  "recurringLeadToday": "On the due date",
+  "recurringNotifyAfter": "Notify after posting",
+  "recurringPosted": "Posted",
+  "recurringDue": "Due",
+  "recurringUpcoming": "Upcoming",
+  "recurringAwaiting": "Awaiting confirmation",
+  "recurringSkip": "Skip this time",
+  "recurringSkipQuestion": "Skip this occurrence without posting. The next one stays on schedule.",
+  "recurringPost": "Confirm payment",
+  "recurringOnceAmount": "Amount this time",
+  "recurringAmountHint": "This amount applies only to this payment.",
+  "recurringOfflineAction": "Connect to manage this payment.",
+  "recurringActionFailed": "Could not process this occurrence. Refresh and check the account or rule.",
+  "recurringReview": "Review",
+  "recurringNextDates": "Upcoming due dates",
+  "recurringFeatureUpgrade": "Update BeeCount Cloud to choose how to post and when to send reminders.",
+  "recurringAlertDenied": "System notifications are off. Reminders are still available on Home.",
+  "recurringAlertDue": "A recurring bill is due. Open BeeCount to review it.",
+  "recurringAlertSoon": "A recurring bill is coming up.",
+  "recurringAlertPosted": "A recurring bill was posted. Open BeeCount to review it."
 }

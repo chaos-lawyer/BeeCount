@@ -34,6 +34,7 @@ import 'services/platform/app_link_service.dart';
 import 'services/platform/quick_actions_service.dart';
 import 'services/billing/post_processor.dart';
 import 'services/data/recurring_transaction_service.dart';
+import 'pages/transaction/recurring_transaction_page.dart';
 import 'services/system/logger_service.dart';
 import 'services/security/app_lock_service.dart';
 import 'services/automation/page_rules_runtime.dart';
@@ -671,6 +672,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
         break;
       case 'budget':
         nav.push(MaterialPageRoute(builder: (_) => const BudgetPage()));
+        break;
+      case 'recurring':
+        nav.push(MaterialPageRoute(
+            builder: (_) => RecurringTransactionPage(
+                initialLedgerId: int.tryParse(taskId ?? ''))));
         break;
       case 'ai_tasks':
         nav.push(MaterialPageRoute(

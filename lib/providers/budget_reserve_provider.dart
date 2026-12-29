@@ -119,6 +119,7 @@ BudgetReserveDetails? localBudgetReserveDetails(Ledger ledger,
     if (rule.ledgerId != ledger.id ||
         !rule.enabled ||
         rule.type != 'expense' ||
+        rule.executionMode == 'remind' ||
         rule.cloudRuleId != null ||
         rule.cloudHandoffKey != null) {
       continue;

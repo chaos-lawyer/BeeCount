@@ -25,6 +25,7 @@ import '../../shared/currency/currency_flag.dart';
 import '../../shared/selectors/currency_picker_sheet.dart';
 import '../../shared/selectors/ledger_selector_dialog.dart';
 import '../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
+import 'recurring_options.dart';
 import 'bindings/recurring_editor_controls.dart';
 import 'bindings/recurring_editor_pickers.dart';
 import 'bindings/recurring_editor_scaffold.dart';
@@ -454,6 +455,10 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
 
   bool get canSave {
     if (validAmount == null) return false;
+    if (!book.supportsOccurrenceActions &&
+        RecurringOptions.fromJson(rule).hasAlerts) {
+      return false;
+    }
     if (type != 'transfer') {
       // Cloud can already hold rules created without a category from Web or MCP.
       return recordId != null || resource('category', 'categories') != null;
@@ -539,6 +544,10 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
       error = null;
     });
     try {
+      if (rule['enabled'] == true) {
+        await RecurringOptions.fromJson(rule).requestAlerts(context);
+      }
+      if (!mounted) return;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
           draftKey,
@@ -625,6 +634,9 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
   String fieldLabel(String key) =>
       <String, String>{
         'name': l.cloudRecurringName,
+        'execution_mode': l.recurringMode,
+        'reminder_days': l.recurringLead,
+        'notify_after': l.recurringNotifyAfter,
         'amount': l.importFieldAmount,
         'note': l.importFieldNote,
         'frequency': l.recurringTransactionFrequency,
@@ -675,19 +687,28 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
   }
 
   BeeRecurringSchedulePreviewData schedulePreview() {
+    final mode = RecurringOptions.fromJson(rule).mode;
+    final title =
+        mode == 'auto' ? l.v4RecurringPreviewTitle : l.recurringNextDates;
     if (rule['enabled'] != true) {
       return BeeRecurringSchedulePreviewData(
-          title: l.v4RecurringPreviewTitle,
-          emptyMessage: l.v4RecurringPreviewPausedHint);
+          title: title, emptyMessage: l.v4RecurringPreviewPausedHint);
     }
     final today = todayIn(rule['time_zone'] as String);
-    final last = widget.row?.json['last_generated_local_date'] as String?;
-    final historical = last == null ? null : civilDate(last);
+    final row = widget.row;
+    final consumed = [
+      row?.json['last_generated_local_date'],
+      row?.data['last_skipped_at'],
+      row?.data['last_local_skipped_date'],
+    ].whereType<String>().map(civilDate).toList()
+      ..sort();
+    final historical = consumed.lastOrNull;
     final dates = _previewDates;
     final preview = dates == null
         ? RecurringTransactionService.previewUpcomingOccurrences(
             RecurringScheduleSpec(
                 frequency: frequency,
+                executionMode: mode,
                 interval: interval,
                 startDate: startDate,
                 endDate: endDate,
@@ -710,11 +731,13 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
     final items = <BeeRecurringPreviewItem>[];
     for (final occurrence in preview) {
       final days = occurrence.daysFromToday;
-      final when = days <= 0
-          ? l.calendarToday
-          : days == 1
-              ? l.v4RecurringPreviewTomorrow
-              : l.v4RecurringPreviewInDays(days);
+      final when = days <= 0 && mode != 'auto'
+          ? (mode == 'confirm' ? l.recurringAwaiting : l.recurringDue)
+          : days <= 0
+              ? l.calendarToday
+              : days == 1
+                  ? l.v4RecurringPreviewTomorrow
+                  : l.v4RecurringPreviewInDays(days);
       items.add(BeeRecurringPreviewItem(
         index: items.length + 1,
         dateText: DateFormat('yyyy/MM/dd').format(occurrence.date),
@@ -730,14 +753,16 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
       ));
     }
     return BeeRecurringSchedulePreviewData(
-      title: l.v4RecurringPreviewTitle,
+      title: title,
       items: items,
       subtitle: items.isEmpty ? null : l.v4RecurringPreviewCount(items.length),
       emptyMessage: items.isEmpty ? l.v4RecurringPreviewEmptyEnded : null,
       footnote: historical != null && !startDate.isAfter(historical)
           ? l.v4RecurringPreviewPreservedNote(
               DateFormat('yyyy/MM/dd').format(historical))
-          : frequency == RecurringFrequency.monthly && monthlyDay >= 29
+          : mode == 'auto' &&
+                  frequency == RecurringFrequency.monthly &&
+                  monthlyDay >= 29
               ? l.v4RecurringPreviewMonthEndNote(monthlyDay)
               : null,
     );
@@ -879,6 +904,15 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
             amountLabel: l.importFieldAmount,
             noteLabel: l.commonNoteHint,
             clearLabel: l.commonRemove,
+            executionOptions: book.supportsOccurrenceActions
+                ? RecurringOptionsPanel(
+                    value: RecurringOptions.fromJson(rule),
+                    onChanged: busy
+                        ? null
+                        : (options) =>
+                            updateDraft(() => rule.addAll(options.toJson())))
+                : BeeStatus(
+                    label: l.recurringFeatureUpgrade, tone: BeeTone.warning),
             schedulePreview: schedulePreview(),
             showInterval: frequency != RecurringFrequency.daily,
             showDayOfMonth: frequency == RecurringFrequency.monthly,

@@ -10224,7 +10224,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4RecurringPreviewEmptyEnded => '已超过结束日期，后续不再产生新的记账排期。';
 
   @override
-  String get v4RecurringPreviewPausedHint => '当前规则处于已暂停状态，开启后将按周期恢复自动记账。';
+  String get v4RecurringPreviewPausedHint => '规则已暂停，开启后恢复排期。';
 
   @override
   String get v4RecurringPreviewDueToday => '今天 · 保存后立即生成';
@@ -10276,7 +10276,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get v4RecurringUsageSummary => '打开或回到 App 时，自动补记到期账单。点击卡片可编辑规则。';
+  String get v4RecurringUsageSummary => '打开或回到 App 时检查到期账单。点击卡片可设置执行方式和提醒。';
 
   @override
   String get fullDataExportTitle => '导出全部数据';
@@ -10368,7 +10368,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transactionMoveFailed => '移动账单失败，请检查连接后重试。';
 
   @override
-  String get cloudRecurringOwner => '由 Cloud 按期入账';
+  String get cloudRecurringOwner => '由 Cloud 按规则处理';
 
   @override
   String get cloudRecurringPausedService => 'Cloud 自动记账已停用，请检查服务器设置。';
@@ -13386,6 +13386,101 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageRulesProbeNotice => '单次探测与页面规则分别授权。撤回单次探测会清空报告，已启用的记账规则仍可运行。';
+
+  @override
+  String get recurringMode => '执行方式';
+
+  @override
+  String get recurringAuto => '自动入账';
+
+  @override
+  String get recurringConfirm => '确认后入账';
+
+  @override
+  String get recurringRemind => '仅提醒';
+
+  @override
+  String get recurringAutoHint => '到期后自动记入账本。';
+
+  @override
+  String get recurringConfirmHint => '到期后在首页确认，可单独修改本次金额。';
+
+  @override
+  String get recurringRemindHint => '到期后提醒你，不生成账目，也不占用预算。';
+
+  @override
+  String get recurringLead => '提前提醒';
+
+  @override
+  String get recurringLeadOff => '不提前提醒';
+
+  @override
+  String recurringLeadDays(int days) {
+    return '提前 $days 天';
+  }
+
+  @override
+  String get recurringLeadCustom => '自定义天数';
+
+  @override
+  String get recurringLeadToday => '到期当天';
+
+  @override
+  String get recurringNotifyAfter => '入账后通知';
+
+  @override
+  String get recurringPosted => '已入账';
+
+  @override
+  String get recurringDue => '已到期';
+
+  @override
+  String get recurringUpcoming => '即将到期';
+
+  @override
+  String get recurringAwaiting => '待确认';
+
+  @override
+  String get recurringSkip => '跳过本期';
+
+  @override
+  String get recurringSkipQuestion => '本期不会入账，下一期仍按原计划执行。';
+
+  @override
+  String get recurringPost => '确认入账';
+
+  @override
+  String get recurringOnceAmount => '本次金额';
+
+  @override
+  String get recurringAmountHint => '仅修改本期金额，后续仍按原规则执行。';
+
+  @override
+  String get recurringOfflineAction => '联网后可处理云端账单';
+
+  @override
+  String get recurringActionFailed => '本期未处理，请刷新并检查账户或规则。';
+
+  @override
+  String get recurringReview => '查看待办';
+
+  @override
+  String get recurringNextDates => '接下来的到期日';
+
+  @override
+  String get recurringFeatureUpgrade => '升级 BeeCount Cloud 后可设置执行方式和提醒。';
+
+  @override
+  String get recurringAlertDenied => '系统通知未开启，仍可在首页查看提醒。';
+
+  @override
+  String get recurringAlertDue => '有周期账单到期，请打开应用查看。';
+
+  @override
+  String get recurringAlertSoon => '有周期账单即将到期。';
+
+  @override
+  String get recurringAlertPosted => '周期账单已入账，请打开应用查看。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -23608,7 +23703,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4RecurringPreviewEmptyEnded => '已超過結束日期，後續不再產生新的記帳排程。';
 
   @override
-  String get v4RecurringPreviewPausedHint => '目前規則處於已暫停狀態，開啟後將按週期恢復自動記帳。';
+  String get v4RecurringPreviewPausedHint => '規則已暫停，開啟後恢復排程。';
 
   @override
   String get v4RecurringPreviewDueToday => '今天 · 儲存後立即產生';
@@ -23660,7 +23755,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get v4RecurringUsageSummary => '開啟或回到 App 時，自動補記到期帳單。點擊卡片可編輯規則。';
+  String get v4RecurringUsageSummary => '開啟或返回 App 時檢查到期帳單。點選卡片可設定執行方式和提醒。';
 
   @override
   String get fullDataExportTitle => '匯出全部資料';
@@ -23752,7 +23847,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transactionMoveFailed => '無法移動帳單，請確認連線後再試一次。';
 
   @override
-  String get cloudRecurringOwner => '由 Cloud 按期入帳';
+  String get cloudRecurringOwner => '由 Cloud 按規則處理';
 
   @override
   String get cloudRecurringPausedService => 'Cloud 自動記帳已停用，請檢查伺服器設定。';
@@ -26770,4 +26865,99 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageRulesProbeNotice => '單次探測與頁面規則分別授權。撤回單次探測會清空報告，已啟用的記帳規則仍可執行。';
+
+  @override
+  String get recurringMode => '執行方式';
+
+  @override
+  String get recurringAuto => '自動入帳';
+
+  @override
+  String get recurringConfirm => '確認後入帳';
+
+  @override
+  String get recurringRemind => '僅提醒';
+
+  @override
+  String get recurringAutoHint => '到期後自動記入帳本。';
+
+  @override
+  String get recurringConfirmHint => '到期後在首頁確認，可單獨修改本次金額。';
+
+  @override
+  String get recurringRemindHint => '到期後提醒你，不產生帳目，也不佔用預算。';
+
+  @override
+  String get recurringLead => '提前提醒';
+
+  @override
+  String get recurringLeadOff => '不提前提醒';
+
+  @override
+  String recurringLeadDays(int days) {
+    return '提前 $days 天';
+  }
+
+  @override
+  String get recurringLeadCustom => '自訂天數';
+
+  @override
+  String get recurringLeadToday => '到期當天';
+
+  @override
+  String get recurringNotifyAfter => '入帳後通知';
+
+  @override
+  String get recurringPosted => '已入帳';
+
+  @override
+  String get recurringDue => '已到期';
+
+  @override
+  String get recurringUpcoming => '即將到期';
+
+  @override
+  String get recurringAwaiting => '待確認';
+
+  @override
+  String get recurringSkip => '跳過本期';
+
+  @override
+  String get recurringSkipQuestion => '本期不會入帳，下一期仍按原計畫執行。';
+
+  @override
+  String get recurringPost => '確認入帳';
+
+  @override
+  String get recurringOnceAmount => '本次金額';
+
+  @override
+  String get recurringAmountHint => '僅修改本期金額，後續仍按原規則執行。';
+
+  @override
+  String get recurringOfflineAction => '連線後可處理雲端帳單';
+
+  @override
+  String get recurringActionFailed => '本期未處理，請重新整理並檢查帳戶或規則。';
+
+  @override
+  String get recurringReview => '檢視待辦';
+
+  @override
+  String get recurringNextDates => '接下來的到期日';
+
+  @override
+  String get recurringFeatureUpgrade => '升級 BeeCount Cloud 後可設定執行方式和提醒。';
+
+  @override
+  String get recurringAlertDenied => '系統通知未開啟，仍可在首頁檢視提醒。';
+
+  @override
+  String get recurringAlertDue => '有週期帳單到期，請開啟應用程式檢視。';
+
+  @override
+  String get recurringAlertSoon => '有週期帳單即將到期。';
+
+  @override
+  String get recurringAlertPosted => '週期帳單已入帳，請開啟應用程式檢視。';
 }

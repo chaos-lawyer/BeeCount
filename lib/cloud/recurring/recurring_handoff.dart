@@ -61,6 +61,8 @@ class CloudRuleBook {
   String get zone => snapshot['time_zone'] as String;
   bool get canCreate => snapshot['can_create'] == true;
   bool get schedulerEnabled => snapshot['scheduler_enabled'] == true;
+  bool get supportsOccurrenceActions =>
+      snapshot['occurrence_actions_supported'] == true;
   bool get supportsTagIds => snapshot['tag_ids_supported'] == true;
   List<RuleJson> get tags =>
       (snapshot['tags'] as List? ?? const []).cast<RuleJson>();
@@ -308,6 +310,13 @@ Future<RuleJson> legacyRuleConfig(
     'day_of_week': rule.dayOfWeek,
     'month_of_year': rule.monthOfYear,
     'enabled': rule.enabled,
+    if (rule.executionMode != 'auto' ||
+        rule.reminderDays != null ||
+        rule.notifyAfter) ...{
+      'execution_mode': rule.executionMode,
+      'reminder_days': rule.reminderDays,
+      'notify_after': rule.notifyAfter,
+    },
     'transaction': {
       'tx_type': rule.type,
       'amount': rule.amount,
@@ -357,9 +366,15 @@ class RecurringHandoff {
         current.cloudHandoffScope != book.scope) {
       throw StateError('Rule belongs to another Cloud session');
     }
+    if (!book.supportsOccurrenceActions &&
+        (current.executionMode != 'auto' ||
+            current.reminderDays != null ||
+            current.notifyAfter)) {
+      throw StateError('OCCURRENCE_UPGRADE_REQUIRED');
+    }
     final transactions = await localRuleTransactions(db, current);
     final next = RecurringTransactionService(repo).calculateNextDate(current);
-    final consumed = current.lastGeneratedDate ??
+    final consumed = current.consumedThrough ??
         (next == null ? null : DateTime(next.year, next.month, next.day - 1));
     final request = <String, dynamic>{
       'action': 'create',
@@ -367,6 +382,8 @@ class RecurringHandoff {
       'automatic': automatic,
       'client_id': current.cloudHandoffKey ?? const Uuid().v4(),
       'consumed_through': consumed == null ? null : ruleDate(consumed),
+      if (book.supportsOccurrenceActions && current.lastSkippedDate != null)
+        'last_skipped_date': ruleDate(current.lastSkippedDate!),
       if (current.lastGeneratedDate != null)
         'last_generated_date': ruleDate(current.lastGeneratedDate!),
       'local_transactions': [

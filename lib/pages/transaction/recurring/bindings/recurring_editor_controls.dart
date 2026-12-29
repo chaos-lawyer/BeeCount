@@ -21,6 +21,7 @@ import '../../../shared/currency/currency_flag.dart';
 import '../../../shared/selectors/currency_picker_sheet.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 import '../../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
+import '../recurring_options.dart';
 import 'recurring_editor_pickers.dart';
 import 'recurring_editor_scaffold.dart';
 
@@ -66,6 +67,7 @@ class _RecurringEditorControlsState
         : null;
     final spec = RecurringScheduleSpec(
       frequency: _frequency,
+      executionMode: _options.mode,
       interval: _frequency == RecurringFrequency.daily ? 1 : _interval,
       startDate: _startDate,
       dayOfMonth: effectiveDayOfMonth,
@@ -76,7 +78,9 @@ class _RecurringEditorControlsState
 
     if (!_enabled) {
       return BeeRecurringSchedulePreviewData(
-        title: l.v4RecurringPreviewTitle,
+        title: _options.mode == 'auto'
+            ? l.v4RecurringPreviewTitle
+            : l.recurringNextDates,
         emptyMessage: l.v4RecurringPreviewPausedHint,
       );
     }
@@ -93,7 +97,11 @@ class _RecurringEditorControlsState
           final dateText = DateFormat('yyyy/MM/dd').format(occ.date);
           final weekdayText = DateFormat.E(localeName).format(occ.date);
           String whenText;
-          if (occ.daysFromToday == 0) {
+          if (_options.mode != 'auto' && occ.daysFromToday <= 0) {
+            whenText = _options.mode == 'confirm'
+                ? l.recurringAwaiting
+                : l.recurringDue;
+          } else if (occ.daysFromToday == 0) {
             whenText = occ.adjustedForMonthEnd
                 ? l.calendarToday
                 : l.v4RecurringPreviewDueToday;
@@ -137,13 +145,16 @@ class _RecurringEditorControlsState
       footnote = l.v4RecurringPreviewPreservedNote(
         DateFormat('yyyy/MM/dd').format(effectiveLast),
       );
-    } else if (_frequency == RecurringFrequency.monthly &&
+    } else if (_options.mode == 'auto' &&
+        _frequency == RecurringFrequency.monthly &&
         (effectiveDayOfMonth ?? 1) >= 29) {
       footnote = l.v4RecurringPreviewMonthEndNote(effectiveDayOfMonth!);
     }
 
     return BeeRecurringSchedulePreviewData(
-      title: l.v4RecurringPreviewTitle,
+      title: _options.mode == 'auto'
+          ? l.v4RecurringPreviewTitle
+          : l.recurringNextDates,
       subtitle: upcoming.isNotEmpty
           ? l.v4RecurringPreviewCount(upcoming.length)
           : null,
@@ -279,6 +290,11 @@ class _RecurringEditorControlsState
                         amountLabel: l.importFieldAmount,
                         noteLabel: l.commonNoteHint,
                         clearLabel: l.commonRemove,
+                        executionOptions: RecurringOptionsPanel(
+                            value: _options,
+                            onChanged: _saving
+                                ? null
+                                : (next) => setState(() => _options = next)),
                         schedulePreview: _buildSchedulePreview(l, localeName),
                         showInterval: _frequency != RecurringFrequency.daily,
                         showDayOfMonth:

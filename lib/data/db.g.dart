@@ -3196,6 +3196,54 @@ class $RecurringTransactionsTable extends RecurringTransactions
   late final GeneratedColumn<DateTime> lastGeneratedDate =
       GeneratedColumn<DateTime>('last_generated_date', aliasedName, true,
           type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _lastSkippedDateMeta =
+      const VerificationMeta('lastSkippedDate');
+  @override
+  late final GeneratedColumn<DateTime> lastSkippedDate =
+      GeneratedColumn<DateTime>('last_skipped_date', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _executionModeMeta =
+      const VerificationMeta('executionMode');
+  @override
+  late final GeneratedColumn<String> executionMode = GeneratedColumn<String>(
+      'execution_mode', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('auto'));
+  static const VerificationMeta _reminderDaysMeta =
+      const VerificationMeta('reminderDays');
+  @override
+  late final GeneratedColumn<int> reminderDays = GeneratedColumn<int>(
+      'reminder_days', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _notifyAfterMeta =
+      const VerificationMeta('notifyAfter');
+  @override
+  late final GeneratedColumn<bool> notifyAfter = GeneratedColumn<bool>(
+      'notify_after', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("notify_after" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _postedNoticeAtMeta =
+      const VerificationMeta('postedNoticeAt');
+  @override
+  late final GeneratedColumn<DateTime> postedNoticeAt =
+      GeneratedColumn<DateTime>('posted_notice_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _postedNoticeAmountMeta =
+      const VerificationMeta('postedNoticeAmount');
+  @override
+  late final GeneratedColumn<double> postedNoticeAmount =
+      GeneratedColumn<double>('posted_notice_amount', aliasedName, true,
+          type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _postedNoticeCurrencyMeta =
+      const VerificationMeta('postedNoticeCurrency');
+  @override
+  late final GeneratedColumn<String> postedNoticeCurrency =
+      GeneratedColumn<String>('posted_notice_currency', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _enabledMeta =
       const VerificationMeta('enabled');
   @override
@@ -3246,6 +3294,13 @@ class $RecurringTransactionsTable extends RecurringTransactions
         startDate,
         endDate,
         lastGeneratedDate,
+        lastSkippedDate,
+        executionMode,
+        reminderDays,
+        notifyAfter,
+        postedNoticeAt,
+        postedNoticeAmount,
+        postedNoticeCurrency,
         enabled,
         createdAt,
         updatedAt
@@ -3382,6 +3437,48 @@ class $RecurringTransactionsTable extends RecurringTransactions
           lastGeneratedDate.isAcceptableOrUnknown(
               data['last_generated_date']!, _lastGeneratedDateMeta));
     }
+    if (data.containsKey('last_skipped_date')) {
+      context.handle(
+          _lastSkippedDateMeta,
+          lastSkippedDate.isAcceptableOrUnknown(
+              data['last_skipped_date']!, _lastSkippedDateMeta));
+    }
+    if (data.containsKey('execution_mode')) {
+      context.handle(
+          _executionModeMeta,
+          executionMode.isAcceptableOrUnknown(
+              data['execution_mode']!, _executionModeMeta));
+    }
+    if (data.containsKey('reminder_days')) {
+      context.handle(
+          _reminderDaysMeta,
+          reminderDays.isAcceptableOrUnknown(
+              data['reminder_days']!, _reminderDaysMeta));
+    }
+    if (data.containsKey('notify_after')) {
+      context.handle(
+          _notifyAfterMeta,
+          notifyAfter.isAcceptableOrUnknown(
+              data['notify_after']!, _notifyAfterMeta));
+    }
+    if (data.containsKey('posted_notice_at')) {
+      context.handle(
+          _postedNoticeAtMeta,
+          postedNoticeAt.isAcceptableOrUnknown(
+              data['posted_notice_at']!, _postedNoticeAtMeta));
+    }
+    if (data.containsKey('posted_notice_amount')) {
+      context.handle(
+          _postedNoticeAmountMeta,
+          postedNoticeAmount.isAcceptableOrUnknown(
+              data['posted_notice_amount']!, _postedNoticeAmountMeta));
+    }
+    if (data.containsKey('posted_notice_currency')) {
+      context.handle(
+          _postedNoticeCurrencyMeta,
+          postedNoticeCurrency.isAcceptableOrUnknown(
+              data['posted_notice_currency']!, _postedNoticeCurrencyMeta));
+    }
     if (data.containsKey('enabled')) {
       context.handle(_enabledMeta,
           enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
@@ -3447,6 +3544,21 @@ class $RecurringTransactionsTable extends RecurringTransactions
           .read(DriftSqlType.dateTime, data['${effectivePrefix}end_date']),
       lastGeneratedDate: attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime, data['${effectivePrefix}last_generated_date']),
+      lastSkippedDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}last_skipped_date']),
+      executionMode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}execution_mode'])!,
+      reminderDays: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}reminder_days']),
+      notifyAfter: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}notify_after'])!,
+      postedNoticeAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}posted_notice_at']),
+      postedNoticeAmount: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}posted_notice_amount']),
+      postedNoticeCurrency: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}posted_notice_currency']),
       enabled: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
       createdAt: attachedDatabase.typeMapping
@@ -3491,6 +3603,13 @@ class RecurringTransaction extends DataClass
   final DateTime startDate;
   final DateTime? endDate;
   final DateTime? lastGeneratedDate;
+  final DateTime? lastSkippedDate;
+  final String executionMode;
+  final int? reminderDays;
+  final bool notifyAfter;
+  final DateTime? postedNoticeAt;
+  final double? postedNoticeAmount;
+  final String? postedNoticeCurrency;
   final bool enabled;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -3517,6 +3636,13 @@ class RecurringTransaction extends DataClass
       required this.startDate,
       this.endDate,
       this.lastGeneratedDate,
+      this.lastSkippedDate,
+      required this.executionMode,
+      this.reminderDays,
+      required this.notifyAfter,
+      this.postedNoticeAt,
+      this.postedNoticeAmount,
+      this.postedNoticeCurrency,
       required this.enabled,
       required this.createdAt,
       required this.updatedAt});
@@ -3574,6 +3700,23 @@ class RecurringTransaction extends DataClass
     }
     if (!nullToAbsent || lastGeneratedDate != null) {
       map['last_generated_date'] = Variable<DateTime>(lastGeneratedDate);
+    }
+    if (!nullToAbsent || lastSkippedDate != null) {
+      map['last_skipped_date'] = Variable<DateTime>(lastSkippedDate);
+    }
+    map['execution_mode'] = Variable<String>(executionMode);
+    if (!nullToAbsent || reminderDays != null) {
+      map['reminder_days'] = Variable<int>(reminderDays);
+    }
+    map['notify_after'] = Variable<bool>(notifyAfter);
+    if (!nullToAbsent || postedNoticeAt != null) {
+      map['posted_notice_at'] = Variable<DateTime>(postedNoticeAt);
+    }
+    if (!nullToAbsent || postedNoticeAmount != null) {
+      map['posted_notice_amount'] = Variable<double>(postedNoticeAmount);
+    }
+    if (!nullToAbsent || postedNoticeCurrency != null) {
+      map['posted_notice_currency'] = Variable<String>(postedNoticeCurrency);
     }
     map['enabled'] = Variable<bool>(enabled);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -3633,6 +3776,23 @@ class RecurringTransaction extends DataClass
       lastGeneratedDate: lastGeneratedDate == null && nullToAbsent
           ? const Value.absent()
           : Value(lastGeneratedDate),
+      lastSkippedDate: lastSkippedDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSkippedDate),
+      executionMode: Value(executionMode),
+      reminderDays: reminderDays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderDays),
+      notifyAfter: Value(notifyAfter),
+      postedNoticeAt: postedNoticeAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(postedNoticeAt),
+      postedNoticeAmount: postedNoticeAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(postedNoticeAmount),
+      postedNoticeCurrency: postedNoticeCurrency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(postedNoticeCurrency),
       enabled: Value(enabled),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -3668,6 +3828,15 @@ class RecurringTransaction extends DataClass
       endDate: serializer.fromJson<DateTime?>(json['endDate']),
       lastGeneratedDate:
           serializer.fromJson<DateTime?>(json['lastGeneratedDate']),
+      lastSkippedDate: serializer.fromJson<DateTime?>(json['lastSkippedDate']),
+      executionMode: serializer.fromJson<String>(json['executionMode']),
+      reminderDays: serializer.fromJson<int?>(json['reminderDays']),
+      notifyAfter: serializer.fromJson<bool>(json['notifyAfter']),
+      postedNoticeAt: serializer.fromJson<DateTime?>(json['postedNoticeAt']),
+      postedNoticeAmount:
+          serializer.fromJson<double?>(json['postedNoticeAmount']),
+      postedNoticeCurrency:
+          serializer.fromJson<String?>(json['postedNoticeCurrency']),
       enabled: serializer.fromJson<bool>(json['enabled']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -3699,6 +3868,13 @@ class RecurringTransaction extends DataClass
       'startDate': serializer.toJson<DateTime>(startDate),
       'endDate': serializer.toJson<DateTime?>(endDate),
       'lastGeneratedDate': serializer.toJson<DateTime?>(lastGeneratedDate),
+      'lastSkippedDate': serializer.toJson<DateTime?>(lastSkippedDate),
+      'executionMode': serializer.toJson<String>(executionMode),
+      'reminderDays': serializer.toJson<int?>(reminderDays),
+      'notifyAfter': serializer.toJson<bool>(notifyAfter),
+      'postedNoticeAt': serializer.toJson<DateTime?>(postedNoticeAt),
+      'postedNoticeAmount': serializer.toJson<double?>(postedNoticeAmount),
+      'postedNoticeCurrency': serializer.toJson<String?>(postedNoticeCurrency),
       'enabled': serializer.toJson<bool>(enabled),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3728,6 +3904,13 @@ class RecurringTransaction extends DataClass
           DateTime? startDate,
           Value<DateTime?> endDate = const Value.absent(),
           Value<DateTime?> lastGeneratedDate = const Value.absent(),
+          Value<DateTime?> lastSkippedDate = const Value.absent(),
+          String? executionMode,
+          Value<int?> reminderDays = const Value.absent(),
+          bool? notifyAfter,
+          Value<DateTime?> postedNoticeAt = const Value.absent(),
+          Value<double?> postedNoticeAmount = const Value.absent(),
+          Value<String?> postedNoticeCurrency = const Value.absent(),
           bool? enabled,
           DateTime? createdAt,
           DateTime? updatedAt}) =>
@@ -3764,6 +3947,21 @@ class RecurringTransaction extends DataClass
         lastGeneratedDate: lastGeneratedDate.present
             ? lastGeneratedDate.value
             : this.lastGeneratedDate,
+        lastSkippedDate: lastSkippedDate.present
+            ? lastSkippedDate.value
+            : this.lastSkippedDate,
+        executionMode: executionMode ?? this.executionMode,
+        reminderDays:
+            reminderDays.present ? reminderDays.value : this.reminderDays,
+        notifyAfter: notifyAfter ?? this.notifyAfter,
+        postedNoticeAt:
+            postedNoticeAt.present ? postedNoticeAt.value : this.postedNoticeAt,
+        postedNoticeAmount: postedNoticeAmount.present
+            ? postedNoticeAmount.value
+            : this.postedNoticeAmount,
+        postedNoticeCurrency: postedNoticeCurrency.present
+            ? postedNoticeCurrency.value
+            : this.postedNoticeCurrency,
         enabled: enabled ?? this.enabled,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -3809,6 +4007,26 @@ class RecurringTransaction extends DataClass
       lastGeneratedDate: data.lastGeneratedDate.present
           ? data.lastGeneratedDate.value
           : this.lastGeneratedDate,
+      lastSkippedDate: data.lastSkippedDate.present
+          ? data.lastSkippedDate.value
+          : this.lastSkippedDate,
+      executionMode: data.executionMode.present
+          ? data.executionMode.value
+          : this.executionMode,
+      reminderDays: data.reminderDays.present
+          ? data.reminderDays.value
+          : this.reminderDays,
+      notifyAfter:
+          data.notifyAfter.present ? data.notifyAfter.value : this.notifyAfter,
+      postedNoticeAt: data.postedNoticeAt.present
+          ? data.postedNoticeAt.value
+          : this.postedNoticeAt,
+      postedNoticeAmount: data.postedNoticeAmount.present
+          ? data.postedNoticeAmount.value
+          : this.postedNoticeAmount,
+      postedNoticeCurrency: data.postedNoticeCurrency.present
+          ? data.postedNoticeCurrency.value
+          : this.postedNoticeCurrency,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -3840,6 +4058,13 @@ class RecurringTransaction extends DataClass
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('lastGeneratedDate: $lastGeneratedDate, ')
+          ..write('lastSkippedDate: $lastSkippedDate, ')
+          ..write('executionMode: $executionMode, ')
+          ..write('reminderDays: $reminderDays, ')
+          ..write('notifyAfter: $notifyAfter, ')
+          ..write('postedNoticeAt: $postedNoticeAt, ')
+          ..write('postedNoticeAmount: $postedNoticeAmount, ')
+          ..write('postedNoticeCurrency: $postedNoticeCurrency, ')
           ..write('enabled: $enabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -3871,6 +4096,13 @@ class RecurringTransaction extends DataClass
         startDate,
         endDate,
         lastGeneratedDate,
+        lastSkippedDate,
+        executionMode,
+        reminderDays,
+        notifyAfter,
+        postedNoticeAt,
+        postedNoticeAmount,
+        postedNoticeCurrency,
         enabled,
         createdAt,
         updatedAt
@@ -3901,6 +4133,13 @@ class RecurringTransaction extends DataClass
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
           other.lastGeneratedDate == this.lastGeneratedDate &&
+          other.lastSkippedDate == this.lastSkippedDate &&
+          other.executionMode == this.executionMode &&
+          other.reminderDays == this.reminderDays &&
+          other.notifyAfter == this.notifyAfter &&
+          other.postedNoticeAt == this.postedNoticeAt &&
+          other.postedNoticeAmount == this.postedNoticeAmount &&
+          other.postedNoticeCurrency == this.postedNoticeCurrency &&
           other.enabled == this.enabled &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -3930,6 +4169,13 @@ class RecurringTransactionsCompanion
   final Value<DateTime> startDate;
   final Value<DateTime?> endDate;
   final Value<DateTime?> lastGeneratedDate;
+  final Value<DateTime?> lastSkippedDate;
+  final Value<String> executionMode;
+  final Value<int?> reminderDays;
+  final Value<bool> notifyAfter;
+  final Value<DateTime?> postedNoticeAt;
+  final Value<double?> postedNoticeAmount;
+  final Value<String?> postedNoticeCurrency;
   final Value<bool> enabled;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -3956,6 +4202,13 @@ class RecurringTransactionsCompanion
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
     this.lastGeneratedDate = const Value.absent(),
+    this.lastSkippedDate = const Value.absent(),
+    this.executionMode = const Value.absent(),
+    this.reminderDays = const Value.absent(),
+    this.notifyAfter = const Value.absent(),
+    this.postedNoticeAt = const Value.absent(),
+    this.postedNoticeAmount = const Value.absent(),
+    this.postedNoticeCurrency = const Value.absent(),
     this.enabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -3983,6 +4236,13 @@ class RecurringTransactionsCompanion
     required DateTime startDate,
     this.endDate = const Value.absent(),
     this.lastGeneratedDate = const Value.absent(),
+    this.lastSkippedDate = const Value.absent(),
+    this.executionMode = const Value.absent(),
+    this.reminderDays = const Value.absent(),
+    this.notifyAfter = const Value.absent(),
+    this.postedNoticeAt = const Value.absent(),
+    this.postedNoticeAmount = const Value.absent(),
+    this.postedNoticeCurrency = const Value.absent(),
     this.enabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -4014,6 +4274,13 @@ class RecurringTransactionsCompanion
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
     Expression<DateTime>? lastGeneratedDate,
+    Expression<DateTime>? lastSkippedDate,
+    Expression<String>? executionMode,
+    Expression<int>? reminderDays,
+    Expression<bool>? notifyAfter,
+    Expression<DateTime>? postedNoticeAt,
+    Expression<double>? postedNoticeAmount,
+    Expression<String>? postedNoticeCurrency,
     Expression<bool>? enabled,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -4041,6 +4308,15 @@ class RecurringTransactionsCompanion
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
       if (lastGeneratedDate != null) 'last_generated_date': lastGeneratedDate,
+      if (lastSkippedDate != null) 'last_skipped_date': lastSkippedDate,
+      if (executionMode != null) 'execution_mode': executionMode,
+      if (reminderDays != null) 'reminder_days': reminderDays,
+      if (notifyAfter != null) 'notify_after': notifyAfter,
+      if (postedNoticeAt != null) 'posted_notice_at': postedNoticeAt,
+      if (postedNoticeAmount != null)
+        'posted_notice_amount': postedNoticeAmount,
+      if (postedNoticeCurrency != null)
+        'posted_notice_currency': postedNoticeCurrency,
       if (enabled != null) 'enabled': enabled,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -4070,6 +4346,13 @@ class RecurringTransactionsCompanion
       Value<DateTime>? startDate,
       Value<DateTime?>? endDate,
       Value<DateTime?>? lastGeneratedDate,
+      Value<DateTime?>? lastSkippedDate,
+      Value<String>? executionMode,
+      Value<int?>? reminderDays,
+      Value<bool>? notifyAfter,
+      Value<DateTime?>? postedNoticeAt,
+      Value<double?>? postedNoticeAmount,
+      Value<String?>? postedNoticeCurrency,
       Value<bool>? enabled,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt}) {
@@ -4096,6 +4379,13 @@ class RecurringTransactionsCompanion
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       lastGeneratedDate: lastGeneratedDate ?? this.lastGeneratedDate,
+      lastSkippedDate: lastSkippedDate ?? this.lastSkippedDate,
+      executionMode: executionMode ?? this.executionMode,
+      reminderDays: reminderDays ?? this.reminderDays,
+      notifyAfter: notifyAfter ?? this.notifyAfter,
+      postedNoticeAt: postedNoticeAt ?? this.postedNoticeAt,
+      postedNoticeAmount: postedNoticeAmount ?? this.postedNoticeAmount,
+      postedNoticeCurrency: postedNoticeCurrency ?? this.postedNoticeCurrency,
       enabled: enabled ?? this.enabled,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -4171,6 +4461,28 @@ class RecurringTransactionsCompanion
     if (lastGeneratedDate.present) {
       map['last_generated_date'] = Variable<DateTime>(lastGeneratedDate.value);
     }
+    if (lastSkippedDate.present) {
+      map['last_skipped_date'] = Variable<DateTime>(lastSkippedDate.value);
+    }
+    if (executionMode.present) {
+      map['execution_mode'] = Variable<String>(executionMode.value);
+    }
+    if (reminderDays.present) {
+      map['reminder_days'] = Variable<int>(reminderDays.value);
+    }
+    if (notifyAfter.present) {
+      map['notify_after'] = Variable<bool>(notifyAfter.value);
+    }
+    if (postedNoticeAt.present) {
+      map['posted_notice_at'] = Variable<DateTime>(postedNoticeAt.value);
+    }
+    if (postedNoticeAmount.present) {
+      map['posted_notice_amount'] = Variable<double>(postedNoticeAmount.value);
+    }
+    if (postedNoticeCurrency.present) {
+      map['posted_notice_currency'] =
+          Variable<String>(postedNoticeCurrency.value);
+    }
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
@@ -4208,6 +4520,13 @@ class RecurringTransactionsCompanion
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('lastGeneratedDate: $lastGeneratedDate, ')
+          ..write('lastSkippedDate: $lastSkippedDate, ')
+          ..write('executionMode: $executionMode, ')
+          ..write('reminderDays: $reminderDays, ')
+          ..write('notifyAfter: $notifyAfter, ')
+          ..write('postedNoticeAt: $postedNoticeAt, ')
+          ..write('postedNoticeAmount: $postedNoticeAmount, ')
+          ..write('postedNoticeCurrency: $postedNoticeCurrency, ')
           ..write('enabled: $enabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -17385,6 +17704,13 @@ typedef $$RecurringTransactionsTableCreateCompanionBuilder
   required DateTime startDate,
   Value<DateTime?> endDate,
   Value<DateTime?> lastGeneratedDate,
+  Value<DateTime?> lastSkippedDate,
+  Value<String> executionMode,
+  Value<int?> reminderDays,
+  Value<bool> notifyAfter,
+  Value<DateTime?> postedNoticeAt,
+  Value<double?> postedNoticeAmount,
+  Value<String?> postedNoticeCurrency,
   Value<bool> enabled,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -17413,6 +17739,13 @@ typedef $$RecurringTransactionsTableUpdateCompanionBuilder
   Value<DateTime> startDate,
   Value<DateTime?> endDate,
   Value<DateTime?> lastGeneratedDate,
+  Value<DateTime?> lastSkippedDate,
+  Value<String> executionMode,
+  Value<int?> reminderDays,
+  Value<bool> notifyAfter,
+  Value<DateTime?> postedNoticeAt,
+  Value<double?> postedNoticeAmount,
+  Value<String?> postedNoticeCurrency,
   Value<bool> enabled,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -17496,6 +17829,31 @@ class $$RecurringTransactionsTableFilterComposer
 
   ColumnFilters<DateTime> get lastGeneratedDate => $composableBuilder(
       column: $table.lastGeneratedDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastSkippedDate => $composableBuilder(
+      column: $table.lastSkippedDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get executionMode => $composableBuilder(
+      column: $table.executionMode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get reminderDays => $composableBuilder(
+      column: $table.reminderDays, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get notifyAfter => $composableBuilder(
+      column: $table.notifyAfter, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get postedNoticeAt => $composableBuilder(
+      column: $table.postedNoticeAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get postedNoticeAmount => $composableBuilder(
+      column: $table.postedNoticeAmount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get postedNoticeCurrency => $composableBuilder(
+      column: $table.postedNoticeCurrency,
       builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get enabled => $composableBuilder(
@@ -17589,6 +17947,33 @@ class $$RecurringTransactionsTableOrderingComposer
       column: $table.lastGeneratedDate,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get lastSkippedDate => $composableBuilder(
+      column: $table.lastSkippedDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get executionMode => $composableBuilder(
+      column: $table.executionMode,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get reminderDays => $composableBuilder(
+      column: $table.reminderDays,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get notifyAfter => $composableBuilder(
+      column: $table.notifyAfter, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get postedNoticeAt => $composableBuilder(
+      column: $table.postedNoticeAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get postedNoticeAmount => $composableBuilder(
+      column: $table.postedNoticeAmount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get postedNoticeCurrency => $composableBuilder(
+      column: $table.postedNoticeCurrency,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get enabled => $composableBuilder(
       column: $table.enabled, builder: (column) => ColumnOrderings(column));
 
@@ -17674,6 +18059,27 @@ class $$RecurringTransactionsTableAnnotationComposer
   GeneratedColumn<DateTime> get lastGeneratedDate => $composableBuilder(
       column: $table.lastGeneratedDate, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get lastSkippedDate => $composableBuilder(
+      column: $table.lastSkippedDate, builder: (column) => column);
+
+  GeneratedColumn<String> get executionMode => $composableBuilder(
+      column: $table.executionMode, builder: (column) => column);
+
+  GeneratedColumn<int> get reminderDays => $composableBuilder(
+      column: $table.reminderDays, builder: (column) => column);
+
+  GeneratedColumn<bool> get notifyAfter => $composableBuilder(
+      column: $table.notifyAfter, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get postedNoticeAt => $composableBuilder(
+      column: $table.postedNoticeAt, builder: (column) => column);
+
+  GeneratedColumn<double> get postedNoticeAmount => $composableBuilder(
+      column: $table.postedNoticeAmount, builder: (column) => column);
+
+  GeneratedColumn<String> get postedNoticeCurrency => $composableBuilder(
+      column: $table.postedNoticeCurrency, builder: (column) => column);
+
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
 
@@ -17737,6 +18143,13 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             Value<DateTime> startDate = const Value.absent(),
             Value<DateTime?> endDate = const Value.absent(),
             Value<DateTime?> lastGeneratedDate = const Value.absent(),
+            Value<DateTime?> lastSkippedDate = const Value.absent(),
+            Value<String> executionMode = const Value.absent(),
+            Value<int?> reminderDays = const Value.absent(),
+            Value<bool> notifyAfter = const Value.absent(),
+            Value<DateTime?> postedNoticeAt = const Value.absent(),
+            Value<double?> postedNoticeAmount = const Value.absent(),
+            Value<String?> postedNoticeCurrency = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -17764,6 +18177,13 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             startDate: startDate,
             endDate: endDate,
             lastGeneratedDate: lastGeneratedDate,
+            lastSkippedDate: lastSkippedDate,
+            executionMode: executionMode,
+            reminderDays: reminderDays,
+            notifyAfter: notifyAfter,
+            postedNoticeAt: postedNoticeAt,
+            postedNoticeAmount: postedNoticeAmount,
+            postedNoticeCurrency: postedNoticeCurrency,
             enabled: enabled,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -17791,6 +18211,13 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             required DateTime startDate,
             Value<DateTime?> endDate = const Value.absent(),
             Value<DateTime?> lastGeneratedDate = const Value.absent(),
+            Value<DateTime?> lastSkippedDate = const Value.absent(),
+            Value<String> executionMode = const Value.absent(),
+            Value<int?> reminderDays = const Value.absent(),
+            Value<bool> notifyAfter = const Value.absent(),
+            Value<DateTime?> postedNoticeAt = const Value.absent(),
+            Value<double?> postedNoticeAmount = const Value.absent(),
+            Value<String?> postedNoticeCurrency = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -17818,6 +18245,13 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             startDate: startDate,
             endDate: endDate,
             lastGeneratedDate: lastGeneratedDate,
+            lastSkippedDate: lastSkippedDate,
+            executionMode: executionMode,
+            reminderDays: reminderDays,
+            notifyAfter: notifyAfter,
+            postedNoticeAt: postedNoticeAt,
+            postedNoticeAmount: postedNoticeAmount,
+            postedNoticeCurrency: postedNoticeCurrency,
             enabled: enabled,
             createdAt: createdAt,
             updatedAt: updatedAt,

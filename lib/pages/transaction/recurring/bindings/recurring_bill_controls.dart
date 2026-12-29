@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../data/db.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../recurring_options.dart';
+import '../recurring_inbox.dart';
 import '../../recurring_transaction_edit_page.dart';
 import '../../../../providers.dart';
 import '../../../../services/billing/post_processor.dart';
@@ -118,9 +120,12 @@ class _RecurringBillsControlsState
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (_, index) {
                         if (index == 0) {
-                          return BeeRecurringUsageNotice(
-                              title: l.recurringTransactionUsageTitle,
-                              description: l.v4RecurringUsageSummary);
+                          return Column(children: [
+                            BeeRecurringUsageNotice(
+                                title: l.recurringTransactionUsageTitle,
+                                description: l.v4RecurringUsageSummary),
+                            RecurringInbox.local(records),
+                          ]);
                         }
                         final record = records[index - 1];
                         return RecurringBillBinding(
@@ -266,7 +271,7 @@ class RecurringBillBinding extends ConsumerWidget {
     }
 
     String? nextRunLabel;
-    var nextRunCaption = l.v4RecurringAutomatic;
+    var nextRunCaption = recurringModeLabel(l, recurring.executionMode);
     var nextRunHighlighted = false;
     var nextRunMuted = false;
     if (!recurring.enabled) {
@@ -295,7 +300,9 @@ class RecurringBillBinding extends ConsumerWidget {
         } else {
           relative = l.v4RecurringPreviewInDays(next.daysFromToday);
         }
-        nextRunCaption = l.v4RecurringNextCaption(relative);
+        nextRunCaption = recurring.executionMode == 'auto'
+            ? l.v4RecurringNextCaption(relative)
+            : recurringModeLabel(l, recurring.executionMode);
       }
     }
 

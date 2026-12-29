@@ -799,6 +799,11 @@ class RecurringTransactionItem {
   final String startDate; // ISO 8601 format
   final String? endDate;
   final bool enabled;
+  final String executionMode;
+  final int? reminderDays;
+  final bool notifyAfter;
+  final DateTime? lastGeneratedDate;
+  final DateTime? lastSkippedDate;
   final String? currencyCode; // v32(#444)模板币种;null = 账本本位币
 
   const RecurringTransactionItem({
@@ -818,6 +823,11 @@ class RecurringTransactionItem {
     required this.startDate,
     this.endDate,
     required this.enabled,
+    this.executionMode = 'auto',
+    this.reminderDays,
+    this.notifyAfter = false,
+    this.lastGeneratedDate,
+    this.lastSkippedDate,
     this.currencyCode,
   });
 
@@ -830,6 +840,13 @@ class RecurringTransactionItem {
       'interval': interval,
       'start_date': startDate,
       'enabled': enabled,
+      'execution_mode': executionMode,
+      if (reminderDays != null) 'reminder_days': reminderDays,
+      'notify_after': notifyAfter,
+      if (lastGeneratedDate != null)
+        'last_generated_date': lastGeneratedDate!.toIso8601String(),
+      if (lastSkippedDate != null)
+        'last_skipped_date': lastSkippedDate!.toIso8601String(),
     };
     if (categoryName != null) map['category_name'] = categoryName;
     if (accountName != null) map['account_name'] = accountName;
@@ -862,6 +879,15 @@ class RecurringTransactionItem {
       startDate: map['start_date'] as String,
       endDate: map['end_date'] as String?,
       enabled: map['enabled'] as bool,
+      executionMode: map['execution_mode'] as String? ?? 'auto',
+      reminderDays: map['reminder_days'] as int?,
+      notifyAfter: map['notify_after'] as bool? ?? false,
+      lastGeneratedDate: map['last_generated_date'] == null
+          ? null
+          : DateTime.parse(map['last_generated_date'] as String),
+      lastSkippedDate: map['last_skipped_date'] == null
+          ? null
+          : DateTime.parse(map['last_skipped_date'] as String),
       currencyCode: map['currency_code'] as String?,
     );
   }
@@ -894,6 +920,11 @@ class RecurringTransactionItem {
       startDate: rt.startDate.toIso8601String(),
       endDate: rt.endDate?.toIso8601String(),
       enabled: rt.enabled,
+      executionMode: rt.executionMode,
+      reminderDays: rt.reminderDays,
+      notifyAfter: rt.notifyAfter,
+      lastGeneratedDate: rt.lastGeneratedDate,
+      lastSkippedDate: rt.lastSkippedDate,
       currencyCode: rt.currencyCode,
     );
   }
@@ -2167,6 +2198,17 @@ class ConfigExportService {
             buffer.writeln('      end_date: "${itemMap['end_date']}"');
           }
           buffer.writeln('      enabled: ${itemMap['enabled']}');
+          for (final key in const [
+            'execution_mode',
+            'reminder_days',
+            'notify_after',
+            'last_generated_date',
+            'last_skipped_date',
+          ]) {
+            if (itemMap.containsKey(key)) {
+              buffer.writeln('      $key: ${jsonEncode(itemMap[key])}');
+            }
+          }
           if (itemMap.containsKey('currency_code') &&
               itemMap['currency_code'] != null) {
             buffer.writeln('      currency_code: "${itemMap['currency_code']}"');
@@ -2897,6 +2939,11 @@ class ConfigExportService {
             startDate: DateTime.parse(item.startDate),
             endDate: item.endDate != null ? DateTime.parse(item.endDate!) : null,
             enabled: item.enabled,
+            executionMode: item.executionMode,
+            reminderDays: item.reminderDays,
+            notifyAfter: item.notifyAfter,
+            lastGeneratedDate: item.lastGeneratedDate,
+            lastSkippedDate: item.lastSkippedDate,
             currencyCode: item.currencyCode,
             tagIds: item.tagNames
                 .map((name) => tagIdByName[name])

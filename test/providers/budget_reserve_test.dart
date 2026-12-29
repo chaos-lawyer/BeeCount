@@ -76,6 +76,7 @@ void main() {
           String type = 'expense',
           int book = 1,
           bool enabled = true,
+          String executionMode = 'auto',
           DateTime? last,
           DateTime? start,
           DateTime? end,
@@ -93,6 +94,8 @@ void main() {
           note: note,
           amount: amount,
           enabled: enabled,
+          executionMode: executionMode,
+          notifyAfter: false,
           frequency: frequency,
           interval: interval,
           dayOfMonth: day,
@@ -103,6 +106,14 @@ void main() {
           updatedAt: jan1,
           currencyCode: currency,
           cloudHandoffKey: handoff);
+
+  test('仅提醒不占用预算，待确认的支出仍然预留', () {
+    final items = [
+      rule(executionMode: 'remind', amount: 30),
+      rule(executionMode: 'confirm', amount: 18),
+    ];
+    expect(localBudgetReserve(ledger, items, [], jan1), 18);
+  });
 
   test('跨年预留按日逐笔列出，已入账、跨账期和其他账本项目不出现', () {
     final book = ledger.copyWith(monthStartDay: 12);
