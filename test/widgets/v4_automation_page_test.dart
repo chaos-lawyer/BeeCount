@@ -29,8 +29,9 @@ void main() {
     container.dispose();
     await db.close();
   });
-  for (final compact in [false, true]) {
-    testWidgets('自动化原两项真实页面往返、保留作用域和数据 ${compact ? '320英文深色140%' : '398中文'}',
+  for (final locale in const [Locale('zh'), Locale('zh', 'TW'), Locale('en')]) {
+    final compact = locale != const Locale('zh');
+    testWidgets('自动化菜单对齐、页面往返和数据保留 $locale ${compact ? '320深色140%' : '398浅色'}',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize =
@@ -42,7 +43,7 @@ void main() {
           child: MaterialApp(
               theme: beeTheme(
                   brightness: compact ? Brightness.dark : Brightness.light),
-              locale: Locale(compact ? 'en' : 'zh'),
+              locale: locale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               builder: (c, child) => MediaQuery(
@@ -59,9 +60,30 @@ void main() {
                                       const AutomationPage()))))))));
       await t.tap(find.text('进入'));
       await t.pumpAndSettle();
-      expect(find.byType(BeeMenuRow), findsNWidgets(2));
+      final rows = find.byType(BeeMenuRow);
+      expect(rows, findsNWidgets(2));
       final l = AppLocalizations.of(t.element(find.byType(AutomationPage)));
       expect(find.text(l.automationPageSubtitle), findsOneWidget);
+
+      final card = t.getRect(find.byType(BeeSurface));
+      final split = t.getCenter(find.byType(BeeDivider)).dy;
+      final titleLeft = t.getTopLeft(find.text(l.automationPageTitle)).dx;
+      for (var i = 0; i < 2; i++) {
+        final center =
+            i == 0 ? (card.top + split) / 2 : (split + card.bottom) / 2;
+        final labels =
+            find.descendant(of: rows.at(i), matching: find.byType(Text));
+        final title = t.getRect(labels.first);
+        final subtitle = t.getRect(labels.last);
+        expect(title.expandToInclude(subtitle).center.dy, closeTo(center, .5));
+        expect(title.left, closeTo(titleLeft, .5));
+        expect(subtitle.left, closeTo(titleLeft, .5));
+        final icons =
+            find.descendant(of: rows.at(i), matching: find.byType(BeeLineIcon));
+        expect(t.getCenter(icons.first).dy, closeTo(center, .5));
+        expect(t.getCenter(icons.last).dy, closeTo(center, .5));
+      }
+
       await t.tap(find.text(l.mineRecurringTransactions));
       await t.pumpAndSettle();
       expect(find.byType(RecurringTransactionPage), findsOneWidget);

@@ -23,14 +23,14 @@ class AutomationPage extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         const SizedBox(height: 12),
         BeeSurface(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Column(children: [
               BeeMenuRow(
                   title: l.mineRecurringTransactions,
                   subtitle: l.mineRecurringTransactionsSubtitle,
                   leading: const BeeLineIcon('Repeat2'),
                   onTap: () => open(const RecurringTransactionPage())),
-              const BeeDivider(),
+              const BeeDivider(inset: 12, height: .6),
               BeeMenuRow(
                   title: l.mineReminderSettings,
                   subtitle: l.mineReminderSettingsSubtitle,
