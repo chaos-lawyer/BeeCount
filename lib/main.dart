@@ -25,6 +25,7 @@ import 'providers/security_providers.dart';
 import 'services/system/reminder_monitor_service.dart';
 import 'services/system/legacy_upstream_cache.dart';
 import 'providers/credit_card_reminder_providers.dart';
+import 'providers/local_day_provider.dart';
 import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
 import 'services/platform/app_link_service.dart';
@@ -127,6 +128,11 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
 
   container.listen(statsRefreshProvider, (_, __) => scheduleCreditRefresh());
   container.listen(syncGenerationProvider, (_, __) => scheduleCreditRefresh());
+  container.listen(localDayProvider, (previous, today) {
+    if (previous == today) return;
+    container.invalidate(creditCardStatementClockProvider);
+    scheduleCreditRefresh();
+  });
   unawaited(refreshCreditReminders());
 
   // [已删除] v1.15.0 账户独立迁移 & v2.7.1 转账分类迁移

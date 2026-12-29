@@ -7668,6 +7668,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get creditCardReminderDesc => 'Avvisa prima della scadenza del pagamento';
 
   @override
+  String get creditCardReminderPaid => 'Paid';
+
+  @override
+  String get creditCardReminderOnDueDay => 'Due';
+
+  @override
   String creditCardReminderDaysBefore(int days) {
     return '$days giorni prima';
   }
@@ -9035,6 +9041,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String creditCardReminderDueSoonTitle(String accountName) {
     return 'Scadenza del pagamento di $accountName in arrivo';
   }
+
+  @override
+  String get creditCardReminderDueTodayBody => 'Payment is due today. Check that this statement is paid in full.';
 
   @override
   String creditCardReminderDueBody(int paymentDueDay) {

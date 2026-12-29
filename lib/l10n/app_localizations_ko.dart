@@ -7668,6 +7668,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditCardReminderDesc => '만기일 전에 알려드립니다';
 
   @override
+  String get creditCardReminderPaid => 'Paid';
+
+  @override
+  String get creditCardReminderOnDueDay => 'Due';
+
+  @override
   String creditCardReminderDaysBefore(int days) {
     return '$days일 전';
   }
@@ -9031,8 +9037,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get creditCardReminderDueTodayBody => 'Payment is due today. Check that this statement is paid in full.';
+
+  @override
   String creditCardReminderDueBody(int paymentDueDay) {
-    return 'Payment due on day $paymentDueDay of each month, please repay on time';
+    return 'Your payment is due on day $paymentDueDay of the month.';
   }
 
   @override

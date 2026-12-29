@@ -2799,8 +2799,10 @@
         }
     },
     "creditCardReminderTitle": "還款提醒",
-    "creditCardReminderDesc": "在還款日前提醒還款",
-    "creditCardReminderDaysBefore": "提前{days}天提醒",
+    "creditCardReminderDesc": "首頁持續提醒，上午 10 點傳送通知",
+    "creditCardReminderPaid": "已還款",
+    "creditCardReminderOnDueDay": "到期日",
+    "creditCardReminderDaysBefore": "提前{days}天",
     "@creditCardReminderDaysBefore": {
         "placeholders": {
             "days": {
@@ -3661,7 +3663,8 @@
     "categoryIconGroupShopping": "購物消費",
     "categoryIconGroupTransportation": "交通出行",
     "categoryIconGroupWorkCareer": "工作職業",
-    "creditCardReminderDueBody": "繳款日為每月{paymentDueDay}日，請及時還款",
+    "creditCardReminderDueTodayBody": "今天是繳款日，請確認本期帳單已繳清。",
+    "creditCardReminderDueBody": "本期繳款日為{paymentDueDay}日，請按時繳款。",
     "creditCardReminderDueSoonTitle": "{accountName}繳款日即將到來",
     "reminderBackupChannelDescription": "記帳提醒備用頻道",
     "reminderBackupChannelName": "記帳提醒備用",

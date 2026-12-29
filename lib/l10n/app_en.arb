@@ -3711,8 +3711,10 @@
     }
   },
   "creditCardReminderTitle": "Payment Reminder",
-  "creditCardReminderDesc": "Remind before payment due date",
-  "creditCardReminderDaysBefore": "{days} days before",
+  "creditCardReminderDesc": "Show on Home and notify me at 10 AM",
+  "creditCardReminderPaid": "Paid",
+  "creditCardReminderOnDueDay": "Due",
+  "creditCardReminderDaysBefore": "{days}d early",
   "@creditCardReminderDaysBefore": {
     "placeholders": {
       "days": {
@@ -4519,7 +4521,8 @@
       }
     }
   },
-  "creditCardReminderDueBody": "Payment due on day {paymentDueDay} of each month, please repay on time",
+  "creditCardReminderDueTodayBody": "Payment is due today. Check that this statement is paid in full.",
+  "creditCardReminderDueBody": "Your payment is due on day {paymentDueDay} of the month.",
   "@creditCardReminderDueBody": {
     "placeholders": {
       "paymentDueDay": {

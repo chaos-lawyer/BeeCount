@@ -485,6 +485,56 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+  testWidgets('信用卡提醒默认提前 3 天，可保存到期日当天、改回提前提醒并关闭', (tester) async {
+    Future<void> tapVisible(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await open(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeCreditCard);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '到期提醒卡');
+    await pickCreditDay(tester, const ValueKey('account-billing-day'), 5);
+    await pickCreditDay(tester, const ValueKey('account-payment-due-day'), 25);
+    final toggle = find.widgetWithText(BeeToggleRow, l.creditCardReminderTitle);
+    final days = find.byKey(const ValueKey('account-credit-reminder-days'));
+    BeeSegmented<int> choices() => tester.widget<BeeSegmented<int>>(days);
+    expect(days, findsNothing);
+    await tapVisible(toggle);
+    expect(choices().value, 3);
+    await tapVisible(find.descendant(
+        of: days, matching: find.text(l.creditCardReminderOnDueDay)));
+    expect(choices().value, 0);
+    await save(tester);
+    final card = (await repo.getAllAccounts()).single;
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('cc_reminder_enabled_${card.id}'), isTrue);
+    expect(prefs.getInt('cc_reminder_days_${card.id}'), 0);
+    await close(tester);
+
+    await open(tester, account: card);
+    expect(choices().value, 0);
+    final advance = choices().items.singleWhere((item) => item.value == 5);
+    await tapVisible(
+        find.descendant(of: days, matching: find.text(advance.label)));
+    await save(tester);
+    expect(prefs.getInt('cc_reminder_days_${card.id}'), 5);
+    await close(tester);
+
+    await open(tester, account: card);
+    expect(choices().value, 5);
+    await tapVisible(toggle);
+    expect(days, findsNothing);
+    await save(tester);
+    expect(prefs.getBool('cc_reminder_enabled_${card.id}'), isFalse);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('新建信用卡未填账单日与还款日时拦截并提示，补全后保存成功', (tester) async {
     await open(tester);
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));

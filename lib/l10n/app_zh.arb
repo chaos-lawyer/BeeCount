@@ -3349,8 +3349,10 @@
     }
   },
   "creditCardReminderTitle": "还款提醒",
-  "creditCardReminderDesc": "在还款日前提醒还款",
-  "creditCardReminderDaysBefore": "提前{days}天提醒",
+  "creditCardReminderDesc": "首页持续提醒，上午 10 点发送通知",
+  "creditCardReminderPaid": "已还款",
+  "creditCardReminderOnDueDay": "到期日",
+  "creditCardReminderDaysBefore": "提前{days}天",
   "@creditCardReminderDaysBefore": {
     "placeholders": {
       "days": {
@@ -4070,7 +4072,8 @@
   "aiChatRecordSuccessMany": "✅ 已记账 {count} 笔",
   "agentEmptyFinalReply": "已完成。",
   "creditCardReminderDueSoonTitle": "{accountName}还款日即将到来",
-  "creditCardReminderDueBody": "还款日为每月{paymentDueDay}日，请及时还款",
+  "creditCardReminderDueTodayBody": "今天是还款日，请确认本期账单已还清。",
+  "creditCardReminderDueBody": "本期还款日为{paymentDueDay}日，请及时还款。",
   "reminderBackupChannelName": "记账提醒备用",
   "reminderBackupChannelDescription": "记账提醒备用通道",
   "autoBillingChannelName": "截图识别",

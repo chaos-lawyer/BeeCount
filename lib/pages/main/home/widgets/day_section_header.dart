@@ -1,25 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/local_day_provider.dart';
 import '../../../../providers/theme_providers.dart';
 import '../../../../utils/format_money.dart';
 import '../../../transaction/transaction_editor_page.dart';
 
-/// One local-day clock shared by visible groups, including after app resume.
-final homeTodayProvider = Provider.autoDispose<DateTime>((ref) {
-  final now = DateTime.now();
-  final tomorrow = DateTime(now.year, now.month, now.day + 1);
-  final timer = Timer(tomorrow.difference(now), ref.invalidateSelf);
-  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
-  ref.onCancel(timer.cancel);
-  ref.onResume(ref.invalidateSelf);
-  ref.onDispose(timer.cancel);
-  ref.onDispose(lifecycle.dispose);
-  return DateUtils.dateOnly(now);
-});
+// 保留原有首页日期时钟入口，与信用卡账单共享自然日。
+final homeTodayProvider = localDayProvider;
 
 String _dayTitle(AppLocalizations l, DateTime day, DateTime today) {
   // Compare calendar dates independently of 23- and 25-hour local days.

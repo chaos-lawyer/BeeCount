@@ -7647,11 +7647,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditCardReminderTitle => '还款提醒';
 
   @override
-  String get creditCardReminderDesc => '在还款日前提醒还款';
+  String get creditCardReminderDesc => '首页持续提醒，上午 10 点发送通知';
+
+  @override
+  String get creditCardReminderPaid => '已还款';
+
+  @override
+  String get creditCardReminderOnDueDay => '到期日';
 
   @override
   String creditCardReminderDaysBefore(int days) {
-    return '提前$days天提醒';
+    return '提前$days天';
   }
 
   @override
@@ -9011,8 +9017,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get creditCardReminderDueTodayBody => '今天是还款日，请确认本期账单已还清。';
+
+  @override
   String creditCardReminderDueBody(int paymentDueDay) {
-    return '还款日为每月$paymentDueDay日，请及时还款';
+    return '本期还款日为$paymentDueDay日，请及时还款。';
   }
 
   @override
@@ -20495,11 +20504,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get creditCardReminderTitle => '還款提醒';
 
   @override
-  String get creditCardReminderDesc => '在還款日前提醒還款';
+  String get creditCardReminderDesc => '首頁持續提醒，上午 10 點傳送通知';
+
+  @override
+  String get creditCardReminderPaid => '已還款';
+
+  @override
+  String get creditCardReminderOnDueDay => '到期日';
 
   @override
   String creditCardReminderDaysBefore(int days) {
-    return '提前$days天提醒';
+    return '提前$days天';
   }
 
   @override
@@ -21859,8 +21874,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get creditCardReminderDueTodayBody => '今天是繳款日，請確認本期帳單已繳清。';
+
+  @override
   String creditCardReminderDueBody(int paymentDueDay) {
-    return '繳款日為每月$paymentDueDay日，請及時還款';
+    return '本期繳款日為$paymentDueDay日，請按時繳款。';
   }
 
   @override

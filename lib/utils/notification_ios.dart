@@ -99,7 +99,7 @@ class IOSNotificationUtil implements util.NotificationUtil {
   }) async {
     if (!_initialized) await initialize();
 
-    final tzScheduledDate = util.convertToTZDateTime(scheduledDate);
+    final tzScheduledDate = tz.TZDateTime.from(scheduledDate, tz.local);
 
     const iosDetails = DarwinNotificationDetails(
       presentAlert: true,

@@ -14505,13 +14505,25 @@ abstract class AppLocalizations {
   /// No description provided for @creditCardReminderDesc.
   ///
   /// In en, this message translates to:
-  /// **'Remind before payment due date'**
+  /// **'Show on Home and notify me at 10 AM'**
   String get creditCardReminderDesc;
+
+  /// No description provided for @creditCardReminderPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get creditCardReminderPaid;
+
+  /// No description provided for @creditCardReminderOnDueDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get creditCardReminderOnDueDay;
 
   /// No description provided for @creditCardReminderDaysBefore.
   ///
   /// In en, this message translates to:
-  /// **'{days} days before'**
+  /// **'{days}d early'**
   String creditCardReminderDaysBefore(int days);
 
   /// No description provided for @creditCardInitialBalanceHint.
@@ -16998,10 +17010,16 @@ abstract class AppLocalizations {
   /// **'{accountName} payment due soon'**
   String creditCardReminderDueSoonTitle(String accountName);
 
+  /// No description provided for @creditCardReminderDueTodayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is due today. Check that this statement is paid in full.'**
+  String get creditCardReminderDueTodayBody;
+
   /// No description provided for @creditCardReminderDueBody.
   ///
   /// In en, this message translates to:
-  /// **'Payment due on day {paymentDueDay} of each month, please repay on time'**
+  /// **'Your payment is due on day {paymentDueDay} of the month.'**
   String creditCardReminderDueBody(int paymentDueDay);
 
   /// No description provided for @reminderBackupChannelName.

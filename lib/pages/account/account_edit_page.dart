@@ -246,6 +246,8 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                       key: const ValueKey(
                                           'account-credit-reminder-days'),
                                       items: [
+                                        BeeSegment(
+                                            0, l.creditCardReminderOnDueDay),
                                         for (final day in [1, 3, 5, 7])
                                           BeeSegment(
                                               day,

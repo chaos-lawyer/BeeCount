@@ -7934,6 +7934,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creditCardReminderDesc => 'Напоминать до срока платежа';
 
   @override
+  String get creditCardReminderPaid => 'Paid';
+
+  @override
+  String get creditCardReminderOnDueDay => 'Due';
+
+  @override
   String creditCardReminderDaysBefore(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
@@ -9395,6 +9401,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String creditCardReminderDueSoonTitle(String accountName) {
     return 'Скоро платёж по счёту «$accountName»';
   }
+
+  @override
+  String get creditCardReminderDueTodayBody => 'Payment is due today. Check that this statement is paid in full.';
 
   @override
   String creditCardReminderDueBody(int paymentDueDay) {

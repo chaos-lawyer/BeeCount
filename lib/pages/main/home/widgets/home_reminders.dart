@@ -8,11 +8,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../providers/local_day_provider.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
+import '../../../../utils/currencies.dart';
+import '../../../../utils/format_money.dart';
 import '../../../../utils/month_range.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import '../../../ai/task_center/ai_task_editor_launcher.dart';
 import '../../../report/annual/annual_reminder.dart';
+import '../../../transaction/transaction_editor_page.dart';
+import '../bindings/credit_card_reminders.dart';
 import 'annual_invitation.dart';
 
 /// Monthly and budget reminders have independent dismissal preferences.
@@ -168,6 +173,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
       );
     }
 
+    final creditReminders =
+        ref.watch(homeCreditCardRemindersProvider(current.preferences));
     final cards = <Widget>[
       AnnualInvitation(
         blocked: aiTaskBanner != null || showCloudVersion,
@@ -189,6 +196,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
                 .dismiss(cloudCompat.dismissPairKey),
           ),
         ),
+      for (final notice in creditReminders) _creditReminder(context, notice),
       if (monthly)
         _notice(context,
             icon: 'Sparkles',
@@ -213,6 +221,41 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     return Column(mainAxisSize: MainAxisSize.min, children: cards);
   }
 
+  Widget _creditReminder(BuildContext context, CreditCardNotice notice) {
+    final l = AppLocalizations.of(context);
+    final card = notice.card;
+    final today = ref.watch(localDayProvider);
+    final due = notice.due;
+    final status = due.isBefore(today)
+        ? l.creditStatementPastDue
+        : due == today
+            ? l.creditStatementDueTodayShort
+            : l.creditCardDaysUntilPayment(DateTime.utc(
+                    due.year, due.month, due.day)
+                .difference(DateTime.utc(today.year, today.month, today.day))
+                .inDays);
+    final amount = ref.watch(hideAmountsProvider)
+        ? '••••'
+        : '${getDistinctCurrencySymbol(card.currency)}${formatMoneyCompact(notice.amount, trimZeros: false)}';
+    return _notice(context,
+        key: ValueKey('home-credit-reminder-${card.id}'),
+        icon: 'CreditCard',
+        label: '${card.name} · $status',
+        detail:
+            '${DateFormat.Md(l.localeName).format(due)} · ${l.creditStatementRemaining} $amount',
+        action: l.creditCardReminderPaid,
+        // 只有实际保存到这张卡的还款才改变提醒，导航返回值不代表保存成功。
+        onOpen: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+                builder: (_) => TransactionEditorPage(
+                    initialKind: 'transfer',
+                    initialToAccountId: card.id,
+                    initialCurrencyCode: card.currency,
+                    initialAmount: notice.amount,
+                    quickAdd: true))));
+  }
+
   Widget _notice(BuildContext context,
           {Key? key,
           required String icon,
@@ -221,7 +264,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
           int? detailMaxLines,
           required String action,
           required VoidCallback onOpen,
-          required VoidCallback onDismiss}) =>
+          VoidCallback? onDismiss}) =>
       Padding(
           key: key,
           padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
