@@ -4,7 +4,6 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../data/db.dart' show Category;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
@@ -17,6 +16,7 @@ import '../bindings/category_detail.dart';
 import '../../../shared/currency/bindings/detail_currency_notice.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 import '../../../shared/transactions/bindings/transaction_tile.dart';
+import '../../../shared/transactions/resource_transaction_days.dart';
 
 /// Real model -> reusable detail components. Transactions remain lazily built.
 class CategoryDetailSections extends ConsumerWidget {
@@ -35,7 +35,8 @@ class CategoryDetailSections extends ConsumerWidget {
   final CategoryDetailController data;
   final bool allLedgers, showAll;
   final String? periodLabel;
-  final VoidCallback onShowAll, onRecord, onDirectOnly, onBackToFamily;
+  final void Function([DateTime? date]) onRecord;
+  final VoidCallback onShowAll, onDirectOnly, onBackToFamily;
   final ValueChanged<Category> onChild;
   final ValueChanged<CategoryDetailSort> onSort;
   @override
@@ -90,16 +91,16 @@ class CategoryDetailSections extends ConsumerWidget {
           icon: RecordingCategoryIcon(category: item, size: 18));
     }
 
-    final days = <DateTime, ({double expense, double income})>{};
-    for (final row in c.rows) {
-      final date = DateUtils.dateOnly(row.t.happenedAt);
-      final old = days[date] ?? (expense: 0.0, income: 0.0);
-      final value = c.currencyProjection?.amounts[row.t.id] ?? 0;
-      days[date] = (
-        expense: old.expense + (row.t.type == 'expense' ? value : 0),
-        income: old.income + (row.t.type == 'income' ? value : 0)
-      );
-    }
+    final days = ResourceTransactionDays(
+      rows: rows,
+      source: c.rows,
+      amountOf: (row) => c.currencyProjection?.amounts[row.t.id] ?? 0,
+      expenseLabel: c.fromAnalytics ? l.reportNetExpense : l.homeExpense,
+      hideTotals: hide || !complete,
+      onRecord: onRecord,
+      byDay: c.sort == CategoryDetailSort.timeAsc ||
+          c.sort == CategoryDetailSort.timeDesc,
+    );
     final header =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeResourceHero(
@@ -235,8 +236,6 @@ class CategoryDetailSections extends ConsumerWidget {
             title: l.categoryDetailNoTransactions,
             message: l.categoryDetailNoTransactionsSubtext),
     ]);
-    final dayFormat =
-        DateFormat.yMMMEd(Localizations.localeOf(context).toLanguageTag());
     return ListView.builder(
         padding: const EdgeInsets.fromLTRB(17, 4, 17, 24),
         itemCount: rows.length + 2,
@@ -262,33 +261,10 @@ class CategoryDetailSections extends ConsumerWidget {
                           onPressed: onRecord),
                     ]));
           }
-          final i = index - 1,
-              row = rows[i],
-              date = DateUtils.dateOnly(rows[index - 1].t.happenedAt);
-          final first =
-              i == 0 || DateUtils.dateOnly(rows[i - 1].t.happenedAt) != date;
-          final totals = days[date]!;
+          final i = index - 1, row = rows[i];
           final ledger = c.ledgers[row.t.ledgerId];
-          return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                  color: BeeCardTheme.of(context).surface,
-                  borderRadius: BorderRadius.vertical(
-                      top: i == 0 ? const Radius.circular(22) : Radius.zero,
-                      bottom: i == rows.length - 1
-                          ? const Radius.circular(22)
-                          : Radius.zero)),
+          return days.buildRow(i,
               child: Column(children: [
-                if (first)
-                  BeeTransactionDayHeader(
-                      title: dayFormat.format(date),
-                      date: '',
-                      totals: [
-                        if (!complete || totals.expense != 0)
-                          '${l.searchSummaryExpense} ${money(totals.expense)}',
-                        if (!complete || totals.income != 0)
-                          '${l.searchSummaryIncome} ${money(totals.income)}'
-                      ]),
                 if (c.fromAnalytics &&
                     category.kind == 'expense' &&
                     complete &&
@@ -304,6 +280,7 @@ class CategoryDetailSections extends ConsumerWidget {
                 TransactionTileBinding(
                     key: ValueKey('category-transaction-${row.t.id}'),
                     row: row,
+                    fullDate: !days.byDay,
                     receiptBatch: grouped.batches[row.t.id],
                     tags: c.tags[row.t.id] ?? const [],
                     attachmentCount: c.attachments[row.t.id] ?? 0,
@@ -315,7 +292,6 @@ class CategoryDetailSections extends ConsumerWidget {
                     allowManagement:
                         ledger != null && canRecordInLedger(ledger),
                     onReturned: () => unawaited(c.refreshResources())),
-                if (i < rows.length - 1) const Divider(height: 1, indent: 46),
               ]));
         });
   }

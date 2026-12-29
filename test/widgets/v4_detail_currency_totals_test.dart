@@ -111,6 +111,9 @@ void main() {
       expect(find.text(l(t).v4DetailConvertedScope('USD')), findsOneWidget);
       await t.drag(find.byType(ListView).first, const Offset(0, -1700));
       await t.pumpAndSettle();
+      final header =
+          t.widget<BeeTransactionDayHeader>(find.byType(BeeTransactionDayHeader));
+      expect(header.totals.single, contains(closeDisplay(20 + 95.2 / 7.2)));
       final rows =
           t.widgetList<BeeTransactionRow>(find.byType(BeeTransactionRow));
       expect(
@@ -136,6 +139,9 @@ void main() {
       await t.drag(find.byType(ListView).first, const Offset(0, -1700));
       await t.pumpAndSettle();
       expect(find.byType(BeeTransactionRow), findsNWidgets(3));
+      final header =
+          t.widget<BeeTransactionDayHeader>(find.byType(BeeTransactionDayHeader));
+      expect(header.totals, isEmpty);
       expect(t.takeException(), isNull);
       await close(t);
     });

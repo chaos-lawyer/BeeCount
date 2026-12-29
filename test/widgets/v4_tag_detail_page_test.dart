@@ -3,6 +3,8 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/tag/tag_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
+import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
+import 'package:beecount/pages/shared/transactions/transaction_day_card_row.dart';
 import 'package:beecount/pages/tag/detail/bindings/tag_detail.dart';
 import 'package:beecount/pages/tag/detail/widgets/tag_detail_sections.dart';
 import 'package:beecount/providers.dart';
@@ -125,6 +127,42 @@ void main() {
       t.widget<TagDetailSections>(find.byType(TagDetailSections));
   BeeResourceHero hero(WidgetTester t) =>
       t.widget<BeeResourceHero>(find.byType(BeeResourceHero));
+
+  testWidgets('按标签分日，转账与不计收支只显示明细，隐藏金额时日头不透露收支', (tester) async {
+    final date = DateTime(2026, 1, 1);
+    final previous = DateTime(2025, 12, 31, 23, 59);
+    await tx(at: date);
+    await tx(at: date, amount: 9, native: 9, currency: 'CNY', type: 'income');
+    await tx(at: date, native: 5, exclude: true);
+    await tx(at: date, native: 20, type: 'transfer');
+    await tx(at: previous, native: 12);
+    await open(tester, size: const Size(430, 1530));
+    final days = tester
+        .widgetList<DaySectionHeader>(find.byType(DaySectionHeader))
+        .toList();
+    expect(days.map((d) => d.dateText), ['2026-01-01', '2025-12-31']);
+    expect(days.map((d) => (d.expense, d.income)), [(85.2, 9.0), (12.0, 0.0)]);
+    final rows = tester
+        .widgetList<TransactionDayCardRow>(find.byType(TransactionDayCardRow))
+        .toList();
+    expect(rows, hasLength(5));
+    expect(rows.first.first, isTrue);
+    expect(rows[3].last, isTrue);
+    expect(rows.last.separated, isTrue);
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    final headers = tester.widgetList<BeeTransactionDayHeader>(
+        find.byType(BeeTransactionDayHeader));
+    expect(headers, hasLength(2));
+    expect(headers.every((h) => h.totals.isEmpty), isTrue);
+    await tester.tap(find.byType(DaySectionHeader).last);
+    await tester.pumpAndSettle();
+    final editor = tester
+        .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
+    expect(editor.initialTagIds, [tag]);
+    expect(editor.initialDate, DateUtils.dateOnly(previous));
+    await close(tester);
+  });
 
   testWidgets('真实统计保留原币快照、排除标记、时间、账户、标签和附件', (tester) async {
     final id = await tx();

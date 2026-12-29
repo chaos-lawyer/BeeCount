@@ -1080,7 +1080,7 @@ void main() {
             allLedgers: false,
             onRetry: () {},
             onCategory: (_) {},
-            onRecord: () {},
+            onRecord: ([_]) {},
             onReturned: () {},
           ),
         ),
