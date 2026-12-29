@@ -2,8 +2,11 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db.dart';
+import '../../../providers/account_groups_provider.dart';
+import '../../account/overview/widgets/account_group_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/account_type_utils.dart';
 import '../../../utils/currencies.dart';
@@ -12,11 +15,29 @@ import '../../../utils/format_utils.dart';
 bool useRecordingAccountGrid(BuildContext context) =>
     !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
 
-/// 调用方负责权限、币种、历史账户回填及余额批量查询。这里只处理展示，
-/// 按固定分组顺序排列，各组内保留原有顺序。
+/// Read the same local layout as the asset list, including offline edits.
+final recordingAccountLayoutProvider = Provider<AccountGroupLayout>((ref) =>
+    ref.watch(accountGroupsProvider).asData?.value ??
+    const AccountGroupLayout());
+
+/// Candidates already respect the ledger, currency and any explicit history
+/// pins. Keep the pinned rows visible without changing their asset positions.
+List<AccountGroupView> recordingAccountGroups(
+  AccountGroupLayout layout,
+  Iterable<Account> accounts,
+) {
+  // A joined ledger's synthetic accounts belong to its owner. Do not apply
+  // personal group memberships to a different owner's account dictionary.
+  return accountGroupViews(
+    accounts.any((a) => a.id < 0) ? const AccountGroupLayout() : layout,
+    groupBy(accounts, (account) => account.type),
+    includeHidden: true,
+  );
+}
+
 List<BeeAccountChoice> recordingAccountChoices(
   BuildContext context,
-  List<Account> accounts, {
+  List<AccountGroupView> groups, {
   required Map<int, double> balances,
   required bool hideAmounts,
   bool collapseSecondary = false,
@@ -24,7 +45,6 @@ List<BeeAccountChoice> recordingAccountChoices(
 }) {
   final l10n = AppLocalizations.of(context);
   final grid = useRecordingAccountGrid(context);
-  final byGroup = groupBy(accounts, (a) => getAccountGroup(a.type));
 
   String balanceText(Account account) {
     if (account.id < 0) return '';
@@ -37,16 +57,17 @@ List<BeeAccountChoice> recordingAccountChoices(
   }
 
   final choices = <BeeAccountChoice>[];
-  for (final group in AccountGroup.values) {
-    final items = byGroup[group];
-    if (items == null) continue;
+  for (final group in groups) {
+    final items = group.accounts;
+    if (items.isEmpty) continue;
     final expanded = grid ||
         !collapseSecondary ||
-        group == AccountGroup.daily ||
-        (group == AccountGroup.liability &&
+        group.builtIn == null ||
+        group.builtIn == AccountGroup.daily ||
+        (group.builtIn == AccountGroup.liability &&
             items.any((a) => isPrimaryRecordingType(a.type)));
-    final title = getAccountGroupLabel(context, group);
-    final color = getAccountGroupColor(group);
+    final title = group.title(context);
+    final color = group.color;
     for (final account in items) {
       final status = [
         if (account.hidden) l10n.accountHiddenTag,
@@ -65,7 +86,7 @@ List<BeeAccountChoice> recordingAccountChoices(
         ].join(' · '),
         status: status.isEmpty ? null : status,
         icon: AccountTypeIcon.forAccount(account, size: grid ? 30 : 24),
-        groupId: group.name,
+        groupId: group.widgetId,
         groupTitle: title,
         groupColor: color,
         groupInitiallyExpanded: expanded,

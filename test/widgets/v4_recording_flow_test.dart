@@ -3736,6 +3736,62 @@ void main() {
     expect(draftAccount(tester), wallet);
   });
 
+  recordingTest('安卓记账平铺和滑动沿用资产分组及组内顺序，预选与近期使用不置顶', (tester) async {
+    final cash = await repo.createAccount(
+        ledgerId: 1, name: '零钱', syncId: 'cash');
+    final bank = await repo.createAccount(
+        ledgerId: 1, name: '银行卡', type: 'bank_card', syncId: 'bank');
+    final wallet = await repo.createAccount(
+        ledgerId: 1, name: '旅行钱包', type: 'wechat', syncId: 'wallet');
+    final loan = await repo.createAccount(
+        ledgerId: 1, name: '贷款', type: 'loan', syncId: 'loan');
+    final hidden = await repo.createAccount(
+        ledgerId: 1, name: '旧卡', syncId: 'hidden');
+    await db
+        .customStatement('UPDATE accounts SET hidden=1 WHERE id=?', [hidden]);
+    await repo.createAccount(
+        ledgerId: 1, name: '美元', currency: 'USD', syncId: 'usd');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('account_lru_1', jsonEncode([bank, cash, loan]));
+    await prefs.setString('account_groups.v1.local', jsonEncode({
+      'version': 1,
+      'groups': [
+        {
+          'id': 'travel',
+          'name': '旅费',
+          'account_ids': ['bank', 'hidden', 'usd', 'wallet'],
+        }
+      ],
+      'group_order': ['liability', 'travel', '@ungrouped'],
+      'account_order': ['hidden', 'usd', 'wallet', 'bank'],
+      'removed_defaults': ['daily'],
+    }));
+    await open(tester,
+        page: TransactionEditorPage(initialKind: 'expense', initialAccountId: bank),
+        platform: TargetPlatform.android, accountsEnabled: true);
+    await press(tester, 'recording-account');
+    await tester.pumpAndSettle();
+    final picker = tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+    expect(picker.selected, '$bank');
+    expect(picker.accounts.map((a) => a.id), ['$loan', '$wallet', '$bank', '$cash']);
+    expect(picker.accounts.map((a) => a.groupId),
+        ['liability', 'travel', 'travel', '@ungrouped']);
+    expect(picker.accounts[1].groupTitle, '旅费');
+    await tester.enterText(find.byType(TextField).last, '旅费');
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('account-grid-item-$bank')), findsOneWidget);
+    expect(find.byKey(ValueKey('account-grid-item-$cash')), findsNothing);
+    await tester.tap(find.byKey(ValueKey('account-grid-item-$wallet')));
+    await tester.pumpAndSettle();
+    expect(draftAccount(tester), wallet);
+    final field = find.byKey(const ValueKey('recording-account'));
+    for (final (dy, target) in [(-84.0, bank), (-84.0, cash), (-84.0, loan), (84.0, cash)]) {
+      await tester.drag(field, Offset(0, dy));
+      await tester.pumpAndSettle();
+      expect(draftAccount(tester), target);
+    }
+  });
+
   recordingTest('安卓账户上下滑动首尾循环，跳过隐藏和不同币种，切分类后保留并保存', (tester) async {
     final first = await repo.createAccount(ledgerId: 1, name: '现金');
     final hidden = await repo.createAccount(ledgerId: 1, name: '隐藏卡');

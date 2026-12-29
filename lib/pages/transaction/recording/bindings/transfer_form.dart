@@ -186,12 +186,13 @@ class TransferFormState extends ConsumerState<TransferForm> {
             to == null ||
             from.currency.toUpperCase() == to.currency.toUpperCase());
     // Keep a historical cross-currency pair intact until an explicit pick.
+    final layout = ref.watch(recordingAccountLayoutProvider);
     final swipeAccounts = useRecordingAccountGrid(context) &&
             !_saving &&
             !hasPendingSave &&
             !available.isLoading &&
             !(_originalPair && !canSwap)
-        ? recordingSwipeAccounts(accounts, currency)
+        ? recordingSwipeAccounts(accounts, currency, layout)
         : const <Account>[];
 
     Widget wrapAccount(bool isFrom, Widget row) {
@@ -253,7 +254,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
       final hideAmounts = ref.read(hideAmountsProvider);
       final choices = recordingAccountChoices(
         context,
-        candidates,
+        recordingAccountGroups(layout, candidates),
         balances: balances,
         hideAmounts: hideAmounts,
         transfer: true,

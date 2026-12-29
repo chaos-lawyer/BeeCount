@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../providers.dart';
-import '../../../../utils/account_type_utils.dart';
+import '../../../../providers/account_groups_provider.dart';
+import '../../../shared/selectors/recording_account_choices.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import 'transfer_inline_accounts.dart';
 
@@ -75,16 +76,16 @@ final recordingCategoryAccountProvider = FutureProvider.autoDispose
   return null;
 });
 
-/// Keep a stable order during a run of swipes. The picker may pin a recently
-/// chosen account to the top when it opens, but a swipe must stay reversible.
-List<Account> recordingSwipeAccounts(List<Account> accounts, String currency) {
-  final groups = <AccountGroup, List<Account>>{};
-  for (final account in accounts) {
-    if (account.hidden ||
-        account.currency.toUpperCase() != currency.toUpperCase()) {
-      continue;
-    }
-    (groups[getAccountGroup(account.type)] ??= []).add(account);
-  }
-  return [for (final group in AccountGroup.values) ...?groups[group]];
+/// Swiping follows the same asset order as picking, without historical hidden pins.
+List<Account> recordingSwipeAccounts(
+  List<Account> accounts,
+  String currency,
+  AccountGroupLayout layout,
+) {
+  final code = currency.toUpperCase();
+  final candidates =
+      accounts.where((a) => !a.hidden && a.currency.toUpperCase() == code);
+  return recordingAccountGroups(layout, candidates)
+      .expand((group) => group.accounts)
+      .toList();
 }

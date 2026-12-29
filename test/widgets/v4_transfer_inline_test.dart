@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -660,6 +661,39 @@ void main() {
     expect(pair.fromName, from);
     expect(pair.toName, to);
   }
+
+  inlineTransferTest('安卓转账选择与滑动均使用资产顺序，转入跳过转出账户', (tester) async {
+    final extra = await repo.createAccount(
+        ledgerId: 1, name: 'QA 人民币备用', syncId: 'extra');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('account_groups.v1.local', jsonEncode({
+      'version': 1,
+      'groups': [],
+      'account_order': [
+        'extra',
+        (await repo.getAccount(cnyTo))!.syncId!,
+        (await repo.getAccount(cnyFrom))!.syncId!,
+      ],
+    }));
+    await open(tester);
+    await tester.tap(pairRow(true));
+    await tester.pumpAndSettle();
+    BeeAccountPicker picker() =>
+        tester.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+    expect(picker().accounts.take(3).map((a) => a.id),
+        ['$extra', '$cnyTo', '$cnyFrom']);
+    await tester.tap(gridItem(extra));
+    await tester.pumpAndSettle();
+    await tester.tap(pairRow(false));
+    await tester.pumpAndSettle();
+    expect(picker().accounts.map((a) => a.id), ['$cnyTo', '$cnyFrom']);
+    await tester.tap(gridItem(cnyFrom));
+    await tester.pumpAndSettle();
+    await swipeAccount(tester, false);
+    expectPair(tester, 'QA 人民币备用', 'QA 人民币银行');
+    await swipeAccount(tester, true);
+    expectPair(tester, 'QA 人民币现金', 'QA 人民币银行');
+  });
 
   inlineTransferTest('安卓转账上下滑动选账户，首尾循环并跳过另一端和不同币种', (tester) async {
     final extra = await repo.createAccount(ledgerId: 1, name: 'QA 人民币备用');

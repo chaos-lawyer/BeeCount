@@ -7,12 +7,11 @@ import 'package:collection/collection.dart';
 import '../../../data/db.dart';
 import '../../../data/repositories/base_repository.dart';
 import '../../../data/repositories/local/local_repository.dart';
-import '../../../utils/lru_cache.dart';
+import '../../account/overview/widgets/account_group_views.dart';
 import '../../../utils/account_type_utils.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../providers.dart';
 import '../../../providers/shared_ledger_providers.dart';
-import '../../../services/system/logger_service.dart';
 import '../../../l10n/app_localizations.dart';
 
 /// 账户选择器组件
@@ -51,19 +50,16 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   static const _unsetSentinel = '__unset__';
 
   List<Account> _accounts = [];
-  List<int> _lruOrder = [];
   final Map<int, double> _balances = {};
-  late LRUCache _lruCache;
   bool _isLoading = true;
 
-  // 记录初始选中的账户ID，用于排序（不随点击变化）
+  // 编辑或回填时仍可显示原账户，选中状态不影响完整列表的顺序。
   int? _initialSelectedAccountId;
 
   @override
   void initState() {
     super.initState();
     _initialSelectedAccountId = widget.selectedAccountId;
-    _lruCache = LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
     _loadAccounts();
   }
 
@@ -77,10 +73,6 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
             widget.selectedAccountId != null &&
             !_accounts.any((a) => a.id == widget.selectedAccountId));
     if (needsReload) {
-      if (oldWidget.ledgerId != widget.ledgerId) {
-        _lruCache =
-            LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
-      }
       _loadAccounts();
     }
   }
@@ -171,19 +163,12 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
           ? const <int, double>{}
           : await repo.getAccountBalancesBatch(accountIds: localIds);
 
-      // 获取 LRU 排序
-      final lruOrder = await _lruCache.getOrderedIds();
-
-      logger.debug('AccountSelector',
-          '加载账户完成，初始选中: $_initialSelectedAccountId, LRU顺序: $lruOrder');
-
       if (mounted) {
         setState(() {
           _accounts = accounts;
           _balances
             ..clear()
             ..addAll(batchBalances);
-          _lruOrder = lruOrder;
           _isLoading = false;
         });
       }
@@ -196,56 +181,9 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     }
   }
 
-  /// 根据 LRU 排序账户
-  /// 使用初始选中的账户ID进行排序，避免点击时立即重排
-  List<Account> _getSortedAccounts() {
-    if (_accounts.isEmpty) return [];
-
-    final List<Account> sorted = [];
-
-    // 将初始选中的账户放在第一个（如果存在）
-    if (_initialSelectedAccountId != null) {
-      final selected =
-          _accounts.where((a) => a.id == _initialSelectedAccountId).firstOrNull;
-      if (selected != null) {
-        sorted.add(selected);
-      }
-    }
-
-    // 按 LRU 顺序添加其他账户
-    for (final id in _lruOrder) {
-      final account = _accounts
-          .where((a) => a.id == id && a.id != _initialSelectedAccountId)
-          .firstOrNull;
-      if (account != null && !sorted.contains(account)) {
-        sorted.add(account);
-      }
-    }
-
-    // 添加未在 LRU 中的账户（按创建顺序）
-    for (final account in _accounts) {
-      if (!sorted.contains(account)) {
-        sorted.add(account);
-      }
-    }
-
-    return sorted;
-  }
-
-  void _onAccountTap(int? accountId) {
-    logger.debug('AccountSelector', '点击账户: $accountId, 当前LRU顺序: $_lruOrder');
-    widget.onAccountSelected(accountId);
-
-    // 只记录使用，不立即更新排序（下次加载时才生效）
-    if (accountId != null) {
-      _lruCache.recordUsage(accountId);
-      logger.debug('AccountSelector', '已记录使用，但不更新当前排序');
-    }
-  }
-
   Widget _buildGroupedPicker(
     BuildContext context,
-    List<Account> sortedAccounts, {
+    List<AccountGroupView> groups, {
     required bool hideAmounts,
     required ValueChanged<String?> onSelected,
   }) {
@@ -254,7 +192,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       grid: useRecordingAccountGrid(context),
       accounts: recordingAccountChoices(
         context,
-        sortedAccounts,
+        groups,
         balances: _balances,
         hideAmounts: hideAmounts,
         collapseSecondary: true,
@@ -270,7 +208,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     );
   }
 
-  Future<void> _openMoreAccountsSheet(List<Account> sortedAccounts) async {
+  Future<void> _openMoreAccountsSheet(List<AccountGroupView> groups) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final l10n = AppLocalizations.of(context);
     final hideAmounts = ref.read(hideAmountsProvider);
@@ -283,7 +221,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
             : MediaQuery.sizeOf(context).height * .55,
         child: _buildGroupedPicker(
           context,
-          sortedAccounts,
+          groups,
           hideAmounts: hideAmounts,
           onSelected: (id) => Navigator.pop(context, id ?? _unsetSentinel),
         ),
@@ -291,9 +229,9 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     );
     if (!mounted || result == null) return;
     if (result == _unsetSentinel) {
-      _onAccountTap(null);
+      widget.onAccountSelected(null);
     } else {
-      _onAccountTap(int.parse(result));
+      widget.onAccountSelected(int.parse(result));
     }
   }
 
@@ -306,6 +244,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       if (prev != next) _loadAccounts();
     });
     final hideAmounts = ref.watch(hideAmountsProvider);
+    final layout = ref.watch(recordingAccountLayoutProvider);
     if (_isLoading) {
       final l10n = AppLocalizations.of(context);
       return BeeAccountStrip(
@@ -318,20 +257,22 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
           onSelected: (_) {});
     }
 
-    final sortedAccounts = _getSortedAccounts();
+    final groups = recordingAccountGroups(layout, _accounts);
     if (widget.expandedPicker) {
       return _buildGroupedPicker(
         context,
-        sortedAccounts,
+        groups,
         hideAmounts: hideAmounts,
-        onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)),
+        onSelected: (id) =>
+            widget.onAccountSelected(id == null ? null : int.parse(id)),
       );
     }
 
     final l10n = AppLocalizations.of(context);
+    final sortedAccounts = groups.expand((group) => group.accounts).toList();
     // 横滑条分层：
     // 1. 当前选中 / 初始预选 / 历史钉住的非日常账户无条件置顶（覆盖 #757 AI 草稿与编辑态）
-    // 2. 所有高频日常账户（daily + credit_card）保持 LRU 稳定顺序
+    // 2. 所有高频日常账户（daily + credit_card）按资产页顺序展示
     // 3. 其余未露出非日常账户折叠到末尾「更多账户 +N」胶囊
     final pinnedNonPrimaryIds = <int>[
       if (widget.selectedAccountId != null) widget.selectedAccountId!,
@@ -370,8 +311,9 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       moreLabel:
           foldedCount > 0 ? l10n.accountMoreAccountsCount(foldedCount) : null,
       onMorePressed:
-          foldedCount > 0 ? () => _openMoreAccountsSheet(sortedAccounts) : null,
-      onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)),
+          foldedCount > 0 ? () => _openMoreAccountsSheet(groups) : null,
+      onSelected: (id) =>
+          widget.onAccountSelected(id == null ? null : int.parse(id)),
     );
   }
 }

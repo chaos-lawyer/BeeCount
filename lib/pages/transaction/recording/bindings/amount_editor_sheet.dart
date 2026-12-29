@@ -41,6 +41,7 @@ import '../../../tag/widgets/tag_selector.dart';
 import '../../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
 import 'note_picker_dialog.dart';
 import '../../../shared/selectors/account_selector.dart';
+import '../../../shared/selectors/recording_account_choices.dart';
 import '../../../shared/selectors/currency_picker_sheet.dart';
 import '../../../shared/currency/currency_flag.dart';
 import '../../../shared/appearance/page_skin_scope.dart';
@@ -1090,8 +1091,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     HapticFeedback.selectionClick();
   }
 
-  void _stepAccount(int step, List<Account> accounts) {
-    final available = recordingSwipeAccounts(accounts, _txCurrency());
+  void _stepAccount(int step, List<Account> available) {
     if (_isSubmitting || available.isEmpty) return;
     final index = available.indexWhere((account) => account.id == _selectedAccountId);
     final next = index < 0
@@ -1843,6 +1843,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             ledgerId: widget.ledgerId, fromPin: null, toPin: null,
           ))).asData?.value ?? const <Account>[]
         : const <Account>[];
+    final swipeLayout = ref.watch(recordingAccountLayoutProvider);
     final accountControl = accountsEnabled
         ? RecordingAccountControl(
             key: const ValueKey('recording-account'),
@@ -1877,7 +1878,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               : null,
           account: accountControl == null ? null : BeeVerticalStepper(
             hint: l10n.recordingSwipeAccount,
-            onStep: (step) => _stepAccount(step, swipeAccounts),
+            onStep: (step) => _stepAccount(step,
+                recordingSwipeAccounts(swipeAccounts, _txCurrency(), swipeLayout)),
             child: accountControl,
           ),
           date: BeeVerticalStepper(

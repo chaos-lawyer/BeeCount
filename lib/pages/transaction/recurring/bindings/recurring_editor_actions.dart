@@ -387,29 +387,30 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
     final currentSelectedId =
         isFromAccount ? _selectedAccountId : _selectedToAccountId;
 
-    final choices = recordingAccountChoices(
-      context,
-      accounts,
-      balances: balances,
-      hideAmounts: hideAmounts,
-    );
-
     const unsetSentinel = '__unset__';
     final selectedStr = await showBeeSheet<String?>(
       context,
       title: title,
-      child: BeeAccountPicker(
-        grid: useRecordingAccountGrid(context),
-        accounts: choices,
-        currency: currency,
-        filterByCurrency: false,
-        allowUnset: _type != 'transfer',
-        selected: currentSelectedId?.toString(),
-        searchLabel: l.commonSearch,
-        emptyLabel: l.commonEmpty,
-        unsetLabel: l.accountNone,
-        onSelected: (id) => Navigator.of(context).pop(id ?? unsetSentinel),
-      ),
+      child: Consumer(
+          builder: (context, ref, _) => BeeAccountPicker(
+                grid: useRecordingAccountGrid(context),
+                accounts: recordingAccountChoices(
+                  context,
+                  recordingAccountGroups(
+                      ref.watch(recordingAccountLayoutProvider), accounts),
+                  balances: balances,
+                  hideAmounts: hideAmounts,
+                ),
+                currency: currency,
+                filterByCurrency: false,
+                allowUnset: _type != 'transfer',
+                selected: currentSelectedId?.toString(),
+                searchLabel: l.commonSearch,
+                emptyLabel: l.commonEmpty,
+                unsetLabel: l.accountNone,
+                onSelected: (id) =>
+                    Navigator.of(context).pop(id ?? unsetSentinel),
+              )),
     );
 
     if (!mounted || selectedStr == null) return;
