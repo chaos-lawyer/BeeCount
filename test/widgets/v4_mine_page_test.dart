@@ -8,6 +8,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/pages/main/mine/bindings/mine_cloud.dart';
+import 'package:beecount/pages/settings/appearance_settings_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -37,10 +38,14 @@ void main() {
     final manifest =
         jsonDecode(await rootBundle.loadString('AssetManifest.json')) as Map;
     for (final name in [
-      'Settings2',
       'Sparkles',
+      'ScanLine',
+      'MousePointerClick',
+      'Keyboard',
+      'Coins',
       'Database',
-      'Clock',
+      'ReceiptText',
+      'ShieldCheck',
       'Palette',
       'Info',
       'CircleHelp',
@@ -233,6 +238,9 @@ void main() {
     await tester.pump();
     expect(container.read(bottomTabIndexProvider), 0);
     expect(find.text('验收昵称'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byType(BeeSyncStatus), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     final sync = tester.widget<BeeSyncStatus>(find.byType(BeeSyncStatus));
     expect(sync.state, BeeSyncState.unconfigured);
     expect(sync.onTap, isNull);
@@ -390,19 +398,24 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
-  testWidgets('320 大字深色可滚动访问关于、年度报告和本地分享', (tester) async {
+  List<List<String>> menuGroups(AppLocalizations l) => [
+        [l.smartBilling],
+        [
+          l.mineRecordingSettings,
+          l.mineJournalSettings,
+          l.mineCurrencySettings,
+          l.appearanceSettings,
+          l.mineGeneralSettings,
+        ],
+        [l.dataManagement, l.mineCloudService],
+        [l.annualReportTitle, l.about, l.mineShareApp],
+      ];
+
+  testWidgets('320 大字深色可按分组顺序滚动访问所有入口', (tester) async {
     await open(tester,
         size: const Size(320, 568), scale: 1.4, brightness: Brightness.dark);
     final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
-    for (final label in [
-      l.smartBilling,
-      l.dataManagement,
-      l.automation,
-      l.appearanceSettings,
-      l.about,
-      l.annualReportTitle,
-      l.mineShareApp,
-    ]) {
+    for (final label in menuGroups(l).expand((group) => group)) {
       await tester.scrollUntilVisible(find.text(label), 200,
           scrollable: find.byType(Scrollable).first);
       expect(find.text(label), findsOneWidget);
@@ -410,23 +423,31 @@ void main() {
     }
     await close(tester);
   });
-  testWidgets('我的不展示上游更新、投票、推广或 GitHub 绑定入口', (tester) async {
+  testWidgets('我的仅保留四组菜单，移除重复设置按钮及上游更新、投票、推广和 GitHub 绑定入口', (tester) async {
     // 让整个列表一次构建，避免对尚未滚到的行做无效的负向断言。
     await open(tester, size: const Size(398, 1800));
     final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
+    final header = find.byType(BeePageHeader);
+    expect(tester.widget<BeePageHeader>(header).title, l.mineTitle);
+    expect(
+        find.descendant(
+            of: header,
+            matching: find.byWidgetPredicate(
+                (w) => w is BeeLineIcon && w.name == 'Settings2')),
+        findsNothing);
+    expect(find.text(l.automation), findsNothing);
+    expect(find.text(l.pageRulesTitle), findsNothing);
+    final groups = menuGroups(l);
     final rows = tester.widgetList<BeeMenuRow>(find.byType(BeeMenuRow));
     expect(
-        rows.map((row) => row.title),
-        unorderedEquals([
-          l.mineCloudService,
-          l.smartBilling,
-          l.dataManagement,
-          l.automation,
-          l.appearanceSettings,
-          l.about,
-          l.annualReportTitle,
-          l.mineShareApp,
-        ]));
+        rows.map((row) => row.title), orderedEquals(groups.expand((g) => g)));
+    for (final group in groups) {
+      final card = find.ancestor(
+          of: find.text(group.first), matching: find.byType(BeeSurface));
+      final items = tester.widgetList<BeeMenuRow>(
+          find.descendant(of: card, matching: find.byType(BeeMenuRow)));
+      expect(items.map((row) => row.title), orderedEquals(group));
+    }
     expect(rows.singleWhere((row) => row.title == l.about).trailing, isNull);
     expect(find.byKey(const ValueKey('mine-about-update')), findsNothing);
     expect(find.byKey(const ValueKey('mine-voxpop-polls')), findsNothing);
@@ -439,6 +460,43 @@ void main() {
     await tester.tap(find.text(l.commonCancel));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+  testWidgets('我的直接打开五类偏好，各页只包含对应的设置，返回仍在原账本', (tester) async {
+    await open(tester, size: const Size(398, 1800));
+    final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
+    final routes = {
+      l.mineRecordingSettings: [
+        l.recordingToolbarTitle,
+        l.recordingKeypadHeight
+      ],
+      l.mineJournalSettings: [
+        l.appearanceNoteDisplay,
+        l.transactionGesturesTitle
+      ],
+      l.mineCurrencySettings: [l.baseCurrencyLabel, l.exchangeRatePageTitle],
+      l.appearanceSettings: [l.appearanceThemeMode, l.personalizeTitle],
+      l.mineGeneralSettings: [l.mineLanguageSettings, l.appLockTitle],
+    };
+    for (final title in routes.keys) {
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppearanceSettingsPage), findsOneWidget);
+      expect(tester.widget<BeePageHeader>(find.byType(BeePageHeader)).title,
+          title);
+      for (final section in routes.entries) {
+        for (final item in section.value) {
+          expect(find.text(item),
+              section.key == title ? findsOneWidget : findsNothing,
+              reason: '$title / $item');
+        }
+      }
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(MinePage), findsOneWidget);
+      expect(container.read(currentLedgerIdProvider), 1);
+      expect(tester.takeException(), isNull);
+    }
     await close(tester);
   });
   testWidgets('同步展示覆盖原有全部差异状态，错误和冲突不会伪装为成功', (tester) async {

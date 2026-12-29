@@ -9676,6 +9676,30 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get minePreferences => 'Preferences';
+
+  @override
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
+
+  @override
   String get v4MineCloudGroup => 'Cloud e sincronizzazione';
 
   @override

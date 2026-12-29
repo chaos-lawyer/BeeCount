@@ -9670,10 +9670,34 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4MineCloudGroup => 'Cloud and sync';
+  String get minePreferences => 'Preferences';
 
   @override
-  String get v4MineFeaturesGroup => 'Features';
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
+
+  @override
+  String get v4MineCloudGroup => 'Data and sync';
+
+  @override
+  String get v4MineFeaturesGroup => 'Bookkeeping tools';
 
   @override
   String get v4MineHelpGroup => 'App information';
@@ -11869,7 +11893,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingGroupExecution => 'Recognition & Saving';
 
   @override
-  String get smartBillingGroupAutomation => 'System Automation';
+  String get smartBillingGroupAutomation => 'Automatic entry';
 
   @override
   String get smartBillingGroupPreferences => 'Bookkeeping Preferences';

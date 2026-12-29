@@ -5064,7 +5064,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOcrNoAmount => '未识别到有效金额，请手动记账';
 
   @override
-  String get aiNotConfiguredHint => '未配置 AI 服务，请前往「我的 → AI 设置」配置';
+  String get aiNotConfiguredHint => '未配置 AI 服务，请前往「我的 → 智能记账 → AI小助手」配置';
 
   @override
   String get aiOcrCheckLog => '识别失败，请查看日志了解详情';
@@ -5292,7 +5292,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataManagement => '数据管理';
 
   @override
-  String get dataManagementDesc => '导入导出、分类账户管理';
+  String get dataManagementDesc => '导入导出、分类、标签与附件';
 
   @override
   String get dataManagementPageTitle => '数据管理';
@@ -5307,7 +5307,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBilling => '智能记账';
 
   @override
-  String get smartBillingDesc => 'AI 助手、智能识别、自动记账';
+  String get smartBillingDesc => 'AI 识别、自动记账、周期与提醒';
 
   @override
   String get smartBillingPageTitle => '智能记账';
@@ -5325,10 +5325,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingImageBillingDesc => '从相册选择支付截图进行识别';
 
   @override
-  String get smartBillingImageBillingGuide => '在首页长按底部中间的 + 按钮,选择「相册」即可使用图片记账功能。需先在「我的 → AI 设置」配置 AI 服务,AI 视觉模型会自动识别金额、商家、时间等账单信息。';
+  String get smartBillingImageBillingGuide => '在首页长按底部中间的 + 按钮,选择「相册」即可使用图片记账功能。需先在「我的 → 智能记账 → AI小助手」配置 AI 服务,AI 视觉模型会自动识别金额、商家、时间等账单信息。';
 
   @override
-  String get smartBillingVisionAIRequired => '图片识别必须配置 AI 视觉服务，请先在「我的 → AI 设置」中配置';
+  String get smartBillingVisionAIRequired => '图片识别必须配置 AI 视觉服务，请先在「我的 → 智能记账 → AI小助手」中配置';
 
   @override
   String get smartBillingCameraBilling => '拍照记账';
@@ -5337,7 +5337,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingCameraBillingDesc => '拍摄支付截图进行识别';
 
   @override
-  String get smartBillingCameraBillingGuide => '在首页长按底部中间的 + 按钮,选择「拍照」即可使用拍照记账功能。需先在「我的 → AI 设置」配置 AI 服务,AI 视觉模型会自动识别金额、商家、时间等账单信息。';
+  String get smartBillingCameraBillingGuide => '在首页长按底部中间的 + 按钮,选择「拍照」即可使用拍照记账功能。需先在「我的 → 智能记账 → AI小助手」配置 AI 服务,AI 视觉模型会自动识别金额、商家、时间等账单信息。';
 
   @override
   String get smartBillingVoiceBilling => '语音记账';
@@ -5349,7 +5349,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingVoiceBillingGuide => '在首页长按底部中间的 + 按钮，选择「语音」即可使用语音记账功能。语音记账需要通过AI将语音转为文字并提取账单信息。';
 
   @override
-  String get smartBillingAIRequired => '语音记账必须配置 AI 语音识别服务，请先在「我的 → AI 设置」中配置';
+  String get smartBillingAIRequired => '语音记账必须配置 AI 语音识别服务，请先在「我的 → 智能记账 → AI小助手」中配置';
 
   @override
   String get smartBillingAutoTags => '自动关联标签';
@@ -5364,7 +5364,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingAutoAttachmentDesc => '图片/拍照记账时自动将原图添加为附件';
 
   @override
-  String get autoScreenshotBillingIosTitle => '自动记账';
+  String get autoScreenshotBillingIosTitle => '快捷指令记账';
 
   @override
   String get autoScreenshotBillingIosDesc => '通过快捷指令自动识别支付信息记账';
@@ -5382,28 +5382,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareBillingActionHint => '分享后会在后台自动识别记账，无需手动打开蜜蜂记账';
 
   @override
-  String get automation => '自动化';
+  String get automation => '周期与提醒';
 
   @override
   String get automationDesc => '周期记账、记账提醒';
 
   @override
-  String get automationPageTitle => '自动化功能';
+  String get automationPageTitle => '周期与提醒';
 
   @override
   String get automationPageSubtitle => '周期记账和提醒设置';
 
   @override
-  String get appearanceSettings => '个性化设置';
+  String get appearanceSettings => '外观与主题';
 
   @override
-  String get appearanceSettingsDesc => '主题、字号、语言、应用锁等';
+  String get appearanceSettingsDesc => '主题色、显示缩放与深色模式';
 
   @override
-  String get appearanceSettingsPageTitle => '个性化设置';
+  String get appearanceSettingsPageTitle => '外观与主题';
 
   @override
-  String get appearanceSettingsPageSubtitle => '外观、显示、安全等应用偏好';
+  String get appearanceSettingsPageSubtitle => '主题、配色和显示缩放';
 
   @override
   String get about => '关于';
@@ -9650,10 +9650,34 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get v4MineCloudGroup => '云服务与同步';
+  String get minePreferences => '偏好设置';
 
   @override
-  String get v4MineFeaturesGroup => '功能管理';
+  String get mineRecordingSettings => '记账设置';
+
+  @override
+  String get mineRecordingSettingsDesc => '工具栏、键盘与记账习惯';
+
+  @override
+  String get mineJournalSettings => '账单显示与手势';
+
+  @override
+  String get mineJournalSettingsDesc => '金额、备注、时间与滑动操作';
+
+  @override
+  String get mineCurrencySettings => '币种与汇率';
+
+  @override
+  String get mineGeneralSettings => '通用与安全';
+
+  @override
+  String get mineGeneralSettingsDesc => '语言、桌面小组件与应用锁';
+
+  @override
+  String get v4MineCloudGroup => '数据与同步';
+
+  @override
+  String get v4MineFeaturesGroup => '记账工具';
 
   @override
   String get v4MineHelpGroup => '应用信息';
@@ -11795,7 +11819,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingGroupExecution => '识别与入账方式';
 
   @override
-  String get smartBillingGroupAutomation => '系统自动化触发';
+  String get smartBillingGroupAutomation => '自动记账';
 
   @override
   String get smartBillingGroupPreferences => '记账偏好';
@@ -18552,7 +18576,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiOcrNoAmount => '未識別到有效金額，請手動記帳';
 
   @override
-  String get aiNotConfiguredHint => '未配置 AI 服務，請前往「我的 → AI 設定」配置';
+  String get aiNotConfiguredHint => '未配置 AI 服務，請前往「我的 → 智慧記帳 → AI 小助手」配置';
 
   @override
   String get aiOcrCheckLog => '識別失敗，請查看日誌瞭解詳情';
@@ -18780,7 +18804,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get dataManagement => '資料管理';
 
   @override
-  String get dataManagementDesc => '匯入匯出、分類帳戶管理';
+  String get dataManagementDesc => '匯入匯出、分類、標籤與附件';
 
   @override
   String get dataManagementPageTitle => '資料管理';
@@ -18795,7 +18819,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBilling => '智慧記帳';
 
   @override
-  String get smartBillingDesc => 'AI 助手、智慧識別、自動記帳';
+  String get smartBillingDesc => 'AI 辨識、自動記帳、週期與提醒';
 
   @override
   String get smartBillingPageTitle => '智慧記帳';
@@ -18813,10 +18837,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingImageBillingDesc => '從相簿選擇支付截圖進行識別';
 
   @override
-  String get smartBillingImageBillingGuide => '在首頁長按底部中間的 + 按鈕,選擇「相簿」即可使用圖片記帳功能。需先在「我的 → AI 設定」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。';
+  String get smartBillingImageBillingGuide => '在首頁長按底部中間的 + 按鈕,選擇「相簿」即可使用圖片記帳功能。需先在「我的 → 智慧記帳 → AI 小助手」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。';
 
   @override
-  String get smartBillingVisionAIRequired => '圖片辨識必須配置 AI 視覺服務，請先在「我的 → AI 設定」中配置';
+  String get smartBillingVisionAIRequired => '圖片辨識必須配置 AI 視覺服務，請先在「我的 → 智慧記帳 → AI 小助手」中配置';
 
   @override
   String get smartBillingCameraBilling => '拍照記帳';
@@ -18825,7 +18849,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingCameraBillingDesc => '拍攝支付截圖進行識別';
 
   @override
-  String get smartBillingCameraBillingGuide => '在首頁長按底部中間的 + 按鈕,選擇「拍照」即可使用拍照記帳功能。需先在「我的 → AI 設定」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。';
+  String get smartBillingCameraBillingGuide => '在首頁長按底部中間的 + 按鈕,選擇「拍照」即可使用拍照記帳功能。需先在「我的 → 智慧記帳 → AI 小助手」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。';
 
   @override
   String get smartBillingVoiceBilling => '語音記帳';
@@ -18837,7 +18861,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingVoiceBillingGuide => '在首頁長按底部中間的 + 按鈕，選擇「語音」即可使用語音記帳功能。語音記帳需要透過AI將語音轉為文字並提取帳單資訊。';
 
   @override
-  String get smartBillingAIRequired => '語音記帳必須配置 AI 語音辨識服務，請先在「我的 → AI 設定」中配置';
+  String get smartBillingAIRequired => '語音記帳必須配置 AI 語音辨識服務，請先在「我的 → 智慧記帳 → AI 小助手」中配置';
 
   @override
   String get smartBillingAutoTags => '自動關聯標籤';
@@ -18852,7 +18876,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingAutoAttachmentDesc => '圖片/拍照記帳時自動將原圖新增為附件';
 
   @override
-  String get autoScreenshotBillingIosTitle => '自動記帳';
+  String get autoScreenshotBillingIosTitle => '捷徑記帳';
 
   @override
   String get autoScreenshotBillingIosDesc => '透過快捷指令自動識別支付資訊記帳';
@@ -18870,28 +18894,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get shareBillingActionHint => '分享後會在背景自動識別記帳，無需手動開啟蜜蜂記帳';
 
   @override
-  String get automation => '自動化';
+  String get automation => '週期與提醒';
 
   @override
   String get automationDesc => '週期記帳、記帳提醒';
 
   @override
-  String get automationPageTitle => '自動化功能';
+  String get automationPageTitle => '週期與提醒';
 
   @override
   String get automationPageSubtitle => '週期記帳和提醒設定';
 
   @override
-  String get appearanceSettings => '個性化設定';
+  String get appearanceSettings => '外觀與主題';
 
   @override
-  String get appearanceSettingsDesc => '主題、字號、語言、應用鎖等';
+  String get appearanceSettingsDesc => '主題色、顯示縮放與深色模式';
 
   @override
-  String get appearanceSettingsPageTitle => '個性化設定';
+  String get appearanceSettingsPageTitle => '外觀與主題';
 
   @override
-  String get appearanceSettingsPageSubtitle => '外觀、顯示、安全等應用偏好';
+  String get appearanceSettingsPageSubtitle => '主題、配色和顯示縮放';
 
   @override
   String get about => '關於';
@@ -23138,10 +23162,34 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get v4MineCloudGroup => '雲端服務與同步';
+  String get minePreferences => '偏好設定';
 
   @override
-  String get v4MineFeaturesGroup => '功能管理';
+  String get mineRecordingSettings => '記帳設定';
+
+  @override
+  String get mineRecordingSettingsDesc => '工具列、鍵盤與記帳習慣';
+
+  @override
+  String get mineJournalSettings => '帳單顯示與手勢';
+
+  @override
+  String get mineJournalSettingsDesc => '金額、備註、時間與滑動操作';
+
+  @override
+  String get mineCurrencySettings => '幣別與匯率';
+
+  @override
+  String get mineGeneralSettings => '一般與安全';
+
+  @override
+  String get mineGeneralSettingsDesc => '語言、桌面小工具與應用程式鎖';
+
+  @override
+  String get v4MineCloudGroup => '資料與同步';
+
+  @override
+  String get v4MineFeaturesGroup => '記帳工具';
 
   @override
   String get v4MineHelpGroup => '應用程式資訊';
@@ -25283,7 +25331,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingGroupExecution => '辨識與入帳方式';
 
   @override
-  String get smartBillingGroupAutomation => '系統自動化觸發';
+  String get smartBillingGroupAutomation => '自動記帳';
 
   @override
   String get smartBillingGroupPreferences => '記帳偏好';

@@ -5076,7 +5076,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiOcrNoAmount => 'No valid amount recognized, please add manually';
 
   @override
-  String get aiNotConfiguredHint => 'AI service not configured. Go to \"Me → AI Settings\" to set up.';
+  String get aiNotConfiguredHint => 'AI service not configured. Go to \"Mine → Smart Billing → AI Assistant\" to set up.';
 
   @override
   String get aiOcrCheckLog => 'Recognition failed. Check logs for details.';
@@ -5304,7 +5304,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataManagement => 'Data Management';
 
   @override
-  String get dataManagementDesc => 'Import, export, categories and accounts';
+  String get dataManagementDesc => 'Import, export, categories, tags and attachments';
 
   @override
   String get dataManagementPageTitle => 'Data Management';
@@ -5319,7 +5319,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBilling => 'Smart Billing';
 
   @override
-  String get smartBillingDesc => 'AI Assistant, smart recognition, auto billing';
+  String get smartBillingDesc => 'AI, automatic entries, recurring bills and reminders';
 
   @override
   String get smartBillingPageTitle => 'Smart Billing';
@@ -5337,10 +5337,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingImageBillingDesc => 'Select payment screenshots from gallery for recognition';
 
   @override
-  String get smartBillingImageBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the screenshot.';
+  String get smartBillingImageBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the screenshot.';
 
   @override
-  String get smartBillingVisionAIRequired => 'Image recognition requires an AI vision service. Set it up in \"Me → AI Settings\" first.';
+  String get smartBillingVisionAIRequired => 'Image recognition requires an AI vision service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.';
 
   @override
   String get smartBillingCameraBilling => 'Camera Billing';
@@ -5349,7 +5349,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingCameraBillingDesc => 'Capture payment screenshots for recognition';
 
   @override
-  String get smartBillingCameraBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the photo.';
+  String get smartBillingCameraBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the photo.';
 
   @override
   String get smartBillingVoiceBilling => 'Voice Billing';
@@ -5361,7 +5361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingVoiceBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Voice\' to use voice billing. Voice billing requires AI to convert speech to text and extract bill information.';
 
   @override
-  String get smartBillingAIRequired => 'Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.';
+  String get smartBillingAIRequired => 'Voice billing requires an AI speech service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.';
 
   @override
   String get smartBillingAutoTags => 'Auto-associate Tags';
@@ -5376,7 +5376,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAutoAttachmentDesc => 'Automatically add original image as attachment for photo billing';
 
   @override
-  String get autoScreenshotBillingIosTitle => 'Auto Billing';
+  String get autoScreenshotBillingIosTitle => 'Billing via Shortcuts';
 
   @override
   String get autoScreenshotBillingIosDesc => 'Auto-recognize payments via Shortcuts';
@@ -5394,28 +5394,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareBillingActionHint => 'Recognized automatically in the background after sharing — no need to open BeeCount';
 
   @override
-  String get automation => 'Automation';
+  String get automation => 'Recurring bills and reminders';
 
   @override
   String get automationDesc => 'Recurring transactions and reminders';
 
   @override
-  String get automationPageTitle => 'Automation';
+  String get automationPageTitle => 'Recurring bills and reminders';
 
   @override
   String get automationPageSubtitle => 'Recurring transactions and reminder settings';
 
   @override
-  String get appearanceSettings => 'Personalization';
+  String get appearanceSettings => 'Appearance and themes';
 
   @override
-  String get appearanceSettingsDesc => 'Theme, text size, language, app lock, etc.';
+  String get appearanceSettingsDesc => 'Theme color, display size and dark mode';
 
   @override
-  String get appearanceSettingsPageTitle => 'Personalization';
+  String get appearanceSettingsPageTitle => 'Appearance and themes';
 
   @override
-  String get appearanceSettingsPageSubtitle => 'Appearance, display, security and other app preferences';
+  String get appearanceSettingsPageSubtitle => 'Theme, colors and display size';
 
   @override
   String get about => 'About';
@@ -9670,10 +9670,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get v4MineCloudGroup => 'Cloud and sync';
+  String get minePreferences => 'Preferences';
 
   @override
-  String get v4MineFeaturesGroup => 'Features';
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
+
+  @override
+  String get v4MineCloudGroup => 'Data and sync';
+
+  @override
+  String get v4MineFeaturesGroup => 'Bookkeeping tools';
 
   @override
   String get v4MineHelpGroup => 'App information';
@@ -11869,7 +11893,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingGroupExecution => 'Recognition & Saving';
 
   @override
-  String get smartBillingGroupAutomation => 'System Automation';
+  String get smartBillingGroupAutomation => 'Automatic entry';
 
   @override
   String get smartBillingGroupPreferences => 'Bookkeeping Preferences';

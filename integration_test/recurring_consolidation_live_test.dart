@@ -7,7 +7,7 @@ import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/main.dart' show MainApp;
 import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/pages/main/home_page.dart';
-import 'package:beecount/pages/settings/automation_page.dart';
+import 'package:beecount/pages/settings/smart_billing_page.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_edit_page.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_page.dart';
@@ -336,7 +336,7 @@ void main() {
     );
 
     // -------------------------------------------------------------------------
-    // R02: Navigate through real bottom tab 我的 -> 自动化 -> 周期记账, and create
+    // R02: Navigate through real bottom tab 我的 -> 智能记账 -> 周期账单, and create
     // a monthly 31st rule verifying the live 3-occurrence preview & month-end tag
     // -------------------------------------------------------------------------
     Future<void> tapText(String text, {bool last = true}) async {
@@ -350,13 +350,13 @@ void main() {
 
     await tapText(l.tabMine);
     await waitUi(
-      () => find.text(l.automation).evaluate().isNotEmpty,
-      tag: 'mine-automation',
+      () => find.text(l.smartBilling).evaluate().isNotEmpty,
+      tag: 'mine-smart-billing',
     );
-    await tapText(l.automation);
+    await tapText(l.smartBilling);
     await waitUi(
-      () => find.byType(AutomationPage).evaluate().isNotEmpty,
-      tag: 'automation-page',
+      () => find.byType(SmartBillingPage).evaluate().isNotEmpty,
+      tag: 'smart-billing-page',
     );
     await tapText(l.mineRecurringTransactions);
     await waitUi(
@@ -448,7 +448,7 @@ void main() {
     expect(rentRule.dayOfMonth, 31);
     pass(
       'R02',
-      'Navigated via real Mine -> Automation -> Recurring Bills, configured monthly day 31 in editor, verified live 3-occurrence schedule preview + month-end alignment badge/footnote, and saved',
+      'Navigated via real Mine -> Smart Billing -> Recurring Bills, configured monthly day 31 in editor, verified live 3-occurrence schedule preview + month-end alignment badge/footnote, and saved',
     );
 
     // -------------------------------------------------------------------------

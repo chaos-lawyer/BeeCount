@@ -17,11 +17,10 @@ class SmartBillingPage extends ConsumerWidget {
           title: l.smartBillingPageTitle, leading: const BackButton()),
       Expanded(
           child: BeePageBody(eager: true, children: [
-        Text(l.smartBillingPageSubtitle,
-            style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
         const SmartBillingCoreSection(),
-        const SmartBillingExecutionSection(),
         const SmartBillingAutomationSection(),
+        const SmartBillingScheduleSection(),
+        const SmartBillingExecutionSection(),
         const SmartBillingPreferences(),
         const SmartBillingGuideSection(),
       ]))

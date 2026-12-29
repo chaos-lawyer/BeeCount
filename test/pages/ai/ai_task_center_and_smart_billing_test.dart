@@ -131,7 +131,7 @@ void main() {
     );
   }
 
-  testWidgets('SmartBillingPage 按 5 组重组，双开关默认关闭，使用指南手风琴默认展开',
+  testWidgets('SmartBillingPage 按 6 组重组，双开关默认关闭，使用指南手风琴默认展开',
       (tester) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2.0;
@@ -140,6 +140,9 @@ void main() {
     await tester.pumpWidget(wrap(const SmartBillingPage()));
     await tester.pumpAndSettle();
 
+    expect(find.text('周期与提醒'), findsOneWidget);
+    expect(find.text('周期账单'), findsOneWidget);
+    expect(find.text('记账提醒'), findsOneWidget);
     expect(find.text('AI 与任务'), findsOneWidget);
     expect(find.text('AI 任务中心'), findsOneWidget);
     expect(find.text('识别与入账方式'), findsOneWidget);
@@ -147,13 +150,13 @@ void main() {
     expect(find.text('识别结果先进入待确认区'), findsOneWidget);
     expect(find.textContaining('前台识别 · 自动入账（默认）'), findsOneWidget);
 
-    // 往下滚验证系统自动化触发、单卡记账偏好及默认展开的使用指南
+    // 往下滚验证自动记账、单卡记账偏好及默认展开的使用指南
     await tester.scrollUntilVisible(
       find.text('语音触发方式'),
       260,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('系统自动化触发'), findsOneWidget);
+    expect(find.text('自动记账'), findsOneWidget);
     expect(find.text('记账偏好'), findsOneWidget);
     expect(find.text('自动关联标签'), findsOneWidget);
     expect(find.text('语音触发方式'), findsOneWidget);
@@ -334,6 +337,8 @@ void main() {
     await tester.pumpWidget(wrap(const SmartBillingPage()));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('识别结果先进入待确认区'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('识别结果先进入待确认区'));
     await tester.pumpAndSettle();
 

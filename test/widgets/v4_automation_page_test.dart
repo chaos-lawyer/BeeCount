@@ -1,7 +1,8 @@
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
-import 'package:beecount/pages/settings/automation_page.dart';
+import 'package:beecount/pages/settings/smart_billing_page.dart';
+import 'package:beecount/pages/settings/smart_billing/bindings/smart_billing_entries.dart';
 import 'package:beecount/pages/settings/reminder_settings_page.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_page.dart';
 import 'package:beecount/providers.dart';
@@ -31,7 +32,8 @@ void main() {
   });
   for (final locale in const [Locale('zh'), Locale('zh', 'TW'), Locale('en')]) {
     final compact = locale != const Locale('zh');
-    testWidgets('自动化菜单对齐、页面往返和数据保留 $locale ${compact ? '320深色140%' : '398浅色'}',
+    testWidgets(
+        '智能记账的周期与提醒分组对齐、页面往返和数据保留 $locale ${compact ? '320深色140%' : '398浅色'}',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize =
@@ -57,17 +59,19 @@ void main() {
                           onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                   builder: (_) =>
-                                      const AutomationPage()))))))));
+                                      const SmartBillingPage()))))))));
       await t.tap(find.text('进入'));
       await t.pumpAndSettle();
-      final rows = find.byType(BeeMenuRow);
+      final section = find.byType(SmartBillingScheduleSection);
+      Finder inside(Type type) =>
+          find.descendant(of: section, matching: find.byType(type));
+      final rows = inside(BeeMenuRow);
       expect(rows, findsNWidgets(2));
-      final l = AppLocalizations.of(t.element(find.byType(AutomationPage)));
-      expect(find.text(l.automationPageSubtitle), findsOneWidget);
-
-      final card = t.getRect(find.byType(BeeSurface));
-      final split = t.getCenter(find.byType(BeeDivider)).dy;
-      final titleLeft = t.getTopLeft(find.text(l.automationPageTitle)).dx;
+      final l = AppLocalizations.of(t.element(section));
+      expect(find.text(l.automation), findsOneWidget);
+      final card = t.getRect(inside(BeeSurface));
+      final split = t.getCenter(inside(Divider)).dy;
+      final titleLeft = t.getTopLeft(find.text(l.smartBillingPageTitle)).dx;
       for (var i = 0; i < 2; i++) {
         final center =
             i == 0 ? (card.top + split) / 2 : (split + card.bottom) / 2;
@@ -84,11 +88,15 @@ void main() {
         expect(t.getCenter(icons.last).dy, closeTo(center, .5));
       }
 
+      await t.ensureVisible(find.text(l.mineRecurringTransactions));
+      await t.pumpAndSettle();
       await t.tap(find.text(l.mineRecurringTransactions));
       await t.pumpAndSettle();
       expect(find.byType(RecurringTransactionPage), findsOneWidget);
       expect(find.text(l.recurringTransactionEmpty), findsOneWidget);
       Navigator.of(t.element(find.byType(RecurringTransactionPage))).pop();
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text(l.mineReminderSettings));
       await t.pumpAndSettle();
       await t.tap(find.text(l.mineReminderSettings));
       await t.pumpAndSettle();
@@ -96,7 +104,7 @@ void main() {
       expect(find.text(l.reminderDailyTitle), findsOneWidget);
       Navigator.of(t.element(find.byType(ReminderSettingsPage))).pop();
       await t.pumpAndSettle();
-      expect(find.byType(AutomationPage), findsOneWidget);
+      expect(find.byType(SmartBillingPage), findsOneWidget);
       expect(
           await db.customSelect('SELECT * FROM transactions').get(), isEmpty);
       expect(

@@ -10060,6 +10060,30 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get minePreferences => 'Preferences';
+
+  @override
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
+
+  @override
   String get v4MineCloudGroup => 'Облако и синхронизация';
 
   @override
@@ -12323,7 +12347,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartBillingGroupExecution => 'Recognition & Saving';
 
   @override
-  String get smartBillingGroupAutomation => 'System Automation';
+  String get smartBillingGroupAutomation => 'Automatic entry';
 
   @override
   String get smartBillingGroupPreferences => 'Bookkeeping Preferences';

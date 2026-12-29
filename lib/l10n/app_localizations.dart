@@ -9591,7 +9591,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiNotConfiguredHint.
   ///
   /// In en, this message translates to:
-  /// **'AI service not configured. Go to \"Me → AI Settings\" to set up.'**
+  /// **'AI service not configured. Go to \"Mine → Smart Billing → AI Assistant\" to set up.'**
   String get aiNotConfiguredHint;
 
   /// No description provided for @aiOcrCheckLog.
@@ -9999,7 +9999,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataManagementDesc.
   ///
   /// In en, this message translates to:
-  /// **'Import, export, categories and accounts'**
+  /// **'Import, export, categories, tags and attachments'**
   String get dataManagementDesc;
 
   /// No description provided for @dataManagementPageTitle.
@@ -10029,7 +10029,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingDesc.
   ///
   /// In en, this message translates to:
-  /// **'AI Assistant, smart recognition, auto billing'**
+  /// **'AI, automatic entries, recurring bills and reminders'**
   String get smartBillingDesc;
 
   /// No description provided for @smartBillingPageTitle.
@@ -10065,13 +10065,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingImageBillingGuide.
   ///
   /// In en, this message translates to:
-  /// **'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the screenshot.'**
+  /// **'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the screenshot.'**
   String get smartBillingImageBillingGuide;
 
   /// No description provided for @smartBillingVisionAIRequired.
   ///
   /// In en, this message translates to:
-  /// **'Image recognition requires an AI vision service. Set it up in \"Me → AI Settings\" first.'**
+  /// **'Image recognition requires an AI vision service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.'**
   String get smartBillingVisionAIRequired;
 
   /// No description provided for @smartBillingCameraBilling.
@@ -10089,7 +10089,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingCameraBillingGuide.
   ///
   /// In en, this message translates to:
-  /// **'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the photo.'**
+  /// **'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the photo.'**
   String get smartBillingCameraBillingGuide;
 
   /// No description provided for @smartBillingVoiceBilling.
@@ -10113,7 +10113,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingAIRequired.
   ///
   /// In en, this message translates to:
-  /// **'Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.'**
+  /// **'Voice billing requires an AI speech service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.'**
   String get smartBillingAIRequired;
 
   /// No description provided for @smartBillingAutoTags.
@@ -10143,7 +10143,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoScreenshotBillingIosTitle.
   ///
   /// In en, this message translates to:
-  /// **'Auto Billing'**
+  /// **'Billing via Shortcuts'**
   String get autoScreenshotBillingIosTitle;
 
   /// No description provided for @autoScreenshotBillingIosDesc.
@@ -10179,7 +10179,7 @@ abstract class AppLocalizations {
   /// No description provided for @automation.
   ///
   /// In en, this message translates to:
-  /// **'Automation'**
+  /// **'Recurring bills and reminders'**
   String get automation;
 
   /// No description provided for @automationDesc.
@@ -10191,7 +10191,7 @@ abstract class AppLocalizations {
   /// No description provided for @automationPageTitle.
   ///
   /// In en, this message translates to:
-  /// **'Automation'**
+  /// **'Recurring bills and reminders'**
   String get automationPageTitle;
 
   /// No description provided for @automationPageSubtitle.
@@ -10203,25 +10203,25 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceSettings.
   ///
   /// In en, this message translates to:
-  /// **'Personalization'**
+  /// **'Appearance and themes'**
   String get appearanceSettings;
 
   /// No description provided for @appearanceSettingsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, text size, language, app lock, etc.'**
+  /// **'Theme color, display size and dark mode'**
   String get appearanceSettingsDesc;
 
   /// No description provided for @appearanceSettingsPageTitle.
   ///
   /// In en, this message translates to:
-  /// **'Personalization'**
+  /// **'Appearance and themes'**
   String get appearanceSettingsPageTitle;
 
   /// No description provided for @appearanceSettingsPageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Appearance, display, security and other app preferences'**
+  /// **'Theme, colors and display size'**
   String get appearanceSettingsPageSubtitle;
 
   /// No description provided for @about.
@@ -18096,16 +18096,64 @@ abstract class AppLocalizations {
   /// **'Record in {name}'**
   String v4DetailRecord(String name);
 
+  /// No description provided for @minePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get minePreferences;
+
+  /// No description provided for @mineRecordingSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction entry'**
+  String get mineRecordingSettings;
+
+  /// No description provided for @mineRecordingSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Toolbar, keypad and entry defaults'**
+  String get mineRecordingSettingsDesc;
+
+  /// No description provided for @mineJournalSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction display and gestures'**
+  String get mineJournalSettings;
+
+  /// No description provided for @mineJournalSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts, notes, time and swipe actions'**
+  String get mineJournalSettingsDesc;
+
+  /// No description provided for @mineCurrencySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Currencies and exchange rates'**
+  String get mineCurrencySettings;
+
+  /// No description provided for @mineGeneralSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'General and security'**
+  String get mineGeneralSettings;
+
+  /// No description provided for @mineGeneralSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, widgets and app lock'**
+  String get mineGeneralSettingsDesc;
+
   /// No description provided for @v4MineCloudGroup.
   ///
   /// In en, this message translates to:
-  /// **'Cloud and sync'**
+  /// **'Data and sync'**
   String get v4MineCloudGroup;
 
   /// No description provided for @v4MineFeaturesGroup.
   ///
   /// In en, this message translates to:
-  /// **'Features'**
+  /// **'Bookkeeping tools'**
   String get v4MineFeaturesGroup;
 
   /// No description provided for @v4MineHelpGroup.
@@ -21981,7 +22029,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingGroupAutomation.
   ///
   /// In en, this message translates to:
-  /// **'System Automation'**
+  /// **'Automatic entry'**
   String get smartBillingGroupAutomation;
 
   /// No description provided for @smartBillingGroupPreferences.

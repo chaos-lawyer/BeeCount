@@ -163,14 +163,35 @@ void main() {
     await close(t);
   });
   for (final policy in [
-    const SmartBillingAvailability(android: true, googlePlay: false),
-    const SmartBillingAvailability(android: true, googlePlay: true),
-    const SmartBillingAvailability(android: false, googlePlay: false)
+    const SmartBillingAvailability(
+        android: true, googlePlay: false, flavor: 'prod'),
+    const SmartBillingAvailability(
+        android: true, googlePlay: false, flavor: 'rules'),
+    const SmartBillingAvailability(
+        android: true, googlePlay: true, flavor: 'rules'),
+    const SmartBillingAvailability(
+        android: true, googlePlay: true, flavor: 'prod'),
+    const SmartBillingAvailability(
+        android: false, googlePlay: false, flavor: null),
   ]) {
-    testWidgets('平台/渠道原入口规则 android=${policy.android} GP=${policy.googlePlay}',
+    testWidgets(
+        '智能记账入口 ${policy.flavor} android=${policy.android} GP=${policy.googlePlay}',
         (t) async {
       await open(t, policy: policy);
       final x = l(t);
+      final rules = find.widgetWithText(BeeMenuRow, x.pageRulesTitle);
+      if (policy.flavor == 'rules' && !policy.googlePlay && policy.android) {
+        expect(rules, findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byType(SmartBillingAutomationSection),
+                matching: rules),
+            findsOneWidget);
+        expect(t.getTopLeft(rules).dy,
+            lessThan(t.getTopLeft(find.text(x.autoScreenshotBilling)).dy));
+      } else {
+        expect(rules, findsNothing);
+      }
       expect(find.widgetWithText(BeeMenuRow, x.shareBilling),
           policy.share ? findsOneWidget : findsNothing);
       final title = policy.android

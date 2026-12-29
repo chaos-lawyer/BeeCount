@@ -1,8 +1,7 @@
 import 'dart:io' show Platform;
-import 'package:flutter/services.dart' show appFlavor;
-import '../../../automation/android/page_rules_page.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/ai_config_providers.dart';
@@ -10,15 +9,23 @@ import '../../../../providers/smart_billing_providers.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../ai/ai_settings_page.dart';
 import '../../../ai/task_center/ai_task_center_page.dart';
+import '../../../automation/android/page_rules_page.dart';
 import '../../../automation/auto_billing_settings_page.dart';
+import '../../../transaction/recurring_transaction_page.dart';
+import '../../reminder_settings_page.dart';
 import '../../shortcuts_guide_page.dart';
 import 'smart_billing_dialogs.dart';
 
 /// Host-only distribution policy. Presentation packages never inspect Platform.
 class SmartBillingAvailability {
-  const SmartBillingAvailability(
-      {required this.android, required this.googlePlay});
+  const SmartBillingAvailability({
+    required this.android,
+    required this.googlePlay,
+    this.flavor = appFlavor,
+  });
   final bool android, googlePlay;
+  final String? flavor;
+  bool get pageRules => android && !googlePlay && flavor == 'rules';
   bool get share => android;
   bool get screenshot => !(android && googlePlay);
 }
@@ -82,7 +89,7 @@ Widget _trailingValue(BuildContext context, String label,
       ]),
     );
 
-/// 分组 1：AI 与任务（最高频核心入口置顶）。
+/// AI 与任务（最高频核心入口置顶）。
 class SmartBillingCoreSection extends ConsumerWidget {
   const SmartBillingCoreSection({super.key});
 
@@ -133,7 +140,9 @@ class SmartBillingCoreSection extends ConsumerWidget {
           onTap: () => open(const AISettingsPage()),
         ),
         BeeMenuRow(
-          title: appFlavor == 'rules' ? l.pageRulesTaskCenter : l.aiTaskCenterTitle,
+          title: appFlavor == 'rules'
+              ? l.pageRulesTaskCenter
+              : l.aiTaskCenterTitle,
           subtitle: l.aiTaskCenterSubtitle,
           leading: const BeeLineIcon('Inbox', size: 20),
           trailing: _trailingValue(context, taskValue, accent: taskAccent),
@@ -144,7 +153,7 @@ class SmartBillingCoreSection extends ConsumerWidget {
   }
 }
 
-/// 分组 2：识别与入账方式（后台静默执行 + 待确认区双开关）。
+/// 识别与入账方式（后台静默执行 + 待确认区双开关）。
 class SmartBillingExecutionSection extends ConsumerWidget {
   const SmartBillingExecutionSection({super.key});
 
@@ -221,7 +230,7 @@ class SmartBillingExecutionSection extends ConsumerWidget {
   }
 }
 
-/// 分组 3：系统自动化触发（仅放需要系统级配置的外部触发器）。
+/// Automatic entry from a page, a screenshot or a shortcut.
 class SmartBillingAutomationSection extends ConsumerWidget {
   const SmartBillingAutomationSection({super.key});
 
@@ -235,6 +244,13 @@ class SmartBillingAutomationSection extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       smartBillingGroupHeader(context, l.smartBillingGroupAutomation),
       smartBillingCard(context, [
+        if (policy.pageRules)
+          BeeMenuRow(
+            title: l.pageRulesTitle,
+            subtitle: l.pageRulesSubtitle,
+            leading: const BeeLineIcon('MousePointerClick', size: 20),
+            onTap: () => open(const PageRulesPage()),
+          ),
         if (policy.screenshot)
           BeeMenuRow(
             title: policy.android
@@ -245,13 +261,6 @@ class SmartBillingAutomationSection extends ConsumerWidget {
                 : l.autoScreenshotBillingIosDesc,
             leading: const BeeLineIcon('ScanLine', size: 20),
             onTap: () => open(const AutoBillingSettingsPage()),
-          ),
-        if (policy.android && appFlavor == 'rules')
-          BeeMenuRow(
-            title: l.pageRulesTitle,
-            subtitle: l.pageRulesSubtitle,
-            leading: const BeeLineIcon('MousePointerClick', size: 20),
-            onTap: () => open(const PageRulesPage()),
           ),
         BeeMenuRow(
           title: l.shortcutsGuide,
@@ -264,7 +273,36 @@ class SmartBillingAutomationSection extends ConsumerWidget {
   }
 }
 
-/// 分组 5：使用指南（底部默认展开的手风琴卡，保留原有 4 项引导弹窗）。
+class SmartBillingScheduleSection extends StatelessWidget {
+  const SmartBillingScheduleSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    void open(Widget page) =>
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      smartBillingGroupHeader(context, l.automation),
+      smartBillingCard(context, [
+        BeeMenuRow(
+          title: l.mineRecurringTransactions,
+          subtitle: l.mineRecurringTransactionsSubtitle,
+          leading: const BeeLineIcon('Repeat2'),
+          onTap: () => open(const RecurringTransactionPage()),
+        ),
+        BeeMenuRow(
+          title: l.mineReminderSettings,
+          subtitle: l.mineReminderSettingsSubtitle,
+          leading: const BeeLineIcon('Bell'),
+          onTap: () => open(const ReminderSettingsPage()),
+        ),
+      ]),
+    ]);
+  }
+}
+
+/// 使用指南（底部默认展开的手风琴卡，保留原有 4 项引导弹窗）。
 class SmartBillingGuideSection extends ConsumerWidget {
   const SmartBillingGuideSection({super.key});
 
@@ -274,7 +312,8 @@ class SmartBillingGuideSection extends ConsumerWidget {
     final policy = ref.watch(smartBillingAvailabilityProvider);
 
     Widget guide(String icon, String title, String desc, String body,
-            String requirement, {String? hint}) =>
+            String requirement,
+            {String? hint}) =>
         BeeMenuRow(
           title: title,
           subtitle: desc,
@@ -347,20 +386,4 @@ class SmartBillingGuideSection extends ConsumerWidget {
       ),
     ]);
   }
-}
-
-/// 兼容旧引用（组件画廊等），按新顺序组合全部入口卡片。
-class SmartBillingEntries extends StatelessWidget {
-  const SmartBillingEntries({super.key});
-  @override
-  Widget build(BuildContext context) => const Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SmartBillingCoreSection(),
-          SizedBox(height: 12),
-          SmartBillingExecutionSection(),
-          SizedBox(height: 12),
-          SmartBillingAutomationSection(),
-        ],
-      );
 }
