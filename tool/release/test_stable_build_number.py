@@ -1,4 +1,4 @@
-"""Exercise the release workflow's version scripts without building or uploading."""
+"""Exercise release numbering and APK selection without building or uploading."""
 import os
 from pathlib import Path
 import re
@@ -22,12 +22,12 @@ class StableBuildNumberTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
 
-    def run_step(self, step, **env):
+    def run_step(self, step, *, cwd=None, **env):
         script = textwrap.dedent(step.split('        run: |\n', 1)[1])
         output = self.root / 'github-output'
         output.write_text('')
         result = subprocess.run(
-            ['bash', '-c', script], cwd=self.root, text=True, capture_output=True,
+            ['bash', '-c', script], cwd=cwd or self.root, text=True, capture_output=True,
             env={**os.environ, 'GITHUB_OUTPUT': str(output), **env},
         )
         return result, output.read_text()
@@ -35,10 +35,79 @@ class StableBuildNumberTests(unittest.TestCase):
     def allocate(self, run='236', attempt='1', android='', operator='', ios=''):
         return self.run_step(
             workflow_step('Select release build number'),
+            GITHUB_REF='refs/tags/v4.1.2', GITHUB_EVENT_NAME='push',
             GITHUB_RUN_NUMBER=run, GITHUB_RUN_ATTEMPT=attempt,
             ANDROID_VERSION_CODE_FLOOR=android, ANDROID_OPERATOR_FLOOR=operator,
             IOS_BUILD_NUMBER_FLOOR=ios,
         )
+
+    def test_private_push_keeps_existing_version_offset(self):
+        for run in (13, 14, 300, 301):
+            result, output = self.run_step(
+                workflow_step('Select release build number'),
+                GITHUB_REF='refs/heads/feat/financial-operations',
+                GITHUB_EVENT_NAME='push', GITHUB_RUN_NUMBER=str(run),
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(output, f'build_number={run + 400}\n')
+
+    def test_only_private_push_builds_page_rules_upgrade(self):
+        flutter = self.root / 'flutter'
+        flutter.write_text('#!/bin/bash\necho "$*|$BEECOUNT_PAGE_RULES|$BEECOUNT_SELF_USE_APK"\n')
+        flutter.chmod(0o755)
+        for ref, event, flavor in [
+            ('refs/heads/feat/financial-operations', 'push', 'rules'),
+            ('refs/tags/v4.1.2', 'push', 'prod'),
+            ('refs/heads/main', 'workflow_dispatch', 'prod'),
+        ]:
+            with self.subTest(ref=ref):
+                result, output = self.run_step(
+                    workflow_step('Build APK (release)'), GITHUB_REF=ref, GITHUB_EVENT_NAME=event,
+                    PATH=f'{self.root}:/usr/bin:/bin', CI_VERSION='4.1.2', GIT_COMMIT='abc', BUILD_TIME='1',
+                    BEECOUNT_SELF_USE_APK='', BEECOUNT_PAGE_RULES='',
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output, f'flavor={flavor}\n')
+                self.assertIn(f'build apk --release --flavor {flavor} ', result.stdout)
+                self.assertTrue(result.stdout.strip().endswith('|1|1' if flavor == 'rules' else '||'))
+
+    def test_private_and_regular_artifacts_are_not_interchangeable(self):
+        tools = self.root / 'build-tools/35.0.0'
+        tools.mkdir(parents=True)
+        aapt = tools / 'aapt'
+        aapt.write_text("""#!/bin/bash
+test -f "$3" || exit 1
+if [[ "$2" == badging ]]; then
+  echo "package: name='$PACKAGE' versionCode='$CODE' versionName='4.1.2'"
+else
+  echo "$MANIFEST"
+fi
+""")
+        aapt.chmod(0o755)
+        service = 'com.tntlikely.beecount.probe.PageRulesService android.permission.BIND_ACCESSIBILITY_SERVICE'
+        suffixes = ('', '-armeabi-v7a', '-x86_64', '-universal')
+        for flavor, manifest, package_suffix, code, expected in [
+            ('rules', service, '', '413', True), ('prod', '', '', '413', True),
+            ('rules', '', '', '413', False), ('prod', service, '', '413', False),
+            ('rules', service, '.rules', '413', False), ('rules', service, '', '412', False),
+        ]:
+            with self.subTest(flavor=flavor, manifest=manifest, package=package_suffix, code=code), \
+                    tempfile.TemporaryDirectory(dir=self.root) as work:
+                apk_dir = Path(work) / 'build/app/outputs/apk'
+                release = apk_dir / flavor / 'release'
+                release.mkdir(parents=True)
+                for suffix in suffixes:
+                    (release / f'app-{flavor}{suffix}-release-v4.1.2(413).apk').touch()
+                step = workflow_step('Rename Android artifacts with version')
+                result, _ = self.run_step(
+                    step, ANDROID_SDK_ROOT=str(self.root), FLAVOR=flavor, BUILD_NUMBER='413',
+                    VERSION='v4.1.2', PACKAGE='com.tntlikely.beecount' + package_suffix,
+                    CODE=code, MANIFEST=manifest, cwd=work,
+                )
+                self.assertEqual(result.returncode == 0, expected, result.stdout + result.stderr)
+                if expected:
+                    names = {f'beecount-v4.1.2{suffix}.apk' for suffix in suffixes}
+                    self.assertEqual({p.name for p in (apk_dir / 'distribution').iterdir()}, names)
 
     def test_number_uses_run_and_fixed_offset(self):
         for run, attempt, number in [('236', '1', 336), ('236', '2', 336), ('237', '1', 337)]:

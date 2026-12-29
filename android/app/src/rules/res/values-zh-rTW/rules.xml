@@ -2,8 +2,8 @@
     <string name="rule_app_name">蜜蜂記帳自用版</string>
     <string name="rule_service_name">蜜蜂記帳 · 頁面記帳</string>
     <string name="rule_tile">頁面記帳</string>
-    <string name="rule_description">依照你啟用的規則在本機辨識微信與支付寶付款回單，產生待確認帳單或記帳。可在「我的」暫停或撤回同意。</string>
-    <string name="rule_setup">請先在「我的 → 頁面規則記帳」中設定規則或開始擷取</string>
+    <string name="rule_description">依照你啟用的規則在本機辨識微信與支付寶付款回單，產生待確認帳單或記帳。可在「智慧記帳」中暫停或撤回同意。</string>
+    <string name="rule_setup">請先在「我的 → 智慧記帳 → 頁面規則記帳」中設定規則或開始擷取</string>
     <string name="rule_miss">找不到可用回單，請返回查看</string>
     <string name="rule_captured">已擷取，返回蜜蜂記帳選擇欄位</string>
     <string name="rule_pending">有一筆支付待確認</string>
