@@ -4521,6 +4521,7 @@
   "v4HomeUseCompactSummary": "切换为紧凑汇总",
   "v4HomeUseStandardSummary": "切换为完整汇总",
   "v4HomeSummaryStyle": "汇总样式",
+  "ledgerIconTitle": "账本图标",
   "ledgerCoverTitle": "账本背景图",
   "homeSwipeMonth": "上滑到下个月，下滑到上个月",
   "homePullSearch": "下拉搜索",

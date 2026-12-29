@@ -1001,6 +1001,7 @@ class TransactionsSyncManager implements SyncService {
 
       result.add(LedgerDisplayItem.fromLocal(
         id: ledger.id,
+        syncId: ledger.syncId,
         name: ledger.name,
         currency: ledger.currency,
         createdAt: ledger.createdAt,

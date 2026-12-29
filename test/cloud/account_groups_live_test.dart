@@ -8,6 +8,7 @@ import 'package:beecount/utils/account_icon_value.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/providers/database_providers.dart';
 import 'package:beecount/providers/account_groups_provider.dart';
+import 'package:beecount/providers/ledger_icons_provider.dart';
 import 'package:beecount/providers/sync_providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -101,7 +102,7 @@ Future<void> _waitFor(String description, Future<bool> Function() ready) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('账户分组与图标通过真实 Cloud API、增量同步和 WS 往返', () async {
+  setUp(() {
     HttpOverrides.global = null;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -114,6 +115,82 @@ void main() {
       addTearDown(() =>
           messenger.setMockMethodCallHandler(MethodChannel(channel), null));
     }
+  });
+
+  test('账本图标通过 Cloud 资料、WS 和重新登录往返且不改变 Web 导航', () async {
+    final address = email.replaceFirst(
+        '@', '+ledger-icons-${DateTime.now().millisecondsSinceEpoch}@');
+    await registerQa(address);
+    final session = await qaRequest('POST', '/api/v1/auth/login', data: {
+      'email': address,
+      'password': password,
+      'client_type': 'web',
+      'device_name': 'QA ledger icons',
+    });
+    final token = session['access_token'] as String;
+    Future<Map<String, dynamic>> web([Map<String, dynamic>? fields]) async {
+      final profile = await qaRequest(
+          fields == null ? 'GET' : 'PATCH', '/api/v1/profile/me',
+          token: token, data: fields);
+      return profile['appearance'] as Map<String, dynamic>? ?? {};
+    }
+
+    final client = await _openClient(address);
+    final c = client.container;
+    final repo = c.read(repositoryProvider);
+    final id = await repo.createLedger(name: '图标验证');
+    final ledger = (await repo.getLedgerById(id))!;
+    final key = ledger.syncId!;
+    await client.runtime.syncEngine!.fullPush(ledgerId: id);
+    const navigation = [
+      {'key': 'accounts', 'visible': true},
+      {'key': 'overview', 'visible': false}
+    ];
+    await web({
+      'web_navigation': navigation,
+      'ledger_icons': {key: 'emoji:🧳', 'other-book': 'wechat'},
+    });
+    await _waitFor('Web 表情应通过实时事件显示在手机',
+        () async => c.read(ledgerIconProvider(ledger)) == 'emoji:🧳');
+    final artwork = await AccountIconValue.fromImage(
+        await File('assets/icons/account_brands/ccb.webp').readAsBytes());
+    final profile = c.read(ledgerIconSessionProvider)!.key;
+    await c
+        .read(ledgerIconsProvider.notifier)
+        .save(ledger, artwork, expectedProfile: profile);
+    await _waitFor('App 自定义图片应同步到 Web',
+        () async => (await web())['ledger_icons']?[key] == artwork);
+    final stale = await client.cloud.updateMyProfileAppearance(appearance: {
+      'compact_amount': true,
+      'ledger_icons': {key: 'wechat'},
+      'web_navigation': [],
+    });
+    expect(stale.appearance?['ledger_icons'][key], artwork);
+    expect(stale.appearance?['ledger_icons']['other-book'], 'wechat');
+    expect(stale.appearance?['web_navigation'], navigation);
+    await client.close();
+
+    final next = await _openClient(address);
+    final device = next.container;
+    await _waitFor('新设备按外部编号读取缩略图',
+        () async => device.read(ledgerIconBySyncIdProvider(key)) == artwork);
+    await device
+        .read(ledgerIconsProvider.notifier)
+        .save(ledger, null, expectedProfile: profile);
+    await _waitFor('App 重置应保留空值以阻止旧浏览器回填', () async {
+      final icons = (await web())['ledger_icons'] as Map;
+      return icons.containsKey(key) && icons[key] == null;
+    });
+    final result = await web({
+      'ledger_icons': {key: 'alipay'},
+    });
+    expect(result['web_navigation'], navigation);
+    expect(result['ledger_icons']['other-book'], 'wechat');
+    await _waitFor('Web 重新设置应同步到已登录手机',
+        () async => device.read(ledgerIconBySyncIdProvider(key)) == 'alipay');
+  }, skip: runId.isEmpty);
+
+  test('账户分组与图标通过真实 Cloud API、增量同步和 WS 往返', () async {
     final address = email.replaceFirst(
         '@', '+groups-${DateTime.now().millisecondsSinceEpoch}@');
     await registerQa(address);

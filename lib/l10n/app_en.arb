@@ -5294,6 +5294,7 @@
   "v4HomeUseCompactSummary": "Use compact summary",
   "v4HomeUseStandardSummary": "Use full summary",
   "v4HomeSummaryStyle": "Summary style",
+  "ledgerIconTitle": "Ledger icon",
   "ledgerCoverTitle": "Ledger cover",
   "homeSwipeMonth": "Swipe up for next month or down for the previous month",
   "homePullSearch": "Pull down to search",

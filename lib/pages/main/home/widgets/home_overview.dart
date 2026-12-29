@@ -4,6 +4,8 @@ import '../../../shared/appearance/bindings/page_skin_composition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../providers/budget_providers.dart';
 import '../../../../providers/ledger_cover.dart';
+import '../../../../providers/ledger_icons_provider.dart';
+import '../../../shared/selectors/ledger_icon.dart';
 import '../../../../providers/reimbursement_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -53,6 +55,11 @@ class HomeIdentityBinding extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     ref.watch(homeBrandPreferenceInitProvider);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final customIcon = ledgerFirst &&
+            ledger != null &&
+            ledger.id == ref.watch(currentLedgerIdProvider)
+        ? ledgerIconArtwork(ref.watch(ledgerIconProvider(ledger)), size: 28)
+        : null;
     return V4HomeSkinHeader(
         child: BeeHomeIdentity(
             ledgerFirst: ledgerFirst,
@@ -61,12 +68,15 @@ class HomeIdentityBinding extends ConsumerWidget {
             ledger: ledger == null
                 ? l.ledgersNew
                 : translateLedgerName(context, ledger.name),
-            logo: BeeIcon(
-                size: ledgerFirst ? 32 : 28,
-                color: Theme.of(context).colorScheme.primary),
+            logo: customIcon == null
+                ? BeeIcon(
+                    size: ledgerFirst ? 32 : 28,
+                    color: Theme.of(context).colorScheme.primary)
+                : Center(child: customIcon),
             onLedgerTap: onLedgerTap,
             actions: actions,
-            showBrand: ref.watch(homeBrandVisibleProvider)));
+            showBrand:
+                customIcon != null || ref.watch(homeBrandVisibleProvider)));
   }
 }
 

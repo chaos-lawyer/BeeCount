@@ -14,6 +14,7 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../../../../utils/format_utils.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../styles/tokens.dart';
+import '../../../shared/selectors/ledger_icon.dart';
 
 /// 账本卡片
 class LedgerCard extends ConsumerWidget {
@@ -96,7 +97,7 @@ class LedgerCard extends ConsumerWidget {
       subtitle:
           '${ledger.currency} · ${l10n.ledgersRecords('${ledger.transactionCount}')}'
           '${ledger.isShared ? ' · ${ledger.memberCount}' : ''}',
-      icon: BeeLineIcon(ledger.isShared ? 'Users' : 'BookOpen', size: 21),
+      icon: LedgerListIcon.forRow(ledger),
       current: selected,
       currentLabel: l10n.commonCurrent,
       expenseLabel: l10n.v4HomeMonthExpense,

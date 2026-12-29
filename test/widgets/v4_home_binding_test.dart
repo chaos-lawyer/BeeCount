@@ -1265,6 +1265,73 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Android 账本图标支持预设、取消、Emoji、切换与恢复默认', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,sync_id) VALUES(2,'旅行','USD','travel-2')");
+    tester.view.physicalSize = const Size(398, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            theme: beeTheme().copyWith(platform: TargetPlatform.android),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const HomePage())));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
+    final identity = find.byType(BeeHomeIdentity);
+    final bee = find.descendant(of: identity, matching: find.byType(BeeIcon));
+    final emoji = find.descendant(of: identity, matching: find.text('🎒'));
+
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> edit() async {
+      await tap(find.byType(BeeMenuButton<String>));
+      await tap(find.text(l.ledgerIconTitle));
+    }
+
+    expect(bee, findsOneWidget);
+    await edit();
+    await tap(find.byKey(const ValueKey('account-icon-gift')));
+    expect(bee, findsNothing);
+    await edit();
+    await tap(find.byType(CloseButton));
+    expect(bee, findsNothing);
+    await edit();
+    await tester.enterText(
+        find.byKey(const ValueKey('account-icon-emoji')), '🎒');
+    await tester.pump();
+    await tap(find.byKey(const ValueKey('account-icon-emoji-confirm')));
+    expect(emoji, findsOneWidget);
+    await tap(find.text('日常生活').first);
+    expect(find.descendant(
+        of: find.byType(BeeLedgerPicker), matching: find.text('🎒')), findsOneWidget);
+    await tap(find.widgetWithText(BeeMenuRow, '旅行'));
+    expect(emoji, findsNothing);
+    expect(bee, findsOneWidget);
+    await tap(find.text('旅行').first);
+    await tap(find.widgetWithText(BeeMenuRow, '日常生活'));
+    expect(emoji, findsOneWidget);
+    await edit();
+    await tap(find.byKey(const ValueKey('account-icon-auto')));
+    expect(emoji, findsNothing);
+    expect(bee, findsOneWidget);
+    expect((await repo.getCountsForLedger(ledgerId: 1)).txCount, 2);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('Android 账本背景图预览遵守隐私，取消不写入，保存与恢复只影响当前账本', (tester) async {
     await db.customStatement(
         "INSERT INTO ledgers(id,name,currency) VALUES(2,'旅行','USD')");

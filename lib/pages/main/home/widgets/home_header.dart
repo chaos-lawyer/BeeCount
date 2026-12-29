@@ -10,6 +10,8 @@ import '../../../settings/personalize_page.dart' show headerStyleProvider;
 import '../../../../providers.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
+import '../../../shared/selectors/ledger_icon.dart';
+import '../../../../providers/ledger_icons_provider.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
 import 'home_journal.dart';
@@ -117,8 +119,10 @@ class HomeHeaderBinding extends ConsumerWidget {
     ref.watch(headerStyleProvider);
     final ledger =
         android ? ref.watch(currentLedgerProvider).valueOrNull : null;
-    final canEditCover =
+    final canEditAppearance =
         ledger != null && ledger.id == ref.watch(currentLedgerIdProvider);
+    final customIcon =
+        canEditAppearance ? ref.watch(ledgerIconProvider(ledger)) : null;
     final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
         ref.watch(smartBillingReviewBeforeSaveProvider) ||
@@ -158,6 +162,8 @@ class HomeHeaderBinding extends ConsumerWidget {
           onSelected: (value) {
             if (value == 'summary-style') {
               unawaited(_chooseSummaryStyle(context, ref));
+            } else if (value == 'ledger-icon' && ledger != null) {
+              unawaited(showLedgerIconPicker(context, ref, ledger));
             } else if (value == 'ledger-cover' && ledger != null) {
               unawaited(showLedgerCoverEditor(context, ledger));
             } else if (value == 'ai') {
@@ -224,18 +230,25 @@ class HomeHeaderBinding extends ConsumerWidget {
                   const SizedBox(width: 3),
                   const BeeLineIcon('ChevronRight', size: 13),
                 ])),
-            if (canEditCover)
+            if (canEditAppearance) ...[
+              BeeMenuAction(
+                  value: 'ledger-icon',
+                  label: l.ledgerIconTitle,
+                  icon: ledgerIconArtwork(customIcon, size: 20) ??
+                      const BeeLineIcon('BookOpen', size: 20)),
               BeeMenuAction(
                   value: 'ledger-cover',
                   label: l.ledgerCoverTitle,
                   icon: const BeeLineIcon('ImagePlus', size: 20)),
-            BeeMenuAction(
-                value: 'brand',
-                label: ref.watch(homeBrandVisibleProvider)
-                    ? l.v4HomeBrandHide
-                    : l.v4HomeBrandShow,
-                icon: BeeIcon(
-                    size: 18, color: Theme.of(context).colorScheme.primary)),
+            ],
+            if (customIcon == null)
+              BeeMenuAction(
+                  value: 'brand',
+                  label: ref.watch(homeBrandVisibleProvider)
+                      ? l.v4HomeBrandHide
+                      : l.v4HomeBrandShow,
+                  icon: BeeIcon(
+                      size: 18, color: Theme.of(context).colorScheme.primary)),
             if (kDebugMode &&
                 const bool.fromEnvironment('BEECOUNT_V4_RECORDING')) ...[
               const BeeMenuAction(

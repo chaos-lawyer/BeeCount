@@ -25,6 +25,7 @@ import '../pages/ai/ai_provider_manage_page.dart'
     show aiProviderListRefreshProvider;
 import 'ai_config_providers.dart';
 import 'account_groups_provider.dart';
+import 'ledger_icons_provider.dart';
 import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
@@ -608,6 +609,9 @@ final syncServiceProvider = Provider<SyncService>((ref) {
                   .read(accountGroupsProvider.notifier)
                   .applyCloudAppearance(engine.provider, appearance));
               unawaited(ref
+                  .read(ledgerIconsProvider.notifier)
+                  .applyCloudAppearance(engine.provider, appearance));
+              unawaited(ref
                   .read(recordingCategorySortProvider.notifier)
                   .applyCloudAppearance(engine.provider, appearance));
             case ProfileField.displayName:
@@ -1083,12 +1087,19 @@ Future<void> reconcileProfileToServer({
       }
     }
 
-    // A sort-only patch can arrive before initial appearance reconciliation.
+    // Independent profile patches can precede the first appearance upload.
     final remoteAppearance = profile.appearance;
     const sortKey = RecordingCategorySortPreference.preferenceKey;
+    const independentKeys = {
+      sortKey,
+      'account_groups',
+      'ledger_icons',
+      'ledger_icons_version',
+      'web_navigation',
+      'web_navigation_version',
+    };
     if (remoteAppearance == null ||
-        remoteAppearance.keys.every(
-            (key) => key == sortKey || key == 'account_groups')) {
+        remoteAppearance.keys.every(independentKeys.contains)) {
       try {
         final sort = remoteAppearance?[sortKey] ?? currentRecordingCategorySort;
         final appearance = <String, dynamic>{
@@ -1483,6 +1494,7 @@ final localLedgersProvider =
 
       result.add(LedgerDisplayItem.fromLocal(
         id: ledger.id,
+        syncId: ledger.syncId,
         name: ledger.name,
         currency: ledger.currency,
         createdAt: ledger.createdAt,
@@ -1593,6 +1605,7 @@ final allLedgersProvider = FutureProvider<List<LedgerDisplayItem>>((ref) async {
 
       result.add(LedgerDisplayItem.fromLocal(
         id: ledger.id,
+        syncId: ledger.syncId,
         name: ledger.name,
         currency: ledger.currency,
         createdAt: ledger.createdAt,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
 import '../../main/ledgers_page_new.dart';
+import 'ledger_icon.dart';
 
 /// App adapter: observes the same local ledger list and current selection as the
 /// original dialog. Search and rendering are controlled business components.
@@ -28,6 +29,7 @@ class LedgerPickerDialog extends ConsumerWidget {
                         .map((ledger) => BeeLedgerChoice(
                             id: '${ledger.id}',
                             name: ledger.name,
+                            icon: LedgerListIcon.forRow(ledger),
                             currency: ledger.currency,
                             detail:
                                 l.tagTransactionCount(ledger.transactionCount)))

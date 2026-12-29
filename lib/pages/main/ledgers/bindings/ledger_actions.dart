@@ -104,6 +104,7 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                 subtitle:
                     '${ledger.currency} · ${l.ledgersRecords('${ledger.transactionCount}')}',
                 shared: ledger.isShared,
+                icon: LedgerListIcon.forRow(ledger),
                 details: Text('ID: ${ledger.id}',
                     style: TextStyle(
                         fontSize: 11, color: Theme.of(context).hintColor)),
@@ -113,6 +114,10 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                         id: 'edit',
                         label: l.ledgersEdit,
                         icon: const BeeLineIcon('Pencil')),
+                  BeeAction(
+                      id: 'icon',
+                      label: l.ledgerIconTitle,
+                      icon: const BeeLineIcon('BookOpen')),
                   BeeAction(
                       id: 'budget',
                       label: l.budgetManagement,
@@ -154,6 +159,10 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
 
     if (action == 'edit') {
       await _handleEditLedger(context, ledger);
+    } else if (action == 'icon') {
+      final row = await ref.read(repositoryProvider).getLedgerById(ledger.id);
+      if (!mounted || row == null) return;
+      await showLedgerIconPicker(context, ref, row);
     } else if (action == 'budget') {
       // 切到长按的账本(BudgetPage 内部 watch currentLedger,不接 ledgerId 参
       // 数),再 push。语义上"从账本列表 → 长按 A → 预算管理"自然就是切到 A。
@@ -225,6 +234,7 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
         child: BeeLedgerActions(
             name: translateLedgerName(context, ledger.name),
             subtitle: '${l.ledgersRemote} · ${ledger.currency}',
+            icon: LedgerListIcon.forRow(ledger),
             details: Text(
                 '${l.ledgersRecords('${ledger.transactionCount}')} · ${DateFormat('yyyy-MM-dd HH:mm').format(ledger.lastUpdated.toLocal())}'),
             actions: [

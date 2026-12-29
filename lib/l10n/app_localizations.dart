@@ -18936,6 +18936,12 @@ abstract class AppLocalizations {
   /// **'Summary style'**
   String get v4HomeSummaryStyle;
 
+  /// No description provided for @ledgerIconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger icon'**
+  String get ledgerIconTitle;
+
   /// No description provided for @ledgerCoverTitle.
   ///
   /// In en, this message translates to:

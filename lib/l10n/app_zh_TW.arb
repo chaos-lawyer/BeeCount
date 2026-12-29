@@ -5105,6 +5105,7 @@
         }
     },
     "v4HomeSummaryStyle": "彙總樣式",
+    "ledgerIconTitle": "帳本圖示",
     "ledgerCoverTitle": "帳本背景圖",
     "homeSwipeMonth": "上滑到下個月，下滑到上個月",
     "homePullSearch": "下拉搜尋",

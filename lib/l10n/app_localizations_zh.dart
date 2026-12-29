@@ -10092,6 +10092,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4HomeSummaryStyle => '汇总样式';
 
   @override
+  String get ledgerIconTitle => '账本图标';
+
+  @override
   String get ledgerCoverTitle => '账本背景图';
 
   @override
@@ -23575,6 +23578,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4HomeSummaryStyle => '彙總樣式';
+
+  @override
+  String get ledgerIconTitle => '帳本圖示';
 
   @override
   String get ledgerCoverTitle => '帳本背景圖';

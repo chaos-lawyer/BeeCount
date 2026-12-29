@@ -10118,6 +10118,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get v4HomeSummaryStyle => 'Stile del riepilogo';
 
   @override
+  String get ledgerIconTitle => 'Ledger icon';
+
+  @override
   String get ledgerCoverTitle => 'Ledger cover';
 
   @override
