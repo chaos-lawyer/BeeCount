@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
 import '../../../../providers.dart';
+import 'recording_accounts.dart';
 import 'recording_save.dart';
 import 'recording_category_section.dart';
 import 'transfer_inline_accounts.dart';
@@ -183,6 +185,48 @@ class TransferFormState extends ConsumerState<TransferForm> {
         (from == null ||
             to == null ||
             from.currency.toUpperCase() == to.currency.toUpperCase());
+    // Keep a historical cross-currency pair intact until an explicit pick.
+    final swipeAccounts = useRecordingAccountGrid(context) &&
+            !_saving &&
+            !hasPendingSave &&
+            !available.isLoading &&
+            !(_originalPair && !canSwap)
+        ? recordingSwipeAccounts(accounts, currency)
+        : const <Account>[];
+
+    Widget wrapAccount(bool isFrom, Widget row) {
+      final selected = isFrom ? _fromAccountId : _toAccountId;
+      final other = isFrom ? _toAccountId : _fromAccountId;
+      final choices = swipeAccounts.where((item) => item.id != other).toList();
+      if (!choices.any((item) => item.id != selected)) return row;
+      return BeeVerticalStepper(
+        hint: l.recordingSwipeAccount,
+        onStep: (step) {
+          // Both rows can receive a swipe before the next frame. Ignore a
+          // stale choice list after the other side has already changed.
+          if (_saving ||
+              hasPendingSave ||
+              other != (isFrom ? _toAccountId : _fromAccountId) ||
+              widget.isCurrentMode?.call() == false) {
+            return;
+          }
+          final current = choices.indexWhere((item) => item.id == selected);
+          final index = current == -1
+              ? (step > 0 ? 0 : choices.length - 1)
+              : (current + step) % choices.length;
+          setState(() {
+            if (isFrom) {
+              _fromAccountId = choices[index].id;
+            } else {
+              _toAccountId = choices[index].id;
+            }
+          });
+          HapticFeedback.selectionClick();
+        },
+        child: row,
+      );
+    }
+
     Future<void> select(bool isFrom) async {
       if (_saving) return;
       FocusManager.instance.primaryFocus?.unfocus();
@@ -286,6 +330,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
                       trailing: addAccountButton)
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       BeeTransferAccountPair(
+                          wrapAccount: wrapAccount,
                           fromLabel: l.transferFromAccount,
                           toLabel: l.transferToAccount,
                           fromName: from?.name ?? l.transferSelectAccount,

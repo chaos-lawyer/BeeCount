@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
@@ -18,8 +19,10 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/home_transaction_preview.dart';
 import 'package:beecount/pages/main/home/widgets/home_journal.dart';
 import 'package:beecount/pages/main/home/widgets/home_overview.dart';
+import 'package:beecount/pages/main/home/widgets/ledger_cover_editor.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/budget_providers.dart';
+import 'package:beecount/providers/ledger_cover.dart';
 import 'package:beecount/pages/shared/branding/bee_artwork.dart';
 import 'package:beecount/pages/shared/appearance/primary_header.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -29,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _HomeRecordingRepository extends LocalRepository {
@@ -52,6 +56,7 @@ class _HomeRecordingRepository extends LocalRepository {
 void main() {
   late BeeDatabase db;
   late _HomeRecordingRepository repo;
+  late _HomeCoverStore covers;
   late ProviderContainer container;
   late bool disposed;
   final events = <String>[];
@@ -64,6 +69,7 @@ void main() {
     events.clear();
     db = BeeDatabase.forTesting(NativeDatabase.memory());
     repo = _HomeRecordingRepository(db);
+    covers = _HomeCoverStore();
     await db.customStatement(
         "INSERT INTO ledgers(id,name,currency) VALUES(1,'日常生活','CNY')");
     await repo.addTransaction(
@@ -80,6 +86,8 @@ void main() {
       headerSkinsEnabledProvider.overrideWith((_) => true),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
+      ledgerCoverStoreProvider.overrideWithValue(covers),
+      ledgerCoverPickerProvider.overrideWithValue(() async => covers.picked),
       currentLedgerIdProvider.overrideWith((ref) => 1),
       currentLedgerProvider.overrideWith(
           (ref) => repo.watchLedger(ref.watch(currentLedgerIdProvider))),
@@ -183,6 +191,107 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('明细滚动收起卡片后，顶部月份仍可滑动，空月份也保留选中', (tester) async {
+    for (var i = 0; i < 25; i++) {
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 1,
+          happenedAt: DateTime(2024, 6, 25 - i));
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: beeTheme().copyWith(platform: TargetPlatform.android),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomePage(),
+        )));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(FlutterListView), const Offset(0, -630));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 150));
+    final chip = find.byKey(const ValueKey('home-compact-month'));
+    expect(chip.hitTestable(), findsOneWidget);
+    final before = container.read(selectedMonthProvider);
+    await tester.drag(chip, const Offset(0, 65));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(container.read(selectedMonthProvider),
+        DateTime(before.year, before.month - 1));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('安卓三种汇总样式按月上下滑，跨年、取消和点选不干扰本期明细', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: beeTheme().copyWith(platform: TargetPlatform.android),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomePage(),
+        )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-period-toggle'),
+        skipOffstage: false));
+    await tester.pumpAndSettle();
+    final month = find.byKey(const ValueKey('home-month-stepper'),
+        skipOffstage: false);
+    DateTime selected() => container.read(selectedMonthProvider);
+    for (final style in BeeHomeSummaryStyle.values) {
+      container.read(homeSummaryStyleProvider.notifier).state = style;
+      container.read(selectedMonthProvider.notifier).state = DateTime(2025, 12);
+      await tester.pumpAndSettle();
+      expect(month.hitTestable(), findsOneWidget);
+      expect(tester.getSize(month).width, lessThan(230));
+      await tester.drag(month, const Offset(0, -74));
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2026));
+      expect(tester.widget<TransactionList>(find.byType(TransactionList))
+          .visiblePeriod!.start, DateTime(2026));
+      await tester.drag(month, const Offset(0, 70));
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2025, 12));
+      final gesture = await tester.startGesture(tester.getCenter(month));
+      await gesture.moveBy(const Offset(0, -66));
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2025, 12));
+      await tester.tap(month);
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeDateWheels), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2025, 12));
+    }
+    container.read(selectedMonthProvider.notifier).state = DateTime(2000);
+    await tester.pumpAndSettle();
+    await tester.drag(month, const Offset(0, 70));
+    await tester.pumpAndSettle();
+    expect(selected(), DateTime(2000));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 
   testWidgets('Android 首页聚焦账本，周期筛选同排，日历、批量和预算可达', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -539,7 +648,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
-  testWidgets('首页真实列表收到空流时不回退到旧启动缓存', (tester) async {
+  testWidgets('Android 首页收到空流后不回退到旧缓存，空态与明细表头边缘对齐', (tester) async {
     tester.view.physicalSize = const Size(398, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -566,7 +675,7 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-            theme: beeTheme(),
+            theme: beeTheme().copyWith(platform: TargetPlatform.android),
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -614,6 +723,24 @@ void main() {
     expect(find.byType(TransactionListItem, skipOffstage: false), findsNothing);
     final l10n = AppLocalizations.of(tester.element(find.byType(HomePage)));
     expect(find.text(l10n.homeNoRecords, skipOffstage: false), findsOneWidget);
+    // 核对绘制背景的两块材质，单看列表或外层 Column 的宽度无法发现空态收窄。
+    Rect cardRect(Type content) => tester.getRect(find
+        .ancestor(
+            of: find.byType(content, skipOffstage: false),
+            matching: find.byType(Material, skipOffstage: false))
+        .first);
+    for (final width in [398.0, 320.0, 890.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpAndSettle();
+      final heading = cardRect(BeeTransactionStreamHeader);
+      final empty = cardRect(BeeEmptyState);
+      final list = tester.getRect(find.byType(TransactionList));
+      expect(heading.left, closeTo(list.left, .1));
+      expect(heading.right, closeTo(list.right, .1));
+      expect(empty.left, closeTo(heading.left, .1));
+      expect(empty.right, closeTo(heading.right, .1));
+      expect(empty.top, closeTo(heading.bottom, .1));
+    }
     // 启动缓存有意保留为旧值，验证真实空流的优先级而非清缓存掩盖问题。
     expect(container.read(cachedTransactionsProvider), hasLength(2));
     expect((await repo.getCountsForLedger(ledgerId: 1)).txCount, 0);
@@ -1073,6 +1200,104 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Android 账本背景图预览遵守隐私，取消不写入，保存与恢复只影响当前账本', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency) VALUES(2,'旅行','USD')");
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    covers.directory = Directory.systemTemp.createTempSync('home-covers-');
+    addTearDown(() => covers.directory.deleteSync(recursive: true));
+    tester.view.physicalSize = const Size(398, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            theme: beeTheme().copyWith(platform: TargetPlatform.android),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const HomePage())));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
+    final pick = find.byKey(const ValueKey('ledger-cover-pick'));
+    final save = find.byKey(const ValueKey('ledger-cover-save'));
+    final reset = find.byKey(const ValueKey('ledger-cover-reset'));
+    final image =
+        find.byKey(const ValueKey('ledger-cover-image'), skipOffstage: false);
+    final sheet = find.byType(BeeSheet);
+
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> edit() async {
+      await tap(find.byType(BeeMenuButton<String>));
+      await tap(find.text(l.ledgerCoverTitle));
+      expect(tester.widget<BeeButton>(save).onPressed, isNull);
+    }
+
+    await tap(find.byTooltip(l.v4AmountsHide, skipOffstage: false));
+    await edit();
+    await tap(pick); // Dismiss the system picker without selecting a photo.
+    expect(image, findsNothing);
+    expect(tester.widget<BeeButton>(save).onPressed, isNull);
+    covers.picked = XFile.fromData(png);
+    await tap(pick);
+    expect(tester.widget<Image>(image).image, isA<MemoryImage>());
+    final preview =
+        find.descendant(of: sheet, matching: find.byType(BeeSummaryCard));
+    expect(tester.widget<BeeSummaryCard>(preview).hidden, isTrue);
+    for (final amount in ['3,286.5', '12,000', '1,713.5', '5,000']) {
+      expect(
+          find.descendant(
+              of: sheet,
+              matching: find.textContaining(amount, findRichText: true)),
+          findsNothing);
+    }
+    await tap(find.text(l.commonCancel));
+    expect(sheet, findsNothing);
+    expect(image, findsNothing);
+    expect(covers.files, isEmpty);
+
+    await edit();
+    await tap(pick);
+    await tap(save);
+    expect(sheet, findsNothing);
+    expect(covers.files.keys, [1]);
+    expect(covers.files[1]!.readAsBytesSync(), png);
+    final savedImage = FileImage(covers.files[1]!);
+    expect(tester.widget<Image>(image).image, savedImage);
+    expect(container.read(hideAmountsProvider), isTrue);
+
+    await tap(find.text('日常生活').first);
+    await tap(find.widgetWithText(BeeMenuRow, '旅行'));
+    expect(container.read(currentLedgerIdProvider), 2);
+    expect(image, findsNothing);
+    await tap(find.text('旅行').first);
+    await tap(find.widgetWithText(BeeMenuRow, '日常生活'));
+    expect(tester.widget<Image>(image).image, savedImage);
+
+    await edit();
+    expect(
+        tester.widget<Image>(find.descendant(of: sheet, matching: image)).image,
+        savedImage);
+    await tap(reset);
+    expect(find.descendant(of: sheet, matching: image), findsNothing);
+    expect(tester.widget<Image>(image).image, savedImage);
+    await tap(save);
+    expect(image, findsNothing);
+    expect(covers.files, isEmpty);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   test('首页汇总样式兼容旧偏好，新样式优先且无效值回退', () async {
     expect(container.read(homeSummaryStyleProvider), BeeHomeSummaryStyle.full);
     await container.read(homeSummaryPreferenceInitProvider.future);
@@ -1096,4 +1321,27 @@ void main() {
       restored.dispose();
     }
   });
+}
+
+// Keep decoding and filesystem futures off the widget test's fake clock.
+class _HomeCoverStore extends LedgerCoverStore {
+  XFile? picked;
+  late Directory directory;
+  final files = <int, File>{};
+
+  @override
+  Future<Uint8List> prepare(XFile input) => input.readAsBytes();
+
+  @override
+  Future<File?> load(Ledger ledger) async => files[ledger.id];
+
+  @override
+  Future<void> save(Ledger ledger, Uint8List? bytes) async {
+    if (bytes == null) {
+      files.remove(ledger.id);
+    } else {
+      files[ledger.id] = File('${directory.path}/${ledger.id}.png')
+        ..writeAsBytesSync(bytes);
+    }
+  }
 }

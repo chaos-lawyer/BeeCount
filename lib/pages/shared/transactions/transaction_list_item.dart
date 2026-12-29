@@ -142,36 +142,6 @@ class TransactionListItem extends ConsumerWidget {
         : Color(parsed);
   }
 
-  // The tint belongs to the category symbol, never the sign or transaction
-  // type. User-provided artwork keeps its own colors on the Android journal.
-  (Color, Color) _categoryColors(BuildContext context) {
-    if (!journal) {
-      return (BeeCardTheme.of(context).soft, BeeTokens.textSecondary(context));
-    }
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return switch (category?.icon) {
-      'restaurant' || 'restaurant_menu' || 'fastfood' || 'local_dining' => dark
-          ? (const Color(0xff3e3422), const Color(0xfff3ce8e))
-          : (const Color(0xfffff5dc), const Color(0xff754b12)),
-      'train' ||
-      'directions_subway' ||
-      'directions_car' ||
-      'directions_bus' =>
-        dark
-            ? (const Color(0xff273950), const Color(0xffa1c1ec))
-            : (const Color(0xffe8f1ff), const Color(0xff355e93)),
-      'shopping_basket' || 'shopping_bag' || 'shopping_cart' || 'movie' => dark
-          ? (const Color(0xff3d315b), const Color(0xffdfc7ff))
-          : (const Color(0xfff1ecfb), const Color(0xff76559c)),
-      'home' || 'coffee' || 'local_cafe' => dark
-          ? (const Color(0xff462f25), const Color(0xffefbb9b))
-          : (const Color(0xfffff0e3), const Color(0xff915228)),
-      _ => dark
-          ? (const Color(0xff193d3c), const Color(0xff8cdbce))
-          : (const Color(0xffe2f3ef), const Color(0xff09675d)),
-    };
-  }
-
   Widget _transactionIcon(BuildContext context,
       {required bool receipt, required Color color}) {
     if (receipt) return Icon(Icons.call_received, size: 19, color: color);
@@ -179,7 +149,11 @@ class TransactionListItem extends ConsumerWidget {
     if (source == null) return Icon(icon, size: 19, color: color);
     final glyph =
         RecordingCategoryIcon(category: source, size: 19, color: color);
-    if (source.iconType != 'custom' || journal) return glyph;
+    if (source.iconType != 'custom' ||
+        journal ||
+        Theme.of(context).platform == TargetPlatform.android) {
+      return glyph;
+    }
 
     // Preserve shading and transparency in custom artwork, only in this list.
     return ColorFiltered(
@@ -406,7 +380,23 @@ class TransactionListItem extends ConsumerWidget {
       TransactionGestureAction.refund when !refundEnabled => null,
       _ => () => open(tap),
     };
-    final (iconSurface, iconColor) = _categoryColors(context);
+    final kind = isTransfer
+        ? BeeTransactionKind.transfer
+        : isExpense
+            ? BeeTransactionKind.expense
+            : BeeTransactionKind.income;
+    final incomeIsRed = ref.watch(incomeExpenseColorSchemeProvider);
+    // One resolved tint covers both ordinary amounts and settlement overrides.
+    // Only the backing tile is tinted for user-supplied images.
+    final amountColor = reimbursementColor ??
+        beeTransactionColor(context, kind, incomeIsRed: incomeIsRed);
+    final theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
+    final iconColor = android ? amountColor : BeeTokens.textSecondary(context);
+    final iconSurface = android
+        ? amountColor.withValues(
+            alpha: theme.brightness == Brightness.dark ? .15 : .10)
+        : BeeCardTheme.of(context).soft;
     final row = BeeTransactionRow(
       journal: journal,
       compact: ref.watch(compactJournalProvider).valueOrNull ?? false,
@@ -426,11 +416,11 @@ class TransactionListItem extends ConsumerWidget {
               ? financialTransaction?.note
               : composed.parenNote,
       detailsNote: title.isEmpty ? null : title,
-      amountColor: reimbursementColor,
+      amountColor: amountColor,
       labels: transactionRowLabels(context),
       amount: money,
       hidden: hidden,
-      incomeIsRed: ref.watch(incomeExpenseColorSchemeProvider),
+      incomeIsRed: incomeIsRed,
       converted: hasConversion
           ? '≈ ${getDistinctCurrencySymbol(base)}${formatMoneyCompact(nativeAmount!, trimZeros: false)}'
           : null,
@@ -444,11 +434,7 @@ class TransactionListItem extends ConsumerWidget {
                   ? Icon(Icons.undo_rounded, size: 19, color: iconColor)
                   : _transactionIcon(context,
                       receipt: receipt, color: iconColor))),
-      kind: isTransfer
-          ? BeeTransactionKind.transfer
-          : isExpense
-              ? BeeTransactionKind.expense
-              : BeeTransactionKind.income,
+      kind: kind,
       accountName: accountName,
       categoryLabel: receipt || refund ? null : categoryName,
       categoryActionLabel: categoryName,

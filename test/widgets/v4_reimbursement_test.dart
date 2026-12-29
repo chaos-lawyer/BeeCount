@@ -190,34 +190,34 @@ void main() {
         '+30.00');
     final gray = BeeTokens.textSecondary(tester.element(entry));
     final blue = BeeTokens.info(tester.element(entry));
-    void expectCategory(String name, {Color? journalTint}) {
+    void expectCategory(String name, Color tint, {bool journal = false}) {
       final glyph = find.byWidgetPredicate(
           (w) => w is BeeLineIcon && w.name == name,
-          skipOffstage: journalTint == null);
-      expect(
-          tester.widget<BeeLineIcon>(glyph.first).color, journalTint ?? gray);
+          skipOffstage: !journal);
+      expect(tester.widget<BeeLineIcon>(glyph.first).color, tint);
     }
 
-    void expectReceipt({Color? journalTint}) {
+    void expectReceipt({bool journal = false}) {
       final row = find.widgetWithText(BeeTransactionRow, '报销到账',
-          skipOffstage: journalTint == null);
+          skipOffstage: !journal);
       expect(tester.widget<BeeTransactionRow>(row.first).amountColor,
           const Color(0xff6443a0));
       final arrow = find.descendant(
           of: row,
           matching: find.byIcon(Icons.call_received, skipOffstage: false),
           skipOffstage: false);
-      expect(tester.widget<Icon>(arrow.first).color, journalTint ?? gray);
+      expect(tester.widget<Icon>(arrow.first).color, const Color(0xff6443a0));
     }
 
-    const journalTint = Color(0xff09675d);
-    expectCategory('Truck', journalTint: journalTint);
-    expectReceipt(journalTint: journalTint);
+    expectCategory('Truck', gray, journal: true);
+    expectReceipt(journal: true);
+    final refund = find.byIcon(Icons.undo_rounded, skipOffstage: false);
+    expect(tester.widget<Icon>(refund.first).color, gray);
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.byType(ReimbursementPage), findsOneWidget);
     expect(find.textContaining('跨月车票'), findsOneWidget);
-    expectCategory('TrainFront');
+    expectCategory('TrainFront', blue);
     expect(tester.widget<Text>(find.text('部分到账')).style!.color, blue);
     expect(tester.widget<Text>(find.text('待收 50.00')).style!.color, blue);
     expect(
@@ -229,7 +229,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '已结清'));
     await tester.pumpAndSettle();
     expect(find.textContaining('已付快递'), findsOneWidget);
-    expectCategory('Truck');
+    expectCategory('Truck', gray);
     final closedRow = find.byType(BeeTransactionRow);
     expect(tester.widget<BeeTransactionRow>(closedRow).amountColor, gray);
     expect(

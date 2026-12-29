@@ -223,23 +223,38 @@ class RecordingCompactBar extends StatelessWidget {
   }
 
   Widget _toolbar(BuildContext context, BoxConstraints constraints) {
-    return SingleChildScrollView(
-      key: const ValueKey('recording-toolbar'),
-      scrollDirection: Axis.horizontal,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (account != null) ...[
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * .31),
-            child: account!,
-          ),
-          const SizedBox(width: 6),
-        ],
-        date,
-        const SizedBox(width: 4),
-        tools,
-        SizedBox(width: 48, child: attachment),
-      ]),
-    );
+    // Keep More reachable even when every tool is pinned. Only the
+    // contents to its left scroll, with free space between metadata and tools.
+    return Row(key: const ValueKey('recording-toolbar'), children: [
+      Expanded(
+        child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: viewport.maxWidth),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (account != null) ...[
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth * .34),
+                              child: account!,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          date,
+                          const SizedBox(width: 4),
+                        ]),
+                        tools,
+                      ],
+                    ),
+                  ),
+                )),
+      ),
+      SizedBox(width: 48, child: attachment),
+    ]);
   }
 
   @override

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../shared/appearance/bindings/page_skin_composition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../providers/ledger_cover.dart';
 import '../../../../providers/reimbursement_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -75,10 +76,16 @@ class HomeOverview extends ConsumerWidget {
       {super.key,
       required this.onLedgerTap,
       required this.onMonthTap,
+      this.onMonthStep,
       required this.actions,
       this.jumping = false,
-      this.showIdentity = true});
+      this.showIdentity = true,
+      this.coverPreview});
+
+  /// A null image inside a preview explicitly requests the default artwork.
+  final ({ImageProvider? image})? coverPreview;
   final VoidCallback onLedgerTap, onMonthTap;
+  final ValueChanged<int>? onMonthStep;
   final List<Widget> actions;
   final bool jumping, showIdentity;
   @override
@@ -114,6 +121,14 @@ class HomeOverview extends ConsumerWidget {
                 Localizations.localeOf(context).languageCode == 'zh',
             signed: false)
         : formatMoneyCompact(value, trimZeros: false);
+    ImageProvider? cover = coverPreview?.image;
+    if (prominent &&
+        coverPreview == null &&
+        ledger != null &&
+        ledger.id == id) {
+      final file = ref.watch(ledgerCoverProvider(ledger)).valueOrNull;
+      if (file != null) cover = FileImage(file);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (showIdentity) ...[
         SizedBox(
@@ -122,39 +137,47 @@ class HomeOverview extends ConsumerWidget {
                 onLedgerTap: onLedgerTap, actions: actions)),
         const SizedBox(height: 5),
       ],
-      BeeSummaryCard(
-        prominent: prominent,
-        style: style,
-        budgetIndicator: !fullSummary && budgetInScope
-            ? HomeBudgetIndicator(
-                diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
-            : null,
-        title:
-            '${homeMonthLabel(l10n, month, android: prominent)}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
-        amountLabel: l10n.reportNetExpense,
-        onAmountTap: () =>
-            openSpendingReport(context, id, range.start, range.end),
-        amount: amount(expense),
-        prefix: getCurrencySymbol(currency),
-        currencyLabel: fullSummary && !prominent
-            ? '${getCurrencyName(currency, context)} · $currency'
-            : currency,
-        expenseLabel: l10n.v4HomeMonthBalance,
-        expense: amount(income - expense),
-        incomeLabel: l10n.v4HomeMonthIncome,
-        income: amount(income),
-        hidden: hidden,
-        onContextTap: jumping ? null : onMonthTap,
-        privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
-        onPrivacyTap: () =>
-            ref.read(hideAmountsProvider.notifier).state = !hidden,
-        budget: fullSummary &&
-                budgetInScope &&
-                ref.watch(budgetOverviewProvider).valueOrNull?.totalBudget !=
-                    null
-            ? const HomeBudgetSummary()
-            : null,
-      ),
+      _SummarySurface(
+          hasCover: cover != null,
+          child: BeeSummaryCard(
+            background: cover == null ? null : _CoverImage(cover),
+            prominent: prominent,
+            style: style,
+            budgetIndicator: !fullSummary && budgetInScope
+                ? HomeBudgetIndicator(
+                    diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
+                : null,
+            title:
+                '${homeMonthLabel(l10n, month, android: prominent)}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
+            amountLabel: l10n.reportNetExpense,
+            onAmountTap: () =>
+                openSpendingReport(context, id, range.start, range.end),
+            amount: amount(expense),
+            prefix: getCurrencySymbol(currency),
+            currencyLabel: fullSummary && !prominent
+                ? '${getCurrencyName(currency, context)} · $currency'
+                : currency,
+            expenseLabel: l10n.v4HomeMonthBalance,
+            expense: amount(income - expense),
+            incomeLabel: l10n.v4HomeMonthIncome,
+            income: amount(income),
+            hidden: hidden,
+            onContextTap: jumping ? null : onMonthTap,
+            onMonthStep: jumping ? null : onMonthStep,
+            monthStepHint: l10n.homeSwipeMonth,
+            privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
+            onPrivacyTap: () =>
+                ref.read(hideAmountsProvider.notifier).state = !hidden,
+            budget: fullSummary &&
+                    budgetInScope &&
+                    ref
+                            .watch(budgetOverviewProvider)
+                            .valueOrNull
+                            ?.totalBudget !=
+                        null
+                ? const HomeBudgetSummary()
+                : null,
+          )),
       if (showBudget &&
           !budgetInScope &&
           ref.watch(budgetOverviewProvider).asData?.value?.totalBudget != null)
@@ -194,4 +217,61 @@ class HomeSubsequentRefunds extends ConsumerWidget {
                   '${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
             )));
   }
+}
+
+/// Scope the high-contrast palette to the summary, including the budget strip.
+class _SummarySurface extends StatelessWidget {
+  const _SummarySurface({required this.hasCover, required this.child});
+  final bool hasCover;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasCover) return child;
+    final theme = Theme.of(context);
+    const ink = Colors.white;
+    const muted = Color(0xffeff5f6);
+    return Theme(
+      data: theme.copyWith(
+        hintColor: muted,
+        textTheme: theme.textTheme.apply(bodyColor: ink, displayColor: ink),
+        colorScheme: theme.colorScheme.copyWith(
+          onSurface: ink,
+          onSurfaceVariant: muted,
+          primary: const Color(0xffffdf82),
+          error: const Color(0xffffc5bd),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _CoverImage extends StatelessWidget {
+  const _CoverImage(this.image);
+  final ImageProvider image;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: const Color(0xff173843),
+        child: Stack(fit: StackFit.expand, children: [
+          Image(
+            key: const ValueKey('ledger-cover-image'),
+            image: image,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+          // Keep a bright photo legible under both left and right columns.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomLeft,
+                end: Alignment.topRight,
+                colors: [Color(0xc0091723), Color(0x9505131c)],
+              ),
+            ),
+          ),
+        ]),
+      );
 }

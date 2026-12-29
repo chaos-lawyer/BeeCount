@@ -7,6 +7,7 @@ import 'home/widgets/home_overview.dart';
 import 'home/widgets/home_journal.dart';
 import 'home/bindings/home_transaction_feed.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -188,26 +189,38 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   // FlutterListView不需要手动计算偏移量，直接使用jumpToIndex即可！
 
-  // 日期选择处理
+  DateTime get _lastMonthDate =>
+      Theme.of(context).platform == TargetPlatform.android
+          ? DateUtils.addDaysToDate(DateTime.now(), 365)
+          : DateTime.now();
+
   Future<void> _handleDateSelection() async {
-    final month = ref.read(selectedMonthProvider);
     final res = await showWheelDatePicker(
       context,
-      initial: month,
+      initial: ref.read(selectedMonthProvider),
       mode: WheelDatePickerMode.ym,
-      maxDate: DateTime.now(),
+      maxDate: _lastMonthDate,
     );
+    if (mounted && res != null) _selectMonth(DateTime(res.year, res.month));
+  }
 
-    if (res != null) {
-      final targetMonth = DateTime(res.year, res.month, 1);
-      ref.read(selectedMonthProvider.notifier).state = targetMonth;
+  void _stepMonth(int step) {
+    if (_isJumping) return;
+    final current = ref.read(selectedMonthProvider);
+    final next = DateTime(current.year, current.month + step);
+    if (next.year < 2000 || next.isAfter(_lastMonthDate)) return;
+    HapticFeedback.selectionClick();
+    _selectMonth(next);
+  }
 
-      // 使用FlutterListView的精准跳转
-      if (_periodOnly) {
-        _transactionListKey.currentState?.jumpToTop();
-      } else {
-        await _jumpToTargetMonth(targetMonth);
-      }
+  void _selectMonth(DateTime month) {
+    // A pending notification about the old visible rows must not undo a swipe.
+    _debounceTimer?.cancel();
+    ref.read(selectedMonthProvider.notifier).state = month;
+    if (_periodOnly) {
+      _transactionListKey.currentState?.jumpToTop();
+    } else {
+      unawaited(_jumpToTargetMonth(month));
     }
   }
 
@@ -356,6 +369,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   jumping: _isJumping,
                   onLedgerTap: openLedger,
                   onMonthTap: _handleDateSelection,
+                  onMonthStep: android ? _stepMonth : null,
                   actions: const [])),
           HomeSubsequentRefunds(ledgerId: ledgerId),
           HomeReimbursementEntry(ledgerId: ledgerId),
@@ -427,6 +441,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 collapseProgress: split ? 0 : progress,
                 jumping: _isJumping,
                 onMonth: _handleDateSelection,
+                onMonthStep: android ? _stepMonth : null,
                 onAI: _openAIChat,
                 onSearch: _openJournalSearch,
                 onTool: _openHomeTool,

@@ -20,6 +20,34 @@ class HideRecordingTags extends AsyncNotifier<bool> {
   }
 }
 
+final confirmRecordingExitProvider =
+    AsyncNotifierProvider<RecordingSwitch, bool>(
+        () => RecordingSwitch('confirmRecordingExit'));
+
+final preferCategoryAccountProvider =
+    AsyncNotifierProvider<RecordingSwitch, bool>(
+        () => RecordingSwitch('preferCategoryAccount'));
+
+/// Local recording preferences. Keep the safer default until disk is ready.
+class RecordingSwitch extends AsyncNotifier<bool> {
+  RecordingSwitch(this._key);
+  final String _key;
+
+  @override
+  Future<bool> build() async =>
+      (await SharedPreferences.getInstance()).getBool(_key) ?? true;
+
+  Future<void> setEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (await prefs.setBool(_key, enabled)) {
+      state = AsyncData(enabled);
+    } else {
+      await prefs.reload();
+      throw StateError('Recording preference was not saved');
+    }
+  }
+}
+
 /// Local entry preference only. Ledger currencies and saved transactions are unchanged.
 final recordingMultiCurrencyEnabledProvider =
     AsyncNotifierProvider<RecordingMultiCurrencyEnabled, bool>(

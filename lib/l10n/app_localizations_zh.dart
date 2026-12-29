@@ -10092,6 +10092,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4HomeSummaryStyle => '汇总样式';
 
   @override
+  String get ledgerCoverTitle => '账本背景图';
+
+  @override
+  String get homeSwipeMonth => '上滑到下个月，下滑到上个月';
+
+  @override
+  String get ledgerCoverHint => '图片仅保存在本机，只用于当前账本的首页汇总卡。';
+
+  @override
+  String get ledgerCoverPick => '从相册选择';
+
+  @override
+  String get ledgerCoverReset => '恢复默认';
+
+  @override
+  String get ledgerCoverReadError => '无法读取这张图片，请换一张试试。';
+
+  @override
+  String get ledgerCoverSaveError => '背景图未保存，请稍后重试。';
+
+  @override
   String get v4HomeSummaryFull => '完整';
 
   @override
@@ -12465,6 +12486,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => '选择平账分类';
+
+  @override
+  String get recordingToolbarTitle => '自定义记账工具栏';
+
+  @override
+  String get recordingToolbarHint => '拖动调整顺序，打开开关即可常驻工具栏。隐藏的工具仍可从「更多」使用。';
+
+  @override
+  String get recordingConfirmExit => '退出记账前确认';
+
+  @override
+  String get recordingConfirmExitHint => '关闭后，返回将直接放弃未保存的修改。';
+
+  @override
+  String get recordingUseRecentAccount => '优先使用同分类上次的账户';
+
+  @override
+  String get recordingUseRecentAccountHint => '在当前账本内匹配，手动选择的账户优先。';
+
+  @override
+  String get recordingSwipeAccount => '上滑切换到下一个账户，下滑切换到上一个账户';
+
+  @override
+  String get recordingSwipeDay => '上滑到后一天，下滑到前一天';
 
   @override
   String get recordingHideTags => '隐藏记账标签入口';
@@ -23422,6 +23467,27 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4HomeSummaryStyle => '彙總樣式';
 
   @override
+  String get ledgerCoverTitle => '帳本背景圖';
+
+  @override
+  String get homeSwipeMonth => '上滑到下個月，下滑到上個月';
+
+  @override
+  String get ledgerCoverHint => '圖片只儲存在本機，僅用於目前帳本的首頁彙總卡。';
+
+  @override
+  String get ledgerCoverPick => '從相簿選擇';
+
+  @override
+  String get ledgerCoverReset => '恢復預設';
+
+  @override
+  String get ledgerCoverReadError => '無法讀取這張圖片，請換一張試試。';
+
+  @override
+  String get ledgerCoverSaveError => '未能儲存背景圖，請稍後再試。';
+
+  @override
   String get v4HomeSummaryFull => '完整';
 
   @override
@@ -25795,6 +25861,30 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountReconcileSelectCategory => '選擇平帳分類';
+
+  @override
+  String get recordingToolbarTitle => '自訂記帳工具列';
+
+  @override
+  String get recordingToolbarHint => '拖曳調整順序，開啟開關即可常駐工具列。隱藏的工具仍可從「更多」使用。';
+
+  @override
+  String get recordingConfirmExit => '離開記帳前確認';
+
+  @override
+  String get recordingConfirmExitHint => '關閉後，返回將直接放棄未儲存的修改。';
+
+  @override
+  String get recordingUseRecentAccount => '優先使用同分類上次的帳戶';
+
+  @override
+  String get recordingUseRecentAccountHint => '在目前帳本內比對，手動選擇的帳戶優先。';
+
+  @override
+  String get recordingSwipeAccount => '上滑切換到下一個帳戶，下滑切換到上一個帳戶';
+
+  @override
+  String get recordingSwipeDay => '上滑到後一天，下滑到前一天';
 
   @override
   String get recordingHideTags => '隱藏記帳標籤入口';

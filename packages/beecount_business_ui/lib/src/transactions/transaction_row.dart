@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'transaction_fields.dart';
@@ -292,6 +293,8 @@ class BeeTransactionRow extends StatelessWidget {
           horizontalInset: horizontalInset);
       Widget tap(Widget child, VoidCallback? action, {String? tooltip}) {
         Widget result = InkWell(
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
             onTap: action,
             child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
@@ -383,6 +386,8 @@ class BeeTransactionRow extends StatelessWidget {
                     const SizedBox(width: 3),
                     Expanded(
                         child: Text(account!,
+                            key: const ValueKey('transaction-account'),
+                            textAlign: TextAlign.end,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: secondaryStyle))
@@ -443,11 +448,20 @@ class BeeTransactionRow extends StatelessWidget {
         if (daily && !plan.wide && ids.contains('time')) {
           ids = ['time', ...ids.where((id) => id != 'time')];
         }
-        final hasTitle = ids.contains('title');
-        final alignRight = !hasTitle
-            ? ids.indexWhere((id) =>
-                id == 'amount' || id == 'converted' || (!daily && id == 'time'))
-            : -1;
+        // Keep the payment account directly below the amount. Metadata stays
+        // on the leading edge and can still expand into a third line.
+        final hasAccount = ids.contains('account');
+        if (hasAccount) {
+          ids = [...ids.where((id) => id != 'account'), 'account'];
+        }
+        final alignRight = ids.contains('title')
+            ? -1
+            : hasAccount
+                ? ids.length - 1
+                : ids.indexWhere((id) =>
+                    id == 'amount' ||
+                    id == 'converted' ||
+                    (!daily && id == 'time'));
         return Padding(
             key: ValueKey('transaction-line-${index + 1}'),
             // The overlaid category target is 20px. A fixed extra gap can
@@ -486,6 +500,8 @@ class BeeTransactionRow extends StatelessWidget {
             onTap: onCategoryTap,
             onLongPress: readOnly ? null : onMenu,
             child: InkWell(
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: Colors.transparent,
                 onTap: onCategoryTap,
                 onLongPress: readOnly ? null : onMenu,
                 child: SizedBox(
@@ -513,7 +529,7 @@ class BeeTransactionRow extends StatelessWidget {
       }
 
       // In review mode reserve the same clock column even when the bill
-      // has no time. Keep the amount and status flush right. When space runs
+      // has no time. Keep the amount and account flush right. When space runs
       // out use the normal measured plan with its existing field disclosure.
       final clockWidth = compact
           ? measure(showFullDate ? '8888-88-88 88:88' : '88:88:88',
@@ -552,14 +568,16 @@ class BeeTransactionRow extends StatelessWidget {
                   ]),
                   if (account != null || statusLabels.isNotEmpty)
                     Row(children: [
-                      Expanded(
-                          child: account == null
-                              ? const SizedBox.shrink()
-                              : token('account')),
+                      if (account == null) const Spacer(),
                       for (var i = 0; i < statusLabels.length; i++) ...[
-                        const SizedBox(width: 5),
+                        if (i > 0) const SizedBox(width: 5),
                         status('status-$i'),
                       ],
+                      if (account != null)
+                        Expanded(
+                            child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: token('account'))),
                     ]),
                   if (extras.isNotEmpty)
                     Wrap(
@@ -603,7 +621,7 @@ class BeeTransactionRow extends StatelessWidget {
         color: selected == true
             ? theme.colorScheme.primary.withValues(alpha: .1)
             : Colors.transparent,
-        child: InkWell(
+        child: _TransactionPress(
             onTap: selected != null
                 ? (readOnly || onSelected == null
                     ? null
@@ -639,5 +657,73 @@ class BeeTransactionRow extends StatelessWidget {
         shortRight: shortSwipeRight,
         right: right,
         child: row);
+  }
+}
+
+/// The pointer may become a scroll, a swipe, a long press or a nested tap.
+/// Preview contact without competing for the gesture. A static overlay also
+/// avoids pausing an ink animation while a pushed route covers the journal.
+class _TransactionPress extends StatefulWidget {
+  const _TransactionPress({
+    required this.onTap,
+    required this.onLongPress,
+    required this.child,
+  });
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  State<_TransactionPress> createState() => _TransactionPressState();
+}
+
+class _TransactionPressState extends State<_TransactionPress> {
+  int? _pointer;
+  Offset _origin = Offset.zero;
+
+  void _clear([int? pointer]) {
+    if (_pointer != null && (pointer == null || pointer == _pointer)) {
+      setState(() => _pointer = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    final theme = Theme.of(context);
+    return Listener(
+      onPointerDown: !enabled
+          ? null
+          : (event) {
+              if (_pointer != null) return;
+              _origin = event.position;
+              setState(() => _pointer = event.pointer);
+            },
+      onPointerMove: (event) {
+        if ((event.position - _origin).distance > kTouchSlop) {
+          _clear(event.pointer);
+        }
+      },
+      onPointerCancel: (event) => _clear(event.pointer),
+      onPointerUp: (event) => _clear(event.pointer),
+      child: InkWell(
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
+        onTap: widget.onTap,
+        onTapCancel: _clear,
+        onLongPress: widget.onLongPress,
+        child: DecoratedBox(
+          key: const ValueKey('transaction-press'),
+          decoration: BoxDecoration(
+            color: enabled && _pointer != null
+                ? theme.colorScheme.onSurface.withValues(
+                    alpha: theme.brightness == Brightness.dark ? .12 : .065)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
   }
 }

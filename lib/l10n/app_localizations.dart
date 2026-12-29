@@ -18936,6 +18936,48 @@ abstract class AppLocalizations {
   /// **'Summary style'**
   String get v4HomeSummaryStyle;
 
+  /// No description provided for @ledgerCoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger cover'**
+  String get ledgerCoverTitle;
+
+  /// No description provided for @homeSwipeMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for next month or down for the previous month'**
+  String get homeSwipeMonth;
+
+  /// No description provided for @ledgerCoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device for this ledger’s home summary only.'**
+  String get ledgerCoverHint;
+
+  /// No description provided for @ledgerCoverPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photo'**
+  String get ledgerCoverPick;
+
+  /// No description provided for @ledgerCoverReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get ledgerCoverReset;
+
+  /// No description provided for @ledgerCoverReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read this photo. Try a different one.'**
+  String get ledgerCoverReadError;
+
+  /// No description provided for @ledgerCoverSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the cover. Try again later.'**
+  String get ledgerCoverSaveError;
+
   /// No description provided for @v4HomeSummaryFull.
   ///
   /// In en, this message translates to:
@@ -23141,6 +23183,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select Adjustment Category'**
   String get accountReconcileSelectCategory;
+
+  /// No description provided for @recordingToolbarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize recording toolbar'**
+  String get recordingToolbarTitle;
+
+  /// No description provided for @recordingToolbarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder. Switch on a tool to pin it. Hidden tools stay available under More.'**
+  String get recordingToolbarHint;
+
+  /// No description provided for @recordingConfirmExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm before leaving an entry'**
+  String get recordingConfirmExit;
+
+  /// No description provided for @recordingConfirmExitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, going back discards unsaved changes immediately.'**
+  String get recordingConfirmExitHint;
+
+  /// No description provided for @recordingUseRecentAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the last account for this category'**
+  String get recordingUseRecentAccount;
+
+  /// No description provided for @recordingUseRecentAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Within this ledger. An account you choose manually always takes priority.'**
+  String get recordingUseRecentAccountHint;
+
+  /// No description provided for @recordingSwipeAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for the next account or down for the previous account'**
+  String get recordingSwipeAccount;
+
+  /// No description provided for @recordingSwipeDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for the next day or down for the previous day'**
+  String get recordingSwipeDay;
 
   /// No description provided for @recordingHideTags.
   ///

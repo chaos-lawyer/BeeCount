@@ -24,6 +24,8 @@ class BeeSummaryCard extends StatelessWidget {
       this.prominent = false,
       this.hidden = false,
       this.onContextTap,
+      this.onMonthStep,
+      this.monthStepHint = '',
       this.onAmountTap,
       this.onPrivacyTap,
       this.privacyLabel});
@@ -32,6 +34,20 @@ class BeeSummaryCard extends StatelessWidget {
   final Widget? budget, background, budgetIndicator;
   final BeeHomeSummaryStyle style;
   final bool hidden, prominent;
+  final ValueChanged<int>? onMonthStep;
+  final String monthStepHint;
+
+  Widget _monthControl(Widget child) => onMonthStep == null
+      ? child
+      : Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: BeeVerticalStepper(
+            key: const ValueKey('home-month-stepper'),
+            onStep: onMonthStep!,
+            hint: monthStepHint,
+            child: child,
+          ),
+        );
   final VoidCallback? onContextTap, onPrivacyTap, onAmountTap;
   @override
   Widget build(BuildContext context) => switch (style) {
@@ -76,10 +92,24 @@ class BeeSummaryCard extends StatelessWidget {
         );
     return BeeSurface(
       background: ink
-          ? ColoredBox(
-              color: theme.brightness == Brightness.light
-                  ? const Color(0xff173843)
-                  : const Color(0xff193e49),
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomLeft,
+                  end: Alignment.topRight,
+                  colors: theme.brightness == Brightness.light
+                      ? const [
+                          Color(0xff142f3e),
+                          Color(0xff21525a),
+                          Color(0xff36766e)
+                        ]
+                      : const [
+                          Color(0xff102733),
+                          Color(0xff193e49),
+                          Color(0xff265c5a)
+                        ],
+                ),
+              ),
               child: const CustomPaint(painter: _Honeycomb()),
             )
           : background,
@@ -88,11 +118,11 @@ class BeeSummaryCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
-              child: InkWell(
+              child: _monthControl(InkWell(
             onTap: onContextTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
-              child: Row(children: [
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(
                     child: Text(title,
                         style: TextStyle(
@@ -105,7 +135,7 @@ class BeeSummaryCard extends StatelessWidget {
                 ],
               ]),
             ),
-          )),
+          ))),
           if (currencyLabel != null) Text(currencyLabel!, style: caption),
         ]),
         if (amountLabel != null)
@@ -250,12 +280,12 @@ class BeeSummaryCard extends StatelessWidget {
           constraints: BoxConstraints(minHeight: sliding ? 44 : 32),
           child: Row(children: [
             Expanded(
-                child: InkWell(
+                child: _monthControl(InkWell(
                     onTap: onContextTap,
                     child: ConstrainedBox(
                         constraints:
-                            BoxConstraints(minHeight: sliding ? 44 : 0),
-                        child: Row(children: [
+                            BoxConstraints(minHeight: sliding ? 44 : 32),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(
                               child: Text(title,
                                   style: TextStyle(
@@ -266,7 +296,7 @@ class BeeSummaryCard extends StatelessWidget {
                             BeeLineIcon('ChevronDown',
                                 size: 13, color: Theme.of(context).hintColor)
                           ]
-                        ])))),
+                        ]))))),
             if (currencyLabel != null)
               Text(currencyLabel!,
                   style: TextStyle(
@@ -483,7 +513,7 @@ class _Honeycomb extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: [Color(0x36b2dce0), Color(0x00b2dce0)],
+        colors: [Color(0x26d5f0ec), Color(0x00b2dce0)],
         stops: [0, .8],
       ).createShader(Rect.fromLTWH(size.width - 168, 0, 168, size.height));
     canvas.drawPath(honeycomb, stroke);

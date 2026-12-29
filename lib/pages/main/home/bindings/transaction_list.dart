@@ -607,15 +607,17 @@ class TransactionListState extends ConsumerState<TransactionList> {
         (BuildContext context, int index) {
           if (_leadingCount > 0 && index == 0) return widget.leading!;
           if (_flatItems.isEmpty) {
-            return Column(children: [
-              _homeRow(
-                  context,
-                  Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: _emptyContent(context)),
-                  last: true),
-              _bottomSpacer(context),
-            ]);
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _homeRow(
+                      context,
+                      Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: _emptyContent(context)),
+                      last: true),
+                  _bottomSpacer(context),
+                ]);
           }
           final itemIndex = index - _leadingCount;
           final item = _flatItems[itemIndex];
@@ -934,9 +936,11 @@ class TransactionListState extends ConsumerState<TransactionList> {
             borderRadius: last
                 ? const BorderRadius.vertical(bottom: Radius.circular(22))
                 : null,
-            child: Padding(
-                padding: EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
-                child: child)));
+            child: SizedBox(
+                width: double.infinity,
+                child: Padding(
+                    padding: EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
+                    child: child))));
   }
 
   Widget _emptyContent(BuildContext context) {

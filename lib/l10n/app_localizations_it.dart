@@ -10118,6 +10118,27 @@ class AppLocalizationsIt extends AppLocalizations {
   String get v4HomeSummaryStyle => 'Stile del riepilogo';
 
   @override
+  String get ledgerCoverTitle => 'Ledger cover';
+
+  @override
+  String get homeSwipeMonth => 'Swipe up for next month or down for the previous month';
+
+  @override
+  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+
+  @override
+  String get ledgerCoverPick => 'Choose photo';
+
+  @override
+  String get ledgerCoverReset => 'Reset';
+
+  @override
+  String get ledgerCoverReadError => 'Couldn’t read this photo. Try a different one.';
+
+  @override
+  String get ledgerCoverSaveError => 'Couldn’t save the cover. Try again later.';
+
+  @override
   String get v4HomeSummaryFull => 'Completo';
 
   @override
@@ -12545,6 +12566,30 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => 'Select Adjustment Category';
+
+  @override
+  String get recordingToolbarTitle => 'Customize recording toolbar';
+
+  @override
+  String get recordingToolbarHint => 'Drag to reorder. Switch on a tool to pin it. Hidden tools stay available under More.';
+
+  @override
+  String get recordingConfirmExit => 'Confirm before leaving an entry';
+
+  @override
+  String get recordingConfirmExitHint => 'When off, going back discards unsaved changes immediately.';
+
+  @override
+  String get recordingUseRecentAccount => 'Use the last account for this category';
+
+  @override
+  String get recordingUseRecentAccountHint => 'Within this ledger. An account you choose manually always takes priority.';
+
+  @override
+  String get recordingSwipeAccount => 'Swipe up for the next account or down for the previous account';
+
+  @override
+  String get recordingSwipeDay => 'Swipe up for the next day or down for the previous day';
 
   @override
   String get recordingHideTags => 'Hide tags in recording';

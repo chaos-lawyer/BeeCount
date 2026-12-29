@@ -10,6 +10,8 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/recording_preferences.dart';
+import 'recording/bindings/recording_accounts.dart';
 import '../../data/db.dart';
 import '../../models/financial_amounts.dart';
 import '../../data/repositories/local/local_repository.dart';
@@ -174,7 +176,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   @override
   void initState() {
     super.initState();
-    _cardInitialDate = widget.initialDate ?? DateUtils.dateOnly(DateTime.now());
+
     _selectedType = widget.initialKind == 'income'
         ? 1
         : widget.initialKind == 'transfer'
@@ -190,6 +192,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     super.didChangeDependencies();
     if (!_cardStarted) {
       _cardStarted = true;
+      final now = DateTime.now();
+      _cardInitialDate = widget.initialDate ??
+          (_androidRecording ? now : DateUtils.dateOnly(now));
       _initializeCardEditor();
     }
     if (BeeMotion.reduced(context)) {
@@ -326,6 +331,28 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         !widget.isCopy &&
         widget.editingTransactionId == null &&
         widget.onTransactionSaved == null;
+    // Only suggest an account for a new, unpinned draft. Existing entries,
+    // AI prefills, explicit "no account" and transfer drafts keep their choice.
+    final suggestAccount = _androidRecording &&
+        !_updatingAccount &&
+        allowBatch &&
+        _useDefaultAccount &&
+        !_batch.account &&
+        _carriedDraft == null &&
+        _retryTransactionId == null &&
+        ref.watch(accountFeatureEnabledProvider).valueOrNull == true &&
+        (ref.watch(preferCategoryAccountProvider).valueOrNull ?? true);
+    final suggestion = suggestAccount && category != null
+        ? ref.watch(recordingCategoryAccountProvider((
+            ledgerId: _cardLedgerId,
+            kind: kind,
+            categoryId: category.id,
+            categorySyncId: category.syncId,
+            draft: _cardEditorKey,
+          )))
+        : null;
+    final resolvingAccount = _updatingAccount ||
+        (suggestion?.isLoading == true && suggestion?.hasValue != true);
     final ledger = allowBatch
         ? ref.watch(ledgerByIdProvider(_cardLedgerId)).valueOrNull
         : null;
@@ -546,9 +573,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                 moreCategoriesFallback: _moreCategoriesFallback,
                                 canSubmit:
                                     (category != null || linkedReceipt) &&
-                                        !_updatingAccount,
+                                        !resolvingAccount,
                                 blockedSubmitLabel:
-                                    pendingCategory || _updatingAccount
+                                    pendingCategory || resolvingAccount
                                         ? l10n.commonSave
                                         : null,
                                 onLedgerChanged:
@@ -559,7 +586,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                     _cardReset ? null : widget.initialAmount,
                                 initialNote:
                                     _cardReset ? null : widget.initialNote,
-                                initialAccountId: _cardInitialAccountId,
+                                useCategoryAccount: suggestAccount,
+                                initialAccountId: suggestion?.valueOrNull ??
+                                    _cardInitialAccountId,
                                 initialTagIds: _cardReset
                                     ? _batch.retained
                                     : widget.initialTagIds,
@@ -592,7 +621,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                       categoryDraft.ledgerId != _cardLedgerId ||
                                       (category == null && !linkedReceipt) ||
                                       _cardSaving ||
-                                      _updatingAccount) {
+                                      resolvingAccount) {
                                     return;
                                   }
                                   setState(() => _cardSaving = true);
@@ -965,8 +994,14 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         _cardCategory = null;
         _cardDirty = false;
         _retryTransactionId = null;
-        _cardInitialDate =
-            DateUtils.dateOnly(_batch.date ? res.date : DateTime.now());
+        final now = DateTime.now();
+        final retainedDay = _batch.date ? res.date : now;
+        _cardInitialDate = _androidRecording &&
+                (!_batch.date ||
+                    (DateUtils.isSameDay(now, retainedDay) &&
+                        retainedDay != DateUtils.dateOnly(retainedDay)))
+            ? now
+            : DateUtils.dateOnly(retainedDay);
       });
     }
     if (!res.continueAdding && mounted && Navigator.of(context).canPop()) {

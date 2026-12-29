@@ -107,6 +107,8 @@ void main() {
         .textSpan as TextSpan;
     expect(money.toPlainText(), '−US\$12.00');
     expect(money.style!.color, const Color(0xff087361));
+    expect(tester.widget<Icon>(find.byIcon(Icons.coffee)).color,
+        money.style!.color);
     expect(find.text('≈ ¥85.20'), findsOneWidget);
     container.read(incomeExpenseColorSchemeProvider.notifier).state = false;
     container.read(noteDisplayModeProvider.notifier).state = 'note';
@@ -116,9 +118,15 @@ void main() {
         .widget<Text>(find.byKey(const ValueKey('transaction-amount')))
         .textSpan as TextSpan;
     expect(money.style!.color, const Color(0xffb03e3e));
+    expect(tester.widget<Icon>(find.byIcon(Icons.coffee)).color,
+        money.style!.color);
     expect(find.text('一杯拿铁', findRichText: true), findsOneWidget);
     expect(find.text('12:34:56'), findsOneWidget);
-    expect(find.text('美元账户'), findsOneWidget);
+    final account = tester.getRect(find.text('美元账户'));
+    final amount =
+        tester.getRect(find.byKey(const ValueKey('transaction-amount')));
+    expect(account.right, closeTo(amount.right, .1));
+    expect(account.top, greaterThanOrEqualTo(amount.bottom));
     expect(find.text('咖啡'), findsNothing, reason: '备注有值，下方不重复分类');
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -172,6 +180,8 @@ void main() {
                   .textSpan as TextSpan)
               .style!
               .color,
+          beeTheme().colorScheme.onSurfaceVariant);
+      expect(tester.widget<Icon>(find.byIcon(Icons.coffee)).color,
           beeTheme().colorScheme.onSurfaceVariant);
       expect(tester.takeException(), isNull);
       await close(tester);

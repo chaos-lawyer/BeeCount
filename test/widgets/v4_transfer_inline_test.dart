@@ -646,6 +646,122 @@ void main() {
     }
   }
 
+  Future<void> swipeAccount(WidgetTester tester, bool from,
+      {bool up = true}) async {
+    await tester.ensureVisible(pairRow(from));
+    await tester.drag(pairRow(from), Offset(0, up ? -84 : 84));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+  }
+
+  void expectPair(WidgetTester tester, String from, String to) {
+    final pair = tester
+        .widget<BeeTransferAccountPair>(find.byType(BeeTransferAccountPair));
+    expect(pair.fromName, from);
+    expect(pair.toName, to);
+  }
+
+  inlineTransferTest('安卓转账上下滑动选账户，首尾循环并跳过另一端和不同币种', (tester) async {
+    final extra = await repo.createAccount(ledgerId: 1, name: 'QA 人民币备用');
+    await open(tester);
+    await typeTen(tester);
+    await swipeAccount(tester, true);
+    await swipeAccount(tester, false, up: false);
+    expectPair(tester, 'QA 人民币现金', 'QA 人民币备用');
+    await swipeAccount(tester, false);
+    expectPair(tester, 'QA 人民币现金', 'QA 人民币银行');
+    await swipeAccount(tester, true);
+    expectPair(tester, 'QA 人民币备用', 'QA 人民币银行');
+    await swipeAccount(tester, true, up: false);
+    expectPair(tester, 'QA 人民币现金', 'QA 人民币银行');
+    await swipeAccount(tester, true, up: false);
+    expectPair(tester, 'QA 人民币备用', 'QA 人民币银行');
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.type, 'transfer');
+    expect(tx.accountId, extra);
+    expect(tx.toAccountId, cnyTo);
+    expect(tx.amount, 10);
+    expect(tx.currencyCode, 'CNY');
+  });
+
+  inlineTransferTest('安卓转账两端同时滑动也不会切到同一账户', (tester) async {
+    await repo.createAccount(ledgerId: 1, name: 'QA 人民币备用');
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo));
+    final first = await tester.startGesture(tester.getCenter(pairRow(true)));
+    final second = await tester.startGesture(tester.getCenter(pairRow(false)));
+    await first.moveBy(const Offset(0, -84));
+    await second.moveBy(const Offset(0, -84));
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
+    expectPair(tester, 'QA 人民币备用', 'QA 人民币银行');
+  });
+
+  inlineTransferTest('安卓转账滑动不会重新选回隐藏账户，保留外币汇率和备注', (tester) async {
+    final third =
+        await repo.createAccount(ledgerId: 1, name: 'QA 美元备用', currency: 'USD');
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: hidden,
+            initialToAccountId: usdTo,
+            initialAmount: 10,
+            initialNativeAmount: 73,
+            initialCurrencyCode: 'USD',
+            initialNote: '转账滑动'));
+    expectPair(tester, 'QA 隐藏美元', 'QA 美元银行');
+    await swipeAccount(tester, true);
+    expectPair(tester, 'QA 美元现金', 'QA 美元银行');
+    await swipeAccount(tester, false);
+    expectPair(tester, 'QA 美元现金', 'QA 美元备用');
+    expect(find.text('≈ ¥73.00'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.accountId, usdFrom);
+    expect(tx.toAccountId, third);
+    expect(tx.nativeAmount, 73);
+    expect(tx.note, '转账滑动');
+  });
+
+  inlineTransferTest('安卓转账账户轻点打开选择器，横滑切换类型保留两端草稿', (tester) async {
+    await repo.createAccount(ledgerId: 1, name: 'QA 人民币备用');
+    await repo.createCategory(name: '工资', kind: 'income');
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo));
+    await select(tester, true, 'QA 人民币备用');
+    expectPair(tester, 'QA 人民币备用', 'QA 人民币银行');
+    await tester.drag(pairRow(false), const Offset(126, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeTransferAccountPair), findsNothing);
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .transactionKind,
+        'income');
+    await tester.tap(find.text('转账').first);
+    await tester.pumpAndSettle();
+    expectPair(tester, 'QA 人民币备用', 'QA 人民币银行');
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  inlineTransferTest('非安卓转账账户保留原点击行为，纵向滑动不选择账户', (tester) async {
+    await open(tester, platform: TargetPlatform.iOS);
+    await swipeAccount(tester, true);
+    expectPair(tester, '选择账户', '选择账户');
+    await select(tester, false, 'QA 人民币现金');
+    expectPair(tester, '选择账户', 'QA 人民币现金');
+  });
+
   inlineTransferTest('互换转出转入账户并按新方向保存', (tester) async {
     await open(tester,
         page: TransactionEditorPage(
@@ -926,6 +1042,11 @@ void main() {
       expect(find.text('USD'), findsOneWidget);
       expect(find.text('≈ ¥86.40'), findsOneWidget);
       expect(find.textContaining('已隐藏'), findsOneWidget);
+      if (!copy) {
+        await swipeAccount(tester, true);
+        await swipeAccount(tester, false, up: false);
+        expectPair(tester, 'QA 美元现金', 'QA 人民币银行');
+      }
       await tester.enterText(
           find.byKey(const ValueKey('recording-note')), 'QA 新备注');
       FocusManager.instance.primaryFocus?.unfocus();
@@ -1040,7 +1161,7 @@ void main() {
     final save = find.byKey(const ValueKey('recording-save'));
     final padRect = tester.getRect(keypad);
     final noteRect = tester.getRect(note);
-    const rowHeight = 46 * 1.2;
+    const rowHeight = 52 * 1.2; // Integrated keypad with save/clear actions.
     expect(padRect.height, closeTo(4 * rowHeight + 3 * 5, .1));
     expect(tester.getSize(save).height, closeTo(rowHeight, .1));
     expect(padRect.bottom, closeTo(size.height - safe.bottom - 12, .1));
