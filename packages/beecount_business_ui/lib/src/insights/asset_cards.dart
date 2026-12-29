@@ -45,14 +45,28 @@ class BeeAssetOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = BeeCardTheme.of(context), theme = Theme.of(context);
     final android = theme.platform == TargetPlatform.android;
-    Widget metric(String label, String value) => Column(
+    Widget metric(String label, String value, {Color? dotColor}) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label,
-                  style: TextStyle(
-                      fontSize: android ? 13 : 11, color: theme.hintColor)),
-              const SizedBox(height: 7),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                if (!android && dotColor != null) ...[
+                  Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                          color: dotColor, shape: BoxShape.circle)),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: android ? 13 : 11,
+                            color: theme.hintColor)))
+              ]),
+              const SizedBox(height: 6),
               Align(
                   alignment: Alignment.centerLeft,
                   child: BeeMoney(
@@ -94,92 +108,134 @@ class BeeAssetOverviewCard extends StatelessWidget {
                       ]
                     ]))));
     return BeeSurface(
-        padding: android
-            ? const EdgeInsets.fromLTRB(18, 8, 18, 12)
-            : const EdgeInsets.fromLTRB(21, 16, 21, 9),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(children: [
-                Expanded(
-                    flex: 2,
-                    child: Row(children: [
-                      Flexible(
-                          child: Text(title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: android ? 14 : 12,
-                                  color: theme.hintColor))),
-                      BeeIconButton(
-                          label: privacyLabel,
-                          icon:
-                              BeeLineIcon(hidden ? 'EyeOff' : 'Eye', size: 16),
-                          onPressed: onPrivacy),
-                    ])),
-                const SizedBox(width: 8),
-                if (unitLabel != null)
-                  Expanded(
-                      child: Align(
-                          alignment: Alignment.centerRight,
-                          child: link(unitLabel!, onUnit, 'ChevronDown')))
-              ]),
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: BeeMoney(
-                      amount: balance,
-                      hidden: hidden,
-                      prefix: approximate ? '≈' : null,
-                      prefixSize: 17,
-                      size: android ? 36 : 39,
-                      lineHeight: 1.15)),
-              if (currencies.length > 1 &&
-                  currency != null &&
-                  onCurrency != null) ...[
-                const SizedBox(height: 8),
-                Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                        spacing: 7,
-                        children: currencies
-                            .map((c) => BeeChoiceChip(
-                                label: c.label,
-                                selected: c.value == currency,
-                                compact: true,
-                                onSelected: (_) => onCurrency!(c.value)))
-                            .toList()))
-              ],
-              SizedBox(height: android ? 16 : 21),
-              IntrinsicHeight(
-                  child: Row(
+        padding: EdgeInsets.zero,
+        child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(children: [
+              if (!android)
+                Positioned.fill(
+                    child: IgnorePointer(
+                        child: DecoratedBox(
+                            decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                      theme.colorScheme.primary.withValues(alpha: .10),
+                      theme.colorScheme.primary.withValues(alpha: .02),
+                      Colors.transparent,
+                    ]))))),
+              Padding(
+                  padding: android
+                      ? const EdgeInsets.fromLTRB(18, 8, 18, 12)
+                      : const EdgeInsets.fromLTRB(21, 16, 21, 9),
+                  child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                    Expanded(child: metric(assetsLabel, assets)),
-                    const SizedBox(width: 18),
-                    VerticalDivider(
-                        width: 1, thickness: 1, color: colors.divider),
-                    const SizedBox(width: 18),
-                    Expanded(child: metric(liabilitiesLabel, liabilities))
-                  ])),
-              if (footnote != null || detailLabel != null) ...[
-                const SizedBox(height: 17),
-                Divider(height: 1, color: colors.divider),
-                Row(children: [
-                  if (footnote != null)
-                    Expanded(child: link(footnote!, onFootnote, 'Info'))
-                  else
-                    const Spacer(),
-                  const SizedBox(width: 10),
-                  if (detailLabel != null)
-                    Expanded(
-                        child: Align(
-                            alignment: Alignment.centerRight,
-                            child: link(detailLabel!, onDetails, 'ChevronRight',
-                                warn: warning)))
-                ])
-              ]
-            ]));
+                        Row(children: [
+                          Expanded(
+                              flex: 2,
+                              child: Row(children: [
+                                Flexible(
+                                    child: Text(title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: android ? 14 : 12,
+                                            color: theme.hintColor))),
+                                BeeIconButton(
+                                    label: privacyLabel,
+                                    icon: BeeLineIcon(
+                                        hidden ? 'EyeOff' : 'Eye',
+                                        size: 16),
+                                    onPressed: onPrivacy),
+                              ])),
+                          const SizedBox(width: 8),
+                          if (unitLabel != null)
+                            Expanded(
+                                child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: link(
+                                        unitLabel!, onUnit, 'ChevronDown')))
+                        ]),
+                        Align(
+                            alignment: Alignment.centerLeft,
+                            child: BeeMoney(
+                                amount: balance,
+                                hidden: hidden,
+                                prefix: approximate ? '≈' : null,
+                                prefixSize: 17,
+                                size: android ? 36 : 39,
+                                lineHeight: 1.15)),
+                        if (currencies.length > 1 &&
+                            currency != null &&
+                            onCurrency != null) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                              alignment: Alignment.centerLeft,
+                              child: Wrap(
+                                  spacing: 7,
+                                  children: currencies
+                                      .map((c) => BeeChoiceChip(
+                                          label: c.label,
+                                          selected: c.value == currency,
+                                          compact: true,
+                                          onSelected: (_) =>
+                                              onCurrency!(c.value)))
+                                      .toList()))
+                        ],
+                        SizedBox(height: android ? 16 : 18),
+                        Container(
+                            padding: android
+                                ? EdgeInsets.zero
+                                : const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 11),
+                            decoration: android
+                                ? null
+                                : BoxDecoration(
+                                    color: colors.soft.withValues(alpha: .65),
+                                    borderRadius: BorderRadius.circular(14)),
+                            child: IntrinsicHeight(
+                                child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                  Expanded(
+                                      child: metric(assetsLabel, assets,
+                                          dotColor: const Color(0xFF10B981))),
+                                  const SizedBox(width: 16),
+                                  VerticalDivider(
+                                      width: 1,
+                                      thickness: 1,
+                                      color: colors.divider),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                      child: metric(
+                                          liabilitiesLabel, liabilities,
+                                          dotColor: const Color(0xFFF43F5E)))
+                                ]))),
+                        if (footnote != null || detailLabel != null) ...[
+                          SizedBox(height: android ? 10 : 14),
+                          Divider(height: 1, color: colors.divider),
+                          Row(children: [
+                            if (footnote != null)
+                              Expanded(
+                                  child: link(footnote!, onFootnote, 'Info'))
+                            else
+                              const Spacer(),
+                            const SizedBox(width: 10),
+                            if (detailLabel != null)
+                              Expanded(
+                                  child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: link(detailLabel!, onDetails,
+                                          'ChevronRight',
+                                          warn: warning)))
+                          ])
+                        ]
+                      ]))
+            ])));
   }
 }
 
@@ -213,20 +269,45 @@ class BeeAssetTypeGroup extends StatelessWidget {
                     onTap: onToggle,
                     borderRadius: BorderRadius.circular(21),
                     child: Padding(
-                        padding: const EdgeInsets.fromLTRB(15, 11, 15, 7),
+                        padding: const EdgeInsets.fromLTRB(15, 12, 15, 8),
                         child: Row(children: [
                           Expanded(
-                              child: Text('$title  $count',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: Theme.of(context).hintColor))),
+                              child: Row(children: [
+                            Flexible(
+                                child: Text(title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: .82)))),
+                            const SizedBox(width: 6),
+                            Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                    color: BeeCardTheme.of(context).soft,
+                                    borderRadius: BorderRadius.circular(999)),
+                                child: Text('$count',
+                                    style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context).hintColor)))
+                          ])),
                           if (!expanded && subtotal != null)
                             Flexible(
                                 child: Text(subtotal!,
                                     textAlign: TextAlign.end,
                                     style: TextStyle(
-                                        fontSize: 11,
-                                        color: Theme.of(context).hintColor))),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: .78)))),
                           const SizedBox(width: 7),
                           BeeLineIcon(expanded ? 'ChevronUp' : 'ChevronDown',
                               size: 13, color: Theme.of(context).hintColor)

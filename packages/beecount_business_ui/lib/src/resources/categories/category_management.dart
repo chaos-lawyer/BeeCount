@@ -104,16 +104,19 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                         ? const Radius.circular(22)
                         : Radius.zero),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Row(children: [
                     Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
                         child: Container(
-                            width: 36,
-                            height: 36,
+                            width: 38,
+                            height: 38,
                             decoration: BoxDecoration(
-                                color: BeeCardTheme.of(context).soft,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: .09),
                                 borderRadius: BorderRadius.circular(12)),
                             child: Center(child: item.icon))),
                     const SizedBox(width: 10),
@@ -209,22 +212,32 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                                         heightFactor: height,
                                         child: child))),
                         child: Padding(
-                            padding: const EdgeInsets.fromLTRB(42, 0, 0, 10),
-                            child: Align(
-                                alignment: Alignment.centerLeft,
-                                child:
-                                    Wrap(spacing: 6, runSpacing: 6, children: [
-                                  ...item.children.map((child) => _chip(
-                                      context,
-                                      child.name,
-                                      child.icon,
+                            padding: const EdgeInsets.fromLTRB(44, 0, 4, 10),
+                            child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                    color: BeeCardTheme.of(context)
+                                        .soft
+                                        .withValues(alpha: .55),
+                                    borderRadius: BorderRadius.circular(14)),
+                                child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                      ...item.children.map((child) => _chip(
+                                          context,
+                                          child.name,
+                                          child.icon,
                                       () => widget.onEdit(child.id))),
                                   _chip(
                                       context,
                                       widget.manageLabel,
                                       const BeeLineIcon('Settings2', size: 15),
                                       () => widget.onManageChildren(item.id)),
-                                ])))),
+                                ]))))),
                   if (index < widget.items.length - 1)
                     Padding(
                         padding: const EdgeInsets.only(left: 46),
