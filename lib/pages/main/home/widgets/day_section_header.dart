@@ -38,6 +38,9 @@ class DaySectionHeader extends ConsumerWidget {
   final double expense;
   final bool flatSurface, prominent;
   final double advances, receipts;
+  final String? expenseLabel;
+  final bool allowQuickAdd;
+  final ValueChanged<DateTime>? onQuickAdd;
   final bool? hide; // 改为可选,null时使用全局状态
   const DaySectionHeader(
       {super.key,
@@ -45,6 +48,9 @@ class DaySectionHeader extends ConsumerWidget {
       required this.income,
       required this.expense,
       this.hide,
+      this.expenseLabel,
+      this.allowQuickAdd = true,
+      this.onQuickAdd,
       this.advances = 0,
       this.receipts = 0,
       this.prominent = false,
@@ -68,7 +74,7 @@ class DaySectionHeader extends ConsumerWidget {
                 : dateText,
             totals: [
               if (shouldHide == false && fmt(expense).isNotEmpty)
-                '${l10n.reportNetExpense} ${fmt(expense)}',
+                '${expenseLabel ?? l10n.reportNetExpense} ${fmt(expense)}',
               if (shouldHide == false && fmt(income).isNotEmpty)
                 '${l10n.homeIncome} ${fmt(income)}',
               if (shouldHide == false && fmt(advances).isNotEmpty)
@@ -76,7 +82,11 @@ class DaySectionHeader extends ConsumerWidget {
               if (shouldHide == false && fmt(receipts).isNotEmpty)
                 '${l10n.recordingReimbursementReceipt} ${fmt(receipts)}',
             ]));
-    if (day == null) return header;
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: prominent ? 48 : 44),
+      child: Align(alignment: Alignment.centerLeft, child: header),
+    );
+    if (day == null || !allowQuickAdd) return content;
     return Semantics(
       button: true,
       hint: l10n.widgetQuickAddLabel,
@@ -85,6 +95,10 @@ class DaySectionHeader extends ConsumerWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: () {
           if (ModalRoute.isCurrentOf(context) == false) return;
+          if (onQuickAdd != null) {
+            onQuickAdd!(day);
+            return;
+          }
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => TransactionEditorPage(
               initialKind: 'expense',
@@ -94,10 +108,7 @@ class DaySectionHeader extends ConsumerWidget {
             ),
           ));
         },
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: prominent ? 48 : 44),
-          child: Align(alignment: Alignment.centerLeft, child: header),
-        ),
+        child: content,
       ),
     );
   }

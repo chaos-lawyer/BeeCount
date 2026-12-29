@@ -14,6 +14,7 @@ import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../providers.dart';
 import '../../../../services/system/logger_service.dart';
 import 'package:beecount_ui/beecount_ui.dart' hide BeeDivider;
+import '../../../shared/transactions/transaction_day_card_row.dart';
 import '../../../shared/transactions/transaction_list_item.dart';
 import '../widgets/day_section_header.dart';
 import '../../../../styles/tokens.dart';
@@ -935,30 +936,28 @@ class TransactionListState extends ConsumerState<TransactionList> {
     if (widget.leading == null) return child;
     // Assemble the daily card from virtual rows, preserving per-row layout,
     // month jumps and the visibility detector on each individual header.
-    final android = Theme.of(context).platform == TargetPlatform.android;
-    const corner = Radius.circular(16);
-    final radius = android
-        ? BorderRadius.vertical(
-            top: first ? corner : Radius.zero,
-            bottom: last ? corner : Radius.zero,
-          )
-        : last
-            ? const BorderRadius.vertical(bottom: Radius.circular(22))
-            : null;
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: TransactionDayCardRow(
+          first: first,
+          last: last,
+          separated: separated,
+          child: child,
+        ),
+      );
+    }
     return Padding(
-      padding: android
-          ? EdgeInsets.fromLTRB(16, separated ? 12 : 0, 16, 0)
-          : const EdgeInsets.symmetric(horizontal: 17),
+      padding: const EdgeInsets.symmetric(horizontal: 17),
       child: Material(
         color: BeeCardTheme.of(context).surface,
-        borderRadius: radius,
-        clipBehavior: android && (first || last) ? Clip.antiAlias : Clip.none,
+        borderRadius: last
+            ? const BorderRadius.vertical(bottom: Radius.circular(22))
+            : null,
         child: SizedBox(
           width: double.infinity,
           child: Padding(
-            padding: android
-                ? EdgeInsets.fromLTRB(12, 0, 12, last && !first ? 5 : 0)
-                : EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
+            padding: EdgeInsets.fromLTRB(15, 0, 15, last ? 9 : 0),
             child: child,
           ),
         ),

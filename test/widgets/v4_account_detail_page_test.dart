@@ -5,6 +5,7 @@ import 'package:beecount/services/currency/exchange_rate_service.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/account/account_detail_page.dart';
+import 'package:beecount/pages/shared/transactions/transaction_day_card_row.dart';
 import 'package:beecount/pages/account/accounts_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/account/detail/bindings/account_detail.dart';
@@ -239,7 +240,7 @@ void main() {
     expect(expense.tags.single.label, '工作日');
     expect(expense.attachmentCount, 1);
     expect(expense.ledgerName, '日常生活');
-    expect(expense.showFullDate, isTrue);
+    expect(expense.showFullDate, isFalse);
     expect(await repo.getTransactionsByLedger(1), before);
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -407,6 +408,75 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('按本地日期成卡，跨午夜只切一次，金额排名不拆成日卡', (tester) async {
+    final day = DateTime(currentMonth.year, currentMonth.month, 8);
+    final before = day.subtract(const Duration(minutes: 1));
+    await tx(
+        type: 'expense', amount: 6, from: cash, category: food, at: before);
+    await tx(
+        type: 'expense', amount: 8.25, from: cash, category: food, at: day);
+    final ignored = await tx(
+        type: 'income', amount: 90, from: cash, category: salary, at: day);
+    await db.customStatement(
+        'UPDATE transactions SET exclude_from_stats = 1 WHERE id = ?',
+        [ignored]);
+    await tx(type: 'income', amount: 25, from: cash, category: salary, at: day);
+    await tx(type: 'transfer', amount: 5, from: cash, to: bank, at: day);
+    await open(tester, cash, size: const Size(398, 2000));
+
+    final heads = find.byType(BeeTransactionDayHeader);
+    List<List<String>> totals() => tester
+        .widgetList<BeeTransactionDayHeader>(heads)
+        .map((head) => head.totals)
+        .toList();
+    final l = AppLocalizations.of(tester.element(heads.first));
+    expect(totals(), [
+      ['${l.homeExpense} 8.25', '${l.homeIncome} 25.00'],
+      ['${l.homeExpense} 6.00']
+    ]);
+    expect(rows(tester), hasLength(5));
+    expect(rows(tester).every((row) => !row.showFullDate), isTrue);
+    expect(tester.getTopLeft(heads.first).dx, 29);
+    final parts = tester
+        .widgetList<TransactionDayCardRow>(find.byType(TransactionDayCardRow))
+        .toList();
+    expect(parts.where((part) => part.first), hasLength(2));
+    expect(parts.where((part) => part.last), hasLength(2));
+    expect(parts.last.separated, isTrue);
+
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(totals(), [isEmpty, isEmpty]);
+    container.read(hideAmountsProvider.notifier).state = false;
+    await tester.runAsync(() =>
+        model(tester).filter(direction: null, text: '', order: 'timeAsc'));
+    await waitLoaded(tester);
+    expect(totals().first, ['${l.homeExpense} 6.00']);
+
+    await tester.runAsync(() =>
+        model(tester).filter(direction: null, text: '', order: 'amountDesc'));
+    await waitLoaded(tester);
+    expect(heads, findsNothing);
+    expect(rows(tester).every((row) => row.showFullDate), isTrue);
+    expect(model(tester).rows.map((tx) => tx.amount), [90, 25, 8.25, 6, 5]);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('点击账户日期栏带入当前账户、币种和补录日期', (tester) async {
+    final date = DateTime(currentMonth.year, currentMonth.month, 1);
+    await tx(type: 'expense', amount: 9, from: cash, category: food, at: date);
+    await open(tester, cash, size: const Size(398, 1500));
+    await tester.tap(find.byType(BeeTransactionDayHeader));
+    await tester.pumpAndSettle();
+    final editor = tester
+        .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
+    expect(editor.initialAccountId, cash);
+    expect(editor.initialCurrencyCode, 'CNY');
+    expect(editor.initialDate, date);
+    await close(tester);
+  });
+
   testWidgets('真实分页按50条增量加载，滚动后仍保留全部53条且没有重复', (tester) async {
     for (var i = 0; i < 53; i++) {
       await tx(
@@ -418,6 +488,13 @@ void main() {
     }
     await open(tester, cash);
     expect(model(tester).rows.length, 50);
+    final header = find.byType(BeeTransactionDayHeader);
+    final scrollable = find.descendant(
+        of: find.byKey(const ValueKey('account-detail-content')),
+        matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(header, 240, scrollable: scrollable);
+    final headerOffset = tester.state<ScrollableState>(scrollable).position.pixels;
+    expect(tester.widget<BeeTransactionDayHeader>(header).totals, isEmpty);
     for (var i = 0; i < 18; i++) {
       await tester.drag(find.byType(ListView).first, const Offset(0, -900));
       await tester.pumpAndSettle();
@@ -426,6 +503,11 @@ void main() {
     expect(loaded.rows.length, 53);
     expect(loaded.rows.map((t) => t.id).toSet().length, 53);
     expect(loaded.hasMore, isFalse);
+    tester.state<ScrollableState>(scrollable).position.jumpTo(headerOffset);
+    await tester.pumpAndSettle();
+    expect(header, findsOneWidget);
+    expect(tester.widget<BeeTransactionDayHeader>(header).totals.single,
+        contains('1,431.00'));
     expect(tester.takeException(), isNull);
     await close(tester);
   });
