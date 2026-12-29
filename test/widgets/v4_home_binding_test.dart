@@ -259,9 +259,9 @@ void main() {
     await tester.pumpAndSettle();
     final list = find.byType(FlutterListView);
     final gesture = await tester.startGesture(tester.getCenter(list));
-    for (var i = 0; i < 9; i++) {
-      await gesture.moveBy(const Offset(0, 30));
-      await tester.pump(const Duration(milliseconds: 20));
+    for (var i = 0; i < 12; i++) {
+      await gesture.moveBy(const Offset(0, 9));
+      await tester.pump(const Duration(milliseconds: 12));
     }
     expect(find.text('松开搜索'), findsOneWidget);
     expect(find.byType(SearchPage), findsNothing);
