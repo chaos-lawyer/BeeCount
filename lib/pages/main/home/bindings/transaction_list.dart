@@ -598,6 +598,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
     }
 
     // 使用FlutterListView渲染列表
+    final journal = widget.leading != null &&
+        Theme.of(context).platform == TargetPlatform.android;
     final list = FlutterListView(
       controller: _controller,
       physics: const BouncingScrollPhysics(),
@@ -668,8 +670,13 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
             Widget header = Column(
               children: [
-                if (!isFirst) const SizedBox(height: 4),
+                if (!isFirst)
+                  if (journal)
+                    const Divider(height: 1, thickness: .6)
+                  else
+                    const SizedBox(height: 4),
                 DaySectionHeader(
+                  prominent: journal,
                   dateText: dateKey,
                   income: dayIncome,
                   expense: dayExpense,
@@ -785,6 +792,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
                           _getAttachmentCountForTransaction(it.t.id);
 
                       return TransactionListItem(
+                        journal: journal,
                         gestureTransaction: it.t,
                         refundedMinor: isExpense && it.t.syncId != null
                             ? _refunded[(it.t.ledgerId, it.t.syncId!)] : null,
@@ -881,7 +889,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
                     },
                   ),
                   if (!isLastInGroup)
-                    BeeDivider.short(indent: 56 + 16, endIndent: 16),
+                    BeeDivider.short(
+                        indent: journal ? 48 : 56 + 16,
+                        endIndent: journal ? 0 : 16),
                 ],
               ),
             );
@@ -916,7 +926,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
   Widget _homeRow(BuildContext context, Widget child, {bool last = false}) {
     if (widget.leading == null) return child;
     return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 17),
+        padding: Theme.of(context).platform == TargetPlatform.android
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(horizontal: 17),
         child: Material(
             color: BeeCardTheme.of(context).surface,
             borderRadius: last

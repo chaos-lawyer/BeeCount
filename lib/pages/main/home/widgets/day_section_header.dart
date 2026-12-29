@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -35,7 +36,7 @@ class DaySectionHeader extends ConsumerWidget {
   final String dateText; // yyyy-MM-dd
   final double income;
   final double expense;
-  final bool flatSurface;
+  final bool flatSurface, prominent;
   final double advances, receipts;
   final bool? hide; // 改为可选,null时使用全局状态
   const DaySectionHeader(
@@ -46,22 +47,25 @@ class DaySectionHeader extends ConsumerWidget {
       this.hide,
       this.advances = 0,
       this.receipts = 0,
+      this.prominent = false,
       this.flatSurface = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shouldHide = hide ?? ref.watch(hideAmountsProvider);
     String fmt(double v) =>
-        v.abs() < 0.005 ? '' : formatMoneyCompact(v, maxDecimals: 2);
+        v.abs() < 0.005 ? '' : formatMoneyCompact(v, trimZeros: !prominent);
     final day = DateTime.tryParse(dateText);
     final l10n = AppLocalizations.of(context);
+    final today = ref.watch(homeTodayProvider);
     final header = Padding(
         padding: EdgeInsets.symmetric(horizontal: flatSurface ? 0 : 21),
         child: BeeTransactionDayHeader(
-            title: day == null
-                ? ''
-                : _dayTitle(l10n, day, ref.watch(homeTodayProvider)),
-            date: dateText,
+            prominent: prominent,
+            title: day == null ? '' : _dayTitle(l10n, day, today),
+            date: prominent && day != null && day.year == today.year
+                ? DateFormat.MMMd(l10n.localeName).format(day)
+                : dateText,
             totals: [
               if (shouldHide == false && fmt(expense).isNotEmpty)
                 '${l10n.reportNetExpense} ${fmt(expense)}',
@@ -91,7 +95,7 @@ class DaySectionHeader extends ConsumerWidget {
           ));
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: BoxConstraints(minHeight: prominent ? 48 : 44),
           child: Align(alignment: Alignment.centerLeft, child: header),
         ),
       ),

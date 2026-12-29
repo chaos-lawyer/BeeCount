@@ -297,10 +297,13 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cards = BeeCardTheme.fromBrightness(theme.brightness);
+    final cards = _androidRecording
+        ? BeeCardTheme.of(context).copyWith(surfaceBlur: 0)
+        : BeeCardTheme.fromBrightness(theme.brightness);
     final l10n = AppLocalizations.of(context);
-    final onPrimary =
-        ThemeData.estimateBrightnessForColor(theme.colorScheme.primary) ==
+    final onPrimary = _androidRecording
+        ? theme.colorScheme.onPrimary
+        : ThemeData.estimateBrightnessForColor(theme.colorScheme.primary) ==
                 Brightness.light
             ? const Color(0xff262829)
             : Colors.white;
@@ -348,8 +351,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
             .select((value) => value.isLoading && !value.hasValue));
     final preferredColumns = kind == 'transfer'
         ? 4
-        : ref.watch(recordingCategoryColumnsProvider
-            .select((preference) => preference.valueOrNull ?? 4));
+        : RecordingCategoryColumns.resolve(
+            context, ref.watch(recordingCategoryColumnsProvider).valueOrNull);
     // Android draws the keypad under the IME. The bottom safe area remains
     // reserved, so only the part above it overlaps the recording frame.
     final inset = MediaQuery.viewInsetsOf(context).bottom;
@@ -380,18 +383,20 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
           ]),
       child: V4PageScaffold(
         resizeToAvoidBottomInset: !_androidRecording,
-        backgroundColor: cards.canvas,
+        backgroundColor: _androidRecording ? cards.surface : cards.canvas,
         body: SafeArea(
           maintainBottomViewPadding: _androidRecording,
           child: AbsorbPointer(
             absorbing: _cardSaving,
             child: Column(children: [
               RecordingHeader(
-                  height: MediaQuery.sizeOf(context).height -
-                              MediaQuery.viewPaddingOf(context).vertical <
-                          720
-                      ? (MediaQuery.sizeOf(context).width <= 340 ? 44 : 46)
-                      : 50,
+                  height: _androidRecording
+                      ? 52
+                      : MediaQuery.sizeOf(context).height -
+                                  MediaQuery.viewPaddingOf(context).vertical <
+                              720
+                          ? (MediaQuery.sizeOf(context).width <= 340 ? 44 : 46)
+                          : 50,
                   labels: [
                     l10n.categoryExpense,
                     l10n.categoryIncome,

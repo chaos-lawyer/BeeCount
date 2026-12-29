@@ -4,9 +4,19 @@ import 'package:flutter/widgets.dart';
 /// dimensions while leaving the original header painter to legacy routes.
 class PageSkinBackdropScope extends InheritedWidget {
   const PageSkinBackdropScope(
-      {super.key, required super.child, this.topInset = 0});
+      {super.key,
+      required super.child,
+      this.topInset = 0,
+      this.hasSkin = false});
 
   final double topInset;
+  final bool hasSkin;
+
+  static bool hasSkinOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<PageSkinBackdropScope>()
+          ?.hasSkin ??
+      false;
   static double? topInsetOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<PageSkinBackdropScope>()
       ?.topInset;
@@ -17,5 +27,5 @@ class PageSkinBackdropScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PageSkinBackdropScope oldWidget) =>
-      topInset != oldWidget.topInset;
+      topInset != oldWidget.topInset || hasSkin != oldWidget.hasSkin;
 }

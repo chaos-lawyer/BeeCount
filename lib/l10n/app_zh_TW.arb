@@ -528,6 +528,8 @@
     "appearanceThemeMode": "外觀模式",
     "appearanceThemeModeDark": "暗黑模式",
     "appearanceThemeModeLight": "亮色模式",
+    "appearanceSystemPalette": "跟隨系統配色",
+    "appearanceSystemPaletteDescription": "背景和選取狀態使用 Android 系統配色，保留主題色和收支顏色",
     "appearanceThemeModeSystem": "跟隨系統",
     "attachmentAdd": "添加圖片",
     "attachmentArchiveInfo": "{count} 個附件，匯出於 {date}",

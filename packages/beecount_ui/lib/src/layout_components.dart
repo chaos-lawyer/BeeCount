@@ -35,7 +35,9 @@ class BeeIconButton extends StatelessWidget {
                 tooltip: label,
                 onPressed: loading ? null : onPressed,
                 style: IconButton.styleFrom(
-                    minimumSize: const Size(44, 44),
+                    minimumSize: theme.platform == TargetPlatform.android
+                        ? const Size(48, 48)
+                        : const Size(44, 44),
                     foregroundColor: color,
                     backgroundColor: selected
                         ? theme.colorScheme.primary.withValues(alpha: .14)
@@ -90,7 +92,8 @@ class BeeBadge extends StatelessWidget {
                               minWidth: count == null ? 8 : 18,
                               minHeight: count == null ? 8 : 18),
                           decoration: BoxDecoration(
-                              color: color ?? Theme.of(context).colorScheme.error,
+                              color:
+                                  color ?? Theme.of(context).colorScheme.error,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                   color: BeeCardTheme.of(context).surface,
@@ -125,6 +128,9 @@ class BeeChoiceChip extends StatelessWidget {
   final Widget? leading, trailing;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
+    final colors = theme.colorScheme;
     final radius = BorderRadius.circular(compact ? 10 : 13);
     final content = Padding(
         padding: EdgeInsets.symmetric(
@@ -132,27 +138,31 @@ class BeeChoiceChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (leading != null) ...[leading!, SizedBox(width: compact ? 5 : 6)],
           if (selected) ...[
-            BeeLineIcon('Check', size: compact ? 12 : 16),
+            BeeLineIcon('Check',
+                size: compact ? 12 : 16,
+                color: android ? colors.onPrimaryContainer : null),
             const SizedBox(width: 6)
           ],
           Flexible(
               child: Text(label,
                   style: TextStyle(
-                      fontSize: compact ? 11 : 13,
+                      fontSize: android && compact ? 12 : (compact ? 11 : 13),
                       height: compact ? 1.5 : null,
-                      color: compact && !selected
-                          ? Theme.of(context).hintColor
-                          : null))),
+                      color: android && selected
+                          ? colors.onPrimaryContainer
+                          : compact && !selected
+                              ? Theme.of(context).hintColor
+                              : null))),
           if (trailing != null) ...[const SizedBox(width: 5), trailing!],
         ]));
     final shape = RoundedRectangleBorder(
         borderRadius: radius,
         side: BorderSide(
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : Colors.transparent));
+            color: selected && !android ? colors.primary : Colors.transparent));
     final color = selected
-        ? Theme.of(context).colorScheme.primary.withValues(alpha: .14)
+        ? (android
+            ? colors.primaryContainer
+            : colors.primary.withValues(alpha: .14))
         : BeeCardTheme.of(context).soft;
     void tap() => onSelected?.call(!selected);
     final visual = Material(

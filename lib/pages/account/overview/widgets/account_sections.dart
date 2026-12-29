@@ -244,7 +244,12 @@ class _AccountGroupSectionState
       );
     }
     final subtotalText = _formatSubtotal(context, display, subtotalByCurrency);
-    final warnColor = isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+    final android = theme.platform == TargetPlatform.android;
+    final warnColor = android
+        ? beeToneColor(context, BeeTone.warning)
+        : isDark
+            ? const Color(0xFFF59E0B)
+            : const Color(0xFFD97706);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -258,11 +263,17 @@ class _AccountGroupSectionState
               key: ValueKey('account-group-header-${widget.group.widgetId}'),
               onTap: () => setState(() => _expanded = !_expanded),
               borderRadius: BorderRadius.circular(21),
-              child: Padding(
+              child: Container(
+                constraints: BoxConstraints(minHeight: android ? 48 : 0),
                 padding: const EdgeInsets.fromLTRB(15, 10, 15, 7),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    if (android) ...[
+                      BeeLineIcon(_expanded ? 'ChevronDown' : 'ChevronRight',
+                          size: 16, color: theme.hintColor),
+                      const SizedBox(width: 6)
+                    ],
                     accountGroupIcon(widget.group.icon, widget.group.builtIn),
                     const SizedBox(width: 6),
                     Expanded(
@@ -274,7 +285,7 @@ class _AccountGroupSectionState
                           Text(
                             '${widget.group.title(context)} (${widget.accounts.length})',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: android ? 13 : 11,
                               fontWeight: FontWeight.w600,
                               color: theme.hintColor,
                             ),
@@ -292,7 +303,7 @@ class _AccountGroupSectionState
                               child: Text(
                                 l.accountGroupHasExcluded,
                                 style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: android ? 11 : 9.5,
                                   fontWeight: FontWeight.w600,
                                   color: warnColor,
                                 ),
@@ -303,7 +314,7 @@ class _AccountGroupSectionState
                     ),
                     const SizedBox(width: 8),
                     Flexible(
-                      flex: 0,
+                      flex: android ? 1 : 0,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: widget.onSubtotalTap,
@@ -315,7 +326,7 @@ class _AccountGroupSectionState
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: android ? 13 : 11,
                             fontWeight: FontWeight.w600,
                             color: widget.accounts
                                         .any((a) => isLiabilityType(a.type)) &&
@@ -327,12 +338,14 @@ class _AccountGroupSectionState
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    BeeLineIcon(
-                      _expanded ? 'ChevronUp' : 'ChevronDown',
-                      size: 13,
-                      color: theme.hintColor,
-                    ),
+                    if (!android) ...[
+                      const SizedBox(width: 6),
+                      BeeLineIcon(
+                        _expanded ? 'ChevronUp' : 'ChevronDown',
+                        size: 13,
+                        color: theme.hintColor,
+                      )
+                    ],
                   ],
                 ),
               ),

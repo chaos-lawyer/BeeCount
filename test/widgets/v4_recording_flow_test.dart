@@ -336,7 +336,7 @@ void main() {
     expect(halfway, isNot(before));
     await tester.pump(const Duration(milliseconds: 60));
     expect(fill(), isNot(halfway));
-    expect(fill(), Theme.of(tester.element(tile)).colorScheme.primary);
+    expect(fill(), Theme.of(tester.element(tile)).colorScheme.primaryContainer);
     expect(tester.getRect(tile), hitBox);
   });
 
@@ -344,7 +344,7 @@ void main() {
     await open(tester, platform: TargetPlatform.android);
     final first = find.byKey(ValueKey('recording-category-$foodId'));
     final fourth = find.widgetWithText(RecordingCategoryTile, '购物');
-    final fifth = find.widgetWithText(RecordingCategoryTile, '居家');
+    final nextRow = find.widgetWithText(RecordingCategoryTile, '娱乐');
     final more = find.byKey(const ValueKey('recording-more-categories'));
     final dock = find.byKey(const ValueKey('recording-dock'));
     final track = find.byKey(const ValueKey('recording-categories-scroll'));
@@ -352,9 +352,9 @@ void main() {
     final initialFourth = tester.getRect(fourth);
     final initialMoreX = tester.getTopLeft(more).dx;
     final dockRect = tester.getRect(dock);
-    final top = tester.getTopLeft(fifth).dy;
+    final top = tester.getTopLeft(nextRow).dy;
     final state = tester.element(track);
-    double offset() => tester.getTopLeft(fifth).dy - top;
+    double offset() => tester.getTopLeft(nextRow).dy - top;
     double progress() =>
         tester
             .widget<RotationTransition>(find.descendant(
@@ -645,8 +645,10 @@ void main() {
       final details =
           tester.getRect(find.byKey(const ValueKey('recording-details')));
       final keypad = tester.getRect(find.byType(RecordingKeypad));
-      expect(categories.top,
-          closeTo((boxes['amount']['y'] as num).toDouble(), .1));
+      expect(
+          categories.top,
+          closeTo(
+              (compact ? 21 : 37) + 52 + (size.width <= 340 ? 6.0 : 8.0), .1));
       expect(
           categories.height,
           greaterThanOrEqualTo(
@@ -666,11 +668,10 @@ void main() {
       final oldBottom = (previous['y'] as num) + (previous['h'] as num);
       expect(keypad.bottom, closeTo(oldBottom, .1));
       expect(save.bottom, closeTo(keypad.bottom, .1));
+      expect(keypad.height, closeTo(compact ? 207 : 223, .1));
+      expect(save.height, closeTo(compact ? 48 : 52, .1));
       expect(
-          keypad.height, closeTo((boxes['keypad']['h'] as num).toDouble(), .1));
-      expect(save.height, closeTo(compact ? 44 : 46, .1));
-      expect(
-          categories.height, greaterThan((boxes['category']['h'] as num) + 45));
+          categories.height, greaterThan((boxes['category']['h'] as num) + 16));
       await capture(tester, 'design-contract-$id');
       expect(tester.takeException(), isNull);
     });
@@ -934,7 +935,7 @@ void main() {
     final amount =
         tester.widget<Text>(find.byKey(const ValueKey('recording-amount')));
     expect(amount.data, '0.00');
-    expect(amount.style!.fontSize, 27);
+    expect(amount.style!.fontSize, 30);
     final account = find.byKey(const ValueKey('recording-account'));
     final date = find.byKey(const ValueKey('recording-date'));
     expect(tester.getRect(account).left,
@@ -952,7 +953,7 @@ void main() {
     await tester.enterText(note, '直接编辑备注');
     expect(find.byType(Dialog), findsNothing);
     expect(tester.widget<TextField>(note).controller!.text, '直接编辑备注');
-    final attachment = find.byKey(const ValueKey('recording-attachments'));
+    final attachment = find.byKey(const ValueKey('recording-more-tools'));
     expect(tester.getCenter(attachment).dy, tester.getCenter(date).dy);
     final value = find.byKey(const ValueKey('recording-amount'));
     expect(tester.getCenter(value).dy, closeTo(tester.getCenter(note).dy, 1));
@@ -961,7 +962,7 @@ void main() {
         greaterThan(tester.getCenter(note).dx));
     final form = find.byKey(const ValueKey('recording-details'));
     final firstKey = find.byKey(const ValueKey('recording-key-1'));
-    expect(tester.getSize(form).height, 89);
+    expect(tester.getSize(form).height, 97);
     expect(tester.getRect(firstKey).top - tester.getRect(form).bottom,
         closeTo(8, .1));
     expect(find.text('清空金额'), findsNothing);
@@ -984,9 +985,9 @@ void main() {
     for (final (r, row) in keys.indexed) {
       for (final (c, id) in row.indexed) {
         final rect = tester.getRect(button(id));
-        expect(rect.top, closeTo(pad.top + r * 51, .1));
+        expect(rect.top, closeTo(pad.top + r * 57, .1));
         expect(rect.left, closeTo(pad.left + c * (pad.width + 5) / 4, .1));
-        expect(rect.height, 46);
+        expect(rect.height, 52);
       }
     }
     expect(button('key-×'), findsNothing);
@@ -1009,7 +1010,7 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
-  recordingTest('安卓工具紧邻日期，小屏横滑工具栏不切换交易类型', (tester) async {
+  recordingTest('安卓短屏更多菜单可见标签与附件，横滑工具栏不切换交易类型', (tester) async {
     await open(tester,
         size: const Size(320, 568),
         textScale: 1.4,
@@ -1021,12 +1022,16 @@ void main() {
     final date = find.byKey(const ValueKey('recording-date'));
     final tag = find.byKey(const ValueKey('recording-tags'));
     final images = find.byKey(const ValueKey('recording-attachments'));
-    expect(
-        tester.getRect(tag).left - tester.getRect(date).right, closeTo(4, .1));
-    expect(tester.getSize(tag).width, greaterThanOrEqualTo(40));
+    final more = find.byKey(const ValueKey('recording-more-tools'));
+    expect(tester.getSize(more).width, greaterThanOrEqualTo(48));
     await tester.drag(toolbar, const Offset(-260, 0));
     await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(tag.hitTestable(), findsOneWidget);
     expect(images.hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(
         tester
             .widget<RecordingHeader>(find.byType(RecordingHeader))
@@ -1059,10 +1064,17 @@ void main() {
   recordingTest('安卓报销和优惠按钮引用可加载的图标资源', (tester) async {
     await open(tester,
         platform: TargetPlatform.android, financialDetailsEnabled: true);
-    for (final action in ['recording-reimburse', 'recording-discount']) {
+    for (final action in ['recording-discount', 'recording-reimburse']) {
+      if (action == 'recording-reimburse') {
+        await press(tester, 'recording-more-tools');
+        await tester.pumpAndSettle();
+      }
       final tool = find.byKey(ValueKey(action));
-      final icon = tester.widget<BeeLineIcon>(
-          find.descendant(of: tool, matching: find.byType(BeeLineIcon)));
+      // The sheet may also contain a trailing navigation icon.
+      final icon = tester
+          .widgetList<BeeLineIcon>(
+              find.descendant(of: tool, matching: find.byType(BeeLineIcon)))
+          .first;
       final svg = await tester.runAsync(() => rootBundle
           .loadString('packages/beecount_ui/assets/icons/${icon.name}.svg'));
       expect(svg, contains('<svg'));
@@ -1190,8 +1202,8 @@ void main() {
       final top = tester.getTopLeft(content);
       final toolbarY =
           tester.getTopLeft(find.byKey(const ValueKey('recording-toolbar'))).dy;
-      expect(tester.getSize(firstKey).height, closeTo(46 * percent / 100, .01));
-      expect(keypad.height, closeTo(4 * 46 * percent / 100 + 15, .01));
+      expect(tester.getSize(firstKey).height, closeTo(52 * percent / 100, .01));
+      expect(keypad.height, closeTo(4 * 52 * percent / 100 + 15, .01));
       await tester.enterText(note, '工资补发');
       addTearDown(tester.view.resetViewInsets);
       for (final inset in <double>[
@@ -1250,7 +1262,7 @@ void main() {
     final pad = find.byType(RecordingKeypad);
     final content = find.byKey(const ValueKey('recording-content'));
     expect(tester.getSize(content).height, greaterThanOrEqualTo(44));
-    expect(tester.getSize(pad).height, lessThan(4 * 44 * 1.35 + 15));
+    expect(tester.getSize(pad).height, lessThan(4 * 48 * 1.35 + 15));
     expect(tester.getBottomRight(pad).dy, closeTo(480 - 34 - 12, .1));
     final note = find.byKey(const ValueKey('recording-note'));
     await tester.enterText(note, '短屏');
@@ -1345,6 +1357,7 @@ void main() {
   recordingTest('记账页切换快捷分类列数并保留草稿与账单标记', (tester) async {
     final home = (await repo.getAllCategories())
         .singleWhere((category) => category.name == '居家');
+    SharedPreferences.setMockInitialValues({'recording_category_columns': 4});
     final homeChild = await repo.createSubCategory(
         parentId: home.id, name: '家居用品', kind: 'expense', icon: 'home');
     await open(tester);
@@ -3127,13 +3140,16 @@ void main() {
   });
 
   for (final skin in ['none', 'anniversary', 'anniv_cake']) {
-    recordingTest('整页皮肤 $skin 可以透过键盘间隙，固定保存区仍可操作', (tester) async {
+    recordingTest('键盘间隙显示画布或整页皮肤 $skin，固定保存区仍可操作', (tester) async {
       await open(tester, skin: skin);
       expectFlatEditor(tester);
       final dock = find.byKey(const ValueKey('recording-dock'));
       final material = tester.widget<Material>(
           find.ancestor(of: dock, matching: find.byType(Material)).first);
-      expect(material.color, Colors.transparent, reason: '不再用实色画布遮住整页动态背景');
+      final cards = BeeCardTheme.of(tester.element(dock));
+      expect(
+          material.color, skin == 'none' ? cards.canvas : Colors.transparent);
+      if (skin == 'none') expect(material.color, isNot(cards.surface));
       final save = find.byKey(const ValueKey('recording-save'));
       final before = tester.getRect(save);
       await category(tester, foodId);
@@ -3335,7 +3351,7 @@ void main() {
         findsNothing);
     expect(
         tester.getSize(find.byKey(const ValueKey('adjustment-key-1'))).height,
-        closeTo(46 * 1.15, .1));
+        closeTo(52 * 1.15, .1));
     expect(adjustmentAmount(tester), '1.25');
     await adjustmentInput(tester, '3');
     expect(adjustmentAmount(tester), '3.00');
@@ -3476,7 +3492,7 @@ void main() {
         isTrue);
     expect(
         tester.getSize(find.byKey(const ValueKey('adjustment-key-1'))).height,
-        closeTo(44 * 1.35, .1));
+        closeTo(48 * 1.35, .1));
     final checkbox = find.byKey(const ValueKey('adjustment-fee-deducted'));
     expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
     await adjustmentInput(tester, '3.25');

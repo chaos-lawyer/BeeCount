@@ -84,7 +84,7 @@ class RecordingMoreCategoriesButton extends StatelessWidget {
   const RecordingMoreCategoriesButton({super.key, required this.onPressed});
 
   final VoidCallback onPressed;
-  static const height = 44.0;
+  static const height = 48.0;
 
   @override
   Widget build(BuildContext context) {
@@ -335,7 +335,8 @@ class _RecordingCategorySectionState
     bool narrow,
   ) {
     const denseColumns = 5;
-    const horizontalPadding = 13.0;
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    final horizontalPadding = android && box.maxWidth >= 320 ? 2.0 : 13.0;
     const childPadding = 8.0;
     const childGap = 6.0;
     const childChrome = 2 * (childGap + childPadding);
@@ -366,7 +367,7 @@ class _RecordingCategorySectionState
               ),
             ))
         .toList();
-    final verticalPadding = narrow ? 2.0 : 10.0;
+    final verticalPadding = box.maxHeight < 72 ? 0.0 : (narrow ? 2.0 : 10.0);
     final width = math.max(0.0, box.maxWidth - 2 * horizontalPadding);
     final useFiveColumns = widget.preferredColumns == denseColumns &&
         width >= denseColumns * kMinInteractiveDimension;
@@ -393,8 +394,7 @@ class _RecordingCategorySectionState
       return inDetails
           ? const SizedBox.shrink()
           : Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: horizontalPadding),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
               child: Align(
                 alignment: Alignment.bottomRight,
                 child: RecordingMoreCategoriesButton(onPressed: _more),
@@ -452,7 +452,8 @@ class _RecordingCategorySectionState
         hasChildren: hasChildren,
         expanded: showChildren && expandedParent?.id == category.id,
         imageIcon: category.iconType == 'custom',
-        icon: RecordingCategoryIcon(category: category, size: 18),
+        icon:
+            RecordingCategoryIcon(category: category, size: android ? 22 : 18),
         onTap: () {
           if (!hasChildren) {
             setState(() {

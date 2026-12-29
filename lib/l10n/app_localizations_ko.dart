@@ -2740,6 +2740,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appearanceThemeMode => '화면 모드';
 
   @override
+  String get appearanceSystemPalette => 'Use system colors';
+
+  @override
+  String get appearanceSystemPaletteDescription => 'Match backgrounds and selections to Android. Keep brand and transaction colors.';
+
+  @override
   String get appearanceThemeModeSystem => '시스템 따르기';
 
   @override

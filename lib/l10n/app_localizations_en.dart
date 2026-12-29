@@ -2740,6 +2740,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceThemeMode => 'Appearance';
 
   @override
+  String get appearanceSystemPalette => 'Use system colors';
+
+  @override
+  String get appearanceSystemPaletteDescription => 'Match backgrounds and selections to Android. Keep brand and transaction colors.';
+
+  @override
   String get appearanceThemeModeSystem => 'Follow System';
 
   @override

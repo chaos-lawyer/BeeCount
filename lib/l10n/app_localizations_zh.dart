@@ -2740,6 +2740,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceThemeMode => '外观模式';
 
   @override
+  String get appearanceSystemPalette => '跟随系统配色';
+
+  @override
+  String get appearanceSystemPaletteDescription => '背景和选中状态使用安卓系统配色，保留主题色和收支颜色';
+
+  @override
   String get appearanceThemeModeSystem => '跟随系统';
 
   @override
@@ -15595,6 +15601,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get appearanceThemeMode => '外觀模式';
+
+  @override
+  String get appearanceSystemPalette => '跟隨系統配色';
+
+  @override
+  String get appearanceSystemPaletteDescription => '背景和選取狀態使用 Android 系統配色，保留主題色和收支顏色';
 
   @override
   String get appearanceThemeModeSystem => '跟隨系統';

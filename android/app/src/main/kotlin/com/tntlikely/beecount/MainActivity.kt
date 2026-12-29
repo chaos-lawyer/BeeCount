@@ -182,6 +182,15 @@ class MainActivity: FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.system_palette")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "accent") {
+                    result.success(systemPaletteAccent(this))
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         statementChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "com.beecount.statement_reminders").apply {
             val context = applicationContext

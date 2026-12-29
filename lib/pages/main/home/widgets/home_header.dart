@@ -107,6 +107,7 @@ class HomeHeaderBinding extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final style = ref.watch(homeSummaryStyleProvider);
+    final android = Theme.of(context).platform == TargetPlatform.android;
     ref.watch(headerStyleProvider);
     final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
@@ -170,6 +171,16 @@ class HomeHeaderBinding extends ConsumerWidget {
                 value: 'calendar',
                 label: l.calendarTitle,
                 icon: const BeeLineIcon('CalendarDays', size: 20)),
+            if (android)
+              BeeMenuAction(
+                  value: 'budget',
+                  label: l.budgetTitle,
+                  icon: const BeeLineIcon('ChartPie', size: 20)),
+            if (android)
+              BeeMenuAction(
+                  value: 'reimbursement',
+                  label: l.recordingReimbursement,
+                  icon: const BeeLineIcon('ReceiptText', size: 20)),
             if (showAiTasksMenu)
               BeeMenuAction(
                   value: 'ai-tasks',
@@ -221,9 +232,11 @@ class HomeHeaderBinding extends ConsumerWidget {
     return PrimaryHeader(
         title: '',
         showTitleSection: false,
-        padding: const EdgeInsets.fromLTRB(17, 4, 17, 4),
+        padding: android
+            ? const EdgeInsetsDirectional.only(start: 13, end: 8)
+            : const EdgeInsets.fromLTRB(17, 4, 17, 4),
         content: SizedBox(
-            height: 56,
+            height: android ? 54 : 56,
             child: Row(children: [
               Expanded(
                   child: Stack(alignment: Alignment.center, children: [
@@ -232,7 +245,9 @@ class HomeHeaderBinding extends ConsumerWidget {
                       1 - progress,
                       !collapsed,
                       HomeIdentityBinding(
-                          onLedgerTap: onLedger, actions: identityActions)),
+                          ledgerFirst: android,
+                          onLedgerTap: onLedger,
+                          actions: identityActions)),
                 if (progress > 0)
                   _phase(progress, collapsed, _compactToolbar(context, ref)),
               ])),
@@ -281,7 +296,9 @@ class HomeHeaderBinding extends ConsumerWidget {
           flex: 2,
           child: Align(
               child: choice(
-                  '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}',
+                  homeMonthLabel(l, month,
+                      android:
+                          Theme.of(context).platform == TargetPlatform.android),
                   jumping ? null : onMonth,
                   const ValueKey('home-compact-month')))),
     ]);

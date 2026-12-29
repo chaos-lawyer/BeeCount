@@ -90,13 +90,14 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     final current = policy;
     if (current == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    final overview = ref.watch(budgetOverviewProvider);
-    final showBudget =
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    final overview = android ? null : ref.watch(budgetOverviewProvider);
+    final showBudget = overview != null &&
         ref.watch(homeSummaryStyleProvider) == BeeHomeSummaryStyle.full &&
-            budget &&
-            overview.hasValue &&
-            !overview.hasError &&
-            overview.valueOrNull?.totalBudget == null;
+        budget &&
+        overview.hasValue &&
+        !overview.hasError &&
+        overview.valueOrNull?.totalBudget == null;
     final label =
         labelForDate(current.now, ref.watch(currentMonthStartDayProvider));
     final lastMonth = DateTime(label.year, label.month - 1);
@@ -176,6 +177,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     final creditReminders =
         ref.watch(homeCreditCardRemindersProvider(current.preferences));
     final cards = <Widget>[
+      if (android)
+        for (final notice in creditReminders) _creditReminder(context, notice),
       AnnualInvitation(
         blocked: aiTaskBanner != null || showCloudVersion,
         onClassic: widget.onAnnual,
@@ -196,7 +199,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
                 .dismiss(cloudCompat.dismissPairKey),
           ),
         ),
-      for (final notice in creditReminders) _creditReminder(context, notice),
+      if (!android)
+        for (final notice in creditReminders) _creditReminder(context, notice),
       if (monthly)
         _notice(context,
             icon: 'Sparkles',
@@ -226,34 +230,110 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     final card = notice.card;
     final today = ref.watch(localDayProvider);
     final due = notice.due;
-    final status = due.isBefore(today)
+    final days = DateTime.utc(due.year, due.month, due.day)
+        .difference(DateTime.utc(today.year, today.month, today.day))
+        .inDays;
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    final status = days < 0
         ? l.creditStatementPastDue
-        : due == today
+        : days == 0
             ? l.creditStatementDueTodayShort
-            : l.creditCardDaysUntilPayment(DateTime.utc(
-                    due.year, due.month, due.day)
-                .difference(DateTime.utc(today.year, today.month, today.day))
-                .inDays);
+            : android
+                ? l.creditStatementDaysLeft(days)
+                : l.creditCardDaysUntilPayment(days);
     final amount = ref.watch(hideAmountsProvider)
         ? '••••'
         : '${getDistinctCurrencySymbol(card.currency)}${formatMoneyCompact(notice.amount, trimZeros: false)}';
-    return _notice(context,
-        key: ValueKey('home-credit-reminder-${card.id}'),
-        icon: 'CreditCard',
-        label: '${card.name} · $status',
-        detail:
-            '${DateFormat.Md(l.localeName).format(due)} · ${l.creditStatementRemaining} $amount',
-        action: l.creditCardReminderPaid,
-        // 只有实际保存到这张卡的还款才改变提醒，导航返回值不代表保存成功。
-        onOpen: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-                builder: (_) => TransactionEditorPage(
-                    initialKind: 'transfer',
-                    initialToAccountId: card.id,
-                    initialCurrencyCode: card.currency,
-                    initialAmount: notice.amount,
-                    quickAdd: true))));
+    final key = ValueKey('home-credit-reminder-${card.id}');
+    final date = DateFormat.Md(l.localeName).format(due);
+    // 只有保存到这张卡的还款才改变提醒，导航返回值不代表保存成功。
+    void repay() {
+      Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) => TransactionEditorPage(
+                  initialKind: 'transfer',
+                  initialToAccountId: card.id,
+                  initialCurrencyCode: card.currency,
+                  initialAmount: notice.amount,
+                  quickAdd: true)));
+    }
+
+    if (!android) {
+      return _notice(context,
+          key: key,
+          icon: 'CreditCard',
+          label: '${card.name} · $status',
+          detail: '$date · ${l.creditStatementRemaining} $amount',
+          action: l.creditCardReminderPaid,
+          onOpen: repay);
+    }
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: BeeSurface(
+        borderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Semantics(
+            liveRegion: true,
+            child: Row(children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12)),
+                child: BeeLineIcon('CreditCard',
+                    size: 21, color: colors.onPrimaryContainer),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(card.name,
+                      style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600)),
+                  Tooltip(
+                      message: date,
+                      child: Text(
+                          '$status · ${l.creditStatementRemaining} $amount',
+                          style: TextStyle(
+                              fontSize: 12,
+                              height: 1.55,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                              color: days < 0
+                                  ? colors.error
+                                  : colors.onSurfaceVariant))),
+                ],
+              )),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 112),
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: colors.primaryContainer,
+                      foregroundColor: colors.onPrimaryContainer,
+                      minimumSize: const Size(48, 34),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
+                    ),
+                    onPressed: repay,
+                    child: Text(l.creditCardReminderPaid,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                  )),
+            ])),
+      ),
+    );
   }
 
   Widget _notice(BuildContext context,

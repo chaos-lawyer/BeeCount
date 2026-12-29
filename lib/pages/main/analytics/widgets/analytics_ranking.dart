@@ -34,15 +34,18 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
         hide = ref.watch(hideAmountsProvider);
-    String amount(double n) =>
-        hide ? '****' : formatMoneyCompact(n, signed: false);
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    String amount(double n) => hide
+        ? '****'
+        : formatMoneyCompact(n, signed: false, trimZeros: !android);
     BeeRankItem item(String id, String name, Category? category, double total,
             [List<BeeRankItem> children = const []]) =>
         BeeRankItem(
             id: id,
             label: CategoryUtils.getDisplayName(name, context),
             amount: amount(total),
-            fraction: widget.data.total == 0 ? 0 : total / widget.data.total,
+            fraction:
+                hide || widget.data.total == 0 ? 0 : total / widget.data.total,
             description: hide
                 ? '****'
                 : '${(widget.data.total == 0 ? 0 : total / widget.data.total * 100).toStringAsFixed(1)}%',
@@ -136,7 +139,10 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
                     ? l.v4InsightsCollapseCategories
                     : l.v4InsightsAllCategories(list.length),
                 style: TextStyle(
-                    fontSize: 11, color: Theme.of(context).hintColor)))
+                    fontSize: android ? 13 : 11,
+                    color: android
+                        ? Theme.of(context).colorScheme.secondary
+                        : Theme.of(context).hintColor)))
     ]);
   }
 }
@@ -184,7 +190,7 @@ class _AnalyticsPieState extends ConsumerState<AnalyticsPie> {
         items: entries
             .map((e) => BeeAnalyticsShare(
                 label: e.name,
-                fraction: e.total / widget.data.total,
+                fraction: hide ? 0 : e.total / widget.data.total,
                 valueLabel: hide
                     ? '****'
                     : '${(e.total / widget.data.total * 100).toStringAsFixed(1)}%'))

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/android_palette_provider.dart';
 import '../../providers/recording_preferences.dart';
 import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
@@ -135,6 +136,19 @@ class _AppearanceSettingsPageState
                           )
                       ],
                       (v) => ref.read(themeModeProvider.notifier).state = v)),
+              if (!kIsWeb &&
+                  Theme.of(context).platform == TargetPlatform.android &&
+                  ref.watch(androidPaletteSeedProvider).valueOrNull != null)
+                BeeToggleRow(
+                    title: l.appearanceSystemPalette,
+                    subtitle: l.appearanceSystemPaletteDescription,
+                    leading: const BeeLineIcon('SunMoon'),
+                    value:
+                        ref.watch(followAndroidPaletteProvider).valueOrNull ??
+                            false,
+                    onChanged: ref
+                        .read(followAndroidPaletteProvider.notifier)
+                        .setEnabled),
               entry('Palette', l.personalizeTitle, l.personalizeSubtitle,
                   () => open(const PersonalizePage())),
               if (ref.watch(headerSkinsEnabledProvider))

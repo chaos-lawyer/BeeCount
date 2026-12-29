@@ -25,78 +25,105 @@ class BeeAnalyticsProportion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
     final index = selected.clamp(0, items.length - 1),
         item = items[index],
-        muted = Theme.of(context).hintColor,
-        accent = Theme.of(context).colorScheme.primary;
+        muted = android ? theme.colorScheme.onSurfaceVariant : theme.hintColor,
+        accent =
+            android ? theme.colorScheme.secondary : theme.colorScheme.primary;
     return LayoutBuilder(builder: (context, bounds) {
-      final compact = bounds.maxWidth < 280, diameter = compact ? 111.0 : 132.0;
-      return Column(children: [
-        Row(children: [
-          Semantics(
-              image: true,
-              label: '${item.label} ${item.valueLabel}',
-              child: SizedBox(
-                  width: diameter,
-                  height: diameter,
-                  child: CustomPaint(
-                      painter: _SharePainter(
-                          item.fraction, accent, BeeCardTheme.of(context).soft),
-                      child: Center(
+      final compact = bounds.maxWidth < 280;
+      final stacked = android &&
+          bounds.maxWidth < 245 * MediaQuery.textScalerOf(context).scale(1);
+      final diameter = stacked
+          ? math.min(bounds.maxWidth, 156.0)
+          : compact
+              ? 111.0
+              : 132.0;
+      final ring = Semantics(
+          image: true,
+          label: '${item.label} ${item.valueLabel}',
+          child: SizedBox(
+              width: diameter,
+              height: diameter,
+              child: CustomPaint(
+                  painter: _SharePainter(
+                      item.fraction, accent, BeeCardTheme.of(context).soft),
+                  child: Center(
+                      child: SizedBox(
+                          width: diameter * (android ? .52 : .62),
                           child:
                               Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 10, color: muted)),
-                        const SizedBox(height: 3),
-                        FittedBox(
-                            child: Text(item.valueLabel,
+                            Text(item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontSize: compact ? 20 : 22,
-                                    fontWeight: FontWeight.w600)))
-                      ]))))),
-          SizedBox(width: compact ? 15 : 19),
-          Expanded(
-              child: Column(children: [
-            for (var i = 0; i < items.length; i++)
-              Semantics(
-                  selected: i == index,
-                  child: InkWell(
-                      key: ValueKey('analytics-share-$i'),
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => onSelected(i),
-                      child: ConstrainedBox(
-                          constraints:
-                              BoxConstraints(minHeight: compact ? 29 : 32),
-                          child: Row(children: [
-                            Container(
-                                width: 5,
-                                height: 5,
-                                decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: i == index
-                                        ? accent
-                                        : muted.withValues(alpha: .25))),
-                            const SizedBox(width: 6),
-                            Expanded(
-                                child: Text(items[i].label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    fontSize: android ? 12 : 10, color: muted)),
+                            const SizedBox(height: 3),
+                            FittedBox(
+                                child: Text(item.valueLabel,
                                     style: TextStyle(
-                                        fontSize: compact ? 10 : 11))),
-                            const SizedBox(width: 6),
-                            Text(items[i].valueLabel,
+                                        fontSize: compact ? 20 : 22,
+                                        fontWeight: FontWeight.w600)))
+                          ]))))));
+      final legend = Column(children: [
+        for (var i = 0; i < items.length; i++)
+          Semantics(
+              selected: i == index,
+              child: InkWell(
+                  key: ValueKey('analytics-share-$i'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onSelected(i),
+                  child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          minHeight: android
+                              ? 48
+                              : compact
+                                  ? 29
+                                  : 32),
+                      child: Row(children: [
+                        Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i == index
+                                    ? accent
+                                    : muted.withValues(alpha: .25))),
+                        const SizedBox(width: 6),
+                        Expanded(
+                            child: Text(items[i].label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontSize: compact ? 10 : 11,
-                                    fontWeight: FontWeight.w500))
-                          ]))))
-          ]))
-        ]),
+                                    fontSize: android
+                                        ? 13
+                                        : compact
+                                            ? 10
+                                            : 11))),
+                        const SizedBox(width: 6),
+                        Text(items[i].valueLabel,
+                            style: TextStyle(
+                                fontSize: android
+                                    ? 13
+                                    : compact
+                                        ? 10
+                                        : 11,
+                                fontWeight: FontWeight.w500))
+                      ]))))
+      ]);
+      return Column(children: [
+        if (stacked) ...[ring, legend] else
+          Row(children: [
+            ring,
+            SizedBox(width: compact ? 15 : 19),
+            Expanded(child: legend)
+          ]),
         const SizedBox(height: 10),
         Text(hint,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 9, color: muted))
+            style: TextStyle(fontSize: android ? 12 : 9, color: muted))
       ]);
     });
   }
@@ -136,103 +163,152 @@ class BeeAnalyticsRankingList extends StatelessWidget {
   final Set<String> expanded;
   final ValueChanged<String> onExpand, onDetail;
   @override
-  Widget build(BuildContext context) => Column(children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0)
-            Divider(height: 1, color: BeeCardTheme.of(context).divider),
-          _row(context, items[i]),
-          if (expanded.contains(items[i].id))
-            Padding(
-                padding: const EdgeInsets.only(left: 37, bottom: 10),
-                child: Column(children: [
-                  for (final child in items[i].children)
-                    InkWell(
-                        key: ValueKey('analytics-child-${child.id}'),
-                        onTap: () => onDetail(child.id),
-                        child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 43),
-                            child: Row(children: [
-                              SizedBox(
-                                  width: 28,
-                                  height: 28,
-                                  child: Center(child: child.icon)),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                  child: Text(child.label,
-                                      style: const TextStyle(fontSize: 11))),
-                              const SizedBox(width: 6),
-                              Text(child.amount,
-                                  style: const TextStyle(fontSize: 11)),
-                              const SizedBox(width: 5),
-                              const BeeLineIcon('ChevronRight', size: 12)
-                            ])))
-                ]))
-        ]
-      ]);
-  Widget _row(BuildContext context, BeeRankItem item) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 66),
-      child: Row(children: [
-        InkWell(
-            key: ValueKey('analytics-category-icon-${item.id}'),
-            onTap: () => onDetail(item.id),
-            child: SizedBox(
-                width: 38, height: 44, child: Center(child: item.icon))),
-        const SizedBox(width: 7),
-        Expanded(
-            child: InkWell(
-                key: ValueKey('analytics-category-detail-${item.id}'),
-                onTap: () => onDetail(item.id),
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(children: [
-                            Expanded(
-                                child: Text(item.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12))),
-                            const SizedBox(width: 9),
-                            Flexible(
-                                child: Text(item.amount,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12)))
-                          ]),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: LinearProgressIndicator(
-                                  value: item.fraction.clamp(0, 1),
-                                  minHeight: 3,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  backgroundColor:
-                                      BeeCardTheme.of(context).soft))
-                        ])))),
-        if (item.description != null)
+  Widget build(BuildContext context) {
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    return Column(children: [
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0) Divider(height: 1, color: BeeCardTheme.of(context).divider),
+        _row(context, items[i], android),
+        if (expanded.contains(items[i].id))
           Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Text(item.description!,
-                  style: TextStyle(
-                      fontSize: 10, color: Theme.of(context).hintColor))),
-        SizedBox(
-            width: 27,
-            child: IconButton(
-                key: ValueKey('analytics-category-expand-${item.id}'),
-                padding: EdgeInsets.zero,
-                tooltip: item.label,
-                onPressed: () => item.children.isNotEmpty
-                    ? onExpand(item.id)
-                    : onDetail(item.id),
-                icon: BeeLineIcon(
-                    item.children.isEmpty
-                        ? 'ChevronRight'
-                        : expanded.contains(item.id)
-                            ? 'ChevronUp'
-                            : 'ChevronDown',
-                    size: 14)))
-      ]));
+              padding: const EdgeInsets.only(left: 37, bottom: 10),
+              child: Column(children: [
+                for (final child in items[i].children)
+                  InkWell(
+                      key: ValueKey('analytics-child-${child.id}'),
+                      onTap: () => onDetail(child.id),
+                      child: ConstrainedBox(
+                          constraints:
+                              BoxConstraints(minHeight: android ? 48 : 43),
+                          child: Row(children: [
+                            SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: Center(child: child.icon)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(child.label,
+                                    style: TextStyle(
+                                        fontSize: android ? 13 : 11))),
+                            const SizedBox(width: 6),
+                            Expanded(
+                                child: FittedBox(
+                                    alignment: Alignment.centerRight,
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(child.amount,
+                                        style: TextStyle(
+                                            fontSize: android ? 13 : 11,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ])))),
+                            const SizedBox(width: 5),
+                            const BeeLineIcon('ChevronRight', size: 12)
+                          ])))
+              ]))
+      ]
+    ]);
+  }
+
+  Widget _row(BuildContext context, BeeRankItem item, bool android) {
+    final theme = Theme.of(context);
+    final bar = ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+            value: item.fraction.clamp(0, 1),
+            minHeight: android ? 5 : 3,
+            color: android
+                ? theme.colorScheme.secondary
+                : theme.colorScheme.primary,
+            backgroundColor: android
+                ? theme.colorScheme.secondary.withValues(alpha: .10)
+                : BeeCardTheme.of(context).soft));
+    return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 66),
+        child: Row(children: [
+          InkWell(
+              key: ValueKey('analytics-category-icon-${item.id}'),
+              onTap: () => onDetail(item.id),
+              child: SizedBox(
+                  width: android ? 48 : 38,
+                  height: android ? 48 : 44,
+                  child: Center(child: item.icon))),
+          const SizedBox(width: 7),
+          Expanded(
+              child: InkWell(
+                  key: ValueKey('analytics-category-detail-${item.id}'),
+                  onTap: () => onDetail(item.id),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(children: [
+                              Expanded(
+                                  child: Text(item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: android ? 14 : 12,
+                                          fontWeight: android
+                                              ? FontWeight.w500
+                                              : null))),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                  child: FittedBox(
+                                      alignment: Alignment.centerRight,
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(item.amount,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                              fontSize: android ? 15 : 12,
+                                              fontWeight: android
+                                                  ? FontWeight.w600
+                                                  : null,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures()
+                                              ]))))
+                            ]),
+                            SizedBox(height: android ? 4 : 8),
+                            if (android && item.description != null)
+                              Row(children: [
+                                Expanded(child: bar),
+                                const SizedBox(width: 8),
+                                Text(item.description!,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
+                                        ]))
+                              ])
+                            else
+                              bar
+                          ])))),
+          if (!android && item.description != null)
+            Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Text(item.description!,
+                    style: TextStyle(
+                        fontSize: 10, color: Theme.of(context).hintColor))),
+          SizedBox(
+              width: android ? 48 : 27,
+              child: IconButton(
+                  key: ValueKey('analytics-category-expand-${item.id}'),
+                  padding: EdgeInsets.zero,
+                  tooltip: item.label,
+                  onPressed: () => item.children.isNotEmpty
+                      ? onExpand(item.id)
+                      : onDetail(item.id),
+                  icon: BeeLineIcon(
+                      item.children.isEmpty
+                          ? 'ChevronRight'
+                          : expanded.contains(item.id)
+                              ? 'ChevronUp'
+                              : 'ChevronDown',
+                      size: android ? 17 : 14)))
+        ]));
+  }
 }
 
 class BeeAnalyticsComposition extends StatelessWidget {
@@ -249,38 +325,47 @@ class BeeAnalyticsComposition extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(children: [
         _cell(context, incomeLabel, income, onIncome),
-        const SizedBox(width: 12),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SizedBox(
+              height: 36,
+              child: VerticalDivider(
+                  width: 30, color: BeeCardTheme.of(context).divider))
+        else
+          const SizedBox(width: 12),
         _cell(context, expenseLabel, expense, onExpense)
       ]);
-  Widget _cell(BuildContext context, String label, String value,
-          VoidCallback onTap) =>
-      Expanded(
-          child: Material(
-              color: BeeCardTheme.of(context).soft,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
-                  onTap: onTap,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(children: [
-                              Expanded(
-                                  child: Text(label,
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          color: Theme.of(context).hintColor))),
-                              BeeLineIcon('ChevronRight',
-                                  size: 12, color: Theme.of(context).hintColor)
-                            ]),
-                            const SizedBox(height: 7),
-                            FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(value,
-                                    style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600)))
-                          ])))));
+  Widget _cell(
+      BuildContext context, String label, String value, VoidCallback onTap) {
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    return Expanded(
+        child: Material(
+            color: android ? Colors.transparent : BeeCardTheme.of(context).soft,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                    padding:
+                        android ? EdgeInsets.zero : const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Expanded(
+                                child: Text(label,
+                                    style: TextStyle(
+                                        fontSize: android ? 12 : 10,
+                                        color: Theme.of(context).hintColor))),
+                            BeeLineIcon('ChevronRight',
+                                size: 12, color: Theme.of(context).hintColor)
+                          ]),
+                          const SizedBox(height: 7),
+                          FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(value,
+                                  style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600)))
+                        ])))));
+  }
 }

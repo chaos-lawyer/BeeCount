@@ -55,6 +55,7 @@ class TransactionListItem extends ConsumerWidget {
   /// v30 多币种:折账本本位币快照。外币交易在金额右下角显示 ≈ 折算小字(反馈13)。
   final double? nativeAmount;
   final double? horizontalInset;
+  final bool journal;
   final bool isExpense; // 决定正负号
   final bool isTransfer; // 是否为转账（转账不显示正负号）
   /// Account history: -1 out, 1 in, 0 same account. Other lists stay neutral.
@@ -91,6 +92,7 @@ class TransactionListItem extends ConsumerWidget {
 
   const TransactionListItem({
     super.key,
+    this.journal = false,
     required this.icon,
     this.category,
     required this.title,
@@ -140,21 +142,68 @@ class TransactionListItem extends ConsumerWidget {
         : Color(parsed);
   }
 
-  Widget _transactionIcon(BuildContext context, {required bool receipt}) {
-    final color = BeeTokens.textSecondary(context);
+  // The tint belongs to the category symbol, never the sign or transaction
+  // type. User-provided artwork keeps its own colors on the Android journal.
+  (Color, Color) _categoryColors(BuildContext context) {
+    if (!journal) {
+      return (BeeCardTheme.of(context).soft, BeeTokens.textSecondary(context));
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (category?.icon) {
+      'restaurant' || 'restaurant_menu' || 'fastfood' || 'local_dining' => dark
+          ? (const Color(0xff3e3422), const Color(0xfff3ce8e))
+          : (const Color(0xfffff5dc), const Color(0xff754b12)),
+      'train' ||
+      'directions_subway' ||
+      'directions_car' ||
+      'directions_bus' =>
+        dark
+            ? (const Color(0xff273950), const Color(0xffa1c1ec))
+            : (const Color(0xffe8f1ff), const Color(0xff355e93)),
+      'shopping_basket' || 'shopping_bag' || 'shopping_cart' || 'movie' => dark
+          ? (const Color(0xff3d315b), const Color(0xffdfc7ff))
+          : (const Color(0xfff1ecfb), const Color(0xff76559c)),
+      'home' || 'coffee' || 'local_cafe' => dark
+          ? (const Color(0xff462f25), const Color(0xffefbb9b))
+          : (const Color(0xfffff0e3), const Color(0xff915228)),
+      _ => dark
+          ? (const Color(0xff193d3c), const Color(0xff8cdbce))
+          : (const Color(0xffe2f3ef), const Color(0xff09675d)),
+    };
+  }
+
+  Widget _transactionIcon(BuildContext context,
+      {required bool receipt, required Color color}) {
     if (receipt) return Icon(Icons.call_received, size: 19, color: color);
     final source = category;
     if (source == null) return Icon(icon, size: 19, color: color);
-    final glyph = RecordingCategoryIcon(category: source, size: 19, color: color);
-    if (source.iconType != 'custom') return glyph;
+    final glyph =
+        RecordingCategoryIcon(category: source, size: 19, color: color);
+    if (source.iconType != 'custom' || journal) return glyph;
 
     // Preserve shading and transparency in custom artwork, only in this list.
     return ColorFiltered(
       colorFilter: const ColorFilter.matrix([
-        .2126, .7152, .0722, 0, 0,
-        .2126, .7152, .0722, 0, 0,
-        .2126, .7152, .0722, 0, 0,
-        0, 0, 0, 1, 0,
+        .2126,
+        .7152,
+        .0722,
+        0,
+        0,
+        .2126,
+        .7152,
+        .0722,
+        0,
+        0,
+        .2126,
+        .7152,
+        .0722,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
       ]),
       child: glyph,
     );
@@ -261,8 +310,15 @@ class TransactionListItem extends ConsumerWidget {
     final preferences = transaction == null || isSelectionMode
         ? null
         : ref.watch(transactionGesturePreferencesProvider).valueOrNull;
-    final tap = preferences?[TransactionGesture.tap] ??
+    final region = journal ? JournalDetailRegion.of(context) : null;
+    final requestedTap = preferences?[TransactionGesture.tap] ??
         TransactionGestureAction.pageDefault;
+    final tap = region != null &&
+            transaction != null &&
+            !isSelectionMode &&
+            requestedTap == TransactionGestureAction.pageDefault
+        ? TransactionGestureAction.details
+        : requestedTap;
 
     final refundEnabled = supportsExpenseSettlement(transaction) &&
         (preferences?.containsValue(TransactionGestureAction.refund) ??
@@ -275,11 +331,16 @@ class TransactionListItem extends ConsumerWidget {
       beforeGestureAction?.call();
       switch (action) {
         case TransactionGestureAction.details:
-          await Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => TransactionDetailPage(
-                  transactionId: transaction.id,
-                  ledgerId: transaction.ledgerId,
-                  allLedgers: gestureAllLedgers)));
+          final page = TransactionDetailPage(
+              transactionId: transaction.id,
+              ledgerId: transaction.ledgerId,
+              allLedgers: gestureAllLedgers);
+          if (region != null) {
+            await region.open(context, page);
+          } else {
+            await Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => page));
+          }
         case TransactionGestureAction.edit:
           await TransactionEditUtils.editTransaction(
               context, ref, transaction, category);
@@ -327,7 +388,8 @@ class TransactionListItem extends ConsumerWidget {
         return null;
       }
       final linked = action == TransactionGestureAction.copy &&
-          transaction != null && TransactionEditUtils.linksToOriginal(transaction);
+          transaction != null &&
+          TransactionEditUtils.linksToOriginal(transaction);
       return (
         label: linked ? l10n.settlementViewOriginal : action.label(l10n),
         icon: linked ? 'Link' : action.icon,
@@ -344,7 +406,9 @@ class TransactionListItem extends ConsumerWidget {
       TransactionGestureAction.refund when !refundEnabled => null,
       _ => () => open(tap),
     };
+    final (iconSurface, iconColor) = _categoryColors(context);
     final row = BeeTransactionRow(
+      journal: journal,
       compact: ref.watch(compactJournalProvider).valueOrNull ?? false,
       horizontalInset: horizontalInset,
       title: reimbursementCount != null
@@ -374,13 +438,12 @@ class TransactionListItem extends ConsumerWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-              color: BeeCardTheme.of(context).soft,
-              borderRadius: BorderRadius.circular(12)),
+              color: iconSurface, borderRadius: BorderRadius.circular(12)),
           child: Center(
               child: refund
-                  ? Icon(Icons.undo_rounded,
-                      size: 19, color: BeeTokens.textSecondary(context))
-                  : _transactionIcon(context, receipt: receipt))),
+                  ? Icon(Icons.undo_rounded, size: 19, color: iconColor)
+                  : _transactionIcon(context,
+                      receipt: receipt, color: iconColor))),
       kind: isTransfer
           ? BeeTransactionKind.transfer
           : isExpense

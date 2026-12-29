@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:beecount_ui/beecount_ui.dart' show BeePageMaterial;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -326,10 +327,11 @@ Future<void> saveSkinCardMaterial(WidgetRef ref) async {
   await prefs.setDouble('skinCardBlur', blur);
 }
 
-// 显示交易时间Provider（默认不显示）
+// Android 默认展示时间，初始化时优先采用用户保存的设置。
 // false = 只显示日期
 // true = 显示日期和时间（时:分）
-final showTransactionTimeProvider = StateProvider<bool>((ref) => false);
+final showTransactionTimeProvider = StateProvider<bool>(
+    (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android);
 
 // 显示交易时间持久化初始化
 final showTransactionTimeInitProvider = FutureProvider<void>((ref) async {

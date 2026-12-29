@@ -1394,6 +1394,8 @@
   "personalizeBrightness": "Brightness ({value}%)",
   "personalizeSelectColor": "Select this color",
   "appearanceThemeMode": "Appearance",
+  "appearanceSystemPalette": "Use system colors",
+  "appearanceSystemPaletteDescription": "Match backgrounds and selections to Android. Keep brand and transaction colors.",
   "appearanceThemeModeSystem": "Follow System",
   "appearanceThemeModeLight": "Light Mode",
   "appearanceThemeModeDark": "Dark Mode",

@@ -1140,6 +1140,8 @@
   "personalizeBrightness": "亮度 ({value}%)",
   "personalizeSelectColor": "选择此颜色",
   "appearanceThemeMode": "外观模式",
+  "appearanceSystemPalette": "跟随系统配色",
+  "appearanceSystemPaletteDescription": "背景和选中状态使用安卓系统配色，保留主题色和收支颜色",
   "appearanceThemeModeSystem": "跟随系统",
   "appearanceThemeModeLight": "亮色模式",
   "appearanceThemeModeDark": "暗黑模式",

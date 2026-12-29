@@ -194,6 +194,7 @@ class _RecordingCategoryPreferenceControl<T> extends ConsumerStatefulWidget {
     required this.items,
     required this.preference,
     required this.defaultValue,
+    this.resolve,
     required this.save,
   });
 
@@ -203,6 +204,7 @@ class _RecordingCategoryPreferenceControl<T> extends ConsumerStatefulWidget {
   final List<BeeSegment<T>> items;
   final ProviderListenable<AsyncValue<T>> preference;
   final T defaultValue;
+  final T Function(BuildContext, T?)? resolve;
   final Future<void> Function(WidgetRef, T) save;
 
   @override
@@ -248,7 +250,9 @@ class _RecordingCategoryPreferenceControlState<T>
         const SizedBox(height: 8),
         BeeSegmented<T>(
           items: widget.items,
-          value: preference.valueOrNull ?? widget.defaultValue,
+          value: widget.resolve?.call(context, preference.valueOrNull) ??
+              preference.valueOrNull ??
+              widget.defaultValue,
           onChanged: _saving || preference.isLoading ? null : _select,
         ),
         const SizedBox(height: 6),
@@ -1658,6 +1662,70 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             '${l10n.attachmentAdd}${attachmentCount == 0 ? '' : ' · $attachmentCount'}',
         count: attachmentCount,
         onTap: () => _handleAttachmentTap(savedAttachments));
+    final financialEnabled =
+        ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ??
+            false;
+    final isExpense = widget.transactionKind == 'expense';
+    final transfer = widget.transactionKind == 'transfer';
+    final narrowTools = narrow && accountsEnabled && !transfer;
+    final showTags =
+        !(ref.watch(hideRecordingTagsProvider).valueOrNull ?? false);
+    final extraActive = attachmentCount > 0 ||
+        (batch?.configured ?? false) ||
+        (narrowTools && tags.isNotEmpty) ||
+        (financialEnabled &&
+            ((_financial.reimbursable && isExpense) ||
+                _financial.hasAllocations ||
+                _financial.debtKind != null ||
+                (narrowTools && _financial.discount > 0)));
+    Future<void> more() async {
+      final action = await showBeeSheet<VoidCallback>(
+        context,
+        title: l10n.commonMore,
+        child: Builder(builder: (sheetContext) {
+          Widget item(
+                  String id, String label, String icon, VoidCallback callback,
+                  {bool selected = false}) =>
+              BeeMenuRow(
+                key: ValueKey('recording-$id'),
+                title: label,
+                leading: BeeLineIcon(icon),
+                selected: selected,
+                onTap: () => Navigator.pop(sheetContext, callback),
+              );
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            if (narrowTools && showTags)
+              item('tags', l10n.tagSelectTitle, 'Tag', _pickCardTags,
+                  selected: tags.isNotEmpty),
+            if (narrowTools && financialEnabled && isExpense)
+              item('discount', l10n.recordingDiscount, 'BadgePercent',
+                  () => _editAdjustment(fee: false),
+                  selected: _financial.discount > 0),
+            if (financialEnabled && isExpense)
+              item('reimburse', l10n.recordingReimbursement, 'ReceiptText', () {
+                setState(() => _financial = _financial.copyWith(
+                    reimbursable: !_financial.reimbursable,
+                    reimbursementClosed: false));
+              }, selected: _financial.reimbursable),
+            if (financialEnabled && isExpense)
+              item(
+                  'allocate', l10n.allocationTitle, 'Network', _editAllocations,
+                  selected: _financial.hasAllocations),
+            if (financialEnabled && transfer && _financial.debtOriginId == null)
+              item('debt', l10n.recordingDebtType, 'ArrowLeftRight',
+                  _chooseDebtType,
+                  selected: _financial.debtKind != null),
+            item('attachments', attachment.label, 'ImagePlus', attachment.onTap,
+                selected: attachmentCount > 0),
+            if (configure != null)
+              item('lock-batch', l10n.recordingLockBatch, 'Lock', configure,
+                  selected: batch!.configured),
+          ]);
+        }),
+      );
+      if (mounted && action != null) action();
+    }
+
     final accountControl = accountsEnabled
         ? RecordingAccountControl(
             key: const ValueKey('recording-account'),
@@ -1693,11 +1761,19 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           account: accountControl,
           date: Semantics(
             label: l10n.recordingDateTime,
-            child: meta('recording-date', _hasTime ? '' : 'CalendarDays', label,
+            child: meta('recording-date', 'CalendarDays', label,
                 () => _pickCardDate(showTimeAction: true)),
           ),
-          tools: _recordingTools(tags, inline: true),
-          attachment: attachment,
+          tools: narrowTools
+              ? const SizedBox.shrink()
+              : _recordingTools(tags, inline: true),
+          attachment: BeeIconButton(
+              key: const ValueKey('recording-more-tools'),
+              label: l10n.commonMore,
+              icon: Badge(
+                  isLabelVisible: extraActive,
+                  child: const BeeLineIcon('Ellipsis', size: 21)),
+              onPressed: more),
           categoryAction: categoryAction,
         );
       }
@@ -1814,7 +1890,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               noteKeyboardInset:
                   inlineAmount && _noteImeOpen ? widget.systemKeyboardInset : 0,
               compactSpacing: recordedAmountHint != null,
-              transparentDock: PageSkinBackdropScope.contains(context),
+              transparentDock: inlineAmount
+                  ? PageSkinBackdropScope.hasSkinOf(context)
+                  : PageSkinBackdropScope.contains(context),
               keypad: RecordingKeypad(
                   heightScale: keypadScale,
                   compact: compact,
@@ -1957,6 +2035,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                             BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
                           ],
                           preference: recordingCategoryColumnsProvider,
+                          resolve: RecordingCategoryColumns.resolve,
                           defaultValue: 4,
                           save: (ref, value) => ref
                               .read(recordingCategoryColumnsProvider.notifier)
@@ -2024,7 +2103,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final l = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final toolWidth =
-        inline ? 40.0 : (MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0);
+        inline ? 48.0 : (MediaQuery.sizeOf(context).width <= 340 ? 34.0 : 42.0);
     final hideTags = ref.watch(hideRecordingTagsProvider).valueOrNull ?? false;
     final financialEnabled =
         ref.watch(recordingFinancialDetailsAvailableProvider).valueOrNull ??
@@ -2037,18 +2116,23 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           isSelected: selected,
           style: inline
               ? IconButton.styleFrom(
+                  backgroundColor: selected ? colors.primaryContainer : null,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap)
               : null,
-          constraints: BoxConstraints.tightFor(width: toolWidth, height: 44),
+          constraints: BoxConstraints.tightFor(
+              width: toolWidth, height: inline ? 48 : 44),
           padding: EdgeInsets.zero,
           onPressed: onPressed,
           icon: BeeLineIcon(icon,
               size: 18,
-              color: selected ? colors.primary : colors.onSurfaceVariant),
+              color: selected
+                  ? colors.onPrimaryContainer
+                  : colors.onSurfaceVariant),
         );
     final batch = widget.batch;
-    final account = _selectedAccountId == null ? null :
-        ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
+    final account = _selectedAccountId == null
+        ? null
+        : ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
     final fixed = [
       if (batch?.account == true) account?.name ?? l.accountNone,
       if (batch?.tags == true) ...tags.isEmpty ? [l.exportCsvHeaderTags] : tags.map((t) => t.name),
@@ -2079,7 +2163,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                               tags.first.name,
                               tagDetailColor(
                                   tags.first.color, colors.primary)))))),
-      if (financialEnabled && widget.transactionKind == 'expense')
+      if (!inline && financialEnabled && widget.transactionKind == 'expense')
         tool('recording-reimburse', l.recordingReimbursement, 'ReceiptText',
             _financial.reimbursable, () {
           setState(() => _financial = _financial.copyWith(
@@ -2092,17 +2176,21 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       if (financialEnabled && widget.transactionKind != 'income')
         tool('recording-discount', l.recordingDiscount, 'BadgePercent',
             _financial.discount > 0, () => _editAdjustment(fee: false)),
-      if (financialEnabled &&
+      if (!inline &&
+          financialEnabled &&
           widget.transactionKind == 'transfer' &&
           _financial.debtOriginId == null)
         tool('recording-debt', l.recordingDebtType, 'ArrowLeftRight',
             _financial.debtKind != null, _chooseDebtType),
-      if (financialEnabled && widget.transactionKind == 'expense')
+      if (!inline && financialEnabled && widget.transactionKind == 'expense')
         tool('recording-allocate', l.allocationTitle, 'Network',
             _financial.hasAllocations, _editAllocations),
-      if (batch != null && (!batch.configured || fixed.isEmpty))
-        IconButton(key:const ValueKey('recording-lock-batch'),
-          tooltip:l.recordingLockBatch, onPressed:_configureBatch, icon:const Icon(Icons.lock_outline,size:18)),
+      if (!inline && batch != null && (!batch.configured || fixed.isEmpty))
+        IconButton(
+            key: const ValueKey('recording-lock-batch'),
+            tooltip: l.recordingLockBatch,
+            onPressed: _configureBatch,
+            icon: const Icon(Icons.lock_outline, size: 18)),
     ]);
     if (inline) return tools;
     return Align(

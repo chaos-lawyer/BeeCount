@@ -29,6 +29,9 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
+    final muted =
+        android ? theme.colorScheme.onSurfaceVariant : theme.hintColor;
     final raw = widget.data.series;
     final labels = raw is List<({DateTime day, double total})>
         ? raw
@@ -54,8 +57,21 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
         : -1;
     Widget move(String label, String icon, VoidCallback? action,
         {bool back = false}) {
-      final labelStyle = theme.textTheme.labelLarge!
-          .copyWith(fontSize: 10, fontWeight: FontWeight.w400);
+      final arrow = BeeLineIcon(icon,
+          size: 12,
+          color: android
+              ? (action != null
+                  ? theme.colorScheme.secondary
+                  : theme.disabledColor)
+              : null);
+      final labelStyle = theme.textTheme.labelLarge!.copyWith(
+          fontSize: android ? 12 : 10,
+          fontWeight: FontWeight.w400,
+          color: android
+              ? (action != null
+                  ? theme.colorScheme.secondary
+                  : theme.disabledColor)
+              : null);
       final painter = TextPainter(
           text: TextSpan(text: label, style: labelStyle),
           textDirection: Directionality.of(context),
@@ -67,37 +83,48 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
       return Tooltip(
           message: label,
           child: SizedBox(
-              width: width,
+              width: android && width < 48 ? 48 : width,
               child: TextButton(
                   onPressed: action,
                   style: TextButton.styleFrom(
-                      foregroundColor: theme.hintColor,
-                      minimumSize: const Size(0, 32),
+                      foregroundColor:
+                          android ? theme.colorScheme.secondary : muted,
+                      minimumSize: Size(0, android ? 48 : 32),
                       padding: EdgeInsets.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (back || !showText) BeeLineIcon(icon, size: 12),
+                        if (back || !showText) arrow,
                         if (showText) Text(label, style: labelStyle),
-                        if (!back && showText) BeeLineIcon(icon, size: 12)
+                        if (!back && showText) arrow
                       ]))));
     }
 
     return LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxWidth < 330;
       return BeeSurface(
-          padding: EdgeInsets.fromLTRB(17, 18, 17, 9),
-          borderRadius: BorderRadius.circular(compact ? 21 : 23),
+          padding: EdgeInsets.fromLTRB(17, 18, 17, android ? 4 : 9),
+          borderRadius: BorderRadius.circular(android
+              ? 16
+              : compact
+                  ? 21
+                  : 23),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(
                   child: Text(widget.title,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w600))),
-              Text(widget.unit,
-                  style: TextStyle(fontSize: 10, color: theme.hintColor))
+                      style: TextStyle(
+                          fontSize: android ? 16 : 14,
+                          fontWeight: FontWeight.w600))),
+              Flexible(
+                  child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(widget.unit,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                              fontSize: android ? 12 : 10, color: muted))))
             ]),
             const SizedBox(height: 15),
             BeeChartLayer(
@@ -126,8 +153,8 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                       child: Text(l.v4InsightsTapBar,
                           textAlign: TextAlign.center,
                           maxLines: 2,
-                          style:
-                              TextStyle(fontSize: 9, color: theme.hintColor)))),
+                          style: TextStyle(
+                              fontSize: android ? 11 : 9, color: muted)))),
               if (widget.scope != 'all' && widget.scope != 'custom')
                 move(l.v4InsightsNextPeriod, 'ChevronRight', widget.onNext)
             ])

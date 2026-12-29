@@ -13,6 +13,7 @@ import 'pages/auth/bindings/login_2fa_challenge_view.dart';
 import 'theme.dart';
 import 'styles/android_theme_polish.dart';
 import 'providers.dart';
+import 'providers/android_palette_provider.dart';
 import 'providers/font_scale_provider.dart';
 import 'utils/app_localizations_resolver.dart';
 import 'providers/cloud_mode_providers.dart';
@@ -485,6 +486,10 @@ class MainApp extends ConsumerWidget {
 
     final primary = ref.watch(displaySkinPrimaryColorProvider);
     final platform = Theme.of(context).platform; // 当前平台
+    final systemSeed = platform == TargetPlatform.android &&
+            ref.watch(followAndroidPaletteProvider).valueOrNull == true
+        ? ref.watch(androidPaletteSeedProvider).valueOrNull
+        : null;
     final base = BeeTheme.lightTheme(platform: platform);
     final baseTextTheme = base.textTheme;
 
@@ -553,14 +558,16 @@ class MainApp extends ConsumerWidget {
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         scrollBehavior: const AndroidStretchScrollBehavior(),
         debugShowCheckedModeBanner: false,
-        theme: applyAndroidMaterialPolish(applyBeeCardTheme(theme)),
+        theme: applyAndroidMaterialPolish(applyBeeCardTheme(theme),
+            systemSeed: systemSeed),
         darkTheme: applyAndroidMaterialPolish(
             applyBeeCardTheme(BeeTheme.darkTheme(platform: platform).copyWith(
-          colorScheme: BeeTheme.darkTheme(platform: platform)
-              .colorScheme
-              .copyWith(primary: primary),
-          primaryColor: primary,
-        ))), // ⭐ 暗黑主题（使用动态主题色）
+              colorScheme: BeeTheme.darkTheme(platform: platform)
+                  .colorScheme
+                  .copyWith(primary: primary),
+              primaryColor: primary,
+            )),
+            systemSeed: systemSeed), // ⭐ 暗黑主题（使用动态主题色）
         themeMode: ref.watch(themeModeProvider), // ⭐ 使用 provider 支持手动切换
         localizationsDelegates: const [
           AppLocalizations.delegate,

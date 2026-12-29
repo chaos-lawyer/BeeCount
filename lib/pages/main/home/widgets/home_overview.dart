@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../../shared/appearance/bindings/page_skin_composition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../providers/budget_providers.dart';
@@ -16,6 +17,12 @@ import 'home_budget_indicator.dart';
 import '../../../../utils/format_utils.dart';
 import '../../../../utils/currencies.dart';
 
+String homeMonthLabel(AppLocalizations l, DateTime month,
+        {required bool android}) =>
+    android
+        ? DateFormat.yMMM(l.localeName).format(month)
+        : '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}';
+
 final homeBrandVisibleProvider = StateProvider<bool>((ref) => true);
 final homeBrandPreferenceInitProvider = FutureProvider<void>((ref) async {
   final prefs = await SharedPreferences.getInstance();
@@ -32,7 +39,11 @@ Future<void> setHomeBrandVisible(WidgetRef ref, bool value) async {
 
 class HomeIdentityBinding extends ConsumerWidget {
   const HomeIdentityBinding(
-      {super.key, required this.onLedgerTap, required this.actions});
+      {super.key,
+      required this.onLedgerTap,
+      required this.actions,
+      this.ledgerFirst = false});
+  final bool ledgerFirst;
   final VoidCallback onLedgerTap;
   final List<Widget> actions;
 
@@ -43,13 +54,15 @@ class HomeIdentityBinding extends ConsumerWidget {
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
     return V4HomeSkinHeader(
         child: BeeHomeIdentity(
+            ledgerFirst: ledgerFirst,
             name: l.homeAppTitle,
             pageTitle: l.tabHome,
             ledger: ledger == null
                 ? l.ledgersNew
                 : translateLedgerName(context, ledger.name),
-            logo:
-                BeeIcon(size: 28, color: Theme.of(context).colorScheme.primary),
+            logo: BeeIcon(
+                size: ledgerFirst ? 32 : 28,
+                color: Theme.of(context).colorScheme.primary),
             onLedgerTap: onLedgerTap,
             actions: actions,
             showBrand: ref.watch(homeBrandVisibleProvider)));
@@ -74,6 +87,10 @@ class HomeOverview extends ConsumerWidget {
     ref.watch(homeSummaryPreferenceInitProvider);
     final style = ref.watch(homeSummaryStyleProvider);
     final fullSummary = style == BeeHomeSummaryStyle.full;
+    // The Android home has a separate, pinned ledger toolbar. Embedded
+    // summaries keep the original presentation and their own identity.
+    final prominent =
+        !showIdentity && Theme.of(context).platform == TargetPlatform.android;
     final showBudget = ref.watch(homeBudgetCardEnabledProvider);
     final budgetInScope = showBudget && ref.watch(homeBudgetInScopeProvider);
     final id = ref.watch(currentLedgerIdProvider);
@@ -106,20 +123,20 @@ class HomeOverview extends ConsumerWidget {
         const SizedBox(height: 5),
       ],
       BeeSummaryCard(
+        prominent: prominent,
         style: style,
-        budgetIndicator:
-            !fullSummary && budgetInScope
-                ? HomeBudgetIndicator(
-                    diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
-                : null,
+        budgetIndicator: !fullSummary && budgetInScope
+            ? HomeBudgetIndicator(
+                diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
+            : null,
         title:
-            '${l10n.homeYear(month.year)} ${l10n.homeMonth('${month.month}')}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
+            '${homeMonthLabel(l10n, month, android: prominent)}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
         amountLabel: l10n.reportNetExpense,
         onAmountTap: () =>
             openSpendingReport(context, id, range.start, range.end),
         amount: amount(expense),
         prefix: getCurrencySymbol(currency),
-        currencyLabel: fullSummary
+        currencyLabel: fullSummary && !prominent
             ? '${getCurrencyName(currency, context)} · $currency'
             : currency,
         expenseLabel: l10n.v4HomeMonthBalance,
@@ -138,7 +155,8 @@ class HomeOverview extends ConsumerWidget {
             ? const HomeBudgetSummary()
             : null,
       ),
-      if (showBudget && !budgetInScope &&
+      if (showBudget &&
+          !budgetInScope &&
           ref.watch(budgetOverviewProvider).asData?.value?.totalBudget != null)
         Text(l10n.budgetPeriodUnavailable,
             style: Theme.of(context).textTheme.bodySmall),
@@ -172,7 +190,8 @@ class HomeSubsequentRefunds extends ConsumerWidget {
               onPressed: () =>
                   openSpendingReport(context, ledgerId, range.start, range.end),
               icon: const Icon(Icons.undo, size: 16),
-              label: Text('${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
+              label: Text(
+                  '${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
             )));
   }
 }

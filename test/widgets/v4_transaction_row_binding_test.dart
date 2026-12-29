@@ -54,6 +54,7 @@ void main() {
   Future<void> open(WidgetTester tester,
       {double? converted = 85.2,
       String? baseCurrency,
+      TargetPlatform platform = TargetPlatform.android,
       bool allCurrencies = false,
       bool hide = false,
       bool transfer = false,
@@ -64,6 +65,7 @@ void main() {
         container: container,
         child: MaterialApp(
             theme: beeTheme().copyWith(
+                platform: platform,
                 textTheme:
                     beeTheme().textTheme.apply(fontFamily: 'BindingRowRoboto')),
             locale: const Locale('zh'),
@@ -104,7 +106,7 @@ void main() {
         .widget<Text>(find.byKey(const ValueKey('transaction-amount')))
         .textSpan as TextSpan;
     expect(money.toPlainText(), '−US\$12.00');
-    expect(money.style!.color, const Color(0xff25856d));
+    expect(money.style!.color, const Color(0xff087361));
     expect(find.text('≈ ¥85.20'), findsOneWidget);
     container.read(incomeExpenseColorSchemeProvider.notifier).state = false;
     container.read(noteDisplayModeProvider.notifier).state = 'note';
@@ -113,12 +115,26 @@ void main() {
     money = tester
         .widget<Text>(find.byKey(const ValueKey('transaction-amount')))
         .textSpan as TextSpan;
-    expect(money.style!.color, const Color(0xffbd5d50));
+    expect(money.style!.color, const Color(0xffb03e3e));
     expect(find.text('一杯拿铁', findRichText: true), findsOneWidget);
     expect(find.text('12:34:56'), findsOneWidget);
     expect(find.text('美元账户'), findsOneWidget);
     expect(find.text('咖啡'), findsNothing, reason: '备注有值，下方不重复分类');
     expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('iOS 外币行保留原配色和反转偏好', (tester) async {
+    await open(tester, platform: TargetPlatform.iOS);
+    Color? color() => tester
+        .widget<Text>(find.byKey(const ValueKey('transaction-amount')))
+        .textSpan!
+        .style!
+        .color;
+    expect(color(), const Color(0xff25856d));
+    container.read(incomeExpenseColorSchemeProvider.notifier).state = false;
+    await tester.pumpAndSettle();
+    expect(color(), const Color(0xffbd5d50));
     await close(tester);
   });
 

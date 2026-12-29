@@ -44,17 +44,22 @@ class BeeAssetOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = BeeCardTheme.of(context), theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
     Widget metric(String label, String value) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(label,
-                  style: TextStyle(fontSize: 11, color: theme.hintColor)),
+                  style: TextStyle(
+                      fontSize: android ? 13 : 11, color: theme.hintColor)),
               const SizedBox(height: 7),
               Align(
                   alignment: Alignment.centerLeft,
                   child: BeeMoney(
-                      amount: value, hidden: hidden, size: 19, lineHeight: 1.2))
+                      amount: value,
+                      hidden: hidden,
+                      size: android ? 18 : 19,
+                      lineHeight: 1.2))
             ]);
     Widget link(String label, VoidCallback? callback, String icon,
             {bool warn = false}) =>
@@ -63,7 +68,9 @@ class BeeAssetOverviewCard extends StatelessWidget {
             child: InkWell(
                 onTap: callback,
                 borderRadius: BorderRadius.circular(5),
-                child: Padding(
+                child: Container(
+                    constraints: BoxConstraints(
+                        minHeight: android && callback != null ? 48 : 0),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (icon == 'Info') ...[
@@ -75,17 +82,21 @@ class BeeAssetOverviewCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: android ? 12 : 10,
                                   color: warn
-                                      ? theme.colorScheme.primary
+                                      ? (android
+                                          ? theme.colorScheme.error
+                                          : theme.colorScheme.primary)
                                       : theme.hintColor))),
-                      if (icon != 'Info') ...[
+                      if (icon != 'Info' && callback != null) ...[
                         const SizedBox(width: 4),
                         BeeLineIcon(icon, size: 12, color: theme.hintColor)
                       ]
                     ]))));
     return BeeSurface(
-        padding: const EdgeInsets.fromLTRB(21, 16, 21, 9),
+        padding: android
+            ? const EdgeInsets.fromLTRB(18, 8, 18, 12)
+            : const EdgeInsets.fromLTRB(21, 16, 21, 9),
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -99,7 +110,8 @@ class BeeAssetOverviewCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 12, color: theme.hintColor))),
+                                  fontSize: android ? 14 : 12,
+                                  color: theme.hintColor))),
                       BeeIconButton(
                           label: privacyLabel,
                           icon:
@@ -120,7 +132,7 @@ class BeeAssetOverviewCard extends StatelessWidget {
                       hidden: hidden,
                       prefix: approximate ? '≈' : null,
                       prefixSize: 17,
-                      size: 39,
+                      size: android ? 36 : 39,
                       lineHeight: 1.15)),
               if (currencies.length > 1 &&
                   currency != null &&
@@ -138,7 +150,7 @@ class BeeAssetOverviewCard extends StatelessWidget {
                                 onSelected: (_) => onCurrency!(c.value)))
                             .toList()))
               ],
-              const SizedBox(height: 21),
+              SizedBox(height: android ? 16 : 21),
               IntrinsicHeight(
                   child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

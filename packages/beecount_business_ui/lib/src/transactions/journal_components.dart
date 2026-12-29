@@ -60,35 +60,55 @@ class BeeTransactionStreamHeader extends StatelessWidget {
       {super.key,
       required this.title,
       required this.count,
+      this.prominent = false,
       required this.actions});
   final String title, count;
+  final bool prominent;
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) => Column(children: [
         ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 43),
+            constraints: BoxConstraints(minHeight: prominent ? 55 : 43),
             child: Row(children: [
               Expanded(
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                    Flexible(
-                        flex: 3,
-                        child: Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600))),
-                    const SizedBox(width: 8),
-                    Flexible(
-                        child: Text(count,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context).hintColor))),
-                  ])),
+                  child: prominent
+                      ? Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                              Text(title,
+                                  style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600)),
+                              if (count.isNotEmpty)
+                                Text(count,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant))
+                            ])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                              Flexible(
+                                  flex: 3,
+                                  child: Text(title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600))),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                  child: Text(count,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Theme.of(context).hintColor))),
+                            ])),
               ...actions,
             ])),
         const Divider(height: 1, thickness: .6),
@@ -101,15 +121,19 @@ class BeeTransactionDayHeader extends StatelessWidget {
       required this.title,
       required this.date,
       required this.totals,
+      this.prominent = false,
       this.semanticLabel});
   final String title, date;
+  final bool prominent;
   final List<String> totals;
   final String? semanticLabel;
   @override
   Widget build(BuildContext context) => Semantics(
       label: semanticLabel,
       child: Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 1),
+          padding: prominent
+              ? EdgeInsets.zero
+              : const EdgeInsets.only(top: 8, bottom: 1),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
                 child: Wrap(
@@ -122,7 +146,8 @@ class BeeTransactionDayHeader extends StatelessWidget {
                           fontSize: 13, fontWeight: FontWeight.w600)),
                   Text(date,
                       style: TextStyle(
-                          fontSize: 11, color: Theme.of(context).hintColor)),
+                          fontSize: prominent ? 12 : 11,
+                          color: Theme.of(context).hintColor)),
                 ])),
             const SizedBox(width: 10),
             Expanded(
@@ -133,7 +158,7 @@ class BeeTransactionDayHeader extends StatelessWidget {
                     children: totals
                         .map((value) => Text(value,
                             style: TextStyle(
-                                fontSize: 11,
+                                fontSize: prominent ? 12 : 11,
                                 color: Theme.of(context).hintColor)))
                         .toList())),
           ])));

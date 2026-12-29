@@ -321,7 +321,7 @@ void main() {
         isNull);
     await close(t);
   });
-  testWidgets('占比与排行独立卡片且二级展开保留', (t) async {
+  testWidgets('Android 分类排行默认显示，占比切换保留二级展开', (t) async {
     await open(t);
     await t.scrollUntilVisible(
         find.byKey(ValueKey('analytics-category-expand-$parent')), 250,
@@ -338,13 +338,22 @@ void main() {
             .children
             .map((item) => (item.label, item.description)),
         [('统计午餐', '89.5%'), ('未细分', '10.5%')]);
-    expect(find.byType(BeeAnalyticsProportion), findsOneWidget);
+    expect(find.byType(BeeAnalyticsProportion), findsNothing);
     expect(find.byType(BeeAnalyticsRankingList), findsOneWidget);
+    final toggle = find.byKey(const ValueKey('analytics-category-view'));
+    await t.ensureVisible(toggle);
+    await t.tap(toggle);
+    await t.pump();
+    expect(find.byType(BeeAnalyticsProportion), findsOneWidget);
+    expect(find.byType(BeeAnalyticsRankingList), findsNothing);
     final chart =
         t.widget<BeeAnalyticsProportion>(find.byType(BeeAnalyticsProportion));
     expect(chart.items.single.fraction, 1);
     expect(chart.items.single.valueLabel, '100.0%');
     expect(chart.selected, 0);
+    await t.tap(toggle);
+    await t.pump();
+    expect(find.text('统计午餐'), findsOneWidget);
     await close(t);
   });
   testWidgets('原始读取失败可重试不改金融数据', (t) async {
@@ -457,10 +466,23 @@ void main() {
         true);
     expect(
         t
+            .widget<BeeAnalyticsRankingList>(
+                find.byType(BeeAnalyticsRankingList))
+            .items
+            .single
+            .fraction,
+        0);
+    final toggle = find.byKey(const ValueKey('analytics-category-view'));
+    await t.ensureVisible(toggle);
+    await t.tap(toggle);
+    await t.pump();
+    expect(
+        t
             .widget<BeeAnalyticsProportion>(find.byType(BeeAnalyticsProportion))
             .items
-            .every((s) => s.valueLabel == '****'),
+            .every((s) => s.valueLabel == '****' && s.fraction == 0),
         true);
+    await t.ensureVisible(find.byKey(const ValueKey('column-average-label')));
     await t.tap(find.byKey(const ValueKey('column-average-label')));
     await ready(t, find.byType(BeeDialog));
     expect(find.textContaining('95.2', findRichText: true), findsNothing);

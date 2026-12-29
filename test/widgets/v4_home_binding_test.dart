@@ -5,6 +5,7 @@ import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:beecount/pages/main/home_page.dart';
+import 'package:beecount/pages/transaction/transaction_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'dart:convert';
@@ -183,6 +184,99 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Android 首页聚焦账本，周期筛选同排，日历、批量和预算可达', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: beeTheme().copyWith(platform: TargetPlatform.android),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomePage(),
+        )));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
+    final summary = find.byType(BeeSummaryCard, skipOffstage: false);
+    expect(tester.widget<BeeSummaryCard>(summary).prominent, isTrue);
+    expect(tester.getRect(summary).left, 16);
+    expect(
+        tester
+            .widget<BeeHomeIdentity>(find.byType(BeeHomeIdentity))
+            .ledgerFirst,
+        isTrue);
+    expect(find.text(l.homeAppTitle), findsNothing);
+    final toggle =
+        find.byKey(const ValueKey('home-period-toggle'), skipOffstage: false);
+    final heading =
+        find.byType(BeeTransactionStreamHeader, skipOffstage: false);
+    expect(tester.getRect(heading).contains(tester.getCenter(toggle)), isTrue);
+    final feed =
+        tester.state<TransactionListState>(find.byType(TransactionList));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TransactionList>(find.byType(TransactionList))
+            .visiblePeriod,
+        isNotNull);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TransactionList>(find.byType(TransactionList))
+            .visiblePeriod,
+        isNull);
+    expect(tester.state<TransactionListState>(find.byType(TransactionList)),
+        same(feed));
+    await tester.tap(
+        find.byKey(const ValueKey('home-journal-tools'), skipOffstage: false));
+    await tester.pumpAndSettle();
+    for (final title in [l.calendarTitle, l.searchFilterTitle, l.v4HomeBatch]) {
+      expect(find.widgetWithText(BeeMenuRow, title), findsOneWidget);
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BeeMenuButton<String>));
+    await tester.pumpAndSettle();
+    expect(find.text(l.budgetTitle), findsOneWidget);
+    expect(find.text(l.recordingReimbursement), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-reimbursement-entry'), skipOffstage: false), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(890, 680);
+    await tester.pumpAndSettle();
+    expect(
+        tester.getRect(summary).right, lessThan(tester.getRect(heading).left));
+    expect(tester.state<TransactionListState>(find.byType(TransactionList)),
+        same(feed));
+    final row = find.byType(BeeTransactionRow, skipOffstage: false).first;
+    final origin = tester.getRect(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    final panel = find.byType(TransactionDetailPage);
+    expect(tester.getRect(panel).right, lessThanOrEqualTo(origin.left));
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(panel).width, 390);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(tester.state<TransactionListState>(find.byType(TransactionList)),
+        same(feed));
+    expect(tester.getRect(summary).bottom,
+        lessThanOrEqualTo(tester.getRect(heading).top));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   for (final width in [320.0, 398.0]) {
     testWidgets('首页分类图标与星期表头共用左边界 $width', (tester) async {
       tester.view.physicalSize = Size(width, 900);
@@ -223,7 +317,7 @@ void main() {
       final row = tester.widget<BeeTransactionRow>(
           find.byType(BeeTransactionRow, skipOffstage: false).first);
       final icon = tester.getRect(find.byWidget(row.icon, skipOffstage: false));
-      // A 34px icon is centered in its unchanged 36px category tap target.
+      // The 34px icon remains centered in a 36px slot inside its tap target.
       expect(icon.left, closeTo(titleBox.left + 1, .1));
       expect(icon.width, 34);
       expect(tester.takeException(), isNull);

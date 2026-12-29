@@ -46,7 +46,12 @@ class BeeColumnChart extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(
         values.length == labels.length && values.length == valueLabels.length);
-    final theme = Theme.of(context), accent = theme.colorScheme.primary;
+    final theme = Theme.of(context);
+    final android = theme.platform == TargetPlatform.android;
+    final accent =
+        android ? theme.colorScheme.secondary : theme.colorScheme.primary;
+    final muted =
+        android ? theme.colorScheme.onSurfaceVariant : theme.hintColor;
     if (values.isEmpty) return SizedBox(height: plotHeight);
     final clean = values.map((v) => v.isFinite ? v : 0.0).toList();
     final low = math.min(0.0, clean.reduce(math.min)),
@@ -72,7 +77,7 @@ class BeeColumnChart extends StatelessWidget {
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
-                  painter: _ColumnGrid(meanY, zero, low < 0, theme.hintColor,
+                  painter: _ColumnGrid(meanY, zero, low < 0, muted,
                       BeeCardTheme.of(context).divider),
                 ),
               ),
@@ -110,8 +115,8 @@ class BeeColumnChart extends StatelessWidget {
                                                       values.length - 1))
                                       ? 1
                                       : clean[i] < 0
-                                          ? .35
-                                          : .18),
+                                          ? (android ? .70 : .35)
+                                          : (android ? .48 : .18)),
                               borderRadius: BorderRadius.circular(3)),
                         ),
                       ),
@@ -125,10 +130,11 @@ class BeeColumnChart extends StatelessWidget {
                   left: 0,
                   top: (zero - 12).clamp(0, plotHeight - 12),
                   child: Text('0',
-                      style: TextStyle(fontSize: 8, color: theme.hintColor))),
+                      style:
+                          TextStyle(fontSize: android ? 11 : 8, color: muted))),
             Positioned(
               right: 0,
-              top: (meanY - 18).clamp(0, plotHeight - 24),
+              top: (meanY - (android ? 30 : 18)).clamp(0, plotHeight - 24),
               child: Semantics(
                 label: averageLabel,
                 button: onAverage != null,
@@ -144,9 +150,12 @@ class BeeColumnChart extends StatelessWidget {
                               .surface
                               .withValues(alpha: .94),
                           borderRadius: BorderRadius.circular(5)),
-                      child: Text(averageLabel,
-                          style:
-                              TextStyle(fontSize: 9, color: theme.hintColor))),
+                      constraints: BoxConstraints(maxWidth: bounds.maxWidth),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(averageLabel,
+                              style: TextStyle(
+                                  fontSize: android ? 11 : 9, color: muted)))),
                 ),
               ),
             ),
@@ -168,8 +177,9 @@ class BeeColumnChart extends StatelessWidget {
                           borderRadius: BorderRadius.circular(9)),
                       child: Text('${labels[chosen]}\n${valueLabels[chosen]}',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              fontSize: 10, color: Colors.white)),
+                          style: TextStyle(
+                              fontSize: android ? 12 : 10,
+                              color: Colors.white)),
                     ),
                   ),
                 ),
@@ -184,8 +194,12 @@ class BeeColumnChart extends StatelessWidget {
               : MainAxisAlignment.spaceBetween,
           children: [
             for (final i in indices)
-              Text(labels[i],
-                  style: TextStyle(fontSize: 9, color: theme.hintColor))
+              Flexible(
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(labels[i],
+                          style: TextStyle(
+                              fontSize: android ? 11 : 9, color: muted))))
           ]),
     ]);
   }

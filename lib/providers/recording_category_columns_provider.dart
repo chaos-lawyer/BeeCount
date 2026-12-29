@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +8,17 @@ final recordingCategoryColumnsProvider =
 );
 
 class RecordingCategoryColumns extends AsyncNotifier<int> {
+  // Zero is an in-memory fallback only. A saved choice always takes priority.
+  static const automatic = 0;
+  static int resolve(BuildContext context, int? value) {
+    if (value == 4 || value == 5) return value!;
+    return Theme.of(context).platform == TargetPlatform.android &&
+            MediaQuery.sizeOf(context).width >= 360 &&
+            MediaQuery.textScalerOf(context).scale(12) <= 15
+        ? 5
+        : 4;
+  }
+
   static const preferenceKey = 'recording_category_columns';
 
   Future<void> _pendingWrite = Future<void>.value();
@@ -15,7 +27,7 @@ class RecordingCategoryColumns extends AsyncNotifier<int> {
   Future<int> build() async {
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.get(preferenceKey);
-    return saved is int && saved == 5 ? 5 : 4;
+    return saved is int && (saved == 4 || saved == 5) ? saved : automatic;
   }
 
   Future<void> setColumns(int columns) {

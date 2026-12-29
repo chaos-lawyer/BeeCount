@@ -88,9 +88,13 @@ class RecordingFrame extends StatelessWidget {
                     if (authors != null)
                       Offstage(offstage: tightLayout, child: authors!)
                   ]));
-      final fields = Padding(
-          padding: const EdgeInsets.symmetric(horizontal: gutter),
-          child: details);
+      final fields = Material(
+          color: amount == null && !transparentDock
+              ? BeeCardTheme.of(context).canvas
+              : Colors.transparent,
+          child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: gutter),
+              child: details));
       final dock = Material(
           color: transparentDock
               ? Colors.transparent
@@ -119,12 +123,13 @@ class RecordingFrame extends StatelessWidget {
           (constraints.maxHeight - gap * 2).clamp(0.0, double.infinity);
       // Keep the category shortcut reachable when enlarging the keys. On
       // very short screens it already moves into the inline toolbar.
-      final normalPanel = RecordingCompactBar.baseHeight +
-          RecordingKeypad.heightFor(compact: compact) +
-          dockTopPadding +
-          dockBottomPadding;
-      final reserve =
-          transfer ? 56.0 : (available - normalPanel).clamp(0.0, 44.0);
+      // Allow a minimum of 44 dp per number row plus toolbar, gaps and insets.
+      const compactFloor = RecordingCompactBar.baseHeight + 4 * 44 + 15 + 16;
+      final reserve = transfer
+          ? 56.0
+          : available < compactFloor + 48
+              ? 0.0
+              : 48.0;
       final noteFloor = (noteKeyboardInset + RecordingCompactBar.inputExtent)
           .clamp(0.0, available);
       return Column(children: [

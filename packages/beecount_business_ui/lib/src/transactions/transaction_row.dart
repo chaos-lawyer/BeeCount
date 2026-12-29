@@ -22,6 +22,7 @@ class BeeTransactionRow extends StatelessWidget {
       this.happenedAt,
       this.showTime = false,
       this.compact = false,
+      this.journal = false,
       this.amountColor,
       this.horizontalInset,
       this.incomeIsRed = true,
@@ -70,7 +71,7 @@ class BeeTransactionRow extends StatelessWidget {
 
   /// Containers that already provide list gutters can align rows to headers.
   final double? horizontalInset;
-  final bool showTime, showFullDate, incomeIsRed, compact;
+  final bool showTime, showFullDate, incomeIsRed, compact, journal;
   final ValueChanged<BeeTagData>? onTagTap;
   final VoidCallback? onMoreTagsTap, onAttachmentTap, onMoreFieldsTap;
   final Widget icon;
@@ -201,12 +202,14 @@ class BeeTransactionRow extends StatelessWidget {
             color: color ?? theme.hintColor,
             fontWeight: weight ?? FontWeight.w400,
             letterSpacing: 0);
-    final primaryStyle =
-        style(14, color: theme.colorScheme.onSurface, weight: FontWeight.w500);
-    final secondaryStyle = style(10.5);
+    final daily = journal && !compact;
+    final primaryStyle = style(daily ? 15 : 14,
+        color: theme.colorScheme.onSurface,
+        weight: daily ? FontWeight.w600 : FontWeight.w500);
+    final secondaryStyle = style(daily ? 12 : 10.5);
     final smallStyle = style(10, height: 1.2);
-    final timestampStyle = style(9.5);
-    final moneyStyle = style(16,
+    final timestampStyle = style(daily ? 12 : 9.5);
+    final moneyStyle = style(daily ? 17 : 16,
             color: amountColor ??
                 beeTransactionColor(context, kind, incomeIsRed: incomeIsRed),
             weight: FontWeight.w600,
@@ -220,7 +223,9 @@ class BeeTransactionRow extends StatelessWidget {
             style: wide ? primaryStyle.copyWith(fontSize: 13) : primaryStyle,
             children: [
               if (note?.isNotEmpty == true && note != title)
-                TextSpan(text: ' ($note)', style: style(11)),
+                TextSpan(
+                    text: daily ? '  $note' : ' ($note)',
+                    style: style(daily ? 13 : 11)),
             ]);
     double spanWidth(InlineSpan span) {
       final painter = TextPainter(
@@ -231,8 +236,10 @@ class BeeTransactionRow extends StatelessWidget {
 
     double measure(String text, TextStyle textStyle) =>
         spanWidth(TextSpan(text: text, style: textStyle));
-    final time = formatBeeTransactionTimestamp(happenedAt,
+    final timestamp = formatBeeTransactionTimestamp(happenedAt,
         showTime: showTime || compact, showFullDate: showFullDate);
+    final time =
+        daily && !showFullDate ? timestamp?.substring(0, 5) : timestamp;
     final account = _account?.isNotEmpty == true ? _account : null;
     double tagWidth(BeeTagData tag, {bool capped = true}) => capped
         ? math.min(84, measure(tag.label, smallStyle) + 10)
@@ -253,7 +260,9 @@ class BeeTransactionRow extends StatelessWidget {
     final metrics = TransactionRowMetrics(
       amount: spanWidth(moneySpan),
       minimumTitle: scaler.scale(45),
-      account: account == null ? 0 : measure(account, secondaryStyle) + 15,
+      account: account == null
+          ? 0
+          : measure(account, secondaryStyle) + (daily ? 4 : 15),
       attachment: !_hasAttachment
           ? 0
           : 12 +
@@ -276,7 +285,10 @@ class BeeTransactionRow extends StatelessWidget {
       moreLabelWidth: (count) => measure(labels.more(count), smallStyle),
     );
     final content = LayoutBuilder(builder: (context, constraints) {
-      final plan = planTransactionRow(constraints.maxWidth, metrics,
+      // The standard plan allocates 46 px to the leading icon and gap.
+      // Give its entire width plus 2 px to the Android category target.
+      final plan = planTransactionRow(
+          constraints.maxWidth - (daily ? 2 : 0), metrics,
           horizontalInset: horizontalInset);
       Widget tap(Widget child, VoidCallback? action, {String? tooltip}) {
         Widget result = InkWell(
@@ -361,12 +373,13 @@ class BeeTransactionRow extends StatelessWidget {
               width: width,
               child: tap(
                   Row(children: [
-                    BeeLineIcon(
-                        kind == BeeTransactionKind.transfer
-                            ? 'ArrowLeftRight'
-                            : 'Wallet',
-                        size: 12,
-                        color: theme.hintColor),
+                    if (!daily)
+                      BeeLineIcon(
+                          kind == BeeTransactionKind.transfer
+                              ? 'ArrowLeftRight'
+                              : 'Wallet',
+                          size: 12,
+                          color: theme.hintColor),
                     const SizedBox(width: 3),
                     Expanded(
                         child: Text(account!,
@@ -427,10 +440,13 @@ class BeeTransactionRow extends StatelessWidget {
       }
 
       Widget line(List<String> ids, int index) {
+        if (daily && !plan.wide && ids.contains('time')) {
+          ids = ['time', ...ids.where((id) => id != 'time')];
+        }
         final hasTitle = ids.contains('title');
         final alignRight = !hasTitle
-            ? ids.indexWhere(
-                (id) => id == 'amount' || id == 'converted' || id == 'time')
+            ? ids.indexWhere((id) =>
+                id == 'amount' || id == 'converted' || (!daily && id == 'time'))
             : -1;
         return Padding(
             key: ValueKey('transaction-line-${index + 1}'),
@@ -473,16 +489,27 @@ class BeeTransactionRow extends StatelessWidget {
                 onTap: onCategoryTap,
                 onLongPress: readOnly ? null : onMenu,
                 child: SizedBox(
-                    width: plan.wide ? 20 : 36,
-                    height: plan.wide ? 24 : 36,
-                    child: Center(
-                        child: plan.wide
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: FittedBox(
-                                    fit: BoxFit.scaleDown, child: icon))
-                            : icon))));
+                    width: plan.wide
+                        ? 20
+                        : daily
+                            ? 48
+                            : 36,
+                    height: plan.wide
+                        ? 24
+                        : daily
+                            ? 48
+                            : 36,
+                    child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                            end: daily && !plan.wide ? 12 : 0),
+                        child: Center(
+                            child: plan.wide
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: FittedBox(
+                                        fit: BoxFit.scaleDown, child: icon))
+                                : icon)))));
       }
 
       // In review mode reserve the same clock column even when the bill
@@ -551,7 +578,12 @@ class BeeTransactionRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: plan.inset, vertical: compact ? 5 : 9),
+                  horizontal: plan.inset,
+                  vertical: compact
+                      ? 5
+                      : daily
+                          ? 7
+                          : 9),
               child: plan.wide
                   ? Stack(children: [
                       lines,
@@ -561,8 +593,9 @@ class BeeTransactionRow extends StatelessWidget {
                   : Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                          SizedBox(width: 36, child: categoryTarget()),
-                          const SizedBox(width: 10),
+                          SizedBox(
+                              width: daily ? 48 : 36, child: categoryTarget()),
+                          if (!daily) const SizedBox(width: 10),
                           Expanded(child: lines)
                         ])));
     });

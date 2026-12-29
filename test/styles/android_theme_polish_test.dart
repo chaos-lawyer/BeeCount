@@ -17,6 +17,35 @@ void main() {
       );
     });
 
+    for (final mode in Brightness.values) {
+      test('readable amounts, actions and selection on $mode', () {
+        void check(Color fg, Color bg) {
+          final pair = [fg.computeLuminance(), bg.computeLuminance()]..sort();
+          expect((pair.last + .05) / (pair.first + .05),
+              greaterThanOrEqualTo(4.5));
+        }
+
+        for (final brand in const [
+          Color(0xfff8c91c),
+          Color(0xff1d3557),
+          Color(0xff808080),
+          Color(0xffeeffff)
+        ]) {
+          final scheme = applyAndroidMaterialPolish(ThemeData(
+                  platform: TargetPlatform.android,
+                  colorScheme: ColorScheme.fromSeed(
+                      seedColor: brand, primary: brand, brightness: mode)))
+              .colorScheme;
+          expect(scheme.primary, brand);
+          check(scheme.onPrimary, brand);
+          check(scheme.onSurfaceVariant, scheme.surface);
+          check(scheme.onPrimaryContainer, scheme.primaryContainer);
+          check(scheme.secondary, scheme.surface);
+          check(scheme.onTertiary, scheme.tertiary);
+        }
+      });
+    }
+
     test('leaves non-Android themes untouched', () {
       final base = ThemeData(platform: TargetPlatform.iOS);
       final polished = applyAndroidMaterialPolish(base);

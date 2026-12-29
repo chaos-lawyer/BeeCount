@@ -5136,6 +5136,18 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get appearanceThemeMode;
 
+  /// No description provided for @appearanceSystemPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Use system colors'**
+  String get appearanceSystemPalette;
+
+  /// No description provided for @appearanceSystemPaletteDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Match backgrounds and selections to Android. Keep brand and transaction colors.'**
+  String get appearanceSystemPaletteDescription;
+
   /// No description provided for @appearanceThemeModeSystem.
   ///
   /// In en, this message translates to:
