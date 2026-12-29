@@ -2,6 +2,8 @@ import 'package:beecount/ai/providers/ai_constants.dart';
 import 'package:beecount/ai/providers/ai_provider_manager.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/settings/smart_billing_page.dart';
+import 'package:beecount/pages/settings/smart_billing/bindings/automation_status.dart';
+import 'package:beecount/pages/settings/smart_billing/bindings/schedule_status.dart';
 import 'package:beecount/pages/settings/smart_billing/bindings/smart_billing_entries.dart';
 import 'package:beecount/providers/attachment_settings_providers.dart';
 import 'package:beecount/providers/smart_billing_providers.dart';
@@ -19,13 +21,34 @@ void main() {
   late ProviderContainer c;
   late SharedPreferences prefs;
   var configChanges = 0;
+  const rulesPolicy = SmartBillingAvailability(
+      android: true, googlePlay: false, flavor: 'rules');
+  var rulesStatus = BillingAutomationStatus.disabled;
+  var rulesReads = 0;
+  var screenshotReads = 0;
+  final paused = StateProvider((_) => false);
+  final counts = StateProvider((_) => AiTaskSummaryCounts.empty);
+
   List<Override> overrides(SmartBillingAvailability p) => [
         smartBillingAvailabilityProvider.overrideWithValue(p),
-        aiTaskSummaryProvider.overrideWithValue(AiTaskSummaryCounts.empty),
+        aiTaskSummaryProvider.overrideWith((ref) => ref.watch(counts)),
+        recurringBillingStatusProvider.overrideWith(
+            (ref) => AsyncData((count: 3, paused: ref.watch(paused)))),
+        billingReminderStatusProvider.overrideWithValue('21:00'),
+        pageRulesStatusProvider.overrideWith((_) async {
+          rulesReads++;
+          return rulesStatus;
+        }),
+        screenshotBillingStatusProvider.overrideWith((_) async {
+          screenshotReads++;
+          return BillingAutomationStatus.enabled;
+        }),
       ];
   ProviderContainer container(SmartBillingAvailability p) =>
       ProviderContainer(overrides: overrides(p));
   Future<void> initialize() async {
+    await c.read(smartBillingBackgroundModeInitProvider.future);
+    await c.read(smartBillingReviewBeforeSaveInitProvider.future);
     await c.read(smartBillingAutoTagsInitProvider.future);
     await c.read(smartBillingAutoAttachmentInitProvider.future);
     await c.read(attachmentKeepOriginalProvider.future);
@@ -42,6 +65,8 @@ void main() {
     });
     prefs = await SharedPreferences.getInstance();
     configChanges = 0;
+    rulesStatus = BillingAutomationStatus.disabled;
+    rulesReads = screenshotReads = 0;
     AIProviderManager.onConfigChanged = () => configChanges++;
     c = container(
         const SmartBillingAvailability(android: true, googlePlay: false));
@@ -52,7 +77,9 @@ void main() {
     AIProviderManager.onConfigChanged = null;
   });
   Future<void> open(WidgetTester t,
-      {bool narrow = false, SmartBillingAvailability? policy}) async {
+      {bool narrow = false,
+      bool reduced = false,
+      SmartBillingAvailability? policy}) async {
     if (policy != null) {
       c.updateOverrides(overrides(policy));
     }
@@ -69,8 +96,9 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(narrow ? 1.4 : 1)),
+                data: MediaQuery.of(context).copyWith(
+                    disableAnimations: reduced,
+                    textScaler: TextScaler.linear(narrow ? 1.4 : 1)),
                 child: child!),
             home: const SmartBillingPage())));
     await t.pumpAndSettle();
@@ -89,6 +117,117 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
   }
+
+  testWidgets('任务中心置顶，常用入口在首屏，实时状态只配一个右箭头', (t) async {
+    await open(t, policy: rulesPolicy);
+    final x = l(t);
+    expect(find.text(x.smartBillingNoTasks), findsOneWidget);
+    expect(find.text(x.smartBillingGroupAiAndTasks), findsNothing);
+    expect(find.text(x.aiTaskCenterSubtitle), findsNothing);
+    expect(find.text(x.smartBillingRecurringActiveCount(3)), findsOneWidget);
+    expect(find.text(x.smartBillingReminderDaily('21:00')), findsOneWidget);
+    c.read(paused.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(find.text(x.smartBillingRecurringActiveCount(3)), findsNothing);
+    expect(find.text(x.v4RecurringStatusPaused), findsOneWidget);
+    var previous = 0.0;
+    for (final title in [
+      x.pageRulesTaskCenter,
+      x.pageRulesTitle,
+      x.autoScreenshotBilling,
+      x.shortcutsGuide,
+      x.mineRecurringTransactions,
+      x.mineReminderSettings,
+      x.aiSettingsTitle
+    ]) {
+      final row = find.widgetWithText(BeeMenuRow, title);
+      final rect = t.getRect(row);
+      expect(rect.top, greaterThan(previous));
+      expect(rect.bottom, lessThan(720));
+      expect(rect.height, inInclusiveRange(48, 56));
+      final icons =
+          find.descendant(of: row, matching: find.byType(BeeLineIcon));
+      expect(icons, findsNWidgets(2));
+      previous = rect.bottom;
+    }
+    for (final (summary, label) in [
+      (
+        const AiTaskSummaryCounts(queuedCount: 1, runningCount: 1),
+        x.aiTaskBadgeRunning(2)
+      ),
+      (
+        const AiTaskSummaryCounts(pendingDraftCount: 2),
+        x.aiTaskBadgePending(2)
+      ),
+      (
+        const AiTaskSummaryCounts(noBillCount: 1, runningCount: 1),
+        x.smartBillingIssues(1)
+      ),
+      (
+        const AiTaskSummaryCounts(
+            pendingDraftCount: 3, failedCount: 1, noBillCount: 1),
+        x.aiTaskBadgePendingAndAnomaly(3, 2)
+      ),
+      (const AiTaskSummaryCounts(doneCount: 2), x.smartBillingNoTasks),
+    ]) {
+      c.read(counts.notifier).state = summary;
+      await t.pumpAndSettle();
+      final taskRow = find.widgetWithText(BeeMenuRow, x.pageRulesTaskCenter);
+      expect(find.descendant(of: taskRow, matching: find.text(label)),
+          findsOneWidget);
+    }
+    await close(t);
+  });
+
+  testWidgets('恢复前台时重读页面规则状态，两个开关独立生效并提示自动入账影响', (t) async {
+    await open(t, policy: rulesPolicy);
+    final x = l(t);
+    final row = find.widgetWithText(BeeMenuRow, x.pageRulesTitle);
+    expect(
+        find.descendant(
+            of: row, matching: find.text(x.smartBillingAiStatusDisabled)),
+        findsOneWidget);
+    rulesStatus = BillingAutomationStatus.missingPermission;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: row, matching: find.text(x.smartBillingPermissionMissing)),
+        findsOneWidget);
+    expect(find.text(x.smartBillingBackgroundModeDesc), findsOneWidget);
+    expect(find.text(x.smartBillingReviewPageRules), findsNothing);
+    await tapVisible(t, find.text(x.smartBillingBackgroundModeTitle));
+    expect(find.text(x.smartBillingBackgroundEnabled), findsOneWidget);
+    expect(find.text(x.smartBillingReviewModeDesc), findsOneWidget);
+    expect(prefs.getBool(SmartBillingPrefKeys.backgroundMode), isTrue);
+    await tapVisible(t, find.text(x.smartBillingReviewModeTitle));
+    expect(find.text(x.smartBillingReviewEnabled), findsOneWidget);
+    expect(find.text(x.smartBillingReviewPageRules), findsOneWidget);
+    expect(prefs.getBool(SmartBillingPrefKeys.reviewBeforeSave), isTrue);
+    await tapVisible(t, find.text(x.smartBillingReviewModeTitle));
+    expect(find.text(x.smartBillingReviewPageRules), findsNothing);
+    expect(prefs.getBool(SmartBillingPrefKeys.reviewBeforeSave), isFalse);
+    expect(prefs.getBool(SmartBillingPrefKeys.backgroundMode), isTrue);
+    await close(t);
+  });
+
+  testWidgets('窄屏大字的组合状态换行显示，保留两项数字和标题', (t) async {
+    rulesStatus = BillingAutomationStatus.missingPermission;
+    await open(t, narrow: true, policy: rulesPolicy);
+    final x = l(t);
+    c.read(counts.notifier).state =
+        const AiTaskSummaryCounts(pendingDraftCount: 128, failedCount: 32);
+    await t.pumpAndSettle();
+    final label = find.text(x.aiTaskBadgePendingAndAnomaly(128, 32));
+    expect(
+        t.getTopLeft(label).dy,
+        greaterThanOrEqualTo(
+            t.getBottomLeft(find.text(x.pageRulesTaskCenter)).dy));
+    expect(t.widget<Text>(label).overflow, isNot(TextOverflow.ellipsis));
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
 
   testWidgets('三个原设置真实持久化并在新容器恢复', (t) async {
     await open(t);
@@ -112,9 +251,28 @@ void main() {
     expect(c.read(smartBillingAutoAttachmentProvider), true);
     expect(c.read(attachmentKeepOriginalProvider).valueOrNull, true);
   });
+  for (final reduced in [false, true]) {
+    testWidgets('在屏幕底部展开使用指南，掉帧也能看到最后一项 reduced=$reduced', (t) async {
+      await open(t, policy: rulesPolicy, reduced: reduced);
+      final x = l(t);
+      await tapVisible(t, find.text(x.smartBillingReviewModeTitle));
+      expect(find.text(x.smartBillingReviewPageRules), findsOneWidget);
+      final guide = find.text(x.smartBillingGroupGuide);
+      await t.ensureVisible(guide);
+      await t.pumpAndSettle();
+      await t.tap(guide);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 250));
+      await t.pumpAndSettle();
+      expect(find.text(x.shareBilling).hitTestable(), findsOneWidget);
+      await close(t);
+    });
+  }
   testWidgets('四种引导保持弹窗，完整原描述/AI要求/操作提示，不改变滚动位置', (t) async {
     await open(t);
     final x = l(t);
+    expect(find.text(x.smartBillingImageBilling), findsNothing);
+    await tapVisible(t, find.text(x.smartBillingGroupGuide));
     for (final (title, desc, req, hint) in [
       (
         x.smartBillingImageBilling,
@@ -164,6 +322,8 @@ void main() {
               .pixels,
           scroll);
     }
+    await tapVisible(t, find.text(x.smartBillingGroupGuide));
+    expect(find.text(x.smartBillingImageBilling), findsNothing);
     expect(configChanges, 0);
     await close(t);
   });
@@ -197,6 +357,9 @@ void main() {
       } else {
         expect(rules, findsNothing);
       }
+      expect(rulesReads, policy.pageRules ? 1 : 0);
+      expect(screenshotReads, policy.screenshot && policy.android ? 1 : 0);
+      await tapVisible(t, find.text(x.smartBillingGroupGuide));
       expect(find.widgetWithText(BeeMenuRow, x.shareBilling),
           policy.share ? findsOneWidget : findsNothing);
       final title = policy.android
@@ -249,6 +412,7 @@ void main() {
   testWidgets('320英文深色140%和长说明弹窗无溢出', (t) async {
     await open(t, narrow: true);
     final x = l(t);
+    await tapVisible(t, find.text(x.smartBillingGroupGuide));
     await tapVisible(
         t, find.widgetWithText(BeeMenuRow, x.smartBillingImageBilling));
     expect(find.byType(BeeDialog), findsOneWidget);

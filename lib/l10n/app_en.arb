@@ -2392,7 +2392,7 @@
   "iosAutoImportFailed": "Couldn't open the shortcut link. Check your connection and try again.",
   "iosAutoManualConfigTitle": "Manual Setup (Advanced)",
   "iosAutoManualConfigDesc": "If one-tap import isn't available, follow these steps to create the shortcut manually.",
-  "aiSettingsTitle": "AI Assistant",
+  "aiSettingsTitle": "AI service settings",
   "aiSettingsSubtitle": "Manage AI providers and capability bindings",
   "aiEnableTitle": "Enable AI Assistant",
   "aiEnableSubtitle": "Use AI vision to recognize bill screenshots, extract amount, merchant, time, and support natural language conversation",
@@ -2424,7 +2424,7 @@
   "aiChatGoToSettings": "Go to Settings",
   "aiOcrRecognizing": "Recognizing bill...",
   "aiOcrNoAmount": "No valid amount recognized, please add manually",
-  "aiNotConfiguredHint": "AI service not configured. Go to \"Mine → Smart Billing → AI Assistant\" to set up.",
+  "aiNotConfiguredHint": "AI service not configured. Go to \"Mine → Smart Billing → AI service settings\" to set up.",
   "aiOcrCheckLog": "Recognition failed. Check logs for details.",
   "aiOcrNoBill": "No bill recognized. Make sure the image is a bill, then try again.",
   "aiNotConfiguredNotificationTitle": "❌ Cannot recognize screenshot",
@@ -2590,21 +2590,21 @@
   "smartBillingDesc": "AI, automatic entries, recurring bills and reminders",
   "smartBillingPageTitle": "Smart Billing",
   "smartBillingPageSubtitle": "AI and automation billing features",
-  "smartBillingGuideHint": "Long press the + button at the bottom center of the home page to quickly access these features",
+  "smartBillingGuideHint": "Long-press the + button at the bottom of Home to choose a method.",
   "smartBillingImageBilling": "Image Billing",
-  "smartBillingImageBillingDesc": "Select payment screenshots from gallery for recognition",
-  "smartBillingImageBillingGuide": "Long press the + button at the bottom center of the home page and select 'Gallery' to use image billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the screenshot.",
-  "smartBillingVisionAIRequired": "Image recognition requires an AI vision service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.",
+  "smartBillingImageBillingDesc": "Long-press Add and choose a screenshot from the gallery.",
+  "smartBillingImageBillingGuide": "Choose Gallery and select a payment screenshot. AI will read the amount, merchant, and time.",
+  "smartBillingVisionAIRequired": "Set up image recognition in Mine → Smart Billing → AI service settings.",
   "smartBillingCameraBilling": "Camera Billing",
-  "smartBillingCameraBillingDesc": "Capture payment screenshots for recognition",
-  "smartBillingCameraBillingGuide": "Long press the + button at the bottom center of the home page and select 'Camera' to use camera billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the photo.",
+  "smartBillingCameraBillingDesc": "Long-press Add and use the camera to photograph a receipt.",
+  "smartBillingCameraBillingGuide": "Choose Camera and photograph the receipt. Keep the amount, merchant, and time legible for recognition.",
   "smartBillingVoiceBilling": "Voice Billing",
-  "smartBillingVoiceBillingDesc": "Quick billing through voice input",
-  "smartBillingVoiceBillingGuide": "Long press the + button at the bottom center of the home page and select 'Voice' to use voice billing. Voice billing requires AI to convert speech to text and extract bill information.",
-  "smartBillingAIRequired": "Voice billing requires an AI speech service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.",
+  "smartBillingVoiceBillingDesc": "Long-press Add, choose Voice, then say the amount and purpose.",
+  "smartBillingVoiceBillingGuide": "Choose Voice and say the amount and purpose, such as “Spent 28 dollars on lunch.” AI transcribes your voice and extracts the details.",
+  "smartBillingAIRequired": "Set up speech recognition in Mine → Smart Billing → AI service settings.",
   "smartBillingAutoTags": "Auto-associate Tags",
   "smartBillingAutoTagsDesc": "Automatically associate frequently used tags based on category",
-  "smartBillingAutoAttachment": "Auto-add Attachment",
+  "smartBillingAutoAttachment": "Attach images to photo entries",
   "smartBillingAutoAttachmentDesc": "Automatically add original image as attachment for photo billing",
   "autoScreenshotBillingIosTitle": "Billing via Shortcuts",
   "autoScreenshotBillingIosDesc": "Auto-recognize payments via Shortcuts",
@@ -4501,7 +4501,7 @@
   "annualReportNotAchieved": "Not Achieved",
   "annualReportDownloadHint": "Scan to download BeeCount and start bookkeeping",
   "attachmentKeepOriginal": "Keep Original Attachments",
-  "attachmentKeepOriginalDesc": "Uses more storage and sync data",
+  "attachmentKeepOriginalDesc": "Originals use more storage and data when syncing.",
   "transactionCopyAction": "Copy as new transaction",
   "transactionCopyUnavailable": "This transaction cannot be copied. Check the ledger and your access.",
   "aiChatGenericFailure": "Sorry, something went wrong. Please try again.",
@@ -6529,20 +6529,49 @@
     }
   },
   "smartBillingGroupAiAndTasks": "AI & Tasks",
-  "smartBillingGroupExecution": "Recognition & Saving",
+  "smartBillingGroupExecution": "Recognition and saving",
   "smartBillingGroupAutomation": "Automatic entry",
   "smartBillingGroupPreferences": "Bookkeeping Preferences",
   "smartBillingGroupGuide": "Usage Guide",
   "smartBillingGuideAccordionTitle": "How to Trigger",
   "smartBillingGuideAccordionSubtitle": "Long-press the bottom \"Add\" button for camera, gallery, or voice",
-  "smartBillingBackgroundModeTitle": "Run silently in background",
-  "smartBillingBackgroundModeDesc": "Return immediately after picking media or speaking; get notified when done",
+  "smartBillingBackgroundModeTitle": "Background recognition",
+  "smartBillingBackgroundModeDesc": "Get notified when recognition finishes.",
   "smartBillingReviewModeTitle": "Review before saving",
-  "smartBillingReviewModeDesc": "Auto-save is on by default; enable to hold AI results in the Task Center for review",
+  "smartBillingReviewModeDesc": "When off, each method follows its own rules.",
   "smartBillingModeSummaryDefault": "Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.",
   "smartBillingModeSummaryBgAuto": "Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.",
   "smartBillingModeSummaryFgReview": "Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.",
   "smartBillingModeSummaryBgReview": "Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.",
+  "smartBillingNoTasks": "All caught up",
+  "smartBillingIssues": "{count, plural, =1{1 issue} other{{count} issues}}",
+  "@smartBillingIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartBillingPermissionMissing": "Permission needed",
+  "smartBillingRecurringActiveCount": "{count} active",
+  "@smartBillingRecurringActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartBillingReminderDaily": "Daily at {time}",
+  "@smartBillingReminderDaily": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "smartBillingBackgroundEnabled": "You can leave after submitting. We’ll notify you when it’s ready.",
+  "smartBillingReviewEnabled": "Check entries in Task Center before saving.",
+  "smartBillingReviewPageRules": "Automatic entries from page rules will also wait for review.",
   "smartBillingAiStatusEnabled": "Enabled",
   "smartBillingAiStatusDisabled": "Disabled",
   "smartBillingAutoStatusOn": "On",
@@ -6701,9 +6730,9 @@
   "aiTaskDoneRetentionHint": "Kept locally for 7 days, then cleaned automatically",
   "aiTaskEmptyPendingTitle": "Nothing to review",
   "aiTaskEmptyPendingDescReview": "Recognized AI drafts will appear here for quick confirmation or editing.",
-  "aiTaskEmptyPendingDescAuto": "Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.",
+  "aiTaskEmptyPendingDescAuto": "Enable “Review before saving” in Smart Billing to check entries here.",
   "aiTaskEmptyRunningTitle": "No active recognition tasks",
-  "aiTaskEmptyRunningDesc": "Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.",
+  "aiTaskEmptyRunningDesc": "Enable “Background recognition” to queue image and voice tasks here.",
   "aiTaskEmptyAnomalyTitle": "No issues",
   "aiTaskEmptyAnomalyDesc": "Timed-out, failed, or unrecognized items stay here so you can retry or record manually.",
   "aiTaskEmptyDoneTitle": "No history in the last 7 days",
@@ -7359,7 +7388,7 @@
   "pageRulesChoose": "Select",
   "pageRulesNoOptions": "No options available. Add one in BeeCount first.",
   "pageRulesCheckAgain": "Test another receipt",
-  "pageRulesGlobalReview": "Smart billing requires review. Automatic entries will be saved as drafts.",
+  "pageRulesGlobalReview": "Smart Billing requires review before saving. Automatic entries will be saved as drafts.",
   "pageRulesInvalid": "Capture a page, then check the required fields, ledger and category.",
   "pageRulesChanged": "The ledger or rule changed. Refresh and try again.",
   "pageRulesDetailsHint": "Details require review. The automatic default uses a notification here. Old receipts do not create expenses.",

@@ -4999,7 +4999,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get iosAutoManualConfigDesc => 'If one-tap import isn\'t available, follow these steps to create the shortcut manually.';
 
   @override
-  String get aiSettingsTitle => 'AI Assistant';
+  String get aiSettingsTitle => 'AI service settings';
 
   @override
   String get aiSettingsSubtitle => 'Manage AI providers and capability bindings';
@@ -5076,7 +5076,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiOcrNoAmount => 'No valid amount recognized, please add manually';
 
   @override
-  String get aiNotConfiguredHint => 'AI service not configured. Go to \"Mine → Smart Billing → AI Assistant\" to set up.';
+  String get aiNotConfiguredHint => 'AI service not configured. Go to \"Mine → Smart Billing → AI service settings\" to set up.';
 
   @override
   String get aiOcrCheckLog => 'Recognition failed. Check logs for details.';
@@ -5328,40 +5328,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingPageSubtitle => 'AI and automation billing features';
 
   @override
-  String get smartBillingGuideHint => 'Long press the + button at the bottom center of the home page to quickly access these features';
+  String get smartBillingGuideHint => 'Long-press the + button at the bottom of Home to choose a method.';
 
   @override
   String get smartBillingImageBilling => 'Image Billing';
 
   @override
-  String get smartBillingImageBillingDesc => 'Select payment screenshots from gallery for recognition';
+  String get smartBillingImageBillingDesc => 'Long-press Add and choose a screenshot from the gallery.';
 
   @override
-  String get smartBillingImageBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the screenshot.';
+  String get smartBillingImageBillingGuide => 'Choose Gallery and select a payment screenshot. AI will read the amount, merchant, and time.';
 
   @override
-  String get smartBillingVisionAIRequired => 'Image recognition requires an AI vision service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.';
+  String get smartBillingVisionAIRequired => 'Set up image recognition in Mine → Smart Billing → AI service settings.';
 
   @override
   String get smartBillingCameraBilling => 'Camera Billing';
 
   @override
-  String get smartBillingCameraBillingDesc => 'Capture payment screenshots for recognition';
+  String get smartBillingCameraBillingDesc => 'Long-press Add and use the camera to photograph a receipt.';
 
   @override
-  String get smartBillingCameraBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Mine → Smart Billing → AI Assistant\"; the vision model will extract amount, merchant, time, etc. from the photo.';
+  String get smartBillingCameraBillingGuide => 'Choose Camera and photograph the receipt. Keep the amount, merchant, and time legible for recognition.';
 
   @override
   String get smartBillingVoiceBilling => 'Voice Billing';
 
   @override
-  String get smartBillingVoiceBillingDesc => 'Quick billing through voice input';
+  String get smartBillingVoiceBillingDesc => 'Long-press Add, choose Voice, then say the amount and purpose.';
 
   @override
-  String get smartBillingVoiceBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Voice\' to use voice billing. Voice billing requires AI to convert speech to text and extract bill information.';
+  String get smartBillingVoiceBillingGuide => 'Choose Voice and say the amount and purpose, such as “Spent 28 dollars on lunch.” AI transcribes your voice and extracts the details.';
 
   @override
-  String get smartBillingAIRequired => 'Voice billing requires an AI speech service. Set it up in \"Mine → Smart Billing → AI Assistant\" first.';
+  String get smartBillingAIRequired => 'Set up speech recognition in Mine → Smart Billing → AI service settings.';
 
   @override
   String get smartBillingAutoTags => 'Auto-associate Tags';
@@ -5370,7 +5370,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAutoTagsDesc => 'Automatically associate frequently used tags based on category';
 
   @override
-  String get smartBillingAutoAttachment => 'Auto-add Attachment';
+  String get smartBillingAutoAttachment => 'Attach images to photo entries';
 
   @override
   String get smartBillingAutoAttachmentDesc => 'Automatically add original image as attachment for photo billing';
@@ -9015,7 +9015,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachmentKeepOriginal => 'Keep Original Attachments';
 
   @override
-  String get attachmentKeepOriginalDesc => 'Uses more storage and sync data';
+  String get attachmentKeepOriginalDesc => 'Originals use more storage and data when syncing.';
 
   @override
   String get transactionCopyAction => 'Copy as new transaction';
@@ -11890,7 +11890,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
 
   @override
-  String get smartBillingGroupExecution => 'Recognition & Saving';
+  String get smartBillingGroupExecution => 'Recognition and saving';
 
   @override
   String get smartBillingGroupAutomation => 'Automatic entry';
@@ -11908,16 +11908,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingGuideAccordionSubtitle => 'Long-press the bottom \"Add\" button for camera, gallery, or voice';
 
   @override
-  String get smartBillingBackgroundModeTitle => 'Run silently in background';
+  String get smartBillingBackgroundModeTitle => 'Background recognition';
 
   @override
-  String get smartBillingBackgroundModeDesc => 'Return immediately after picking media or speaking; get notified when done';
+  String get smartBillingBackgroundModeDesc => 'Get notified when recognition finishes.';
 
   @override
   String get smartBillingReviewModeTitle => 'Review before saving';
 
   @override
-  String get smartBillingReviewModeDesc => 'Auto-save is on by default; enable to hold AI results in the Task Center for review';
+  String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
   String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
@@ -11930,6 +11930,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
+
+  @override
+  String get smartBillingNoTasks => 'All caught up';
+
+  @override
+  String smartBillingIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues',
+      one: '1 issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => 'Permission needed';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return 'Daily at $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => 'You can leave after submitting. We’ll notify you when it’s ready.';
+
+  @override
+  String get smartBillingReviewEnabled => 'Check entries in Task Center before saving.';
+
+  @override
+  String get smartBillingReviewPageRules => 'Automatic entries from page rules will also wait for review.';
 
   @override
   String get smartBillingAiStatusEnabled => 'Enabled';
@@ -12178,13 +12214,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiTaskEmptyPendingDescReview => 'Recognized AI drafts will appear here for quick confirmation or editing.';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => 'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.';
+  String get aiTaskEmptyPendingDescAuto => 'Enable “Review before saving” in Smart Billing to check entries here.';
 
   @override
   String get aiTaskEmptyRunningTitle => 'No active recognition tasks';
 
   @override
-  String get aiTaskEmptyRunningDesc => 'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.';
+  String get aiTaskEmptyRunningDesc => 'Enable “Background recognition” to queue image and voice tasks here.';
 
   @override
   String get aiTaskEmptyAnomalyTitle => 'No issues';
@@ -13375,7 +13411,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageRulesCheckAgain => 'Test another receipt';
 
   @override
-  String get pageRulesGlobalReview => 'Smart billing requires review. Automatic entries will be saved as drafts.';
+  String get pageRulesGlobalReview => 'Smart Billing requires review before saving. Automatic entries will be saved as drafts.';
 
   @override
   String get pageRulesInvalid => 'Capture a page, then check the required fields, ledger and category.';

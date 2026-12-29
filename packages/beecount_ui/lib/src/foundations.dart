@@ -429,6 +429,7 @@ class BeeMenuRow extends StatelessWidget {
       required this.title,
       this.subtitle,
       this.leading,
+      this.inlineValue,
       this.trailing,
       this.onTap,
       this.onLongPress,
@@ -437,9 +438,28 @@ class BeeMenuRow extends StatelessWidget {
       this.divider = false});
   final String title;
   final String? subtitle;
+  /// Status beside the title, falling below it when the pair does not fit.
+  /// The navigation affordance keeps its own space in either case.
+  final Widget? inlineValue;
   final Widget? leading, trailing;
   final VoidCallback? onTap, onLongPress;
   final bool selected, danger, divider;
+  Widget _title(BuildContext context) {
+    final label = Text(title,
+        style: TextStyle(
+            fontSize: Theme.of(context).platform == TargetPlatform.android
+                ? 15
+                : 14,
+            color: danger ? Theme.of(context).colorScheme.error : null));
+    if (inlineValue == null) return label;
+    return OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: 8,
+        overflowSpacing: 3,
+        overflowAlignment: OverflowBarAlignment.start,
+        children: [label, inlineValue!]);
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
       container: true,
@@ -466,15 +486,7 @@ class BeeMenuRow extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(title,
-                          style: TextStyle(
-                              fontSize: Theme.of(context).platform ==
-                                      TargetPlatform.android
-                                  ? 15
-                                  : 14,
-                              color: danger
-                                  ? Theme.of(context).colorScheme.error
-                                  : null)),
+                      _title(context),
                       if (subtitle != null)
                         Text(subtitle!,
                             style: TextStyle(

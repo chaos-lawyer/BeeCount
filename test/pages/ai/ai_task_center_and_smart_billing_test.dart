@@ -131,8 +131,7 @@ void main() {
     );
   }
 
-  testWidgets('SmartBillingPage 按 6 组重组，双开关默认关闭，使用指南手风琴默认展开',
-      (tester) async {
+  testWidgets('SmartBillingPage 任务中心置顶，双开关默认关闭，使用指南默认收起', (tester) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -143,14 +142,16 @@ void main() {
     expect(find.text('周期与提醒'), findsOneWidget);
     expect(find.text('周期账单'), findsOneWidget);
     expect(find.text('记账提醒'), findsOneWidget);
-    expect(find.text('AI 与任务'), findsOneWidget);
+    expect(find.text('AI 与任务'), findsNothing);
+    expect(find.text('暂无待办'), findsOneWidget);
     expect(find.text('AI 任务中心'), findsOneWidget);
-    expect(find.text('识别与入账方式'), findsOneWidget);
-    expect(find.text('后台静默执行'), findsOneWidget);
-    expect(find.text('识别结果先进入待确认区'), findsOneWidget);
-    expect(find.textContaining('前台识别 · 自动入账（默认）'), findsOneWidget);
+    expect(find.text('识别与入账'), findsOneWidget);
+    expect(find.text('后台识别'), findsOneWidget);
+    expect(find.text('入账前确认'), findsOneWidget);
+    expect(find.text('开启后无需等待，识别完成时通知'), findsOneWidget);
+    expect(find.text('关闭时按各自的记账规则处理'), findsOneWidget);
 
-    // 往下滚验证自动记账、单卡记账偏好及默认展开的使用指南
+    // 往下滚验证自动记账、单卡记账偏好及原位展开的使用指南
     await tester.scrollUntilVisible(
       find.text('语音触发方式'),
       260,
@@ -162,13 +163,15 @@ void main() {
     expect(find.text('语音触发方式'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('图片记账'),
+      find.text('使用指南'),
       260,
       scrollable: find.byType(Scrollable).first,
     );
-    // 手风琴默认展开，直接能看到引导行
+    expect(find.text('图片记账'), findsNothing);
+    await tester.tap(find.text('使用指南'));
+    await tester.pumpAndSettle();
     expect(find.text('使用指南'), findsOneWidget);
-    expect(find.text('触发方式说明'), findsOneWidget);
+    expect(find.text('触发方式说明'), findsNothing);
     expect(find.text('图片记账'), findsOneWidget);
     expect(find.text('拍照记账'), findsOneWidget);
     expect(find.text('语音记账'), findsOneWidget);
@@ -176,8 +179,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('HomeReminders 无任务时不显示 AI 条，有待确认任务时显示并可点击',
-      (tester) async {
+  testWidgets('HomeReminders 无任务时不显示 AI 条，有待确认任务时显示并可点击', (tester) async {
     SharedPreferences.setMockInitialValues({
       HomeReminderPolicy.budgetKey: true,
       HomeReminderPolicy.monthlyKey: '2026-12',
@@ -219,8 +221,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('AiTaskCenterPage 展示待确认草稿并可一键确认入账（简中 / 繁中 / 英文）',
-      (tester) async {
+  testWidgets('AiTaskCenterPage 展示待确认草稿并可一键确认入账（简中 / 繁中 / 英文）', (tester) async {
     final id = await queue.enqueueText(
       text: '松林面馆 36.8',
       ledgerId: ledgerId,
@@ -256,8 +257,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('首页、我的与智能记账入口的异常与待确认计数与任务中心严格一致并实时刷新',
-      (tester) async {
+  testWidgets('首页、我的与智能记账入口的异常与待确认计数与任务中心严格一致并实时刷新', (tester) async {
     SharedPreferences.setMockInitialValues({
       HomeReminderPolicy.budgetKey: true,
       HomeReminderPolicy.monthlyKey: '2026-12',
@@ -328,8 +328,33 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('开启「识别结果先进入待确认区」后说明文案明确统一进入任务中心待确认区',
-      (tester) async {
+  testWidgets('异常与进行中的任务并存时，点异常提示直接进入异常列表', (tester) async {
+    for (final status in ['failed', 'running']) {
+      await db
+          .into(db.aiRecognitionTasks)
+          .insert(AiRecognitionTasksCompanion.insert(
+            id: status,
+            sourceType: 'image',
+            status: status,
+            landingMode: 'auto_book',
+            targetLedgerId: ledgerId,
+          ));
+    }
+    await tester.pumpWidget(wrap(const SmartBillingPage()));
+    await tester.pumpAndSettle();
+    expect(container.read(aiTaskSummaryProvider).activeCount, 1);
+    await tester.tap(find.text('1 项异常'));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<AiTaskCenterPage>(find.byType(AiTaskCenterPage))
+            .initialTab,
+        AiTaskCenterTab.anomaly);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('开启「入账前确认」后说明文案明确统一进入任务中心待确认区', (tester) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -337,12 +362,13 @@ void main() {
     await tester.pumpWidget(wrap(const SmartBillingPage()));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('识别结果先进入待确认区'));
+    await tester.ensureVisible(find.text('入账前确认'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('识别结果先进入待确认区'));
+    await tester.tap(find.text('入账前确认'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('统一进入任务中心待确认区'), findsOneWidget);
+    expect(find.text('先在任务中心核对，再入账'), findsOneWidget);
+    expect(find.textContaining('页面规则的自动入账'), findsNothing);
     expect(find.textContaining('单笔打开完整记账页'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());

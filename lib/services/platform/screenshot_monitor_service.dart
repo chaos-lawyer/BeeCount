@@ -46,11 +46,16 @@ class ScreenshotMonitorService {
     });
   }
 
-  /// 检查是否已启用
-  Future<bool> isEnabled() async {
+  /// 只读持久化开关，无需创建监听实例或注册截图回调。
+  static Future<bool> readEnabled() async {
     if (_isGooglePlayBuild) return false;
     final prefs = await SharedPreferences.getInstance();
-    _isEnabled = prefs.getBool(_enabledKey) ?? false;
+    return prefs.getBool(_enabledKey) ?? false;
+  }
+
+  /// 检查是否已启用
+  Future<bool> isEnabled() async {
+    _isEnabled = await readEnabled();
     return _isEnabled;
   }
 

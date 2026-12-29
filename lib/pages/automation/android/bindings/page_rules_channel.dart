@@ -36,6 +36,17 @@ class PageRulesSnapshot {
 abstract final class PageRulesChannel {
   static const _channel = MethodChannel('com.tntlikely.beecount/page_rules');
 
+  /// Read only the switch and service connection, never the temporary sample.
+  static Future<({bool enabled, bool connected})> status() async {
+    final result = await _channel
+        .invokeMapMethod<String, bool>('status')
+        .timeout(const Duration(seconds: 5));
+    if (result case {'enabled': bool enabled, 'connected': bool connected}) {
+      return (enabled: enabled, connected: connected);
+    }
+    throw const FormatException('Invalid page rules status');
+  }
+
   static Future<bool> run(String command, [Object? input]) async =>
       await _channel
           .invokeMethod<bool>(command, input)

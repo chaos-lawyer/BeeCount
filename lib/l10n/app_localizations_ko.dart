@@ -9015,7 +9015,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get attachmentKeepOriginal => 'Keep Original Attachments';
 
   @override
-  String get attachmentKeepOriginalDesc => 'Uses more storage and sync data';
+  String get attachmentKeepOriginalDesc => 'Originals use more storage and data when syncing.';
 
   @override
   String get transactionCopyAction => 'Copy as new transaction';
@@ -11890,7 +11890,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
 
   @override
-  String get smartBillingGroupExecution => 'Recognition & Saving';
+  String get smartBillingGroupExecution => 'Recognition and saving';
 
   @override
   String get smartBillingGroupAutomation => 'Automatic entry';
@@ -11908,16 +11908,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingGuideAccordionSubtitle => 'Long-press the bottom \"Add\" button for camera, gallery, or voice';
 
   @override
-  String get smartBillingBackgroundModeTitle => 'Run silently in background';
+  String get smartBillingBackgroundModeTitle => 'Background recognition';
 
   @override
-  String get smartBillingBackgroundModeDesc => 'Return immediately after picking media or speaking; get notified when done';
+  String get smartBillingBackgroundModeDesc => 'Get notified when recognition finishes.';
 
   @override
   String get smartBillingReviewModeTitle => 'Review before saving';
 
   @override
-  String get smartBillingReviewModeDesc => 'Auto-save is on by default; enable to hold AI results in the Task Center for review';
+  String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
   String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
@@ -11930,6 +11930,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
+
+  @override
+  String get smartBillingNoTasks => 'All caught up';
+
+  @override
+  String smartBillingIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues',
+      one: '1 issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => 'Permission needed';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return 'Daily at $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => 'You can leave after submitting. We’ll notify you when it’s ready.';
+
+  @override
+  String get smartBillingReviewEnabled => 'Check entries in Task Center before saving.';
+
+  @override
+  String get smartBillingReviewPageRules => 'Automatic entries from page rules will also wait for review.';
 
   @override
   String get smartBillingAiStatusEnabled => 'Enabled';
@@ -12178,13 +12214,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiTaskEmptyPendingDescReview => 'Recognized AI drafts will appear here for quick confirmation or editing.';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => 'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.';
+  String get aiTaskEmptyPendingDescAuto => 'Enable “Review before saving” in Smart Billing to check entries here.';
 
   @override
   String get aiTaskEmptyRunningTitle => 'No active recognition tasks';
 
   @override
-  String get aiTaskEmptyRunningDesc => 'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.';
+  String get aiTaskEmptyRunningDesc => 'Enable “Background recognition” to queue image and voice tasks here.';
 
   @override
   String get aiTaskEmptyAnomalyTitle => 'No issues';
@@ -13375,7 +13411,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pageRulesCheckAgain => 'Test another receipt';
 
   @override
-  String get pageRulesGlobalReview => 'Smart billing requires review. Automatic entries will be saved as drafts.';
+  String get pageRulesGlobalReview => 'Smart Billing requires review before saving. Automatic entries will be saved as drafts.';
 
   @override
   String get pageRulesInvalid => 'Capture a page, then check the required fields, ledger and category.';

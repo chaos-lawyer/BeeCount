@@ -4987,7 +4987,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get iosAutoManualConfigDesc => '若一键导入不可用，可按以下步骤手动创建快捷指令。';
 
   @override
-  String get aiSettingsTitle => 'AI小助手';
+  String get aiSettingsTitle => 'AI 服务设置';
 
   @override
   String get aiSettingsSubtitle => '配置 AI 服务商和能力绑定';
@@ -5064,7 +5064,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOcrNoAmount => '未识别到有效金额，请手动记账';
 
   @override
-  String get aiNotConfiguredHint => '未配置 AI 服务，请前往「我的 → 智能记账 → AI小助手」配置';
+  String get aiNotConfiguredHint => '未配置 AI 服务，请前往「我的 → 智能记账 → AI 服务设置」配置';
 
   @override
   String get aiOcrCheckLog => '识别失败，请查看日志了解详情';
@@ -5316,40 +5316,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingPageSubtitle => 'AI和自动化记账功能';
 
   @override
-  String get smartBillingGuideHint => '长按首页底部中间的 + 按钮，即可快速使用这些功能';
+  String get smartBillingGuideHint => '长按首页底部的「＋」即可选择记账方式。';
 
   @override
   String get smartBillingImageBilling => '图片记账';
 
   @override
-  String get smartBillingImageBillingDesc => '从相册选择支付截图进行识别';
+  String get smartBillingImageBillingDesc => '长按「记账」，从相册选择支付截图';
 
   @override
-  String get smartBillingImageBillingGuide => '在首页长按底部中间的 + 按钮,选择「相册」即可使用图片记账功能。需先在「我的 → 智能记账 → AI小助手」配置 AI 服务,AI 视觉模型会自动识别金额、商家、时间等账单信息。';
+  String get smartBillingImageBillingGuide => '选择「相册」，选取支付截图。AI 会识别金额、商家和交易时间。';
 
   @override
-  String get smartBillingVisionAIRequired => '图片识别必须配置 AI 视觉服务，请先在「我的 → 智能记账 → AI小助手」中配置';
+  String get smartBillingVisionAIRequired => '请在「我的 → 智能记账 → AI 服务设置」配置图片理解服务。';
 
   @override
   String get smartBillingCameraBilling => '拍照记账';
 
   @override
-  String get smartBillingCameraBillingDesc => '拍摄支付截图进行识别';
+  String get smartBillingCameraBillingDesc => '长按「记账」选择拍照，拍摄票据';
 
   @override
-  String get smartBillingCameraBillingGuide => '在首页长按底部中间的 + 按钮,选择「拍照」即可使用拍照记账功能。需先在「我的 → 智能记账 → AI小助手」配置 AI 服务,AI 视觉模型会自动识别金额、商家、时间等账单信息。';
+  String get smartBillingCameraBillingGuide => '选择「拍照」，对准票据拍摄。确保金额、商家和交易时间清晰可见，方便 AI 识别。';
 
   @override
   String get smartBillingVoiceBilling => '语音记账';
 
   @override
-  String get smartBillingVoiceBillingDesc => '通过语音输入快速记账';
+  String get smartBillingVoiceBillingDesc => '长按「记账」选择语音，说出金额和用途';
 
   @override
-  String get smartBillingVoiceBillingGuide => '在首页长按底部中间的 + 按钮，选择「语音」即可使用语音记账功能。语音记账需要通过AI将语音转为文字并提取账单信息。';
+  String get smartBillingVoiceBillingGuide => '选择「语音」，说出金额和用途，例如「午餐花了 28 元」。AI 会将语音转成文字并提取账单信息。';
 
   @override
-  String get smartBillingAIRequired => '语音记账必须配置 AI 语音识别服务，请先在「我的 → 智能记账 → AI小助手」中配置';
+  String get smartBillingAIRequired => '请在「我的 → 智能记账 → AI 服务设置」配置语音转文字服务。';
 
   @override
   String get smartBillingAutoTags => '自动关联标签';
@@ -5358,7 +5358,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingAutoTagsDesc => '智能记账时自动根据分类关联常用标签';
 
   @override
-  String get smartBillingAutoAttachment => '自动添加附件';
+  String get smartBillingAutoAttachment => '图片记账添加附件';
 
   @override
   String get smartBillingAutoAttachmentDesc => '图片/拍照记账时自动将原图添加为附件';
@@ -8995,7 +8995,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachmentKeepOriginal => '附件保存原图';
 
   @override
-  String get attachmentKeepOriginalDesc => '保留原图，增加存储和同步流量';
+  String get attachmentKeepOriginalDesc => '原图占用更多存储空间和同步流量';
 
   @override
   String get transactionCopyAction => '复制为新交易';
@@ -11816,7 +11816,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingGroupAiAndTasks => 'AI 与任务';
 
   @override
-  String get smartBillingGroupExecution => '识别与入账方式';
+  String get smartBillingGroupExecution => '识别与入账';
 
   @override
   String get smartBillingGroupAutomation => '自动记账';
@@ -11834,16 +11834,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingGuideAccordionSubtitle => '长按底部「记账」可使用拍照、相册、语音记账';
 
   @override
-  String get smartBillingBackgroundModeTitle => '后台静默执行';
+  String get smartBillingBackgroundModeTitle => '后台识别';
 
   @override
-  String get smartBillingBackgroundModeDesc => '选图、拍照或语音后立即返回，识别完成后通知结果';
+  String get smartBillingBackgroundModeDesc => '开启后无需等待，识别完成时通知';
 
   @override
-  String get smartBillingReviewModeTitle => '识别结果先进入待确认区';
+  String get smartBillingReviewModeTitle => '入账前确认';
 
   @override
-  String get smartBillingReviewModeDesc => '默认自动识别并自动记账；开启后先在任务中心核对再入账';
+  String get smartBillingReviewModeDesc => '关闭时按各自的记账规则处理';
 
   @override
   String get smartBillingModeSummaryDefault => '当前生效：前台识别 · 自动入账（默认）\n提交后弹窗等待并直接写入账本；耗时较久时可点「转入后台」。';
@@ -11856,6 +11856,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get smartBillingModeSummaryBgReview => '当前生效：后台静默执行 · 待确认区核对\n提交秒返不阻塞，后台完成后首页提醒；集中核对原图/原文后一键或编辑入账。';
+
+  @override
+  String get smartBillingNoTasks => '暂无待办';
+
+  @override
+  String smartBillingIssues(int count) {
+    return '$count 项异常';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => '缺少权限';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '已启用 $count 项';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return '每天 $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => '提交后即可离开，完成后通知';
+
+  @override
+  String get smartBillingReviewEnabled => '先在任务中心核对，再入账';
+
+  @override
+  String get smartBillingReviewPageRules => '页面规则的自动入账也需确认。';
 
   @override
   String get smartBillingAiStatusEnabled => '已启用';
@@ -12104,13 +12134,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskEmptyPendingDescReview => '新的 AI 识别完成后会出现在这里，核对后可一键入账或进完整记账页修改。';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => '当前为默认自动记账模式；如需先核对再入账，可在智能记账设置中开启待确认区。';
+  String get aiTaskEmptyPendingDescAuto => '如需先核对账单，可在智能记账中开启「入账前确认」。';
 
   @override
   String get aiTaskEmptyRunningTitle => '当前没有进行中的识别任务';
 
   @override
-  String get aiTaskEmptyRunningDesc => '开启「后台静默执行」后，选图或语音会在这里按序执行，不阻塞前台操作。';
+  String get aiTaskEmptyRunningDesc => '开启「后台识别」后，图片和语音任务会在这里依次处理。';
 
   @override
   String get aiTaskEmptyAnomalyTitle => '暂无异常或未识别任务';
@@ -13301,7 +13331,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageRulesCheckAgain => '换一张回单复测';
 
   @override
-  String get pageRulesGlobalReview => '智能记账已开启「识别结果先进入待确认区」，自动记账将转为待确认。';
+  String get pageRulesGlobalReview => '智能记账已开启「入账前确认」，自动入账将改为待确认。';
 
   @override
   String get pageRulesInvalid => '请先采集页面并检查必填字段、账本和分类。';
@@ -18499,7 +18529,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get iosAutoManualConfigDesc => '若一鍵匯入無法使用，可依照以下步驟手動建立捷徑。';
 
   @override
-  String get aiSettingsTitle => 'AI 小助手';
+  String get aiSettingsTitle => 'AI 服務設定';
 
   @override
   String get aiSettingsSubtitle => '設定 AI 服務商和能力綁定';
@@ -18576,7 +18606,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiOcrNoAmount => '未識別到有效金額，請手動記帳';
 
   @override
-  String get aiNotConfiguredHint => '未配置 AI 服務，請前往「我的 → 智慧記帳 → AI 小助手」配置';
+  String get aiNotConfiguredHint => '未配置 AI 服務，請前往「我的 → 智慧記帳 → AI 服務設定」配置';
 
   @override
   String get aiOcrCheckLog => '識別失敗，請查看日誌瞭解詳情';
@@ -18828,40 +18858,40 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingPageSubtitle => 'AI和自動化記帳功能';
 
   @override
-  String get smartBillingGuideHint => '長按首頁底部中間的 + 按鈕，即可快速使用這些功能';
+  String get smartBillingGuideHint => '長按首頁底部的「＋」即可選擇記帳方式。';
 
   @override
   String get smartBillingImageBilling => '圖片記帳';
 
   @override
-  String get smartBillingImageBillingDesc => '從相簿選擇支付截圖進行識別';
+  String get smartBillingImageBillingDesc => '長按「記帳」，從相簿選擇付款截圖';
 
   @override
-  String get smartBillingImageBillingGuide => '在首頁長按底部中間的 + 按鈕,選擇「相簿」即可使用圖片記帳功能。需先在「我的 → 智慧記帳 → AI 小助手」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。';
+  String get smartBillingImageBillingGuide => '選擇「相簿」，選取付款截圖。AI 會辨識金額、商家和交易時間。';
 
   @override
-  String get smartBillingVisionAIRequired => '圖片辨識必須配置 AI 視覺服務，請先在「我的 → 智慧記帳 → AI 小助手」中配置';
+  String get smartBillingVisionAIRequired => '請在「我的 → 智慧記帳 → AI 服務設定」設定圖片理解服務。';
 
   @override
   String get smartBillingCameraBilling => '拍照記帳';
 
   @override
-  String get smartBillingCameraBillingDesc => '拍攝支付截圖進行識別';
+  String get smartBillingCameraBillingDesc => '長按「記帳」選擇拍照，拍攝單據';
 
   @override
-  String get smartBillingCameraBillingGuide => '在首頁長按底部中間的 + 按鈕,選擇「拍照」即可使用拍照記帳功能。需先在「我的 → 智慧記帳 → AI 小助手」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。';
+  String get smartBillingCameraBillingGuide => '選擇「拍照」，對準單據拍攝。請確保金額、商家和交易時間清晰可見，方便 AI 辨識。';
 
   @override
   String get smartBillingVoiceBilling => '語音記帳';
 
   @override
-  String get smartBillingVoiceBillingDesc => '透過語音輸入快速記帳';
+  String get smartBillingVoiceBillingDesc => '長按「記帳」選擇語音，說出金額和用途';
 
   @override
-  String get smartBillingVoiceBillingGuide => '在首頁長按底部中間的 + 按鈕，選擇「語音」即可使用語音記帳功能。語音記帳需要透過AI將語音轉為文字並提取帳單資訊。';
+  String get smartBillingVoiceBillingGuide => '選擇「語音」，說出金額和用途，例如「午餐花了 28 元」。AI 會將語音轉成文字並擷取帳單資訊。';
 
   @override
-  String get smartBillingAIRequired => '語音記帳必須配置 AI 語音辨識服務，請先在「我的 → 智慧記帳 → AI 小助手」中配置';
+  String get smartBillingAIRequired => '請在「我的 → 智慧記帳 → AI 服務設定」設定語音轉文字服務。';
 
   @override
   String get smartBillingAutoTags => '自動關聯標籤';
@@ -18870,7 +18900,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingAutoTagsDesc => '智慧記帳時自動根據分類關聯常用標籤';
 
   @override
-  String get smartBillingAutoAttachment => '自動新增附件';
+  String get smartBillingAutoAttachment => '圖片記帳加入附件';
 
   @override
   String get smartBillingAutoAttachmentDesc => '圖片/拍照記帳時自動將原圖新增為附件';
@@ -22507,7 +22537,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get attachmentKeepOriginal => '附件保留原圖';
 
   @override
-  String get attachmentKeepOriginalDesc => '保留原圖，增加儲存和同步流量';
+  String get attachmentKeepOriginalDesc => '原圖會占用更多儲存空間和同步流量';
 
   @override
   String get transactionCopyAction => '複製為新交易';
@@ -25328,7 +25358,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingGroupAiAndTasks => 'AI 與任務';
 
   @override
-  String get smartBillingGroupExecution => '辨識與入帳方式';
+  String get smartBillingGroupExecution => '辨識與入帳';
 
   @override
   String get smartBillingGroupAutomation => '自動記帳';
@@ -25346,16 +25376,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingGuideAccordionSubtitle => '長按底部「記帳」可使用拍照、相簿、語音記帳';
 
   @override
-  String get smartBillingBackgroundModeTitle => '背景靜默執行';
+  String get smartBillingBackgroundModeTitle => '背景辨識';
 
   @override
-  String get smartBillingBackgroundModeDesc => '選圖、拍照或語音後立即返回，辨識完成後通知結果';
+  String get smartBillingBackgroundModeDesc => '開啟後無需等待，辨識完成時通知';
 
   @override
-  String get smartBillingReviewModeTitle => '辨識結果先進入待確認區';
+  String get smartBillingReviewModeTitle => '入帳前確認';
 
   @override
-  String get smartBillingReviewModeDesc => '預設自動辨識並自動記帳；開啟後先在任務中心核對再入帳';
+  String get smartBillingReviewModeDesc => '關閉時依各自的記帳規則處理';
 
   @override
   String get smartBillingModeSummaryDefault => '目前生效：前景辨識 · 自動入帳（預設）\n提交後彈窗等待並直接寫入帳本；耗時較久時可點「轉入背景」。';
@@ -25368,6 +25398,36 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get smartBillingModeSummaryBgReview => '目前生效：背景靜默執行 · 待確認區核對\n提交即返不阻塞，背景完成後首頁提醒；集中核對原圖/原文後一鍵或編輯入帳。';
+
+  @override
+  String get smartBillingNoTasks => '暫無待辦';
+
+  @override
+  String smartBillingIssues(int count) {
+    return '$count 項異常';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => '缺少權限';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '已啟用 $count 項';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return '每天 $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => '送出後即可離開，完成後通知';
+
+  @override
+  String get smartBillingReviewEnabled => '先在任務中心核對，再入帳';
+
+  @override
+  String get smartBillingReviewPageRules => '頁面規則的自動入帳也需確認。';
 
   @override
   String get smartBillingAiStatusEnabled => '已啟用';
@@ -25616,13 +25676,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiTaskEmptyPendingDescReview => '新的 AI 辨識完成後會出現在這裡，核對後可一鍵入帳或進完整記帳頁修改。';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => '目前為預設自動記帳模式；如需先核對再入帳，可在智慧記帳設定中開啟待確認區。';
+  String get aiTaskEmptyPendingDescAuto => '如需先核對帳單，可在智慧記帳中開啟「入帳前確認」。';
 
   @override
   String get aiTaskEmptyRunningTitle => '目前沒有進行中的辨識任務';
 
   @override
-  String get aiTaskEmptyRunningDesc => '開啟「背景靜默執行」後，選圖或語音會在這裡依序執行，不阻塞前景操作。';
+  String get aiTaskEmptyRunningDesc => '開啟「背景辨識」後，圖片和語音任務會在這裡依序處理。';
 
   @override
   String get aiTaskEmptyAnomalyTitle => '暫無異常或未辨識任務';
@@ -26813,7 +26873,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageRulesCheckAgain => '換一張收據再測試';
 
   @override
-  String get pageRulesGlobalReview => '智慧記帳已開啟「辨識結果先進入待確認區」，自動記帳將改為待確認。';
+  String get pageRulesGlobalReview => '智慧記帳已開啟「入帳前確認」，自動入帳將改為待確認。';
 
   @override
   String get pageRulesInvalid => '請先擷取頁面並檢查必填欄位、帳本和分類。';

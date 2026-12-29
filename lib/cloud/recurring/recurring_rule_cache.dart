@@ -140,8 +140,10 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
     if (_isTransientRecurringReadError(error)) {
       final cached = readCachedRuleBook(prefs, api, ledger, scope);
       if (cached != null) return cached;
-    } else if (identical(_activeReads[scope], read)) {
+    } else if (identical(_activeReads[scope], read) && prefs.containsKey(key)) {
       await prefs.remove(key);
+      // Drop stale summaries after a permanent failure without retrying the request.
+      _cacheUpdates.add((scope: scope, fromSync: false));
     }
     rethrow;
   } finally {

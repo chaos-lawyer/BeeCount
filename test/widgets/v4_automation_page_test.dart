@@ -78,10 +78,20 @@ void main() {
         final labels =
             find.descendant(of: rows.at(i), matching: find.byType(Text));
         final title = t.getRect(labels.first);
-        final subtitle = t.getRect(labels.last);
-        expect(title.expandToInclude(subtitle).center.dy, closeTo(center, .5));
+        expect(labels, findsNWidgets(2));
+        final status = t.getRect(labels.last);
+        expect(
+            t.widget<Text>(labels.last).data, l.smartBillingAiStatusDisabled);
+        expect(title.expandToInclude(status).center.dy, closeTo(center, .5));
         expect(title.left, closeTo(titleLeft, .5));
-        expect(subtitle.left, closeTo(titleLeft, .5));
+        expect(t.widget<Divider>(inside(Divider)).indent,
+            closeTo(title.left - card.left - 6, .5));
+        if (status.top >= title.bottom) {
+          expect(status.left, closeTo(title.left, .5));
+        } else {
+          expect(status.left, greaterThan(title.right));
+          expect(status.center.dy, closeTo(title.center.dy, .5));
+        }
         final icons =
             find.descendant(of: rows.at(i), matching: find.byType(BeeLineIcon));
         expect(t.getCenter(icons.first).dy, closeTo(center, .5));

@@ -16,6 +16,11 @@ internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesServi
             val service = PageProbeService.connected as? PageRulesService
             try {
                 val value: Any = when (call.method) {
+                    // The overview needs no rule definitions or temporary receipt sample.
+                    "status" -> mapOf(
+                        "enabled" to prefs.switchedOn,
+                        "connected" to (service != null)
+                    )
                     "state" -> prefs.state().apply {
                         put("notifications", RuleAlerts.allowed(this@bindRules))
                         put("connected", service != null)
