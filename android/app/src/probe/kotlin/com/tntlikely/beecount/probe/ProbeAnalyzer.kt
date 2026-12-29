@@ -8,6 +8,7 @@ internal data class ProbeNode(
     val className: String? = null,
     val hasId: Boolean = false,
     val sensitive: Boolean = false,
+    val resourceId: String? = null,
 ) {
     override fun toString() = "ProbeNode(redacted)"
 }

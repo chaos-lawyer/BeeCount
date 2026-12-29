@@ -76,8 +76,13 @@ class _PageProbePageState extends State<PageProbePage>
       if (command == 'grantConsent') {
         await PageProbeChannel.invoke('openSettings');
       } else if (result == false) {
-        showBeeToast(context,
-            command == 'addTile' ? l.pageProbeTileManual : l.pageProbeFailed,
+        showBeeToast(
+            context,
+            command == 'addTile'
+                ? (appFlavor == 'rules'
+                    ? l.pageRulesTileHint
+                    : l.pageProbeTileManual)
+                : l.pageProbeFailed,
             tone: BeeTone.warning);
       }
     } catch (_) {
@@ -101,10 +106,14 @@ class _PageProbePageState extends State<PageProbePage>
                 ? l.pageProbeHistory
                 : l.pageProbeRevoke,
         message: grant
-            ? l.pageProbeConsentBody
+            ? (appFlavor == 'rules'
+                ? '${l.pageProbeConsentBody}\n\n${l.pageRulesProbeNotice}'
+                : l.pageProbeConsentBody)
             : clear
                 ? l.pageProbeClear
-                : l.pageProbeRevokeMessage,
+                : (appFlavor == 'rules'
+                    ? l.pageRulesProbeNotice
+                    : l.pageProbeRevokeMessage),
         confirmLabel: grant
             ? l.pageProbeAgree
             : clear
@@ -164,7 +173,9 @@ class _PageProbePageState extends State<PageProbePage>
               _service(snapshot),
               if (snapshot.ready && snapshot.sdk >= 24)
                 _card(l.pageProbeTile, 'Grid2x2', [
-                  _hint(l.pageProbeTileHelp),
+                  _hint(appFlavor == 'rules'
+                      ? l.pageRulesTileHint
+                      : l.pageProbeTileHelp),
                   if (snapshot.sdk >= 33)
                     _button(l.pageProbeTileAdd, 'addTile',
                         kind: BeeButtonKind.secondary),
@@ -224,7 +235,9 @@ class _PageProbePageState extends State<PageProbePage>
                   key: const ValueKey('probe-enable'),
                   onPressed: _busy ? null : () => _confirm('grantConsent'))
             else if (!s.ready) ...[
-              _hint(l.pageProbeSettings),
+              _hint(appFlavor == 'rules'
+                  ? l.pageRulesPermissionHint
+                  : l.pageProbeSettings),
               _button(l.commonGoSettings, 'openSettings'),
             ],
           ]);

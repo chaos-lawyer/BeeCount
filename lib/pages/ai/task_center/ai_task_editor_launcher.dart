@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
+import '../../../services/automation/page_rule_ledger.dart';
 import '../../../services/ai/task_center/ai_task_models.dart';
 import '../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../services/data/tag_seed_service.dart';
@@ -16,6 +17,36 @@ import '../../transaction/transaction_editor_page.dart';
 class AiTaskEditorLauncher {
   /// 打开待确认草稿进入完整记账页；用户点「保存」即原子标记草稿为已确认。
   static Future<void> openDraftInEditor(
+    BuildContext context,
+    WidgetRef ref, {
+    required AiTaskWithDrafts item,
+    required AiRecognitionDraft draft,
+  }) async {
+    if (item.task.sourceType != AiTaskSourceType.pageRule) {
+      return _open(context, ref, item: item, draft: draft);
+    }
+    final ledger =
+        PageRuleLedger(ProviderScope.containerOf(context, listen: false));
+    final result =
+        await ledger.handle({'op': 'beginEdit', 'taskId': item.task.id});
+    if (result['status'] != 'editing') {
+      if (context.mounted) {
+        showBeeToast(
+            context, AppLocalizations.of(context).pageRuleReviewWarning,
+            tone: BeeTone.warning);
+      }
+      return;
+    }
+    try {
+      if (context.mounted) await _open(context, ref, item: item, draft: draft);
+    } finally {
+      // A competing notification cannot create another transaction while
+      // the editor owns the draft. Cancellation returns it to the queue.
+      await ledger.handle({'op': 'endEdit', 'taskId': item.task.id});
+    }
+  }
+
+  static Future<void> _open(
     BuildContext context,
     WidgetRef ref, {
     required AiTaskWithDrafts item,
@@ -168,8 +199,8 @@ class AiTaskEditorLauncher {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.pop(ctx),
-                      icon: const BeeLineIcon('X',
-                          size: 22, color: Colors.white),
+                      icon:
+                          const BeeLineIcon('X', size: 22, color: Colors.white),
                       tooltip: l10n.commonClose,
                     ),
                     const SizedBox(width: 6),
@@ -330,6 +361,7 @@ class AiTaskEditorLauncher {
         AiTaskSourceType.screenshot => l10n.aiTaskSourceScreenshot,
         AiTaskSourceType.share => l10n.aiTaskSourceShare,
         AiTaskSourceType.shortcutText => l10n.aiTaskSourceShortcut,
+        AiTaskSourceType.pageRule => l10n.pageRulesTitle,
         _ => l10n.aiTaskSourceImage,
       };
 }

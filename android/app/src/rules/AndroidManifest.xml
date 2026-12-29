@@ -1,0 +1,30 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.eg.android.AlipayGphone" />
+    </queries>
+    <application android:allowBackup="false">
+        <receiver android:name=".probe.RuleActions" android:exported="false" />
+        <service
+            android:name=".probe.PageRulesService"
+            android:label="@string/rule_service_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice"
+                android:resource="@xml/page_rules_service" />
+        </service>
+        <service
+            android:name=".probe.PageProbeTile"
+            android:label="@string/rule_tile"
+            android:icon="@drawable/ic_page_probe"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

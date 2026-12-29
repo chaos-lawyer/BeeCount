@@ -28,7 +28,8 @@ class PageProbeTile : TileService() {
         val tile = qsTile ?: return
         val active = (PageProbeService.connected?.remainingMs ?: 0) > 0
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = getString(R.string.probe_tile)
+        tile.label = packageManager.getServiceInfo(android.content.ComponentName(this, javaClass), 0)
+            .loadLabel(packageManager)
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = if (active) getString(R.string.probe_active) else null
         }
@@ -42,6 +43,7 @@ class PageProbeTile : TileService() {
         val message = when {
             isLocked -> R.string.probe_locked
             service == null -> R.string.probe_setup
+            service.handleRuleTile() -> { update(); return }
             service.remainingMs > 0 -> {
                 service.cancel()
                 R.string.probe_cancel

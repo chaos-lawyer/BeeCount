@@ -5,6 +5,7 @@ import '../../../providers.dart';
 import '../../../providers/ai_chat_providers.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../../attachment_service.dart';
+import '../../automation/page_rule_ledger.dart';
 import '../../billing/post_processor.dart';
 import 'ai_task_background_bridge.dart';
 import 'ai_task_media_store.dart';
@@ -34,6 +35,7 @@ final aiTaskMediaStoreProvider = Provider<AiTaskMediaStore>((ref) {
 final aiTaskQueueServiceProvider = Provider<AiTaskQueueService>((ref) {
   final service = AiTaskQueueService(
     db: ref.watch(databaseProvider),
+    pageLedger: PageRuleLedger(ref.container),
     repository: ref.watch(repositoryProvider),
     bookkeeper: ref.watch(aiBookkeeperProvider),
     attachmentService: ref.watch(attachmentServiceProvider),
@@ -64,7 +66,13 @@ final aiTaskQueueServiceProvider = Provider<AiTaskQueueService>((ref) {
 /// 仅监听本地数据库表，不提前拉起队列服务、仓储日志与平台保活桥接。
 final aiTasksStreamProvider = StreamProvider<List<AiTaskWithDrafts>>((ref) {
   final db = ref.watch(databaseProvider);
-  return AiTaskQueueService.watchAllTasksWithDraftsOn(db);
+  return AiTaskQueueService.watchAllTasksWithDraftsOn(db).asyncMap((items) async {
+    if (!items.any((i) => i.task.sourceType == AiTaskSourceType.pageRule)) {
+      return items;
+    }
+    final owner = await PageRuleLedger.currentOwner();
+    return items.where((i) => PageRuleLedger.visibleTo(i, owner)).toList();
+  });
 });
 
 /// 聚合后的任务计数摘要（首页状态条、我的角标、智能记账页入口实时复用）。

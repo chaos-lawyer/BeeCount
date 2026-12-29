@@ -14,7 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 
 internal fun MainActivity.bindPageProbe(engine: FlutterEngine) {
     val reports = ProbeReports(this)
-    val component = ComponentName(this, PageProbeService::class.java)
+    val component = ComponentName(this, bindRules(engine))
     MethodChannel(engine.dartExecutor.binaryMessenger, "com.tntlikely.beecount/page_probe")
         .setMethodCallHandler { call, result ->
             val service = PageProbeService.connected
@@ -46,7 +46,7 @@ internal fun MainActivity.bindPageProbe(engine: FlutterEngine) {
                         service?.cancel()
                         reports.consented = false
                         reports.clear()
-                        service?.disableSelf()
+                        if (service?.rulesConsented == false) service.disableSelf()
                         result.success(null)
                     }
                     "addTile" -> result.success(reports.consented && requestProbeTile())
@@ -77,12 +77,13 @@ internal fun MainActivity.bindPageProbe(engine: FlutterEngine) {
         }
 }
 
-private fun MainActivity.requestProbeTile(): Boolean {
+internal fun MainActivity.requestProbeTile(): Boolean {
     if (Build.VERSION.SDK_INT < 33) return false
     return runCatching {
         getSystemService(StatusBarManager::class.java).requestAddTileService(
             ComponentName(this, PageProbeTile::class.java),
-            getString(R.string.probe_tile), Icon.createWithResource(this, R.drawable.ic_page_probe),
+            packageManager.getServiceInfo(ComponentName(this, PageProbeTile::class.java), 0)
+                .loadLabel(packageManager), Icon.createWithResource(this, R.drawable.ic_page_probe),
             mainExecutor
         ) { /* The system owns the prompt. Manual editing is always available. */ }
         true

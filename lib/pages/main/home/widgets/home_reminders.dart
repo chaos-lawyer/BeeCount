@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,14 +122,17 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
       late final String actionText;
       if (aiTaskSummary.pendingDraftCount > 0) {
         iconName = 'Inbox';
-        labelText =
-            l10n.aiTaskHomeBannerPendingTitle(aiTaskSummary.pendingDraftCount);
+        labelText = appFlavor == 'rules'
+            ? l10n.aiTaskBadgePending(aiTaskSummary.pendingDraftCount)
+            : l10n.aiTaskHomeBannerPendingTitle(aiTaskSummary.pendingDraftCount);
         detailText = aiTaskSummary.activeCount > 0
             ? l10n.aiTaskHomeBannerPendingWithRunning(aiTaskSummary.activeCount)
             : (aiTaskSummary.anomalyCount > 0
                 ? l10n.aiTaskHomeBannerPendingWithAnomaly(
                     aiTaskSummary.anomalyCount)
-                : l10n.aiTaskHomeBannerPendingDetail);
+                : appFlavor == 'rules'
+                    ? l10n.pageRuleReviewWarning
+                    : l10n.aiTaskHomeBannerPendingDetail);
         actionText = l10n.aiTaskHomeBannerGoReview;
       } else if (aiTaskSummary.activeCount > 0) {
         iconName = 'RefreshCw';

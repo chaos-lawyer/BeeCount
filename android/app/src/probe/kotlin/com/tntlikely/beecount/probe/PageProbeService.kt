@@ -18,13 +18,13 @@ import androidx.core.content.ContextCompat
 import com.tntlikely.beecount.R
 import java.util.concurrent.Executors
 
-/** No event listener drives a read. A tile tap or an explicit timer buys one bounded sample. */
-class PageProbeService : AccessibilityService() {
+/** A bounded reader shared by the manual probe and the opted-in rules variant. */
+open class PageProbeService : AccessibilityService() {
     companion object {
         internal var connected: PageProbeService? = null
             private set
 
-        private val targets = mapOf("com.tencent.mm" to "wechat", "com.eg.android.AlipayGphone" to "alipay")
+        internal val targets = mapOf("com.tencent.mm" to "wechat", "com.eg.android.AlipayGphone" to "alipay")
         private const val MAX_NODES = 500
         private const val MAX_CHARS = 4096
         private const val SAMPLE_MS = 3000L
@@ -40,7 +40,14 @@ class PageProbeService : AccessibilityService() {
     }
     private var registered = false
 
-    private class Request(val trigger: String, val due: Long, val expires: Long)
+    internal open val rulesConsented get() = false
+    internal open fun manualProbeChanged(running: Boolean) = Unit
+    internal open fun handleRuleTile() = false
+    private class Request(
+        val trigger: String, val due: Long, val expires: Long,
+        val analyze: ((String, List<ProbeNode>) -> Map<String, Any>)? = null,
+        val complete: ((Map<String, Any>) -> Unit)? = null
+    )
     @Volatile private var pending: Request? = null
     internal val remainingMs: Long
         get() = pending?.let { (it.due - SystemClock.elapsedRealtime()).coerceAtLeast(1) } ?: 0
@@ -80,10 +87,11 @@ class PageProbeService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun locked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
+    protected fun locked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
         !getSystemService(PowerManager::class.java).isInteractive
 
-    internal fun cancel() {
+    internal open fun cancel() {
+        if (pending?.let { it.analyze == null } == true) manualProbeChanged(false)
         pending = null
         handler.removeCallbacksAndMessages(null)
     }
@@ -95,6 +103,21 @@ class PageProbeService : AccessibilityService() {
         val delay = seconds?.times(1000L) ?: 850L
         val request = Request(if (seconds == null) "tile" else "timer", now + delay,
             if (seconds == null) now + 10000L else now + delay + 2000L)
+        pending = request
+        manualProbeChanged(true)
+        schedule(request, delay)
+        return true
+    }
+
+    internal fun sampleOnce(
+        delay: Long, fromTile: Boolean,
+        analyze: (String, List<ProbeNode>) -> Map<String, Any>,
+        complete: (Map<String, Any>) -> Unit
+    ): Boolean {
+        if (connected !== this || !rulesConsented || locked() || pending != null) return false
+        val due = SystemClock.elapsedRealtime() + delay
+        val request = Request(if (fromTile) "tile" else "rule", due,
+            due + if (fromTile) 9000L else 2000L, analyze, complete)
         pending = request
         schedule(request, delay)
         return true
@@ -112,12 +135,18 @@ class PageProbeService : AccessibilityService() {
                     mapOf("status" to "error")
                 }
                 handler.post {
-                    if (pending !== request || !reports.consented) return@post
+                    if (pending !== request) return@post
                     if (result == null) {
                         schedule(request, 350L)
                         return@post
                     }
                     pending = null
+                    if (request.complete != null) {
+                        if (rulesConsented && !locked()) request.complete.invoke(result)
+                        return@post
+                    }
+                    manualProbeChanged(false)
+                    if (!reports.consented) return@post
                     val saved = runCatching {
                         reports.add(mapOf(
                             "trigger" to request.trigger, "capturedAt" to System.currentTimeMillis(),
@@ -159,6 +188,11 @@ class PageProbeService : AccessibilityService() {
                 }
             } finally {
                 end?.release()
+            }
+            if (request.analyze != null) {
+                if (sample.truncated) return mapOf("status" to "truncated")
+                if (sample.nodes.any { it.sensitive }) return mapOf("status" to "blocked")
+                return request.analyze.invoke(app, sample.nodes)
             }
             val diagnostics = ProbeAnalyzer.analyze(sample.nodes)
             val version = runCatching {
@@ -219,7 +253,8 @@ class PageProbeService : AccessibilityService() {
                 parent = parent,
                 text = if (canRead) limit(n.text) else null,
                 description = if (canRead) limit(n.contentDescription) else null,
-                className = type, hasId = !n.viewIdResourceName.isNullOrBlank()
+                className = type, hasId = !n.viewIdResourceName.isNullOrBlank(),
+                resourceId = if (request.analyze != null) n.viewIdResourceName else null
             ))
             for (i in 0 until n.childCount) {
                 if (stop()) break

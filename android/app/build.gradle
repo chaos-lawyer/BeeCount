@@ -79,7 +79,19 @@ android {
     }
 
     flavorDimensions += ["env"]
+    def withRules = System.getenv('BEECOUNT_PAGE_RULES') == '1'
+    def withProbe = System.getenv('BEECOUNT_PAGE_PROBE') == '1'
     productFlavors {
+        if (withRules) {
+            create("rules") {
+                dimension "env"
+                minSdk = 24
+                applicationIdSuffix ".rules"
+                missingDimensionStrategy "env", "rules"
+                versionNameSuffix "-rules"
+                manifestPlaceholders += [appName: "@string/rule_app_name"]
+            }
+        }
         dev {
             dimension "env"
             applicationIdSuffix ".dev"
@@ -89,7 +101,7 @@ android {
             dimension "env"
         }
         // Explicit opt-in only. Ordinary builds must not package a screen reader.
-        if (System.getenv('BEECOUNT_PAGE_PROBE') == '1') {
+        if (withProbe) {
             probe {
                 dimension "env"
                 // Both TileService and AccessibilityService.disableSelf require Android 7.
@@ -103,6 +115,12 @@ android {
         }
     }
     sourceSets {
+        if (withRules) {
+            getByName("rules").java.srcDir 'src/probe/kotlin'
+            getByName("rules").res.srcDir 'src/probe/res'
+            maybeCreate("testRules").java.srcDir 'src/testProbe/kotlin'
+        }
+        if (withProbe) probe.java.srcDir 'src/probeOnly/kotlin'
         dev.java.srcDir 'src/standard/kotlin'
         prod.java.srcDir 'src/standard/kotlin'
     }

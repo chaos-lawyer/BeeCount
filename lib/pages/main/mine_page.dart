@@ -15,6 +15,7 @@ import '../settings/data_management_page.dart';
 import '../settings/appearance_settings_page.dart';
 import '../settings/smart_billing_page.dart';
 import '../automation/android/page_probe_page.dart';
+import '../automation/android/page_rules_page.dart';
 import '../settings/automation_page.dart';
 import '../settings/about_page.dart';
 import '../report/annual_report_page.dart';
@@ -117,6 +118,9 @@ class MinePage extends ConsumerWidget {
                 group(l.v4MineCloudGroup, [const MineCloudBinding()]),
                 group(l.v4MineFeaturesGroup, [
                   smartBillingRow(),
+                  if (appFlavor == 'rules' && Platform.isAndroid)
+                    row(l.pageRulesTitle, l.pageRulesSubtitle,
+                        'ScanLine', () => open(const PageRulesPage())),
                   if (appFlavor == 'probe' && Platform.isAndroid)
                     row(l.pageProbeTitle, l.pageProbeSubtitle,
                         'MousePointerClick', () => open(const PageProbePage())),

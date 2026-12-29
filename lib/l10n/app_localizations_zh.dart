@@ -13047,6 +13047,291 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageProbeMaskedOrder => '掩码单号';
+
+  @override
+  String get pageRulesTitle => '页面规则记账';
+
+  @override
+  String get pageRulesSubtitle => '添加支付页面，设置字段和入账方式';
+
+  @override
+  String get pageRuleReviewWarning => '请核对金额、付款方式和时间';
+
+  @override
+  String get pageRuleTimeWarning => '交易时间未核实';
+
+  @override
+  String get pageRuleUndo => '撤销入账';
+
+  @override
+  String get pageRuleUndoFailed => '账单已修改或不可撤销，请查看详情';
+
+  @override
+  String get pageRuleUndoQuestion => '撤销这笔自动记账？这笔账单将从账本中移除。';
+
+  @override
+  String get pageRulesEnable => '启用页面规则记账';
+
+  @override
+  String get pageRulesOff => '规则已暂停，已保存的设置会保留。';
+
+  @override
+  String get pageRulesOn => '仅检查已开启规则对应的应用。';
+
+  @override
+  String get pageRulesDefault => '默认处理方式';
+
+  @override
+  String get pageRulesNotify => '通知确认';
+
+  @override
+  String get pageRulesNotifyHint => '收到通知后可确认、编辑或忽略。划走通知仍保留待确认账单。';
+
+  @override
+  String get pageRulesSilent => '静默待确认';
+
+  @override
+  String get pageRulesSilentHint => '不发送通知，稍后在任务中心核对。';
+
+  @override
+  String get pageRulesPopup => '弹窗确认';
+
+  @override
+  String get pageRulesPopupHint => '在支付结束后显示记账卡片。关闭卡片后可稍后核对。';
+
+  @override
+  String get pageRulesAuto => '自动记账';
+
+  @override
+  String get pageRulesAutoHint => '只自动记录信息完整、账户匹配且未重复的新付款。其他账单需核对。';
+
+  @override
+  String get pageRulesInherit => '跟随全局设置';
+
+  @override
+  String get pageRulesBookedNotify => '自动记账成功通知';
+
+  @override
+  String get pageRulesPrivate => '锁屏隐藏金额及商户';
+
+  @override
+  String get pageRulesNotifications => '开启通知';
+
+  @override
+  String get pageRulesNoNotifications => '通知未开启。收不到提醒时，请到任务中心核对。';
+
+  @override
+  String get pageRulesPrefs => '记账偏好';
+
+  @override
+  String get pageRulesList => '页面规则';
+
+  @override
+  String get pageRulesAdd => '添加页面规则';
+
+  @override
+  String get pageRulesEdit => '编辑页面规则';
+
+  @override
+  String get pageRulesName => '规则名称';
+
+  @override
+  String get pageRulesActive => '启用这条规则';
+
+  @override
+  String get pageRulesEmpty => '先添加一张微信或支付宝回单，选择实付金额、商户等字段。';
+
+  @override
+  String get pageRulesDelete => '删除规则';
+
+  @override
+  String get pageRulesDeleteHint => '删除后将停止识别此页面，已有账单和待确认记录会保留。';
+
+  @override
+  String get pageRulesHistory => '页面记账记录';
+
+  @override
+  String get pageRulesHistoryHint => '核对待确认账单、查看记录或撤销自动入账';
+
+  @override
+  String get pageRulesNoHistory => '还没有页面记账记录。';
+
+  @override
+  String get pageRulesReview => '待确认与历史';
+
+  @override
+  String get pageRulesTaskCenter => '记账任务中心';
+
+  @override
+  String get pageRulesUndone => '已撤销';
+
+  @override
+  String get pageRulesIgnored => '已忽略';
+
+  @override
+  String get pageRulesConfirm => '确认记账';
+
+  @override
+  String get pageRulesIgnore => '忽略';
+
+  @override
+  String get pageRulesSource => '目标页面';
+
+  @override
+  String get pageRulesCapture => '采集页面样本';
+
+  @override
+  String get pageRulesCaptureHint => '打开一张回单，再回来开始倒计时。结束前切回回单，稍等后返回此页。采集时不会记账。';
+
+  @override
+  String get pageRulesCaptureFailed => '未采集到匹配的回单，请核对应用和页面后重试。';
+
+  @override
+  String get pageRulesBindings => '字段对应关系';
+
+  @override
+  String get pageRulesBindingsHint => '点按字段选择页面元素。显示的样本只用于预览，每次记账都会读取新值。';
+
+  @override
+  String get pageRulesPreview => '试算预览';
+
+  @override
+  String get pageRulesDestination => '记入账本';
+
+  @override
+  String get pageRulesAction => '处理方式';
+
+  @override
+  String get pageRulesUnbound => '不读取';
+
+  @override
+  String get pageRulesChoose => '请选择';
+
+  @override
+  String get pageRulesNoOptions => '没有可用选项，请先在应用中添加。';
+
+  @override
+  String get pageRulesCheckAgain => '换一张回单复测';
+
+  @override
+  String get pageRulesGlobalReview => '智能记账已开启「识别结果先进入待确认区」，自动记账将转为待确认。';
+
+  @override
+  String get pageRulesInvalid => '请先采集页面并检查必填字段、账本和分类。';
+
+  @override
+  String get pageRulesChanged => '账本或规则已变化，请刷新后重试。';
+
+  @override
+  String get pageRulesDetailsHint => '详情页只供核对。全局自动记账在此页使用通知确认，旧回单不会新增支出。';
+
+  @override
+  String get pageRulesTile => '页面记账';
+
+  @override
+  String get pageRulesConsent => '允许页面规则读取支付回单？';
+
+  @override
+  String get pageRulesDisclosure => '无障碍服务有读取屏幕内容的能力。采集样本和运行已启用的规则时，蜜蜂记账会在本机检查微信或支付宝当前页面的文字、描述和结构，不截图或模拟点击。\n\n样本仅在内存中保留 5 分钟。规则会保存所选字段定位、付款方式和账户映射，使用交易标识摘要去重。匹配结果按设置生成草稿或写入账本，正式账单遵循账本的同步设置。可随时暂停或撤回同意。';
+
+  @override
+  String get pageRulesPermission => '启用无障碍服务';
+
+  @override
+  String get pageRulesPermissionHint => '在系统无障碍设置中开启蜜蜂记账的服务，然后返回此页。';
+
+  @override
+  String get pageRulesRevoke => '撤回规则授权';
+
+  @override
+  String get pageRulesRevokeMessage => '将停用并删除所有页面规则，已有账单和待确认记录会保留。';
+
+  @override
+  String get pageRulesTileHint => '也可以在下拉面板添加「页面记账」磁贴，录制时点击并立即收起面板。';
+
+  @override
+  String get pageRulesArmTile => '用磁贴采集';
+
+  @override
+  String get pageRulesWaiting => '请在 2 分钟内打开回单并点按「页面记账」磁贴。';
+
+  @override
+  String get pageRulesWaitingTimer => '请切回回单，采集完成后再返回。';
+
+  @override
+  String get pageRulesMissing => '需要重新选择';
+
+  @override
+  String get pageRulesBound => '已绑定，采集后可调整';
+
+  @override
+  String get pageRulesNoCandidate => '没有可用元素';
+
+  @override
+  String get pageRulesKeyword => '仅匹配商户关键词（可选）';
+
+  @override
+  String get pageRulesNotVerified => '需要复测';
+
+  @override
+  String get pageRulesVerified => '复测通过';
+
+  @override
+  String get pageRulesVerifyHint => '请再采集一笔不同的付款，使用相同页面和付款方式。两笔都通过校验后才可自动入账。';
+
+  @override
+  String get pageRulesSameSample => '这是同一笔付款，请换一张回单。';
+
+  @override
+  String get pageRulesAccountHint => '请把样本中的付款方式对应到账户。付款方式变化时需手动核对。';
+
+  @override
+  String get pageRulesNoAccount => '不关联账户，保留待确认';
+
+  @override
+  String get pageRulesReviewOnly => '当前条件仅支持待确认';
+
+  @override
+  String get pageRulesAutoBlocked => '未复测的规则仍会保留待确认。';
+
+  @override
+  String get pageRulesWaitingEnable => '规则已保存。请开启页面规则记账后使用。';
+
+  @override
+  String get pageRulesConflict => '多条规则或账单信息冲突，请核对。';
+
+  @override
+  String get pageRulesAmbiguous => '匹配结果不唯一，请重新标记元素。';
+
+  @override
+  String get pageRulesStructure => '页面结构已变化，请重新采集。';
+
+  @override
+  String get pageRulesCurrency => '当前只支持人民币回单和账本。';
+
+  @override
+  String get pageRulesAmountIssue => '未找到唯一实付金额，请重新选择。';
+
+  @override
+  String get pageRulesIssue => '最近一次提醒';
+
+  @override
+  String get pageRulesNoMatch => '样本与规则不匹配，请检查字段和商户关键词。';
+
+  @override
+  String get pageRulesLedgerEmpty => '请先创建人民币账本，并添加支出分类。';
+
+  @override
+  String get pageRulesDiscard => '放弃本次修改？';
+
+  @override
+  String get pageRulesDiscardHint => '尚未保存的规则修改和回单样本将清除。';
+
+  @override
+  String get pageRulesResult => '已记账';
+
+  @override
+  String get pageRulesProbeNotice => '单次探测与页面规则分别授权。撤回单次探测会清空报告，已启用的记账规则仍可运行。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -26092,4 +26377,289 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageProbeMaskedOrder => '遮罩單號';
+
+  @override
+  String get pageRulesTitle => '頁面規則記帳';
+
+  @override
+  String get pageRulesSubtitle => '新增付款頁面，設定欄位和入帳方式';
+
+  @override
+  String get pageRuleReviewWarning => '請核對金額、付款方式和時間';
+
+  @override
+  String get pageRuleTimeWarning => '交易時間未核實';
+
+  @override
+  String get pageRuleUndo => '撤銷入帳';
+
+  @override
+  String get pageRuleUndoFailed => '帳單已修改或無法撤銷，請查看明細';
+
+  @override
+  String get pageRuleUndoQuestion => '撤銷這筆自動記帳？這筆帳單將從帳本中移除。';
+
+  @override
+  String get pageRulesEnable => '啟用頁面規則記帳';
+
+  @override
+  String get pageRulesOff => '規則已暫停，已儲存的設定會保留。';
+
+  @override
+  String get pageRulesOn => '僅檢查已開啟規則對應的應用程式。';
+
+  @override
+  String get pageRulesDefault => '預設處理方式';
+
+  @override
+  String get pageRulesNotify => '通知確認';
+
+  @override
+  String get pageRulesNotifyHint => '收到通知後可確認、編輯或略過。滑掉通知仍保留待確認帳單。';
+
+  @override
+  String get pageRulesSilent => '靜默待確認';
+
+  @override
+  String get pageRulesSilentHint => '不傳送通知，稍後在工作中心核對。';
+
+  @override
+  String get pageRulesPopup => '彈窗確認';
+
+  @override
+  String get pageRulesPopupHint => '在付款結束後顯示記帳卡片。關閉卡片後可稍後核對。';
+
+  @override
+  String get pageRulesAuto => '自動記帳';
+
+  @override
+  String get pageRulesAutoHint => '只自動記錄資訊完整、帳戶相符且未重複的新付款。其他帳單須核對。';
+
+  @override
+  String get pageRulesInherit => '跟隨全域設定';
+
+  @override
+  String get pageRulesBookedNotify => '自動記帳成功通知';
+
+  @override
+  String get pageRulesPrivate => '鎖定畫面隱藏金額及商戶';
+
+  @override
+  String get pageRulesNotifications => '開啟通知';
+
+  @override
+  String get pageRulesNoNotifications => '通知未開啟。未收到提醒時，請到工作中心核對。';
+
+  @override
+  String get pageRulesPrefs => '記帳偏好';
+
+  @override
+  String get pageRulesList => '頁面規則';
+
+  @override
+  String get pageRulesAdd => '新增頁面規則';
+
+  @override
+  String get pageRulesEdit => '編輯頁面規則';
+
+  @override
+  String get pageRulesName => '規則名稱';
+
+  @override
+  String get pageRulesActive => '啟用這條規則';
+
+  @override
+  String get pageRulesEmpty => '先新增一張微信或支付寶收據，選擇實付金額、商戶等欄位。';
+
+  @override
+  String get pageRulesDelete => '刪除規則';
+
+  @override
+  String get pageRulesDeleteHint => '刪除後將停止辨識此頁面，已有帳單和待確認紀錄會保留。';
+
+  @override
+  String get pageRulesHistory => '頁面記帳紀錄';
+
+  @override
+  String get pageRulesHistoryHint => '核對待確認帳單、查看紀錄或撤銷自動入帳';
+
+  @override
+  String get pageRulesNoHistory => '尚無頁面記帳紀錄。';
+
+  @override
+  String get pageRulesReview => '待確認與歷史';
+
+  @override
+  String get pageRulesTaskCenter => '記帳工作中心';
+
+  @override
+  String get pageRulesUndone => '已撤銷';
+
+  @override
+  String get pageRulesIgnored => '已略過';
+
+  @override
+  String get pageRulesConfirm => '確認記帳';
+
+  @override
+  String get pageRulesIgnore => '略過';
+
+  @override
+  String get pageRulesSource => '目標頁面';
+
+  @override
+  String get pageRulesCapture => '擷取頁面樣本';
+
+  @override
+  String get pageRulesCaptureHint => '開啟一張收據，再回來開始倒數。結束前切回收據，稍候後返回此頁。擷取時不會記帳。';
+
+  @override
+  String get pageRulesCaptureFailed => '未擷取到相符的收據，請核對應用程式和頁面後重試。';
+
+  @override
+  String get pageRulesBindings => '欄位對應關係';
+
+  @override
+  String get pageRulesBindingsHint => '點按欄位選擇頁面元素。顯示的樣本僅用於預覽，每次記帳都會讀取新值。';
+
+  @override
+  String get pageRulesPreview => '試算預覽';
+
+  @override
+  String get pageRulesDestination => '記入帳本';
+
+  @override
+  String get pageRulesAction => '處理方式';
+
+  @override
+  String get pageRulesUnbound => '不讀取';
+
+  @override
+  String get pageRulesChoose => '請選擇';
+
+  @override
+  String get pageRulesNoOptions => '沒有可用選項，請先在應用程式中新增。';
+
+  @override
+  String get pageRulesCheckAgain => '換一張收據再測試';
+
+  @override
+  String get pageRulesGlobalReview => '智慧記帳已開啟「辨識結果先進入待確認區」，自動記帳將改為待確認。';
+
+  @override
+  String get pageRulesInvalid => '請先擷取頁面並檢查必填欄位、帳本和分類。';
+
+  @override
+  String get pageRulesChanged => '帳本或規則已變更，請重新整理後重試。';
+
+  @override
+  String get pageRulesDetailsHint => '明細頁僅供核對。全域自動記帳在此頁使用通知確認，舊收據不會新增支出。';
+
+  @override
+  String get pageRulesTile => '頁面記帳';
+
+  @override
+  String get pageRulesConsent => '允許頁面規則讀取付款收據？';
+
+  @override
+  String get pageRulesDisclosure => '無障礙服務有讀取螢幕內容的能力。擷取樣本和執行已啟用的規則時，蜜蜂記帳會在本機檢查微信或支付寶目前頁面的文字、描述和結構，不截圖或模擬點擊。\n\n樣本僅在記憶體中保留 5 分鐘。規則會儲存所選欄位位置、付款方式和帳戶對應，使用交易識別碼摘要去重。符合的結果依設定產生草稿或寫入帳本，正式帳單遵循帳本的同步設定。可隨時暫停或撤回同意。';
+
+  @override
+  String get pageRulesPermission => '啟用無障礙服務';
+
+  @override
+  String get pageRulesPermissionHint => '在系統無障礙設定中開啟蜜蜂記帳的服務，然後返回此頁。';
+
+  @override
+  String get pageRulesRevoke => '撤回規則授權';
+
+  @override
+  String get pageRulesRevokeMessage => '將停用並刪除所有頁面規則，已有帳單和待確認紀錄會保留。';
+
+  @override
+  String get pageRulesTileHint => '也可以在下拉面板新增「頁面記帳」圖塊，錄製時點按並立即收起面板。';
+
+  @override
+  String get pageRulesArmTile => '用圖塊擷取';
+
+  @override
+  String get pageRulesWaiting => '請在 2 分鐘內開啟收據並點按「頁面記帳」圖塊。';
+
+  @override
+  String get pageRulesWaitingTimer => '請切回收據，擷取完成後再返回。';
+
+  @override
+  String get pageRulesMissing => '需要重新選擇';
+
+  @override
+  String get pageRulesBound => '已綁定，擷取後可調整';
+
+  @override
+  String get pageRulesNoCandidate => '沒有可用元素';
+
+  @override
+  String get pageRulesKeyword => '僅比對商戶關鍵字（選填）';
+
+  @override
+  String get pageRulesNotVerified => '需要複測';
+
+  @override
+  String get pageRulesVerified => '複測通過';
+
+  @override
+  String get pageRulesVerifyHint => '請再擷取一筆不同的付款，使用相同頁面和付款方式。兩筆都通過檢查後才可自動入帳。';
+
+  @override
+  String get pageRulesSameSample => '這是同一筆付款，請換一張收據。';
+
+  @override
+  String get pageRulesAccountHint => '請將樣本中的付款方式對應至帳戶。付款方式變更時須手動核對。';
+
+  @override
+  String get pageRulesNoAccount => '不關聯帳戶，保留待確認';
+
+  @override
+  String get pageRulesReviewOnly => '目前條件僅支援待確認';
+
+  @override
+  String get pageRulesAutoBlocked => '未複測的規則仍會保留待確認。';
+
+  @override
+  String get pageRulesWaitingEnable => '規則已儲存。請開啟頁面規則記帳後使用。';
+
+  @override
+  String get pageRulesConflict => '多條規則或帳單資訊衝突，請核對。';
+
+  @override
+  String get pageRulesAmbiguous => '符合的結果不唯一，請重新標記元素。';
+
+  @override
+  String get pageRulesStructure => '頁面結構已變更，請重新擷取。';
+
+  @override
+  String get pageRulesCurrency => '目前僅支援人民幣收據和帳本。';
+
+  @override
+  String get pageRulesAmountIssue => '未找到唯一實付金額，請重新選擇。';
+
+  @override
+  String get pageRulesIssue => '最近一次提醒';
+
+  @override
+  String get pageRulesNoMatch => '樣本與規則不符，請檢查欄位和商戶關鍵字。';
+
+  @override
+  String get pageRulesLedgerEmpty => '請先建立人民幣帳本，並新增支出分類。';
+
+  @override
+  String get pageRulesDiscard => '放棄本次修改？';
+
+  @override
+  String get pageRulesDiscardHint => '尚未儲存的規則修改和收據樣本將清除。';
+
+  @override
+  String get pageRulesResult => '已記帳';
+
+  @override
+  String get pageRulesProbeNotice => '單次探測與頁面規則分別授權。撤回單次探測會清空報告，已啟用的記帳規則仍可執行。';
 }

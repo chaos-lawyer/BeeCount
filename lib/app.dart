@@ -36,6 +36,7 @@ import 'services/billing/post_processor.dart';
 import 'services/data/recurring_transaction_service.dart';
 import 'services/system/logger_service.dart';
 import 'services/security/app_lock_service.dart';
+import 'services/automation/page_rules_runtime.dart';
 import 'providers/security_providers.dart';
 import 'styles/header_skins.dart';
 
@@ -144,7 +145,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   /// 如用户开启「打开应用直接记账」，冷启动首帧完成后自动进入记账页（不抢占深链/快捷操作）。
   Future<void> _maybeOpenRecordingOnLaunch() async {
-    if (await _resumeStatementReminders()) {
+    if (await PageRulesRuntime.openPending(context, ref) ||
+        await _resumeStatementReminders()) {
       _handledOpenRecordingOnLaunch = true;
       return;
     }
@@ -874,8 +876,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final shouldLock = await AppLockService.shouldLockOnResume();
     if (shouldLock && mounted) {
       ref.read(isAppLockedProvider.notifier).state = true;
-    } else {
-      await _resumeStatementReminders();
+    } else if (mounted) {
+      if (!await PageRulesRuntime.openPending(context, ref)) {
+        await _resumeStatementReminders();
+      }
     }
   }
 

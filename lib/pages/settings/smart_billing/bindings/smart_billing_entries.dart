@@ -1,4 +1,6 @@
 import 'dart:io' show Platform;
+import 'package:flutter/services.dart' show appFlavor;
+import '../../../automation/android/page_rules_page.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,7 +133,7 @@ class SmartBillingCoreSection extends ConsumerWidget {
           onTap: () => open(const AISettingsPage()),
         ),
         BeeMenuRow(
-          title: l.aiTaskCenterTitle,
+          title: appFlavor == 'rules' ? l.pageRulesTaskCenter : l.aiTaskCenterTitle,
           subtitle: l.aiTaskCenterSubtitle,
           leading: const BeeLineIcon('Inbox', size: 20),
           trailing: _trailingValue(context, taskValue, accent: taskAccent),
@@ -243,6 +245,13 @@ class SmartBillingAutomationSection extends ConsumerWidget {
                 : l.autoScreenshotBillingIosDesc,
             leading: const BeeLineIcon('ScanLine', size: 20),
             onTap: () => open(const AutoBillingSettingsPage()),
+          ),
+        if (policy.android && appFlavor == 'rules')
+          BeeMenuRow(
+            title: l.pageRulesTitle,
+            subtitle: l.pageRulesSubtitle,
+            leading: const BeeLineIcon('MousePointerClick', size: 20),
+            onTap: () => open(const PageRulesPage()),
           ),
         BeeMenuRow(
           title: l.shortcutsGuide,
