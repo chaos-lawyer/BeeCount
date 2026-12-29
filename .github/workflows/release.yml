@@ -96,8 +96,11 @@ jobs:
           set -euo pipefail
           BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
           if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
-            if (( BUILD_NUMBER < 300 )); then
-              BUILD_NUMBER=$((BUILD_NUMBER + 300))
+            # 自用包始终使用同一偏移，避免旧分段规则跨过 300 时安装版本倒退。
+            BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 400))
+            if (( BUILD_NUMBER > 2100000000 )); then
+              echo "::error::自用 Android 构建号超出 versionCode 上限。"
+              exit 1
             fi
             echo "Branch build number: $BUILD_NUMBER"
             echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
@@ -132,6 +135,32 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Require fixed signing for self-use APK
+        if: github.ref == 'refs/heads/feat/financial-operations'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.SELF_USE_ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SELF_USE_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: beecount-self-use
+        run: |
+          set -euo pipefail
+          for credential in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
+            if [[ -z "${!credential}" ]]; then
+              echo "::error::Missing self-use signing credential: SELF_USE_${credential}"
+              exit 1
+            fi
+          done
+          umask 077
+          keystore="$RUNNER_TEMP/beecount-self-use.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          test -s "$keystore"
+          printf '%s\n' \
+            "storeFile=$keystore" \
+            "storePassword=$ANDROID_KEYSTORE_PASSWORD" \
+            "keyAlias=$ANDROID_KEY_ALIAS" \
+            "keyPassword=$ANDROID_KEYSTORE_PASSWORD" \
+            > android/key.properties
+          echo 'BEECOUNT_REQUIRE_PRODUCTION_SIGNING=true' >> "$GITHUB_ENV"
 
       - name: Prepare release metadata
         id: meta
@@ -189,6 +218,7 @@ jobs:
           python3 native/local_ai/build_speech.py android --ndk "$ndk"
 
       - name: Setup Android signing from secrets (optional)
+        if: github.ref != 'refs/heads/feat/financial-operations'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -324,6 +354,30 @@ jobs:
           fi
           echo "=== Final Android artifacts ==="
           find build/app/outputs -name "beecount-*"
+
+      - name: Verify self-use APK signing certificate
+        if: github.ref == 'refs/heads/feat/financial-operations'
+        env:
+          EXPECTED_CERT_SHA256: 9e727a1454524984d42a5ad90478070c50c3f3ea97a87bfed99a9b3c8ac51ed7
+        run: |
+          set -euo pipefail
+          apksigner=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -x "$apksigner"
+          shopt -s nullglob
+          apks=(build/app/outputs/apk/prod/release/beecount-*.apk)
+          if (( ${#apks[@]} == 0 )); then
+            echo "::error::No self-use APKs to verify"
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            report=$("$apksigner" verify --print-certs "$apk")
+            cert=$(awk '/^(V[0-9.]+ )?Signer( #[0-9]+)?:? certificate SHA-256 digest:/ {print $NF}' <<< "$report" | sort -u)
+            if [[ "$cert" != "$EXPECTED_CERT_SHA256" ]]; then
+              echo "::error::Unexpected signing certificate for $(basename "$apk")"
+              exit 1
+            fi
+            echo "$(basename "$apk"): verified SHA-256 $cert"
+          done
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
