@@ -23,6 +23,7 @@ class BeeTransactionDetail extends StatelessWidget {
     required this.receiptLabel,
     required this.attachmentLabel,
     this.incomeIsRed = true,
+    this.amountColor,
     this.hidden = false,
     this.busy = false,
     this.onCategory,
@@ -56,6 +57,7 @@ class BeeTransactionDetail extends StatelessWidget {
       receiptLabel,
       attachmentLabel;
   final BeeTransactionKind kind;
+  final Color? amountColor;
   final Widget icon;
   final Widget? attachmentPlaceholder;
   final List<BeeDetailItem> items;
@@ -74,6 +76,10 @@ class BeeTransactionDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).hintColor;
+    final tint = hidden
+        ? null
+        : amountColor ??
+            beeTransactionColor(context, kind, incomeIsRed: incomeIsRed);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeSurface(
           child: Column(children: [
@@ -100,11 +106,7 @@ class BeeTransactionDetail extends StatelessWidget {
             child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: BeeMoney(
-                    amount: amount,
-                    hidden: hidden,
-                    size: 36,
-                    color: beeTransactionColor(context, kind,
-                        incomeIsRed: incomeIsRed)))),
+                    amount: amount, hidden: hidden, size: 36, color: tint))),
         const SizedBox(height: 6),
         Text('$kindLabel · $currency',
             style: TextStyle(fontSize: 12, color: muted)),
@@ -121,8 +123,8 @@ class BeeTransactionDetail extends StatelessWidget {
               const SizedBox(height: 7),
               Text(hidden ? '••••' : snapshotAmount!,
                   key: const ValueKey('transaction-detail-snapshot'),
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600)),
+                  style: TextStyle(
+                      color: tint, fontSize: 16, fontWeight: FontWeight.w600)),
               if (snapshotRate != null) ...[
                 const SizedBox(height: 7),
                 Text(

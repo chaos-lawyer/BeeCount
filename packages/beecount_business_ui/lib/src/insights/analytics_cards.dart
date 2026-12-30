@@ -14,10 +14,12 @@ class BeeAnalyticsShare {
 class BeeAnalyticsProportion extends StatelessWidget {
   const BeeAnalyticsProportion(
       {super.key,
+      this.amountColor,
       required this.items,
       required this.selected,
       required this.onSelected,
       required this.hint});
+  final Color? amountColor;
   final List<BeeAnalyticsShare> items;
   final int selected;
   final ValueChanged<int> onSelected;
@@ -30,8 +32,8 @@ class BeeAnalyticsProportion extends StatelessWidget {
     final index = selected.clamp(0, items.length - 1),
         item = items[index],
         muted = android ? theme.colorScheme.onSurfaceVariant : theme.hintColor,
-        accent =
-            android ? theme.colorScheme.secondary : theme.colorScheme.primary;
+        accent = amountColor ??
+            (android ? theme.colorScheme.secondary : theme.colorScheme.primary);
     return LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxWidth < 280;
       final stacked = android &&
@@ -155,10 +157,12 @@ class _SharePainter extends CustomPainter {
 class BeeAnalyticsRankingList extends StatelessWidget {
   const BeeAnalyticsRankingList(
       {super.key,
+      this.amountColor,
       required this.items,
       required this.expanded,
       required this.onExpand,
       required this.onDetail});
+  final Color? amountColor;
   final List<BeeRankItem> items;
   final Set<String> expanded;
   final ValueChanged<String> onExpand, onDetail;
@@ -197,6 +201,7 @@ class BeeAnalyticsRankingList extends StatelessWidget {
                                     fit: BoxFit.scaleDown,
                                     child: Text(child.amount,
                                         style: TextStyle(
+                                            color: amountColor,
                                             fontSize: android ? 13 : 11,
                                             fontFeatures: const [
                                               FontFeature.tabularFigures()
@@ -216,11 +221,13 @@ class BeeAnalyticsRankingList extends StatelessWidget {
         child: LinearProgressIndicator(
             value: item.fraction.clamp(0, 1),
             minHeight: android ? 5 : 3,
-            color: android
-                ? theme.colorScheme.secondary
-                : theme.colorScheme.primary,
+            color: amountColor ??
+                (android
+                    ? theme.colorScheme.secondary
+                    : theme.colorScheme.primary),
             backgroundColor: android
-                ? theme.colorScheme.secondary.withValues(alpha: .10)
+                ? (amountColor ?? theme.colorScheme.secondary)
+                    .withValues(alpha: .10)
                 : BeeCardTheme.of(context).soft));
     return ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 66),
@@ -260,6 +267,7 @@ class BeeAnalyticsRankingList extends StatelessWidget {
                                       child: Text(item.amount,
                                           maxLines: 1,
                                           style: TextStyle(
+                                              color: amountColor,
                                               fontSize: android ? 15 : 12,
                                               fontWeight: android
                                                   ? FontWeight.w600
@@ -314,17 +322,20 @@ class BeeAnalyticsRankingList extends StatelessWidget {
 class BeeAnalyticsComposition extends StatelessWidget {
   const BeeAnalyticsComposition(
       {super.key,
+      this.incomeColor,
+      this.expenseColor,
       required this.incomeLabel,
       required this.expenseLabel,
       required this.income,
       required this.expense,
       required this.onIncome,
       required this.onExpense});
+  final Color? incomeColor, expenseColor;
   final String incomeLabel, expenseLabel, income, expense;
   final VoidCallback onIncome, onExpense;
   @override
   Widget build(BuildContext context) => Row(children: [
-        _cell(context, incomeLabel, income, onIncome),
+        _cell(context, incomeLabel, income, onIncome, incomeColor),
         if (Theme.of(context).platform == TargetPlatform.android)
           SizedBox(
               height: 36,
@@ -332,10 +343,10 @@ class BeeAnalyticsComposition extends StatelessWidget {
                   width: 30, color: BeeCardTheme.of(context).divider))
         else
           const SizedBox(width: 12),
-        _cell(context, expenseLabel, expense, onExpense)
+        _cell(context, expenseLabel, expense, onExpense, expenseColor)
       ]);
-  Widget _cell(
-      BuildContext context, String label, String value, VoidCallback onTap) {
+  Widget _cell(BuildContext context, String label, String value,
+      VoidCallback onTap, Color? color) {
     final android = Theme.of(context).platform == TargetPlatform.android;
     return Expanded(
         child: Material(
@@ -363,7 +374,8 @@ class BeeAnalyticsComposition extends StatelessWidget {
                           FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(value,
-                                  style: const TextStyle(
+                                  style: TextStyle(
+                                      color: color,
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600)))
                         ])))));

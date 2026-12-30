@@ -267,6 +267,29 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('账户现金流随配色切换，净额保持中性', (tester) async {
+    await tx(type: 'income', amount: 100, from: cash);
+    await tx(type: 'expense', amount: 32, from: cash, category: food);
+    await open(tester, cash);
+    final card = find.byType(BeeAccountCashflowCard);
+    Color? tint(String amount) => tester
+        .widget<Text>(find.descendant(of: card, matching: find.text(amount)))
+        .style
+        ?.color;
+    for (final incomeIsRed in [true, false]) {
+      container.read(incomeExpenseColorSchemeProvider.notifier).state =
+          incomeIsRed;
+      await tester.pumpAndSettle();
+      final context = tester.element(card);
+      expect(tint('¥100.00'), beeTransactionColor(context,
+          BeeTransactionKind.income, incomeIsRed: incomeIsRed));
+      expect(tint('¥32.00'), beeTransactionColor(context,
+          BeeTransactionKind.expense, incomeIsRed: incomeIsRed));
+      expect(tint('¥68.00'), isNull);
+    }
+    await close(tester);
+  });
+
   testWidgets('账户余额与原币流水一致，转入转出保留方向、来源账本、时间、真实标签附件', (tester) async {
     await tx(type: 'income', amount: 100, from: cash, category: salary);
     final id = await tx(

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import '../../shared/money.dart';
 
 class BeeResourceMetric {
-  const BeeResourceMetric({required this.label, required this.value});
+  const BeeResourceMetric(
+      {required this.label, required this.value, this.color});
+  final Color? color;
   final String label, value;
 }
 
@@ -18,12 +20,14 @@ class BeeResourceHero extends StatelessWidget {
       required this.icon,
       required this.amountLabel,
       required this.amount,
+      this.amountColor,
       required this.metrics,
       this.titleWidget,
       this.beforeIdentity,
       this.fitMetricValues = false,
       this.prefix = ''});
   final String title, caption, amountLabel, amount, prefix;
+  final Color? amountColor;
   final Widget icon;
   final Widget? titleWidget;
   final Widget? beforeIdentity;
@@ -81,6 +85,7 @@ class BeeResourceHero extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: BeeMoney(
                       amount: amount,
+                      color: amountColor,
                       prefix: prefix.isEmpty ? null : prefix,
                       prefixSize: 19,
                       size: compact ? 29 : 33,
@@ -112,6 +117,7 @@ class BeeResourceHero extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                           fontSize: compact ? 12 : 14,
+                                          color: metrics[i].color,
                                           fontWeight: FontWeight.w500,
                                           height: 1.5)),
                                 ))
@@ -121,6 +127,7 @@ class BeeResourceHero extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                     fontSize: compact ? 12 : 14,
+                                    color: metrics[i].color,
                                     fontWeight: FontWeight.w500,
                                     height: 1.5)),
                         ])),
@@ -146,7 +153,11 @@ class BeeResourceBreakdownItem {
 
 class BeeResourceBreakdown extends StatelessWidget {
   const BeeResourceBreakdown(
-      {super.key, required this.items, required this.onSelected});
+      {super.key,
+      required this.items,
+      required this.onSelected,
+      this.amountColor});
+  final Color? amountColor;
   final List<BeeResourceBreakdownItem> items;
   final ValueChanged<String> onSelected;
   @override
@@ -177,8 +188,10 @@ class BeeResourceBreakdown extends StatelessWidget {
                                     style: const TextStyle(fontSize: 13))),
                             const SizedBox(width: 8),
                             Text(item.amount,
-                                style: const TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w500))
+                                style: TextStyle(
+                                    color: amountColor,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500))
                           ]),
                           const SizedBox(height: 3),
                           Text(item.detail,
@@ -187,6 +200,7 @@ class BeeResourceBreakdown extends StatelessWidget {
                                   color: Theme.of(context).hintColor)),
                           const SizedBox(height: 6),
                           LinearProgressIndicator(
+                              color: amountColor,
                               value: item.fraction.isFinite
                                   ? item.fraction.clamp(0, 1)
                                   : 0,

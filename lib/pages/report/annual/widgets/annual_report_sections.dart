@@ -1,8 +1,12 @@
 import 'package:beecount_business_ui/annual_report.dart';
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show beeTransactionColor, BeeTransactionKind;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../data/db.dart';
+import '../../../../models/financial_amounts.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../annual_report_page.dart';
 import '../../../../services/data/category_service.dart';
@@ -13,10 +17,12 @@ import '../../../../utils/report_period_elapsed.dart';
 /// Localization, currency formatting and the existing report calculations stay
 /// in App. Business UI receives only values, labels and chart proportions.
 List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
-    {required int monthStartDay, DateTime? now}) {
+    {required int monthStartDay, DateTime? now, bool incomeIsRed = true}) {
   final l = AppLocalizations.of(context);
-  final accent = Theme.of(context).colorScheme.primary;
-  const incomeColor = Color(0xff23896d), expenseColor = Color(0xffd45c5c);
+  final incomeColor = beeTransactionColor(context, BeeTransactionKind.income,
+      incomeIsRed: incomeIsRed);
+  final expenseColor = beeTransactionColor(context, BeeTransactionKind.expense,
+      incomeIsRed: incomeIsRed);
   final decimal = NumberFormat('#,##0.00', l.localeName);
   final integer = NumberFormat('#,##0', l.localeName);
   String money(double value,
@@ -78,16 +84,29 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
   }
   if (minExpense == double.infinity) minExpense = 0;
   final maxValue = maxIncome > maxExpense ? maxIncome : maxExpense;
-  Widget moment(String label, Transaction tx, Category? category, IconData icon,
-          Color color) =>
-      BeeAnnualMoment(
-          label: label,
-          amount:
-              money(tx.amount, currency: tx.currencyCode ?? data.currencyCode),
-          date: DateFormat.MMMd(l.localeName).format(tx.happenedAt),
-          note: tx.note ?? category?.name ?? '',
-          icon: Icon(icon),
-          color: color);
+  Widget moment(
+      String label, Transaction tx, Category? category, IconData icon) {
+    final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+    final color = BeeTokens.settlementColor(context,
+            refund: details.settlementKind == 'refund',
+            receipt: details.settlementKind == 'reimbursement_receipt',
+            advance: tx.type == 'expense' && details.reimbursable,
+            closed: details.reimbursementClosed) ??
+        switch (tx.type) {
+          'income' => incomeColor,
+          'expense' => expenseColor,
+          _ => null,
+        };
+    return BeeAnnualMoment(
+        label: label,
+        amount:
+            money(tx.amount, currency: tx.currencyCode ?? data.currencyCode),
+        date: DateFormat.MMMd(l.localeName).format(tx.happenedAt),
+        note: tx.note ?? category?.name ?? '',
+        icon: Icon(icon),
+        color: color);
+  }
+
   return [
     SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(17, 8, 17, 20),
@@ -98,6 +117,8 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
               title: l.annualReportPage1Title,
               subtitle:
                   '${l.annualReportPage1Subtitle(data.year)} · ${data.currencyCode}',
+              expenseColor: expenseColor,
+              incomeColor: incomeColor,
               expenseLabel: l.annualReportTotalExpense,
               expense: money(data.totalExpense),
               incomeLabel: l.annualReportTotalIncome,
@@ -119,12 +140,12 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
     section(l.annualReportInsightsTitle, l.annualReportInsightsSubtitle, [
       metric(l.annualReportAveragePerRecord, money(avgExpensePerRecord),
           Icons.receipt_long_outlined,
-          description: l.annualReportAveragePerRecordDesc),
+          color: expenseColor, description: l.annualReportAveragePerRecordDesc),
       metric(l.annualReportDailyAverage, money(dailyAvg), Icons.schedule,
-          description: l.annualReportDailyAverageDesc),
+          color: expenseColor, description: l.annualReportDailyAverageDesc),
       metric(l.annualReportMonthlyAverage, money(monthlyAvg),
           Icons.date_range_outlined,
-          description: l.annualReportMonthlyAverageDesc),
+          color: expenseColor, description: l.annualReportMonthlyAverageDesc),
       metric(l.annualReportBusiestMonth, month(busiestMonth, full: true),
           Icons.calendar_month_outlined,
           description: l.annualReportBusiestMonthDesc),
@@ -138,13 +159,14 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
             Icons.savings_outlined,
             description: savingsRate >= 0
                 ? l.annualReportSavingsRatePositive
-                : l.annualReportSavingsRateNegative,
-            color: savingsRate >= 0 ? incomeColor : expenseColor),
+                : l.annualReportSavingsRateNegative),
     ]),
     section(l.annualReportComparisonTitle, l.annualReportComparisonSubtitle, [
       for (final m in data.monthlyData)
         BeeAnnualComparisonRow(
             month: month(m.month),
+            incomeColor: incomeColor,
+            expenseColor: expenseColor,
             income: money(m.income, whole: true),
             expense: money(m.expense, whole: true),
             incomeRatio: maxValue > 0 ? m.income / maxValue : 0,
@@ -160,6 +182,7 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
       for (final entry in data.topExpenseCategories.asMap().entries)
         BeeAnnualRank(
             rank: entry.key + 1,
+            amountColor: expenseColor,
             title: entry.value.name,
             amount: money(entry.value.total),
             percentage: '${(entry.value.percentage * 100).toStringAsFixed(1)}%',
@@ -181,7 +204,7 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
             child: metric(l.annualReportLowestMonth,
                 month(minMonth, full: true), Icons.trending_down,
                 description: money(minExpense, whole: true),
-                color: incomeColor,
+                color: expenseColor,
                 compact: true))
       ]),
       BeeAnnualTrend(points: [
@@ -192,21 +215,20 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
               fraction: maxExpense > 0 ? m.expense / maxExpense : 0,
               color: m.month == maxExpenseMonth
                   ? expenseColor
-                  : m.month == minMonth
-                      ? incomeColor
-                      : null)
+                  : expenseColor.withValues(
+                      alpha: m.month == minMonth ? .45 : .7))
       ]),
     ]),
     section(l.annualReportPage4Title, l.annualReportPage4Subtitle, [
       if (data.largestExpense != null)
         moment(l.annualReportLargestExpense, data.largestExpense!,
-            data.largestExpenseCategory, Icons.arrow_downward, expenseColor),
+            data.largestExpenseCategory, Icons.arrow_downward),
       if (data.largestIncome != null)
         moment(l.annualReportLargestIncome, data.largestIncome!,
-            data.largestIncomeCategory, Icons.arrow_upward, incomeColor),
+            data.largestIncomeCategory, Icons.arrow_upward),
       if (data.firstRecord != null)
         moment(l.annualReportFirstRecord, data.firstRecord!,
-            data.firstRecordCategory, Icons.flag_outlined, accent),
+            data.firstRecordCategory, Icons.flag_outlined),
     ]),
     section(l.annualReportPage5Title, l.annualReportPage5Subtitle, [
       BeeAnnualAchievement(

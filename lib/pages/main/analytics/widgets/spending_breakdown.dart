@@ -5,7 +5,10 @@ import '../../../../data/repositories/base_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../models/home_transaction_preview.dart';
 import '../../../../models/reporting_postings.dart';
+import '../../../../models/financial_amounts.dart';
+import '../../../../providers/reimbursement_provider.dart';
 import '../../../../providers.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../utils/format_money.dart';
 import '../../../transaction/transaction_detail_page.dart';
 
@@ -71,6 +74,8 @@ class _BreakdownState extends ConsumerState<_Breakdown> {
         l = AppLocalizations.of(context),
         hidden = ref.watch(hideAmountsProvider),
         base = ref.watch(currentLedgerCurrencyProvider);
+    final income = BeeTokens.incomeColor(context, ref);
+    final expense = BeeTokens.expenseColor(context, ref);
     final date = DateFormat.yMd(l.localeName);
     String money(double v) => hidden
         ? '••••'
@@ -101,6 +106,36 @@ class _BreakdownState extends ConsumerState<_Breakdown> {
                 data: (data) {
                   final report = data.report,
                       lines = cash ? report.cash : report.spending;
+                  final balances = !hidden &&
+                          lines.any((line) => line.kind == PostingKind.advance)
+                      ? ref
+                          .watch(reimbursementActivityProvider(q.ledger))
+                          .valueOrNull
+                          ?.balances
+                      : null;
+                  // An expense is positive in net spending and negative in cash
+                  // flow. Its posting kind, not its sign, determines the color.
+                  Color? lineColor(ReportLine line) {
+                    if (hidden) return null;
+                    return switch (line.kind) {
+                      PostingKind.paid || PostingKind.fee => expense,
+                      PostingKind.income => income,
+                      PostingKind.refund =>
+                        BeeTokens.settlementColor(context, refund: true),
+                      PostingKind.reimbursement =>
+                        BeeTokens.settlementColor(context, receipt: true),
+                      PostingKind.advance => BeeTokens.settlementColor(context,
+                          advance: true,
+                          closed: balances?[line.transaction.id]?.closed ??
+                              FinancialDetails.fromStorage(
+                                      line.transaction.financialDetailsJson)
+                                  .reimbursementClosed),
+                      PostingKind.transfer ||
+                      PostingKind.discount =>
+                        Theme.of(context).colorScheme.onSurfaceVariant,
+                    };
+                  }
+
                   final later = report.spending
                       .where(
                           (e) => e.subsequent && e.kind == PostingKind.refund)
@@ -130,8 +165,15 @@ class _BreakdownState extends ConsumerState<_Breakdown> {
                               cash
                                   ? signed(report.movement)
                                   : money(report.expense),
-                              style:
-                                  Theme.of(context).textTheme.headlineMedium),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineMedium
+                                  ?.copyWith(
+                                      color: cash || hidden
+                                          ? null
+                                          : q.income
+                                              ? income
+                                              : expense)),
                           if (report.pending.isNotEmpty)
                             Text(
                                 '${l.unconvertedBadge} · ${l.tagTransactionCount(report.pending.length)}'),
@@ -188,7 +230,10 @@ class _BreakdownState extends ConsumerState<_Breakdown> {
                                       trailing: Text(
                                           line.kind == PostingKind.transfer
                                               ? '↔ ${money(line.value)}'
-                                              : signed(line.value)),
+                                              : signed(line.value),
+                                          style: TextStyle(
+                                              color: lineColor(line),
+                                              fontWeight: FontWeight.w600)),
                                       onTap: () => Navigator.of(context).push(
                                           MaterialPageRoute<void>(
                                               builder: (_) =>

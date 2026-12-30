@@ -287,6 +287,31 @@ void main() {
     });
   }
 
+  for (final brightness in Brightness.values) {
+    recordingTest('安卓记账金额区分收支并响应配色 $brightness', (tester) async {
+      await open(tester,
+          platform: TargetPlatform.android, brightness: brightness);
+      await key(tester, '5');
+      final amount = find.byKey(const ValueKey('recording-amount'));
+      final container =
+          ProviderScope.containerOf(tester.element(amount), listen: false);
+      void check(BeeTransactionKind kind, bool incomeIsRed) {
+        expect(
+            tester.widget<Text>(amount).style?.color,
+            beeTransactionColor(tester.element(amount), kind,
+                incomeIsRed: incomeIsRed));
+      }
+
+      check(BeeTransactionKind.expense, true);
+      container.read(incomeExpenseColorSchemeProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      check(BeeTransactionKind.expense, false);
+      await tester.tap(find.text('收入'));
+      await tester.pumpAndSettle();
+      check(BeeTransactionKind.income, false);
+    });
+  }
+
   recordingTest('分类动效：150 毫秒内的本地查询不闪现进度圈', (tester) async {
     await tester
         .pumpWidget(const MaterialApp(home: RecordingDelayedProgress()));

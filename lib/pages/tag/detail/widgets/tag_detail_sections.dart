@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart' as db;
 import '../../../../l10n/app_localizations.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
@@ -50,6 +51,8 @@ class TagDetailSections extends ConsumerWidget {
     final projection = resource?.currency;
     final complete =
         projection?.complete == true && !data.isLoading && !stats.isLoading;
+    final expenseColor =
+        hide || !complete ? null : BeeTokens.expenseColor(context, ref);
     final symbol = getDistinctCurrencySymbol(
         projection?.targetCurrency ?? book?.currency ?? '—');
     String number(double value) => hide
@@ -110,11 +113,15 @@ class TagDetailSections extends ConsumerWidget {
           caption: allLedgers ? l.syncHealthGroupAll : book?.name ?? '',
           icon: BeeLineIcon('Tag', color: color),
           amountLabel: l.tagDetailTotalExpense,
+          amountColor: totals == null ? null : expenseColor,
           amount: totals == null ? '—' : number(totals.expense),
           prefix: hide || totals == null || !complete ? '' : symbol,
           metrics: [
             BeeResourceMetric(
                 label: l.tagDetailTotalIncome,
+                color: hide || !complete || totals == null
+                    ? null
+                    : BeeTokens.incomeColor(context, ref),
                 value: totals == null ? '—' : money(totals.income)),
             BeeResourceMetric(
                 label: l.v4TagCategories,
@@ -145,6 +152,7 @@ class TagDetailSections extends ConsumerWidget {
                       fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               BeeResourceBreakdown(
+                  amountColor: expenseColor,
                   items: [
                     for (final id in sorted)
                       BeeResourceBreakdownItem(

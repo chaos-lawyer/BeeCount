@@ -102,6 +102,11 @@ class LedgerCard extends ConsumerWidget {
       expenseLabel: l10n.v4HomeMonthExpense,
       incomeLabel: l10n.v4HomeMonthIncome,
       expense: totals == null ? '—' : money(totals.$2),
+      expenseColor: hidden || totals == null
+          ? null
+          : BeeTokens.expenseColor(context, ref),
+      incomeColor:
+          hidden || totals == null ? null : BeeTokens.incomeColor(context, ref),
       income: totals == null ? '—' : money(totals.$1),
       onSelect: onTap ?? () {},
       onMenu: onMore ?? onLongPress ?? () {},

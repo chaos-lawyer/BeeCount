@@ -126,6 +126,83 @@ void main() {
       .ancestor(of: child, matching: find.byType(Material, skipOffstage: false))
       .first;
 
+  testWidgets('每日垫付与报销到账沿用专属颜色，不随收支反转', (tester) async {
+    for (final dark in [false, true]) {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme:
+              beeTheme(brightness: dark ? Brightness.dark : Brightness.light),
+          themeAnimationDuration: Duration.zero,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+              body: DaySectionHeader(
+            dateText: '2026-12-29',
+            expense: 0,
+            income: 0,
+            advances: 55,
+            receipts: 33,
+            hide: false,
+          )),
+        ),
+      ));
+      for (final incomeIsRed in [true, false]) {
+        container.read(incomeExpenseColorSchemeProvider.notifier).state =
+            incomeIsRed;
+        await tester.pumpAndSettle();
+        final totals = tester
+            .widget<BeeTransactionDayHeader>(
+                find.byType(BeeTransactionDayHeader))
+            .totals;
+        expect(
+            totals.map(
+                (text) => tester.widget<Text>(find.text(text)).style?.color),
+            [beeAdvanceInk(dark), beeReceiptInk(dark)]);
+      }
+    }
+  });
+
+  testWidgets('隐藏金额后收支行使用同一中性色', (tester) async {
+    await mount(tester, rows, hideAmounts: true);
+    final tiles = find.byType(BeeTransactionRow, skipOffstage: false);
+    final neutral = Theme.of(tester.element(tiles.first)).colorScheme.onSurface;
+    expect(tiles, findsNWidgets(3));
+    for (final tile in tester.widgetList<BeeTransactionRow>(tiles)) {
+      expect(tile.hidden, isTrue);
+      expect(tile.amountColor, neutral);
+    }
+  });
+
+  testWidgets('每日小计与账单一起跟随收支配色切换', (tester) async {
+    await mount(tester, rows);
+    final head =
+        find.byType(BeeTransactionDayHeader, skipOffstage: false).first;
+    for (final incomeIsRed in [true, false]) {
+      container.read(incomeExpenseColorSchemeProvider.notifier).state =
+          incomeIsRed;
+      await tester.pumpAndSettle();
+      final totals = tester.widget<BeeTransactionDayHeader>(head).totals;
+      final tiles = tester
+          .widgetList<BeeTransactionRow>(
+              find.byType(BeeTransactionRow, skipOffstage: false))
+          .toList();
+      for (var i = 0; i < 2; i++) {
+        final expected = beeTransactionColor(tester.element(head),
+            i == 0 ? BeeTransactionKind.expense : BeeTransactionKind.income,
+            incomeIsRed: incomeIsRed);
+        expect(
+            tester
+                .widget<Text>(find.text(totals[i], skipOffstage: false))
+                .style
+                ?.color,
+            expected);
+        expect(tiles[i].amountColor, expected);
+      }
+    }
+  });
+
   for (final width in [320.0, 398.0]) {
     testWidgets('Android 首页按日成卡，内外边界与每日汇总一致 $width', (tester) async {
       await mount(tester, rows, width: width, scale: width == 320 ? 1.4 : 1);

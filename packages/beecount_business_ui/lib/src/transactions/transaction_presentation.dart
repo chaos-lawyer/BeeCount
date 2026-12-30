@@ -8,6 +8,17 @@ class BeeTagData {
 
 enum BeeTransactionKind { expense, income, transfer }
 
+/// Available to both themed app screens and off-screen widget rendering.
+Color beeFinancialInk({required bool red, required bool dark}) => red
+    ? (dark ? const Color(0xffff9993) : const Color(0xffb03e3e))
+    : (dark ? const Color(0xff77d5be) : const Color(0xff087361));
+
+Color beeReceiptInk(bool dark) =>
+    dark ? const Color(0xffd6bdff) : const Color(0xff6443a0);
+
+Color beeAdvanceInk(bool dark) =>
+    dark ? const Color(0xff91caff) : const Color(0xff205da1);
+
 /// Shared semantic palette. Reversing the user's color convention changes the
 /// mapping without changing signs, amounts or transaction kinds.
 Color beeTransactionColor(BuildContext context, BeeTransactionKind kind,
@@ -23,9 +34,9 @@ Color beeTransactionColor(BuildContext context, BeeTransactionKind kind,
         };
   return switch (mapped) {
     BeeTransactionKind.expense when android =>
-      dark ? const Color(0xff77d5be) : const Color(0xff087361),
+      beeFinancialInk(red: false, dark: dark),
     BeeTransactionKind.income when android =>
-      dark ? const Color(0xffff9993) : const Color(0xffb03e3e),
+      beeFinancialInk(red: true, dark: dark),
     BeeTransactionKind.expense =>
       dark ? const Color(0xff79c8ad) : const Color(0xff25856d),
     BeeTransactionKind.income =>

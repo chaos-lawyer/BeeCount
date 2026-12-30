@@ -31,6 +31,7 @@ class BeeColumnChart extends StatelessWidget {
     this.highlightIndex,
     this.onSelected,
     this.onAverage,
+    this.seriesColor,
     this.plotHeight = 145,
   });
 
@@ -38,6 +39,7 @@ class BeeColumnChart extends StatelessWidget {
   final List<String> labels, valueLabels;
   final double average, plotHeight;
   final String averageLabel;
+  final Color? seriesColor;
   final int? selected, highlightIndex;
   final ValueChanged<int>? onSelected;
   final VoidCallback? onAverage;
@@ -48,8 +50,8 @@ class BeeColumnChart extends StatelessWidget {
         values.length == labels.length && values.length == valueLabels.length);
     final theme = Theme.of(context);
     final android = theme.platform == TargetPlatform.android;
-    final accent =
-        android ? theme.colorScheme.secondary : theme.colorScheme.primary;
+    final accent = seriesColor ??
+        (android ? theme.colorScheme.secondary : theme.colorScheme.primary);
     final muted =
         android ? theme.colorScheme.onSurfaceVariant : theme.hintColor;
     if (values.isEmpty) return SizedBox(height: plotHeight);
@@ -155,7 +157,8 @@ class BeeColumnChart extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(averageLabel,
                               style: TextStyle(
-                                  fontSize: android ? 11 : 9, color: muted)))),
+                                  fontSize: android ? 11 : 9,
+                                  color: seriesColor ?? muted)))),
                 ),
               ),
             ),

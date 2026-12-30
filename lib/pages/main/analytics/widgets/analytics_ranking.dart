@@ -19,7 +19,9 @@ class AnalyticsRanking extends ConsumerStatefulWidget {
       {super.key,
       required this.data,
       required this.scope,
-      required this.month});
+      required this.month,
+      this.amountColor});
+  final Color? amountColor;
   final AnalyticsResult data;
   final String scope;
   final DateTime month;
@@ -125,6 +127,7 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeAnalyticsRankingList(
+          amountColor: widget.amountColor,
           items: showAll ? list : list.take(4).toList(),
           expanded: expanded,
           onExpand: (id) => setState(() {
@@ -148,7 +151,8 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
 }
 
 class AnalyticsPie extends ConsumerStatefulWidget {
-  const AnalyticsPie({super.key, required this.data});
+  const AnalyticsPie({super.key, required this.data, this.amountColor});
+  final Color? amountColor;
   final AnalyticsResult data;
   @override
   ConsumerState<AnalyticsPie> createState() => _AnalyticsPieState();
@@ -187,6 +191,7 @@ class _AnalyticsPieState extends ConsumerState<AnalyticsPie> {
         )
     ];
     return BeeAnalyticsProportion(
+        amountColor: widget.amountColor,
         items: entries
             .map((e) => BeeAnalyticsShare(
                 label: e.name,

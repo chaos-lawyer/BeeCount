@@ -15,6 +15,7 @@ import 'recording_batch.dart';
 import 'recording_accounts.dart';
 import 'transfer_inline_accounts.dart';
 import '../../../../providers/recording_toolbar.dart';
+import '../../../../providers/reimbursement_provider.dart';
 import '../../../settings/recording_toolbar_settings.dart';
 import '../../../../utils/category_utils.dart';
 import 'recording_input_sheets.dart';
@@ -1640,6 +1641,22 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final attachmentCount =
         savedAttachments.length + _pendingAttachments.length;
     final amount = _calc.cardDisplayText;
+    final advance = widget.transactionKind == 'expense' && _financial.reimbursable;
+    final closed = advance && widget.editingTransactionId != null
+        ? ref.watch(reimbursementActivityProvider(widget.ledgerId).select(
+            (activity) => activity.valueOrNull
+                ?.balances[widget.editingTransactionId]?.closed))
+        : null;
+    final amountColor = BeeTokens.settlementColor(context,
+            refund: _financial.settlementKind == 'refund',
+            receipt: _financial.settlementKind == 'reimbursement_receipt',
+            advance: advance,
+            closed: closed ?? _financial.reimbursementClosed) ??
+        switch (widget.transactionKind) {
+          'expense' => BeeTokens.expenseColor(context, ref),
+          'income' => BeeTokens.incomeColor(context, ref),
+          _ => null,
+        };
     final categoryLabel = widget.categoryName.isEmpty || widget.transactionKind == 'transfer'
         ? null : CategoryUtils.getDisplayName(widget.categoryName, context, kind: widget.transactionKind);
     final batch = widget.batch;
@@ -1873,6 +1890,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           categoryLabel: categoryLabel,
           note: note,
           amount: amount,
+          amountColor: amountColor,
           compact: compact,
           symbol: isForeign ? _txCurrency() : symbol,
           currency: showCurrency ? _buildCurrencyChip(context) : null,
@@ -2004,6 +2022,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                           ? null
                           : pickRecordingLedger),
                   amount: amount,
+                  amountColor: amountColor,
                   recordedAmountHint: recordedAmountHint,
                   hint: calculationHint,
                   conversion: isForeign

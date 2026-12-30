@@ -1,5 +1,8 @@
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show beeReceiptInk, beeAdvanceInk;
 import 'package:flutter/material.dart';
 
+import '../../models/financial_amounts.dart';
 import '../../utils/currencies.dart' show getCurrencySymbol;
 import '../../utils/format_money.dart' show formatMoneyCompact;
 import '../widget_data_service.dart' show RecentTransactionItem;
@@ -210,7 +213,23 @@ class RecentTransactionRow extends StatelessWidget {
     return _timeText;
   }
 
-  /// 支出负/红、收入正/绿、转账(及其它类型,如估值调整)中性色 + 不加符号。
+  Color? get _settlementInk {
+    final tx = item.transaction;
+    final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+    if (tx.type == 'income') {
+      if (details.settlementKind == 'refund') return widgetTextSecondary(dark);
+      if (details.settlementKind == 'reimbursement_receipt') {
+        return beeReceiptInk(dark);
+      }
+    }
+    if (tx.type == 'expense' && details.reimbursable) {
+      return item.advanceClosed || details.reimbursementClosed
+          ? widgetTextSecondary(dark)
+          : beeAdvanceInk(dark);
+    }
+    return null;
+  }
+
   Color get _amountColor {
     switch (item.transaction.type) {
       case 'expense':
@@ -240,7 +259,7 @@ class RecentTransactionRow extends StatelessWidget {
   Color get _iconBg {
     switch (item.transaction.type) {
       case 'expense':
-        return widgetAccentSoft(themeColor, dark);
+        return widgetExpenseSoft(redForIncome, dark: dark);
       case 'income':
         return widgetIncomeSoft(redForIncome, dark: dark);
       default:
@@ -248,19 +267,7 @@ class RecentTransactionRow extends StatelessWidget {
     }
   }
 
-  Color get _iconInk {
-    switch (item.transaction.type) {
-      case 'expense':
-        return widgetAccentInk(themeColor, dark);
-      case 'income':
-        return widgetIncomeColor(redForIncome, dark: dark);
-      default:
-        return widgetTextPrimary(dark);
-    }
-  }
-
-  Widget _leadingIcon() {
-    final ink = _iconInk;
+  Widget _leadingIcon(Color ink) {
     final glyphSize = compact ? 15.0 : 16.0;
     if (_isTransfer) {
       return Icon(Icons.swap_horiz, size: glyphSize, color: ink);
@@ -274,6 +281,11 @@ class RecentTransactionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settlement = _settlementInk;
+    final ink = settlement ?? _amountColor;
+    final background = settlement == null
+        ? _iconBg
+        : widgetAccentSoft(settlement, dark);
     return LayoutBuilder(builder: (context, box) {
       final iconSize = compact ? 28.0 : 30.0;
       return Row(
@@ -283,10 +295,10 @@ class RecentTransactionRow extends StatelessWidget {
             height: iconSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _iconBg,
+              color: background,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: _leadingIcon(),
+            child: _leadingIcon(ink),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -325,7 +337,7 @@ class RecentTransactionRow extends StatelessWidget {
                     fontSize: compact ? 14 : 15,
                     height: 1.15,
                     fontWeight: FontWeight.w600,
-                    color: _amountColor,
+                    color: ink,
                     fontFeatures: const [kWidgetTabularFeature],
                   )),
             ),

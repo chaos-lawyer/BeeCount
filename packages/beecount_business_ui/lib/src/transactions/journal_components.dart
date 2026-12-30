@@ -121,11 +121,13 @@ class BeeTransactionDayHeader extends StatelessWidget {
       required this.title,
       required this.date,
       required this.totals,
+      this.totalColors = const [],
       this.prominent = false,
       this.semanticLabel});
   final String title, date;
   final bool prominent;
   final List<String> totals;
+  final List<Color> totalColors;
   final String? semanticLabel;
 
   Color _secondaryColor(BuildContext context) => prominent
@@ -163,13 +165,15 @@ class BeeTransactionDayHeader extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 2,
                     alignment: WrapAlignment.end,
-                    children: totals
-                        .map((value) => Text(value,
+                    children: totals.indexed
+                        .map((entry) => Text(entry.$2,
                             textAlign: prominent ? TextAlign.end : null,
                             style: TextStyle(
                                 fontSize: prominent ? 13 : 11,
                                 fontWeight: prominent ? FontWeight.w500 : null,
-                                color: _secondaryColor(context))))
+                                color: entry.$1 < totalColors.length
+                                    ? totalColors[entry.$1]
+                                    : _secondaryColor(context))))
                         .toList())),
           ])));
 }

@@ -422,6 +422,7 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage>
                               onPageChanged: (page) =>
                                   setState(() => _currentPage = page),
                               children: annualReportSections(context, data,
+                                  incomeIsRed: ref.watch(incomeExpenseColorSchemeProvider),
                                   monthStartDay: ref
                                       .watch(currentMonthStartDayProvider))))),
                       Padding(

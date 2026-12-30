@@ -10,6 +10,7 @@ import '../../../../providers/reimbursement_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../../../../providers.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../providers/transaction_gesture_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../shared/branding/bee_artwork.dart';
@@ -150,6 +151,12 @@ class HomeOverview extends ConsumerWidget {
             onAmountTap: () =>
                 openSpendingReport(context, id, range.start, range.end),
             amount: amount(expense),
+            amountColor: cover == null && !hidden
+                ? BeeTokens.expenseColor(context, ref)
+                : null,
+            incomeColor: cover == null && !hidden
+                ? BeeTokens.incomeColor(context, ref)
+                : null,
             prefix: getCurrencySymbol(currency),
             currencyLabel: fullSummary && !prominent
                 ? '${getCurrencyName(currency, context)} · $currency'

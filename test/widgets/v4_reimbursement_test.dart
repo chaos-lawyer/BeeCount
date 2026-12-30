@@ -189,7 +189,7 @@ void main() {
             .amount,
         '+30.00');
     final gray = BeeTokens.textSecondary(tester.element(entry));
-    final blue = BeeTokens.info(tester.element(entry));
+    const blue = Color(0xff205da1);
     void expectCategory(String name, Color tint, {bool journal = false}) {
       final glyph = find.byWidgetPredicate(
           (w) => w is BeeLineIcon && w.name == name,

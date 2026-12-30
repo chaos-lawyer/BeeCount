@@ -23,9 +23,7 @@ import '../../transaction/detail/bindings/transaction_settlement.dart';
 import '../../../providers/recording_preferences.dart';
 
 Color reimbursementReceiptColor(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xffd6bdff)
-        : const Color(0xff6443a0);
+    BeeTokens.reimbursementReceipt(context);
 
 class TransactionListItem extends ConsumerWidget {
   static void scheduleDeletion(
@@ -217,15 +215,8 @@ class TransactionListItem extends ConsumerWidget {
                     activity.valueOrNull?.balances[financialTransaction.id]))
         : null;
     final closed = balance?.closed ?? financial.reimbursementClosed;
-    final reimbursementColor = refund
-        ? BeeTokens.textSecondary(context)
-        : receipt
-            ? reimbursementReceiptColor(context)
-            : advance
-                ? (closed
-                    ? BeeTokens.textSecondary(context)
-                    : BeeTokens.info(context))
-                : null;
+    final reimbursementColor = BeeTokens.settlementColor(context,
+        refund: refund, receipt: receipt, advance: advance, closed: closed);
     final outstanding = balance == null || closed || hidden
         ? null
         : '${l10n.reimbursementOutstanding} ${formatMoneyCompact(balance.remaining / 100, trimZeros: false)}';
@@ -392,9 +383,11 @@ class TransactionListItem extends ConsumerWidget {
     final incomeIsRed = ref.watch(incomeExpenseColorSchemeProvider);
     // One resolved tint covers both ordinary amounts and settlement overrides.
     // Only the backing tile is tinted for user-supplied images.
-    final amountColor = reimbursementColor ??
-        beeTransactionColor(context, kind, incomeIsRed: incomeIsRed);
     final theme = Theme.of(context);
+    final amountColor = hidden
+        ? theme.colorScheme.onSurface
+        : reimbursementColor ??
+            beeTransactionColor(context, kind, incomeIsRed: incomeIsRed);
     final android = theme.platform == TargetPlatform.android;
     final iconColor = android ? amountColor : BeeTokens.textSecondary(context);
     final iconSurface = android

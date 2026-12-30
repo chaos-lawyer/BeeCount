@@ -1239,14 +1239,23 @@ class LocalRepository extends BaseRepository {
   Future<List<Transaction>> getSettlementReceipts(Transaction original) async {
     final syncId = original.syncId;
     if (syncId == null) return const [];
+    return getSettlementReceiptsForOrigins(original.ledgerId, {syncId});
+  }
+
+  /// Keep the lookup on idx_transactions_settlement_origin, including when a
+  /// widget needs receipts for multiple visible advances in the same ledger.
+  Future<List<Transaction>> getSettlementReceiptsForOrigins(
+      int ledgerId, Set<String> origins) async {
+    if (origins.isEmpty) return const [];
+    final placeholders = List.filled(origins.length, '?').join(', ');
     final rows = await db.customSelect(
-      r"""
+      """
       SELECT * FROM transactions
       WHERE ledger_id = ?
-        AND json_extract(financial_details_json, '$.original_transaction_id') = ?
+        AND json_extract(financial_details_json, '\$.original_transaction_id') IN ($placeholders)
       ORDER BY happened_at, sync_id
       """,
-      variables: [d.Variable(original.ledgerId), d.Variable(syncId)],
+      variables: [d.Variable(ledgerId), for (final id in origins) d.Variable(id)],
       readsFrom: {db.transactions},
     ).get();
     return rows.map((row) => db.transactions.map(row.data)).toList();

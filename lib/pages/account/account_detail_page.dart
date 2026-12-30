@@ -360,6 +360,9 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                       : DateTime(c.anchor.year, c.anchor.month + 1))),
                                           BeeAccountCashflowCard(
                                               title: l.v4AccountCashflow,
+                                              hidden: hidden,
+                                              incomeIsRed: ref.watch(
+                                                  incomeExpenseColorSchemeProvider),
                                               currency: c.account.currency,
                                               incomeLabel: l.homeIncome,
                                               income: money(c.totals.income),

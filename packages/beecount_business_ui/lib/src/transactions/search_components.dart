@@ -10,9 +10,12 @@ class BeeSearchSummary extends StatelessWidget {
       required this.expense,
       required this.incomeLabel,
       required this.income,
+      this.expenseColor,
+      this.incomeColor,
       this.actionLabel,
       this.onAction});
   final String title, expenseLabel, expense, incomeLabel, income;
+  final Color? expenseColor, incomeColor;
   final String? actionLabel;
   final VoidCallback? onAction;
   @override
@@ -44,15 +47,22 @@ class BeeSearchSummary extends StatelessWidget {
             const Divider(height: 1, thickness: 1),
             const SizedBox(height: 14),
             Row(children: [
-              Expanded(child: _Total(label: expenseLabel, amount: expense)),
+              Expanded(
+                  child: _Total(
+                      label: expenseLabel,
+                      amount: expense,
+                      color: expenseColor)),
               const SizedBox(width: 12),
-              Expanded(child: _Total(label: incomeLabel, amount: income)),
+              Expanded(
+                  child: _Total(
+                      label: incomeLabel, amount: income, color: incomeColor)),
             ]),
           ]));
 }
 
 class _Total extends StatelessWidget {
-  const _Total({required this.label, required this.amount});
+  const _Total({required this.label, required this.amount, this.color});
+  final Color? color;
   final String label, amount;
   @override
   Widget build(BuildContext context) =>
@@ -70,7 +80,8 @@ class _Total extends StatelessWidget {
         Text(amount,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
+                color: color,
                 fontSize: 19,
                 height: 1.5,
                 letterSpacing: -.4,

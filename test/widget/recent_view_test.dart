@@ -42,6 +42,7 @@ void main() {
     int? toAccountId,
     required DateTime happenedAt,
     String? currencyCode,
+    String? financialDetailsJson,
   }) {
     return Transaction(
       id: id,
@@ -55,6 +56,7 @@ void main() {
       excludeFromStats: false,
       excludeFromBudget: false,
       currencyCode: currencyCode,
+      financialDetailsJson: financialDetailsJson,
     );
   }
 
@@ -87,6 +89,33 @@ void main() {
   final oldDate = DateTime(2026, 3, 5, 9, 30);
 
   for (final dark in [false, true]) {
+    testWidgets('小组件待报销垫付用蓝色，已结清改为中性色 dark=$dark', (tester) async {
+      final tx = sampleTransaction(
+        id: 1,
+        type: 'expense',
+        amount: 19.25,
+        happenedAt: oldDate,
+        financialDetailsJson: '{"reimbursable":true}',
+      );
+      for (final closed in [false, true]) {
+        await tester.pumpWidget(wrap(
+          RecentTransactionRow(
+            item: RecentTransactionItem(transaction: tx, advanceClosed: closed),
+            defaultCurrency: 'CNY',
+            uncategorizedLabel: '未分类',
+            themeColor: Colors.orange,
+            redForIncome: false,
+            dark: dark,
+          ),
+          const Size(364, 70),
+        ));
+        final amount = tester.widget<Text>(find.textContaining('19.25'));
+        expect(amount.style?.color, closed
+            ? widgetTextSecondary(dark)
+            : (dark ? const Color(0xff91caff) : const Color(0xff205da1)));
+      }
+    });
+
     group('RecentView.medium(${dark ? "暗色" : "亮色"}, 364x169)', () {
       testWidgets('支出/收入/转账混合 3 笔传入,中号按顺序显示三笔', (tester) async {
         const size = Size(364, 169);
@@ -604,8 +633,8 @@ void main() {
           final expIcon = tester.widget<Icon>(
               find.descendant(of: rows.at(0), matching: find.byType(Icon)));
           expect((expBox.decoration! as BoxDecoration).color,
-              widgetAccentSoft(accent, dark));
-          expect(expIcon.color, widgetAccentInk(accent, dark));
+              widgetExpenseSoft(redForIncome, dark: dark));
+          expect(expIcon.color, widgetExpenseColor(redForIncome, dark: dark));
           expect(tester.getSize(find.descendant(of: rows.at(0), matching: find.byType(Container)).first),
               const Size(28, 28));
 

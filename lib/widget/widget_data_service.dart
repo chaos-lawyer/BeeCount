@@ -2,6 +2,9 @@ import '../data/db.dart' show Transaction, Category, Account;
 import '../data/category_node.dart';
 import '../data/category_rollup.dart';
 import '../data/repositories/base_repository.dart';
+import '../data/repositories/local/local_repository.dart';
+import '../models/financial_amounts.dart';
+import '../models/reimbursement_activity.dart';
 import '../data/repositories/budget_repository.dart' show BudgetOverview;
 import '../services/currency/rate_math.dart';
 import '../utils/month_range.dart';
@@ -99,12 +102,14 @@ class RecentTransactionItem {
   final Category? category;
   final Account? account;
   final Account? toAccount;
+  final bool advanceClosed;
 
   const RecentTransactionItem({
     required this.transaction,
     this.category,
     this.account,
     this.toAccount,
+    this.advanceClosed = false,
   });
 }
 
@@ -487,6 +492,28 @@ class WidgetDataService {
   }) async {
     final txs = await repository.getRecentTransactions(ledgerId, limit: limit);
 
+    // A matching receipt can be outside the widget's limited recent rows.
+    // Reuse the ledger's settlement rules, with one lookup for all advances.
+    final advances = [
+      for (final t in txs)
+        if (t.type == 'expense' &&
+            t.syncId != null &&
+            FinancialDetails.fromStorage(t.financialDetailsJson).reimbursable)
+          t,
+    ];
+    final closed = <int>{};
+    if (repository is LocalRepository && advances.isNotEmpty) {
+      final receipts = await repository.getSettlementReceiptsForOrigins(
+          ledgerId, {for (final t in advances) t.syncId!});
+      final activity = ReimbursementActivity([
+        for (final t in [...advances, ...receipts])
+          (t: t, category: null, account: null, toAccount: null),
+      ]);
+      for (final entry in activity.balances.entries) {
+        if (entry.value.closed) closed.add(entry.key);
+      }
+    }
+
     final items = <RecentTransactionItem>[];
     for (final t in txs) {
       final category = t.categoryId != null
@@ -500,6 +527,7 @@ class WidgetDataService {
           : null;
       items.add(RecentTransactionItem(
         transaction: t,
+        advanceClosed: closed.contains(t.id),
         category: category,
         account: account,
         toAccount: toAccount,

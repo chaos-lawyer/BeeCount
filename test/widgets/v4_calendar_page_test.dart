@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
@@ -133,16 +134,27 @@ void main() {
 
   for (final dark in [false, true]) {
     for (final redIncome in [false, true]) {
-      testWidgets('日历与冻结设计语义色一致且保留颜色反转 dark=$dark redIncome=$redIncome',
+      testWidgets('日历使用对应平台的收支色且保留颜色反转 dark=$dark redIncome=$redIncome',
           (t) async {
         c.read(incomeExpenseColorSchemeProvider.notifier).state = redIncome;
         await open(t, narrow: dark);
         final tokens = jsonDecode(
             File('tool/design/contracts/design-tokens.json')
                 .readAsStringSync())['color'][dark ? 'dark' : 'light'];
-        Color color(String key) =>
-            Color(int.parse((tokens[key] as String).replaceFirst('#', 'ff'),
-                radix: 16));
+        final platform =
+            Theme.of(t.element(find.byType(BeeCalendarDayCell).first)).platform;
+        expect(platform, defaultTargetPlatform);
+        Color color(String key) {
+          if (platform == TargetPlatform.android) {
+            return key == 'income'
+                ? (dark ? const Color(0xffff9993) : const Color(0xffb03e3e))
+                : (dark ? const Color(0xff77d5be) : const Color(0xff087361));
+          }
+          return Color(int.parse(
+              (tokens[key] as String).replaceFirst('#', 'ff'),
+              radix: 16));
+        }
+
         final cell = t.widget<BeeCalendarDayCell>(find.byWidgetPredicate((w) =>
             w is BeeCalendarDayCell &&
             w.day == '15' &&
@@ -152,7 +164,9 @@ void main() {
         expect(cell.incomeColor, color(redIncome ? 'income' : 'expense'));
         expect(t.takeException(), isNull);
         await close(t);
-      });
+      },
+          variant: TargetPlatformVariant(
+              {TargetPlatform.android, TargetPlatform.iOS}));
     }
   }
   testWidgets('原生朗读树保留日期以及未缩略的实际日收支', (t) async {

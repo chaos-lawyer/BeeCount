@@ -11,6 +11,7 @@ import '../../data/repositories/account_deletion.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/financial_amounts.dart';
 import '../../providers.dart';
+import '../../styles/tokens.dart';
 import '../../providers/budget_providers.dart';
 import '../../providers/credit_card_reminder_providers.dart';
 import '../../services/attachment_service.dart';
@@ -212,12 +213,25 @@ class _AccountDeletionPageState extends ConsumerState<_AccountDeletionPage> {
     }
   }
 
-  Widget _row(db.Transaction tx, bool hidden) {
+  Widget _row(
+      db.Transaction tx, bool hidden, Color expenseColor, Color incomeColor) {
     final l = AppLocalizations.of(context);
     final choice = choices[tx.id];
     final target = preview.accounts[choice?.destinationId];
     final payment = preview.needsPaymentReversal(tx, choices);
     final detail = FinancialDetails.fromStorage(tx.financialDetailsJson);
+    final amountColor = hidden
+        ? null
+        : BeeTokens.settlementColor(context,
+                refund: detail.settlementKind == 'refund',
+                receipt: detail.settlementKind == 'reimbursement_receipt',
+                advance: tx.type == 'expense' && detail.reimbursable,
+                closed: detail.reimbursementClosed) ??
+            switch (tx.type) {
+              'income' => incomeColor,
+              'expense' => expenseColor,
+              _ => null,
+            };
     final kind = switch (detail.settlementKind ?? detail.debtKind ?? tx.type) {
       'borrow' => l.recordingDebtBorrow,
       'lend' => l.recordingDebtLend,
@@ -261,7 +275,8 @@ class _AccountDeletionPageState extends ConsumerState<_AccountDeletionPage> {
                         Expanded(
                             child: Text(amount,
                                 textAlign: TextAlign.end,
-                                style: const TextStyle(
+                                style: TextStyle(
+                                    color: amountColor,
                                     fontWeight: FontWeight.w600))),
                       ]),
                       const SizedBox(height: 5),
@@ -299,6 +314,8 @@ class _AccountDeletionPageState extends ConsumerState<_AccountDeletionPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final hidden = ref.watch(hideAmountsProvider);
+    final incomeColor = BeeTokens.incomeColor(context, ref);
+    final expenseColor = BeeTokens.expenseColor(context, ref);
     final count = preview.transactions.length;
     final pending = count - choices.length;
     final ready = pending == 0 &&
@@ -329,7 +346,8 @@ class _AccountDeletionPageState extends ConsumerState<_AccountDeletionPage> {
                                     onPressed: _pick,
                                     label: l.accountDeleteBulkMove)),
                         ])
-                  : _row(preview.transactions[index - 1], hidden),
+                  : _row(preview.transactions[index - 1], hidden, expenseColor,
+                      incomeColor),
               separatorBuilder: (_, __) => const SizedBox(height: 8))),
       SafeArea(
           top: false,

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_manage_page.dart';
 import '../../../../providers.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../providers/transaction_gesture_preferences.dart';
 import '../../../../utils/format_money.dart';
 import '../../../../utils/currencies.dart';
@@ -47,6 +48,15 @@ class AnalyticsContent extends ConsumerWidget {
             ref.watch(ledgerUnconvertedForeignTxCountProvider).valueOrNull ?? 0,
         foreign = ref.watch(ledgerForeignTxCountProvider).valueOrNull ?? 0;
     final android = theme.platform == TargetPlatform.android;
+    final incomeColor = BeeTokens.incomeColor(context, ref);
+    final expenseColor = BeeTokens.expenseColor(context, ref);
+    final amountColor = hide || changingPeriod
+        ? null
+        : switch (type) {
+            'expense' => expenseColor,
+            'income' => incomeColor,
+            _ => null,
+          };
     final customEndInclusive =
         DateTime(data.end.year, data.end.month, data.end.day - 1);
     final period = scope == 'all'
@@ -113,7 +123,8 @@ class AnalyticsContent extends ConsumerWidget {
                               '${money(avgTotal)} ÷ $avgDenom '
                               '$avgUnit'
                               ' = ${money(data.average)}',
-                              style: const TextStyle(fontSize: 14))),
+                              style:
+                                  TextStyle(fontSize: 14, color: amountColor))),
                       const SizedBox(height: 14),
                       Text(
                           scope == 'custom'
@@ -149,12 +160,15 @@ class AnalyticsContent extends ConsumerWidget {
           child
         ]));
     final ranking = AnalyticsRanking(
+        amountColor: amountColor,
         key: ValueKey((scope, month, type, data.total)),
         data: data,
         scope: scope,
         month: month);
-    final pie =
-        AnalyticsPie(key: ValueKey((scope, month, type, data)), data: data);
+    final pie = AnalyticsPie(
+        amountColor: amountColor,
+        key: ValueKey((scope, month, type, data)),
+        data: data);
     final manage = TextButton(
         style: TextButton.styleFrom(
             padding: EdgeInsets.zero,
@@ -202,6 +216,7 @@ class AnalyticsContent extends ConsumerWidget {
                   child: Text(l.v4AnalyticsRecalculate))
             ])),
       BeeAnalyticsSummary(
+          amountColor: amountColor,
           period: period,
           onPeriodStep: android && (scope == 'month' || scope == 'year')
               ? (step) => (step > 0 ? onNext : onPrevious)?.call()
@@ -273,6 +288,7 @@ class AnalyticsContent extends ConsumerWidget {
                             : 'expense'))))
       else ...[
         AnalyticsTrend(
+            seriesColor: amountColor ?? theme.colorScheme.onSurfaceVariant,
             key: ValueKey((scope, month, type, data)),
             data: data,
             scope: scope,
@@ -292,6 +308,8 @@ class AnalyticsContent extends ConsumerWidget {
               l.v4InsightsBalanceComposition,
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 BeeAnalyticsComposition(
+                    incomeColor: hide ? null : incomeColor,
+                    expenseColor: hide ? null : expenseColor,
                     incomeLabel: l.homeIncome,
                     expenseLabel: l.homeExpense,
                     income: money(data.incomeTotal),

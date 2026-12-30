@@ -175,7 +175,9 @@ class BeeAnnualRank extends StatelessWidget {
       required this.amount,
       required this.percentage,
       required this.fraction,
+      this.amountColor,
       this.icon});
+  final Color? amountColor;
   final int rank;
   final String title, amount, percentage;
   final double fraction;
@@ -205,8 +207,10 @@ class BeeAnnualRank extends StatelessWidget {
               child:
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(amount,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                    color: amountColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700)),
             Text(percentage,
                 style:
                     TextStyle(fontSize: 11, color: Theme.of(context).hintColor))
@@ -216,6 +220,7 @@ class BeeAnnualRank extends StatelessWidget {
         ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(
+                color: amountColor,
                 value: fraction.clamp(0, 1),
                 minHeight: 5,
                 backgroundColor: BeeCardTheme.of(context).soft)),
@@ -407,6 +412,8 @@ class BeeAnnualOverview extends StatelessWidget {
       required this.income,
       required this.savingsLabel,
       required this.savings,
+      this.incomeColor,
+      this.expenseColor,
       this.brand,
       this.facts = const []});
   final String year,
@@ -419,6 +426,7 @@ class BeeAnnualOverview extends StatelessWidget {
       savingsLabel,
       savings;
   final Widget? brand;
+  final Color? incomeColor, expenseColor;
   final List<({String label, String value})> facts;
   @override
   Widget build(BuildContext context) => BeeCardFrame(
@@ -448,14 +456,16 @@ class BeeAnnualOverview extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(expense,
-                style: const TextStyle(
+                style: TextStyle(
+                    color: expenseColor,
                     fontSize: 34,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -.8,
-                    fontFeatures: [FontFeature.tabularFigures()]))),
+                    fontFeatures: const [FontFeature.tabularFigures()]))),
         const SizedBox(height: 20),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _figure(context, incomeLabel, income)),
+          Expanded(
+              child: _figure(context, incomeLabel, income, color: incomeColor)),
           const SizedBox(width: 12),
           Expanded(child: _figure(context, savingsLabel, savings))
         ]),
@@ -475,7 +485,8 @@ class BeeAnnualOverview extends StatelessWidget {
               ])
         ],
       ]));
-  Widget _figure(BuildContext context, String label, String value) =>
+  Widget _figure(BuildContext context, String label, String value,
+          {Color? color}) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label,
             style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
@@ -484,9 +495,10 @@ class BeeAnnualOverview extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(value,
-                style: const TextStyle(
+                style: TextStyle(
+                    color: color,
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()])))
+                    fontFeatures: const [FontFeature.tabularFigures()])))
       ]);
 }

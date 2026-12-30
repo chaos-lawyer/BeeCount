@@ -233,6 +233,7 @@ class WidgetCardBuilder {
       );
 
   Widget rhythm(List<DailyWidgetActivity> days) => ConsumptionRhythmView(
+        redForIncome: redForIncome,
         activity: days,
         themeColor: color,
         dark: dark,

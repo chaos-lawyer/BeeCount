@@ -1,3 +1,4 @@
+import 'package:beecount/styles/tokens.dart';
 import 'package:beecount/pages/main/analytics/widgets/category_changes_panel.dart';
 import 'package:beecount/pages/main/analytics/bindings/category_changes.dart';
 import 'package:beecount/pages/transaction/category_detail_page.dart';
@@ -177,6 +178,111 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.byType(CategoryChangesPanel), findsOneWidget);
+    await close(t);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('洞察明细与首页共用两套收支颜色，结余保持中性 dark=$dark', (t) async {
+      await open(t, narrow: dark);
+      final summaryFinder = find.byType(BeeAnalyticsSummary);
+      final context = t.element(summaryFinder);
+      expect(Theme.of(context).brightness,
+          dark ? Brightness.dark : Brightness.light);
+      for (final incomeIsRed in [true, false]) {
+        c.read(incomeExpenseColorSchemeProvider.notifier).state = incomeIsRed;
+        await t.pumpAndSettle();
+        final income = beeTransactionColor(context, BeeTransactionKind.income,
+            incomeIsRed: incomeIsRed);
+        final expense = beeTransactionColor(context, BeeTransactionKind.expense,
+            incomeIsRed: incomeIsRed);
+        final summary = t.widget<BeeAnalyticsSummary>(summaryFinder);
+        expect(summary.amountColor, expense);
+        expect(
+            t.widget<BeeColumnChart>(find.byType(BeeColumnChart)).seriesColor,
+            expense);
+        final ranking = t.widget<BeeAnalyticsRankingList>(
+            find.byType(BeeAnalyticsRankingList));
+        expect(ranking.amountColor, expense);
+        expect(
+            t
+                .widget<Text>(find.descendant(
+                    of: summaryFinder, matching: find.text(summary.average)))
+                .style
+                ?.color,
+            expense);
+        expect(
+            t
+                .widget<Text>(find.descendant(
+                    of: summaryFinder, matching: find.text(summary.count)))
+                .style
+                ?.color,
+            isNull);
+        for (final view in ['income', 'balance', 'expense']) {
+          t.widget<BeeAnalyticsSummary>(summaryFinder).onViewChanged!(view);
+          await t.pumpAndSettle();
+          expect(
+              t.widget<BeeAnalyticsSummary>(summaryFinder).amountColor,
+              view == 'balance'
+                  ? isNull
+                  : view == 'income'
+                      ? income
+                      : expense);
+          if (view == 'balance') {
+            final composition = t.widget<BeeAnalyticsComposition>(
+                find.byType(BeeAnalyticsComposition));
+            expect(composition.incomeColor, income);
+            expect(composition.expenseColor, expense);
+          }
+        }
+      }
+      await close(t);
+    });
+  }
+
+  testWidgets('净支出与资金流水同一笔账符号相反但颜色相同，退报转账独立', (t) async {
+    final at =
+        DateTime(now.year, now.month, 1, 14).millisecondsSinceEpoch ~/ 1000;
+    await db.customStatement("UPDATE transactions SET sync_id = 'qa-' || id");
+    await db.customStatement(
+        """INSERT INTO transactions(ledger_id,type,amount,currency_code,happened_at,note,financial_details_json,exclude_from_stats,exclude_from_budget) VALUES
+      (1,'income',2,'CNY',$at,'退回测试','{"settlement_kind":"refund","original_transaction_id":"qa-1"}',0,0),
+      (1,'income',1,'CNY',$at,'到账测试','{"settlement_kind":"reimbursement_receipt","original_transaction_id":"qa-3"}',0,0)""");
+    await db.customStatement(
+        """UPDATE transactions SET financial_details_json = '{"fee_minor":58}' WHERE type='transfer'""");
+    await open(t);
+    t.widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary)).onTotal!();
+    await ready(t, find.text('资金流水'));
+    final context = t.element(find.text('资金流水'));
+    Text amount(String note) => t
+        .widget<ListTile>(find
+            .ancestor(
+                of: find.textContaining(note), matching: find.byType(ListTile))
+            .first)
+        .trailing! as Text;
+    final expense = beeTransactionColor(context, BeeTransactionKind.expense);
+    final income = beeTransactionColor(context, BeeTransactionKind.income);
+    expect(amount('原币快照').data, startsWith('+'));
+    expect(amount('原币快照').style?.color, expense);
+    await t.tap(find.text('资金流水'));
+    await t.pumpAndSettle();
+    expect(amount('原币快照').data, startsWith('−'));
+    expect(amount('原币快照').style?.color, expense);
+    expect(amount('收入 · 收入').style?.color, income);
+    expect(amount('退回测试').style?.color, BeeTokens.textSecondary(context));
+    expect(
+        amount('到账测试').style?.color, BeeTokens.reimbursementReceipt(context));
+    expect(amount('手续费').style?.color, expense);
+    expect(amount('转账 · 转账').style?.color,
+        Theme.of(context).colorScheme.onSurfaceVariant);
+    c.read(incomeExpenseColorSchemeProvider.notifier).state = false;
+    await t.pumpAndSettle();
+    expect(amount('原币快照').style?.color, income);
+    expect(amount('收入 · 收入').style?.color, expense);
+    expect(amount('退回测试').style?.color, BeeTokens.textSecondary(context));
+    c.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(amount('原币快照').data, '••••');
+    expect(amount('原币快照').style?.color, isNull);
     await close(t);
   });
 

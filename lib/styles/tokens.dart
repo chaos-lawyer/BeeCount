@@ -1,3 +1,5 @@
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show beeTransactionColor, BeeTransactionKind, beeReceiptInk, beeAdvanceInk;
 import 'package:flutter/material.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -378,29 +380,31 @@ class BeeTokens {
 
   // ========== 图表/统计色 Token (Chart Colors) ==========
 
-  /// 收入颜色
-  static Color chartIncome(BuildContext context) => success(context);
+  // Use the same palette as transaction rows. Success and error colors
+  // describe status and must stay independent of the user's direction setting.
+  static Color incomeColor(BuildContext context, WidgetRef ref) =>
+      beeTransactionColor(context, BeeTransactionKind.income,
+          incomeIsRed: ref.watch(incomeExpenseColorSchemeProvider));
 
-  /// 支出颜色
-  static Color chartExpense(BuildContext context) => error(context);
+  static Color expenseColor(BuildContext context, WidgetRef ref) =>
+      beeTransactionColor(context, BeeTransactionKind.expense,
+          incomeIsRed: ref.watch(incomeExpenseColorSchemeProvider));
 
-  /// 转账颜色
-  static Color chartTransfer(BuildContext context) => info(context);
+  static Color reimbursementReceipt(BuildContext context) =>
+      beeReceiptInk(isDark(context));
 
-  /// 收入颜色（动态方案，根据用户设置）
-  /// - true：红色
-  /// - false：绿色
-  static Color incomeColor(BuildContext context, WidgetRef ref) {
-    final redForIncome = ref.watch(incomeExpenseColorSchemeProvider);
-    return redForIncome ? error(context) : success(context);
-  }
-
-  /// 支出颜色（动态方案，根据用户设置）
-  /// - true：绿色
-  /// - false：红色
-  static Color expenseColor(BuildContext context, WidgetRef ref) {
-    final redForIncome = ref.watch(incomeExpenseColorSchemeProvider);
-    return redForIncome ? success(context) : error(context);
+  /// Refunds and reimbursements are distinct from ordinary income.
+  static Color? settlementColor(BuildContext context,
+      {bool refund = false,
+      bool receipt = false,
+      bool advance = false,
+      bool closed = false}) {
+    if (refund) return textSecondary(context);
+    if (receipt) return reimbursementReceipt(context);
+    if (advance) {
+      return closed ? textSecondary(context) : beeAdvanceInk(isDark(context));
+    }
+    return null;
   }
 
   // ========== 遮罩层 Token (Overlay) ==========

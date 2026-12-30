@@ -10,6 +10,8 @@ import 'package:beecount/utils/month_range.dart';
 import 'package:beecount/utils/report_period_elapsed.dart';
 import 'package:beecount/pages/report/annual/bindings/annual_poster_projection.dart';
 import 'package:beecount_business_ui/annual_report.dart';
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show BeeTransactionKind, beeTransactionColor;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -118,6 +120,40 @@ Widget host(Widget child) => MaterialApp(
     home: child);
 void main() {
   final l = AppLocalizationsEn();
+  testWidgets('年度报告总览、均值与月对比使用相同收支色', (t) async {
+    for (final incomeIsRed in [true, false]) {
+      Future<void> showChapter(int index) async {
+        await t.pumpWidget(host(Builder(builder: (context) {
+          final sections = annualReportSections(context, report(2026),
+              monthStartDay: 1, incomeIsRed: incomeIsRed);
+          return Scaffold(body: sections[index]);
+        })));
+      }
+
+      await showChapter(0);
+      final overview =
+          t.widget<BeeAnnualOverview>(find.byType(BeeAnnualOverview));
+      await showChapter(1);
+      final metric =
+          t.widget<BeeAnnualMetric>(find.byType(BeeAnnualMetric).first);
+      await showChapter(2);
+      final row =
+          t.widget<BeeAnnualComparisonRow>(find.byType(BeeAnnualComparisonRow));
+      final context = t.element(find.byType(BeeAnnualComparisonRow));
+      expect(overview.expenseColor, row.expenseColor);
+      expect(overview.incomeColor, row.incomeColor);
+      expect(metric.color, row.expenseColor);
+      expect(
+          row.incomeColor,
+          beeTransactionColor(context, BeeTransactionKind.income,
+              incomeIsRed: incomeIsRed));
+      expect(
+          row.expenseColor,
+          beeTransactionColor(context, BeeTransactionKind.expense,
+              incomeIsRed: incomeIsRed));
+    }
+  });
+
   for (final c in cases) {
     test('shared denominators ${c.label}', () {
       expect(elapsedReportYearMonths(c.year, monthStartDay: c.sd, now: c.now),

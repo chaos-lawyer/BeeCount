@@ -14,6 +14,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
       required this.count,
       required this.averageLabel,
       required this.average,
+      this.amountColor,
       this.onPeriod,
       this.onPeriodStep,
       this.periodStepHint = '',
@@ -33,6 +34,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
       count,
       averageLabel,
       average;
+  final Color? amountColor;
   final String? ledgerLabel, selectedView;
   final List<BeeSegment<String>>? views;
   final ValueChanged<String>? onViewChanged;
@@ -117,7 +119,8 @@ class BeeAnalyticsSummary extends StatelessWidget {
                 onStep: onPeriodStep!,
                 child: periodButton,
               );
-        Widget metric(String label, String value, {VoidCallback? action}) =>
+        Widget metric(String label, String value,
+                {VoidCallback? action, Color? color}) =>
             Expanded(
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,6 +148,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(value,
                           style: TextStyle(
+                              color: color,
                               fontSize: android
                                   ? 18
                                   : compact
@@ -214,6 +218,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
                                   ]),
                                   style: TextStyle(
                                       fontSize: heroSize,
+                                      color: amountColor,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures()
                                       ],
@@ -223,14 +228,16 @@ class BeeAnalyticsSummary extends StatelessWidget {
                   SizedBox(height: compact ? 17 : 20),
                   Row(children: [
                     if (android)
-                      metric(averageLabel, average, action: onAverage)
+                      metric(averageLabel, average,
+                          action: onAverage, color: amountColor)
                     else
                       metric(countLabel, count),
                     const SizedBox(width: 12),
                     if (android)
                       metric(countLabel, count)
                     else
-                      metric(averageLabel, average, action: onAverage)
+                      metric(averageLabel, average,
+                          action: onAverage, color: amountColor)
                   ])
                 ]));
       });
