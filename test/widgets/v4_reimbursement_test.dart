@@ -220,11 +220,10 @@ void main() {
     expectCategory('TrainFront', blue);
     expect(tester.widget<Text>(find.text('部分到账')).style!.color, blue);
     expect(tester.widget<Text>(find.text('待收 50.00')).style!.color, blue);
-    expect(
-        tester
-            .widget<BeeTransactionRow>(find.byType(BeeTransactionRow))
-            .amountColor,
-        blue);
+    final advance =
+        tester.widget<BeeTransactionRow>(find.byType(BeeTransactionRow));
+    expect(advance.amountColor, blue);
+    expect(advance.amount, '80.00');
 
     await tester.tap(find.widgetWithText(ChoiceChip, '已结清'));
     await tester.pumpAndSettle();

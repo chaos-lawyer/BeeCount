@@ -1227,6 +1227,24 @@ class LocalRepository extends BaseRepository {
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>
       _transactionRepo.watchReimbursementTransactions(ledgerId);
 
+  /// Filtered lists need all refunds, but not the associated accounts,
+  /// categories or reimbursement history. Sum each payment in original cents.
+  Stream<Map<String, int>> watchRefundTotals(int ledgerId) => db
+      .customSelect(r'''
+        SELECT json_extract(financial_details_json, '$.original_transaction_id') AS origin,
+               SUM(CAST(ROUND(amount * 100) AS INTEGER)) AS refunded
+        FROM transactions
+        WHERE ledger_id = ? AND type = 'income' AND amount > 0
+          AND json_extract(financial_details_json, '$.settlement_kind') = 'refund'
+          AND origin > ''
+        GROUP BY origin
+      ''', variables: [d.Variable.withInt(ledgerId)], readsFrom: {db.transactions})
+      .watch()
+      .map((rows) => {
+            for (final row in rows)
+              row.read<String>('origin'): row.read<int>('refunded'),
+          });
+
   Future<Transaction?> getSettlementOrigin(int ledgerId, String syncId) async {
     final rows = await (db.select(db.transactions)
           ..where((tx) => tx.ledgerId.equals(ledgerId) &
