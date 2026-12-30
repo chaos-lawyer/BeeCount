@@ -16,6 +16,10 @@
 - Pull request titles and descriptions must use Chinese. PR titles must follow the same Conventional Commits format as commit messages.
 - Merge pull requests using **Squash Merge** (`method: "squash"` / `gh pr merge --squash`) by default to keep a clean single-commit linear history on `main`, unless the user explicitly asks to preserve individual commits.
 
+## 验收收尾
+
+- 每轮工作结束后默认直接清理本轮用完的临时构建、服务、专用模拟器和合成测试数据。先保存并校验独立报告，再按 `beecount-qa-cleanup` 核对归属、结束验收并回读结果。用户要求保留的环境、仍在使用的资源、真机数据和共享缓存要保留。
+
 ## Local Device Data
 
 - Never run Flutter integration tests against the user's installed app package. Flutter uninstalls the application when integration tests finish, deleting its local data.
