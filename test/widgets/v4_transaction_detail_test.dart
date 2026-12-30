@@ -7,6 +7,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/pages/attachment/attachment_preview_page.dart';
+import 'package:beecount/pages/shared/selectors/account_selector.dart';
 import 'package:beecount/pages/transaction/category_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
@@ -21,7 +22,7 @@ import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount/pages/transaction/detail/bindings/transaction_receipt_dialog.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart'
-    show BeeAttachmentViewer;
+    show BeeAccountStrip, BeeAttachmentViewer;
 import 'package:beecount_business_ui/transaction_detail.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -370,6 +371,145 @@ void main() {
     });
   }
 
+  Future<void> settlementDialog(WidgetTester t, String title) async {
+    final action = find.text(title);
+    await t.ensureVisible(action);
+    await t.tap(action);
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AlertDialog, title), findsOneWidget);
+  }
+
+  TextField amountField(WidgetTester t) =>
+      t.widget<TextField>(find.byType(TextField));
+  AccountSelector selector(WidgetTester t) =>
+      t.widget<AccountSelector>(find.byType(AccountSelector));
+  Finder confirm() => find.widgetWithText(FilledButton, l.commonConfirm);
+  bool enabled(WidgetTester t) =>
+      t.widget<FilledButton>(confirm()).onPressed != null;
+
+  scenario('退款可原额原账户直接入账，改填覆盖提示，非法金额不回退，清空恢复', (t) async {
+    final tx = await seed();
+    await open(t);
+    await settlementDialog(t, l.recordingRefund);
+    expect(selector(t).selectedAccountId, 1);
+    expect(amountField(t).decoration!.hintText, '123.45');
+    expect(
+        t
+            .widget<EditableText>(find.descendant(
+                of: find.byType(TextField),
+                matching: find.byType(EditableText)))
+            .controller
+            .text,
+        isEmpty);
+    expect(enabled(t), isTrue);
+    for (final input in ['0', ' ', '12.', 'abc', '0.001', '10000000000']) {
+      await t.enterText(find.byType(TextField), input);
+      await t.pumpAndSettle();
+      expect(enabled(t), isFalse, reason: input);
+    }
+    for (final input in ['1', '170,50', '']) {
+      await t.enterText(find.byType(TextField), input);
+      await t.pumpAndSettle();
+      expect(enabled(t), isTrue, reason: input);
+    }
+    await t.tap(confirm());
+    await t.pumpAndSettle();
+    final receipt = (await repo.getSettlementReceipts(tx)).single;
+    expect(receipt.amount, 123.45);
+    expect(receipt.accountId, 1);
+    await settlementDialog(t, l.recordingRefund);
+    expect(amountField(t).decoration!.hintText, isNull);
+    expect(enabled(t), isFalse);
+    await t.enterText(find.byType(TextField), '1');
+    await t.pumpAndSettle();
+    expect(enabled(t), isTrue);
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+  });
+
+  scenario('报销扣除已退及已收，沿用上次成功到账账户，取消改选和退款互不影响', (t) async {
+    final tx = await seed();
+    await db.customStatement("UPDATE accounts SET sync_id='usd-' || id");
+    await db.customStatement(
+        'UPDATE transactions SET financial_details_json = ? WHERE id = 1',
+        ['{"reimbursable":true}']);
+    await seed(id: 2, type: 'income', amount: 20);
+    await db.customStatement(
+        'UPDATE transactions SET financial_details_json = ? WHERE id = 2',
+        ['{"settlement_kind":"refund","original_transaction_id":"qa-tx-1"}']);
+    await open(t);
+    await settlementDialog(t, l.recordingReimbursementReceipt);
+    expect(amountField(t).decoration!.hintText, '103.45');
+    expect(selector(t).selectedAccountId, isNull);
+    selector(t).onAccountSelected(2);
+    await t.enterText(find.byType(TextField), '3.45');
+    await t.pumpAndSettle();
+    await t.tap(confirm());
+    await t.pumpAndSettle();
+    expect((await repo.getSettlementReceipts(tx)).map((r) => r.amount),
+        unorderedEquals([20, 3.45]));
+    await settlementDialog(t, l.recordingReimbursementReceipt);
+    expect(amountField(t).decoration!.hintText, '100.00');
+    expect(selector(t).selectedAccountId, 2);
+    expect(
+        t.widget<BeeAccountStrip>(find.byType(BeeAccountStrip)).items.first.id,
+        '2');
+    selector(t).onAccountSelected(1);
+    await t.pumpAndSettle();
+    expect(
+        t.widget<BeeAccountStrip>(find.byType(BeeAccountStrip)).items.first.id,
+        '2');
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+    await settlementDialog(t, l.recordingRefund);
+    expect(amountField(t).decoration!.hintText, '103.45');
+    expect(selector(t).selectedAccountId, 1);
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+    await settlementDialog(t, l.recordingReimbursementReceipt);
+    expect(selector(t).selectedAccountId, 2);
+    await t.tap(confirm());
+    await t.pumpAndSettle();
+    final received = (await repo.getSettlementReceipts(tx))
+        .singleWhere((r) => r.amount == 100);
+    expect(received.accountId, 2);
+  });
+
+  scenario('隐藏金额时提示也遮罩，已隐藏原账户必须手选替代账户', (t) async {
+    await seed();
+    await repo.setAccountHidden(1, true);
+    await open(t);
+    ProviderScope.containerOf(t.element(find.byType(BeeTransactionDetail)),
+            listen: false)
+        .read(hideAmountsProvider.notifier)
+        .state = true;
+    await t.pumpAndSettle();
+    await settlementDialog(t, l.recordingRefund);
+    expect(amountField(t).decoration!.hintText, '•••');
+    expect(amountField(t).obscureText, isTrue);
+    expect(selector(t).selectedAccountId, isNull);
+    expect(enabled(t), isFalse);
+    selector(t).onAccountSelected(2);
+    await t.pumpAndSettle();
+    expect(enabled(t), isTrue);
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+  });
+
+  scenario('确认前有另一笔到账，旧的默认金额不自动超额入账', (t) async {
+    final tx = await seed();
+    await open(t);
+    await settlementDialog(t, l.recordingRefund);
+    await seed(id: 2, type: 'income', amount: 20);
+    await db.customStatement(
+        'UPDATE transactions SET financial_details_json = ? WHERE id = 2',
+        ['{"settlement_kind":"refund","original_transaction_id":"qa-tx-1"}']);
+    await t.tap(confirm());
+    await t.pumpAndSettle();
+    expect((await repo.getSettlementReceipts(tx)).single.amount, 20);
+    await t.pump(const Duration(seconds: 4));
+  });
+
   for (final closed in [false, true]) {
     scenario('退款、报销到账和报销状态操作各保留一个箭头，已结清 $closed', (t) async {
       await seed();
@@ -390,9 +530,14 @@ void main() {
       expect(
           find.widgetWithText(AlertDialog, l.recordingRefund), findsOneWidget);
       expectActionRow(t, l.recordingRefund, enabled: false);
+      expect(amountField(t).decoration!.hintText, '123.45');
       await t.tap(find.text(l.commonCancel));
       await t.pumpAndSettle();
       expectActionRow(t, l.recordingRefund);
+      await settlementDialog(t, l.recordingReimbursementReceipt);
+      expect(amountField(t).decoration!.hintText, closed ? null : '123.45');
+      await t.tap(find.text(l.commonCancel));
+      await t.pumpAndSettle();
       expect(await db.select(db.transactions).get(), hasLength(1));
     });
   }
@@ -407,6 +552,12 @@ void main() {
       expectActionRow(
           t, kind == 'borrow' ? l.recordingDebtRepay : l.recordingDebtCollect);
       expect(find.text(l.recordingRefund), findsNothing);
+      await settlementDialog(
+          t, kind == 'borrow' ? l.recordingDebtRepay : l.recordingDebtCollect);
+      expect(amountField(t).decoration!.hintText, isNull);
+      expect(enabled(t), isFalse);
+      await t.tap(find.text(l.commonCancel));
+      await t.pumpAndSettle();
     });
   }
 
@@ -677,6 +828,8 @@ void main() {
     await t.pumpAndSettle();
     expect(
         find.textContaining('${l.settlementRefundable} 70.00'), findsOneWidget);
+    expect(amountField(t).decoration!.hintText, '70.00');
+    expect(selector(t).selectedAccountId, isNull);
     await t.tap(find.text(l.commonCancel));
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox.shrink());
