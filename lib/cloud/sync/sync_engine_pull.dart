@@ -42,7 +42,7 @@ class AppCursorStore {
     // Save the continuation first: after a crash a normal pull must never
     // resume halfway through a restore with its own-device filter enabled.
     if (restoring && hasMore) await prefs.setInt('$key.restore', cursor);
-    await prefs.setInt(key, cursor);
+    if (cursor != 0 || prefs.containsKey(key)) await prefs.setInt(key, cursor);
     if (restoring && !hasMore) await prefs.remove('$key.restore');
   }
 
@@ -187,9 +187,12 @@ class SyncErrorStore {
 
   /// 后台 apply 成功(server 端修了脏数据 + 推新 change → apply 通过)→
   /// 自动 resolve 历史记录,UI 不再显示这条。
-  Future<void> markResolved(int changeId) async {
+  Future<void> markResolved(int changeId) => _markResolvedPage([changeId]);
+
+  // 单页最多 500 条，只标记本页确实重新应用过的变更。
+  Future<void> _markResolvedPage(Iterable<int> ids) async {
     await (_db.update(_db.syncPullErrors)
-          ..where((t) => t.changeId.equals(changeId))
+          ..where((t) => t.changeId.isIn(ids))
           ..where((t) => t.resolvedAt.isNull()))
         .write(SyncPullErrorsCompanion(
       resolvedAt: d.Value(DateTime.now().toUtc()),

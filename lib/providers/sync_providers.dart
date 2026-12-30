@@ -801,8 +801,9 @@ final syncServiceProvider = Provider<SyncService>((ref) {
             if (newLedgerCount > 0) {
               ref.read(ledgerListRefreshProvider.notifier).state++;
               logger.info('SyncProvider', '从 server 拉回 $newLedgerCount 个新账本');
-              await hydrateNewLedgers(existingSyncIds);
             }
+            // 同名初始账本也会获得云端 ID，但不会计入 inserted。
+            await hydrateNewLedgers(existingSyncIds);
           } catch (e, st) {
             logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
           }
@@ -848,8 +849,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
           if (inserted > 0) {
             ref.read(ledgerListRefreshProvider.notifier).state++;
             logger.info('SyncProvider', '从 server 拉回 $inserted 个新账本');
-            await hydrateNewLedgers(existingSyncIds);
           }
+          await hydrateNewLedgers(existingSyncIds);
         } catch (e, st) {
           logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
         }

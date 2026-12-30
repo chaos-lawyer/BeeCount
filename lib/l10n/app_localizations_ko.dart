@@ -7813,6 +7813,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get budgetSetupAction => '설정하기';
 
   @override
+  String get cloudSyncRestorePending => 'Uploads are paused until the cloud restore finishes. Retry sync shortly.';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return 'Sync paused at change #$changeId. Your progress was saved. Please retry.';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return 'Cloud retained its version for $count conflicting edit(s).';
   }

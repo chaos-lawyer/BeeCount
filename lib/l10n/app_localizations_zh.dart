@@ -7795,6 +7795,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetSetupAction => '去设置';
 
   @override
+  String get cloudSyncRestorePending => '正在恢复云端数据，已暂停上传。请稍后重试同步。';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return '同步未完成，变更 #$changeId 未能保存。已保留进度，请重试。';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return '发现 $count 项版本冲突。';
   }
@@ -7843,7 +7851,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get syncHealthHasDiff => '检测到差异，已自动同步';
+  String get syncHealthHasDiff => '本地与云端数据仍有差异';
 
   @override
   String get syncHealthInSync => '本地与云端一致';
@@ -21393,6 +21401,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get budgetSetupAction => '去設置';
 
   @override
+  String get cloudSyncRestorePending => '正在還原雲端資料，已暫停上傳。請稍後重試同步。';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return '同步未完成，變更 #$changeId 未能儲存。已保留進度，請重試。';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return '發現 $count 項版本衝突。';
   }
@@ -21441,7 +21457,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get syncHealthHasDiff => '偵測到差異，已自動同步';
+  String get syncHealthHasDiff => '本機與雲端資料仍有差異';
 
   @override
   String get syncHealthInSync => '本地與雲端一致';

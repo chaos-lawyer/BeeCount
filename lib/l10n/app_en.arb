@@ -3795,6 +3795,15 @@
   "budgetManagementDesc": "Set monthly budget and control spending",
   "budgetSetupHint": "Set a budget to control monthly spending",
   "budgetSetupAction": "Set up",
+  "cloudSyncRestorePending": "Uploads are paused until the cloud restore finishes. Retry sync shortly.",
+  "cloudSyncPageFailed": "Sync paused at change #{changeId}. Your progress was saved. Please retry.",
+  "@cloudSyncPageFailed": {
+    "placeholders": {
+      "changeId": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSyncPushConflicts": "Cloud retained its version for {count} conflicting edit(s).",
   "@cloudSyncPushConflicts": {
     "placeholders": {
@@ -3830,7 +3839,7 @@
       }
     }
   },
-  "syncHealthHasDiff": "Diff detected; auto-synced",
+  "syncHealthHasDiff": "Local and cloud data still differ",
   "syncHealthInSync": "Local matches cloud",
   "syncHealthGroupCurrentLedger": "Current ledger",
   "syncHealthGroupAll": "All ledgers",

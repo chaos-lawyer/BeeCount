@@ -292,7 +292,7 @@ class ChangeTracker {
   /// 写入一条 `local_changes` 行,**pushedAt 设为 now**(表示"server 已有此
   /// 实体,本地不需要再推")。
   ///
-  /// 目的:fullPush 路径上 [SyncEngine._backfillLegacyUserGlobalChanges]
+  /// 目的:fullPush 路径上 字典补登
   /// 通过扫 local_changes 来识别"哪些 user-global 实体已知"。pull apply 进
   /// 来的实体如果不登记,legacy backfill 会误判为"v18→v19 老数据"并补登记 →
   /// 第二台设备同步时把 server 已有的 user-global 实体重新推一遍 → server

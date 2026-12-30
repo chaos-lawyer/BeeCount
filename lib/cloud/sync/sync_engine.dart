@@ -401,6 +401,11 @@ class SyncEngine implements app.SyncService {
       }
       await _recoverTransactionMoves();
       final ledgerIdInt = int.tryParse(ledgerId) ?? -1;
+      // 中断的首次恢复优先续拉，不能用半份本地数据决定上传内容。
+      var restored = 0;
+      if (await appCursor._readRestoreCursor() != null) {
+        restored = await pull(ledgerId);
+      }
       var outcome = const _PushTally();
 
       // 先上传附件文件，确保 cloudFileId 写入本地 DB，后续 push 的 payload 才包含 cloudFileId
@@ -438,7 +443,7 @@ class SyncEngine implements app.SyncService {
         final outcome = await _pushResult(ledgerId);
         logger.info(
             'SyncEngine', '账本 $ledgerId 已本地删除,push delete changes: ${outcome.accepted} 条');
-        return outcome.syncResult(0);
+        return outcome.syncResult(restored);
       }
 
       // §7 共享账本:Editor 永不 fullPush(会把 Editor 本地状态覆盖 Owner 的)。
@@ -450,6 +455,9 @@ class SyncEngine implements app.SyncService {
         } catch (e, st) {
           logger.warning('SyncEngine', '远端 ledger 列表查询失败,仅推已登记变更: $e', st);
         }
+      }
+      if (remoteExists == true && restored == 0 && await appCursor.read() == 0) {
+        restored = await pull(ledgerId);
       }
       final action = await initialUploadAction(ledgerRow, remoteExists: remoteExists);
       if (action != InitialUploadAction.incremental) {
@@ -476,7 +484,7 @@ class SyncEngine implements app.SyncService {
         logger.info('SyncEngine', '增量推送: ${outcome.accepted} 条');
       }
 
-      final pulled = await pull(ledgerId);
+      final pulled = restored + await pull(ledgerId);
 
       // 下载远端附件文件（上传已在 push 前完成）
       try {
@@ -830,10 +838,17 @@ class SyncEngine implements app.SyncService {
   }
 
   Future<_PushTally> _doPushUserGlobalEntities() async {
+    // 启动、手动推送和不同账本的后台任务共享同一个恢复进度。
+    // 半途退出或正在恢复时，保留本地队列，交给 sync 续拉。
+    if (await appCursor._readRestoreCursor() != null ||
+        (_pullInFlight != null && await appCursor.read() == 0)) {
+      throw CloudStorageException(
+          resolveAppLocalizations(null).cloudSyncRestorePending);
+    }
     // Legacy backfill:v19 migration 给老 user-global 实体填了 syncId 但没登记
     // local_changes,这里一次性补登记。每 SyncEngine 实例只跑一次。
-    if (!_userGlobalLegacyBackfilled) {
-      await _backfillLegacyUserGlobalChanges();
+    if (!_userGlobalLegacyBackfilled && _pullInFlight == null) {
+      await _registerUntrackedDictionary(legacyUpload: true);
       _userGlobalLegacyBackfilled = true;
     }
 
@@ -854,94 +869,6 @@ class SyncEngine implements app.SyncService {
       // Older servers can reject this entity type while accepting other changes.
       logger.warning('SyncEngine', '自定义汇率保留待传: $e');
       return first + _PushTally(rejected: overrides.length);
-    }
-  }
-
-  /// 扫 accounts/categories/tags,给 local_changes 里没登记过的 legacy 实体
-  /// 补一条 upsert change。详见 [_userGlobalLegacyBackfilled] doc。
-  ///
-  /// 兼顾兜底两件事:
-  /// 1. 实体 syncId 为 NULL(v22 migration 没覆盖到的脏数据)→ 生成 v4 UUID 写回
-  /// 2. 已有 syncId 但 local_changes 表里完全没记录该实体的 change → 补 upsert
-  Future<void> _backfillLegacyUserGlobalChanges() async {
-    // 预拉:local_changes 表里所有 user-global 实体 syncId,做 in-memory dedup,
-    // 避免逐 entity SELECT。
-    final existingChanges = await (db.select(db.localChanges)
-          ..where((c) => c.entityType.isIn(['account', 'category', 'tag'])))
-        .get();
-    final knownSyncIds = existingChanges.map((c) => c.entitySyncId).toSet();
-
-    var backfilled = 0;
-
-    // accounts
-    final accounts = await db.select(db.accounts).get();
-    for (final a in accounts) {
-      var syncId = a.syncId;
-      if (syncId == null) {
-        syncId = _uuid.v4();
-        await (db.update(db.accounts)..where((row) => row.id.equals(a.id)))
-            .write(AccountsCompanion(syncId: d.Value(syncId)));
-      }
-      if (!knownSyncIds.contains(syncId)) {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'account',
-          entityId: a.id,
-          entitySyncId: syncId,
-          action: 'upsert',
-        );
-        backfilled++;
-      }
-    }
-
-    // categories（按 level 升序登记，确保父分类先于二级子分类入队推送）
-    final categories = await db.select(db.categories).get()
-      ..sort((a, b) {
-        final cmp = a.level.compareTo(b.level);
-        return cmp != 0 ? cmp : a.id.compareTo(b.id);
-      });
-    for (final c in categories) {
-      var syncId = c.syncId;
-      if (syncId == null) {
-        syncId = _uuid.v4();
-        await (db.update(db.categories)..where((row) => row.id.equals(c.id)))
-            .write(CategoriesCompanion(syncId: d.Value(syncId)));
-      }
-      if (!knownSyncIds.contains(syncId)) {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'category',
-          entityId: c.id,
-          entitySyncId: syncId,
-          action: 'upsert',
-        );
-        backfilled++;
-      }
-    }
-
-    // tags
-    final tags = await db.select(db.tags).get();
-    for (final t in tags) {
-      var syncId = t.syncId;
-      if (syncId == null) {
-        syncId = _uuid.v4();
-        await (db.update(db.tags)..where((row) => row.id.equals(t.id)))
-            .write(TagsCompanion(syncId: d.Value(syncId)));
-      }
-      if (!knownSyncIds.contains(syncId)) {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'tag',
-          entityId: t.id,
-          entitySyncId: syncId,
-          action: 'upsert',
-        );
-        backfilled++;
-      }
-    }
-
-    if (backfilled > 0) {
-      logger.info('SyncEngine',
-          'legacy backfill: 补登记 $backfilled 条 user-global ChangeTracker entry');
-    } else {
-      logger.debug('SyncEngine', 'legacy backfill: 无需补登记');
     }
   }
 
@@ -1131,9 +1058,11 @@ class SyncEngine implements app.SyncService {
     }
     final restoring =
         nextSince == 0 || (sinceOverride == null && restoreCursor != null);
-    // An explicit replay can start from an advanced normal cursor. Remember
-    // its starting point even if the very first request or transaction fails.
-    if (sinceOverride == 0) await appCursor._restartRestore();
+    // 首次安装与手动重放都应在首个请求前标记恢复中。即使第一页
+    // 就失败，下一轮也不能先上传尚未核对的账户和分类。
+    if (sinceOverride == 0 || (restoring && restoreCursor == null)) {
+      await appCursor._restartRestore();
+    }
 
     // **Lazy prime**:先 HTTP 一次试探有没有数据。99% 场景(无变更)直接
     // return,跳过 LookupCache 全表 SELECT(transactions 10k+ 行的 prime
@@ -1141,7 +1070,7 @@ class SyncEngine implements app.SyncService {
     // ledger 各跑一次 sync,空跑也要 prime 5 次,白白卡 1-2s。
     final probe = await _readPullPage(nextSince, restoring: restoring);
     if (probe.changes.isEmpty) {
-      if (restoreCursor != null || sinceOverride == 0) {
+      if (restoring) {
         await appCursor.commit(probe.serverCursor, restoring: true);
       }
       logger.info(
@@ -1202,16 +1131,11 @@ class SyncEngine implements app.SyncService {
 
       final applyStart = DateTime.now();
       await _recoverTransactionMoves();
-      final outcome = await _applyPullPage(result.changes, restoring: restoring);
+      final applied = await _applyPullPage(result.changes, restoring: restoring);
       final applyMs = DateTime.now().difference(applyStart).inMilliseconds;
       logger.info('SyncEngine',
-          'pull #$pageIndex: applied ${outcome.applied}/${result.changes.length} (apply ${applyMs}ms, page total ${DateTime.now().difference(pageStart).inMilliseconds}ms)');
-      totalApplied += outcome.applied;
-      if (outcome.blocked) {
-        logger.warning(
-            'SyncEngine', 'pull 被错误阻塞 cursor 停在 $nextSince — UI 应显示同步异常');
-        break;
-      }
+          'pull #$pageIndex: applied $applied/${result.changes.length} (apply ${applyMs}ms, page total ${DateTime.now().difference(pageStart).inMilliseconds}ms)');
+      totalApplied += applied;
 
       // 整页成功:推进 cursor,处理本页 enqueue 的自定义图标
       await appCursor.commit(result.serverCursor,
@@ -1220,9 +1144,7 @@ class SyncEngine implements app.SyncService {
 
       // 同 change_id 之前如果有未 resolved 错误(server 修了脏数据 + 推新
       // change → apply 通过)→ markResolved 让 UI 不再显示
-      for (final ch in result.changes) {
-        await pullErrors.markResolved(ch.changeId);
-      }
+      await pullErrors._markResolvedPage(result.changes.map((ch) => ch.changeId));
 
       // 主事务已 commit,fire-and-forget 并发处理图标 queue,不阻塞下一页
       if (pendingCustomIconJobs.isNotEmpty) {
@@ -1298,9 +1220,9 @@ class SyncEngine implements app.SyncService {
   }
 
   /// 单页 apply。整页事务 try/catch:
-  /// - 不可恢复异常 → rollback + 错误入 [pullErrors] + return blocked
+  /// - 不可恢复异常 → rollback + 错误入 [pullErrors] + 向上报告失败，保留上次成功的游标
   /// - SQLite busy/locked → 单条 retry 2 次
-  Future<_PullPageOutcome> _applyPullPage(
+  Future<int> _applyPullPage(
       List<BeeCountCloudSyncChange> changes, {required bool restoring}) async {
     int applied = 0;
     int skipped = 0;
@@ -1323,7 +1245,7 @@ class SyncEngine implements app.SyncService {
       if (skipped > 0) {
         logger.info('SyncEngine', 'pull: 应用 $applied / 跳过 $skipped (本页)');
       }
-      return _PullPageOutcome(applied: applied, blocked: false);
+      return applied;
     } catch (e, st) {
       // 整页 rollback 已自动完成(Drift transaction 抛错回滚)
       logger.error(
@@ -1336,7 +1258,10 @@ class SyncEngine implements app.SyncService {
       if (ch != null) {
         await pullErrors.record(change: ch, error: e, stackTrace: st);
       }
-      return const _PullPageOutcome(applied: 0, blocked: true);
+      // 不向界面暴露原始交易或数据库错误，避免上层继续推送并显示成功。
+      throw CloudStorageException(
+          resolveAppLocalizations(null)
+              .cloudSyncPageFailed(ch?.changeId ?? changes.first.changeId));
     }
   }
 
@@ -1559,7 +1484,7 @@ class SyncHealthReport {
         tags.hasDiff;
   }
 
-  /// 本地比远端多,但没 unpushed change → 绕过 changeTracker 的历史种子数据。
+  /// 本地数量偏多仅表示可能有历史种子。不能据此推断哪些实体应当上传。
   bool get needsBackfill {
     if (error != null || unpushedChanges > 0) return false;
     if (accounts.remote >= 0 && accounts.local > accounts.remote) return true;
@@ -1569,15 +1494,4 @@ class SyncHealthReport {
     if (tags.remote >= 0 && tags.local > tags.remote) return true;
     return false;
   }
-}
-
-/// pull 单页处理结果。详见 [SyncEngine._applyPullPage]。
-class _PullPageOutcome {
-  const _PullPageOutcome({required this.applied, required this.blocked});
-
-  /// 本页成功 apply 的条数。整页 rollback 时为 0。
-  final int applied;
-
-  /// 是否被错误阻塞(整页 rollback,cursor 不推进)。
-  final bool blocked;
 }

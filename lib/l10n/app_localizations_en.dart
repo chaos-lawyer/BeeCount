@@ -7813,6 +7813,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get budgetSetupAction => 'Set up';
 
   @override
+  String get cloudSyncRestorePending => 'Uploads are paused until the cloud restore finishes. Retry sync shortly.';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return 'Sync paused at change #$changeId. Your progress was saved. Please retry.';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return 'Cloud retained its version for $count conflicting edit(s).';
   }
@@ -7861,7 +7869,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get syncHealthHasDiff => 'Diff detected; auto-synced';
+  String get syncHealthHasDiff => 'Local and cloud data still differ';
 
   @override
   String get syncHealthInSync => 'Local matches cloud';

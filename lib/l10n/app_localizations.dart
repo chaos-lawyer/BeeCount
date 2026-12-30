@@ -14778,6 +14778,18 @@ abstract class AppLocalizations {
   /// **'Set up'**
   String get budgetSetupAction;
 
+  /// No description provided for @cloudSyncRestorePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads are paused until the cloud restore finishes. Retry sync shortly.'**
+  String get cloudSyncRestorePending;
+
+  /// No description provided for @cloudSyncPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync paused at change #{changeId}. Your progress was saved. Please retry.'**
+  String cloudSyncPageFailed(int changeId);
+
   /// No description provided for @cloudSyncPushConflicts.
   ///
   /// In en, this message translates to:
@@ -14865,7 +14877,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncHealthHasDiff.
   ///
   /// In en, this message translates to:
-  /// **'Diff detected; auto-synced'**
+  /// **'Local and cloud data still differ'**
   String get syncHealthHasDiff;
 
   /// No description provided for @syncHealthInSync.

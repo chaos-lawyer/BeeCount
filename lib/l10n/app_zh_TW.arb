@@ -2844,6 +2844,8 @@
     "budgetManagementDesc": "設置月度預算，控制支出",
     "budgetSetupHint": "設置預算，輕鬆掌控每月開支",
     "budgetSetupAction": "去設置",
+    "cloudSyncRestorePending": "正在還原雲端資料，已暫停上傳。請稍後重試同步。",
+    "cloudSyncPageFailed": "同步未完成，變更 #{changeId} 未能儲存。已保留進度，請重試。",
     "cloudSyncPushConflicts": "發現 {count} 項版本衝突。",
     "cloudSyncPushUnconfirmed": "{count} 項變更尚未得到確認，已保留待傳。",
     "syncHealthTitle": "同步狀態",
@@ -2865,7 +2867,7 @@
             }
         }
     },
-    "syncHealthHasDiff": "偵測到差異，已自動同步",
+    "syncHealthHasDiff": "本機與雲端資料仍有差異",
     "syncHealthInSync": "本地與雲端一致",
     "syncHealthGroupCurrentLedger": "當前帳本",
     "syncHealthGroupAll": "全部帳本",
