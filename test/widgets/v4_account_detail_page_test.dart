@@ -10,6 +10,7 @@ import 'package:beecount/pages/account/accounts_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/account/detail/bindings/account_detail.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -77,6 +78,8 @@ void main() {
     food = await repo.createCategory(name: '餐饮', kind: 'expense');
     salary = await repo.createCategory(name: '工资', kind: 'income');
     container = ProviderContainer(overrides: [
+      recordingClockProvider
+          .overrideWithValue(() => DateTime(2026, 12, 30, 21, 15, 23)),
       exchangeRateServiceProvider.overrideWithValue(_LocalRates()),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo)
@@ -557,7 +560,7 @@ void main() {
         .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
     expect(editor.initialAccountId, cash);
     expect(editor.initialCurrencyCode, 'CNY');
-    expect(editor.initialDate, date);
+    expect(editor.initialDate, date.copyWith(hour: 21, minute: 15, second: 23));
     await close(tester);
   });
 

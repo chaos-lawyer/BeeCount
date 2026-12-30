@@ -10,6 +10,7 @@ import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/pages/transaction/category_detail/bindings/category_detail.dart';
 import 'package:beecount/pages/transaction/category_detail/widgets/category_detail_sections.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/providers/transaction_swipe_deletion.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -71,6 +72,8 @@ void main() {
     await repo.createAttachment(
         transactionId: foreign, fileName: 'synthetic.png', fileSize: 12);
     container = ProviderContainer(overrides: [
+      recordingClockProvider
+          .overrideWithValue(() => DateTime(2026, 12, 30, 21, 15, 23)),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
       currentLedgerIdProvider.overrideWith((ref) => 1),
@@ -220,7 +223,7 @@ void main() {
     await tester.pumpAndSettle();
     final editor = tester
         .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
-    expect(editor.initialDate, date);
+    expect(editor.initialDate, date.copyWith(hour: 21, minute: 15, second: 23));
     expect(editor.initialCategoryId, parent);
     expect(editor.initialKind, 'expense');
     await close(tester);

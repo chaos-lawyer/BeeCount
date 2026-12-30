@@ -10,6 +10,7 @@ import 'package:beecount/pages/calendar/calendar_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/calendar/widgets/calendar_month_view.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/providers/calendar_providers.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -60,6 +61,8 @@ void main() {
       (1,'income',12000,NULL,'CNY',NULL,${at + 10800},'工资',0,0),
       (1,'transfer',500,NULL,'CNY',NULL,${at + 14400},'转账',0,0)''');
     c = ProviderContainer(overrides: [
+      recordingClockProvider
+          .overrideWithValue(() => DateTime(2026, 12, 30, 21, 15, 23)),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
       currentLedgerIdProvider.overrideWith((ref) => 1),
@@ -289,7 +292,7 @@ void main() {
     await t.pumpAndSettle();
     final editor =
         t.widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
-    expect(editor.initialDate, DateUtils.dateOnly(day));
+    expect(editor.initialDate, day.copyWith(hour: 21, minute: 15, second: 23));
     expect(editor.initialKind, 'expense');
     expect(editor.quickAdd, true);
     Navigator.of(t.element(find.byType(TransactionEditorPage))).pop();

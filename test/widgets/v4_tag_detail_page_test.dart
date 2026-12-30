@@ -8,6 +8,7 @@ import 'package:beecount/pages/shared/transactions/transaction_day_card_row.dart
 import 'package:beecount/pages/tag/detail/bindings/tag_detail.dart';
 import 'package:beecount/pages/tag/detail/widgets/tag_detail_sections.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -47,6 +48,8 @@ void main() {
     cash = await repo.createAccount(ledgerId: 1, name: '现金');
     bank = await repo.createAccount(ledgerId: 1, name: '银行卡');
     container = ProviderContainer(overrides: [
+      recordingClockProvider
+          .overrideWithValue(() => DateTime(2026, 12, 30, 21, 15, 23)),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo)
     ]);
@@ -160,7 +163,7 @@ void main() {
     final editor = tester
         .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
     expect(editor.initialTagIds, [tag]);
-    expect(editor.initialDate, DateUtils.dateOnly(previous));
+    expect(editor.initialDate, DateTime(2025, 12, 31, 21, 15, 23));
     await close(tester);
   });
 

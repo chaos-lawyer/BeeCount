@@ -9,6 +9,7 @@ import 'bindings/calendar_transactions.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../../providers.dart';
 import '../../providers/calendar_providers.dart';
+import '../../providers/local_day_provider.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import '../transaction/transaction_editor_page.dart';
 part 'bindings/calendar_actions.dart';

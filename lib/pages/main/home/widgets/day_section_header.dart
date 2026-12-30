@@ -110,15 +110,16 @@ class DaySectionHeader extends ConsumerWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: () {
           if (ModalRoute.isCurrentOf(context) == false) return;
+          final initialDate = recordingTimeForDay(ref, day);
           if (onQuickAdd != null) {
-            onQuickAdd!(day);
+            onQuickAdd!(initialDate);
             return;
           }
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => TransactionEditorPage(
               initialKind: 'expense',
               quickAdd: true,
-              initialDate: day,
+              initialDate: initialDate,
               scrollHomeToTopOnSave: false,
             ),
           ));
