@@ -386,6 +386,13 @@ class TransferFormState extends ConsumerState<TransferForm> {
       onLedgerChanged: hasPendingSave ? null : widget.onLedgerChanged,
       editingTransactionId: widget.editingTransactionId,
       transactionKind: 'transfer',
+      // Keep the chosen ID stable while the local account list refreshes.
+      transferTarget: _toAccountId == null
+          ? null
+          : (
+              id: _toAccountId!,
+              toCreditCard: to == null ? null : to.type == 'credit_card'
+            ),
       initialExcludeFromStats: widget.initialExcludeFromStats,
       initialExcludeFromBudget: widget.initialExcludeFromBudget,
       initialCurrencyCode: _reset ? null : widget.initialCurrencyCode,
@@ -394,7 +401,13 @@ class TransferFormState extends ConsumerState<TransferForm> {
           _reset ? null : widget.initialFinancialDetailsJson,
       fixedCurrencyCode: currency,
       onSubmit: (result) async {
-        if (_saving || !validPair || widget.isCurrentMode?.call() == false) {
+        // A swipe or swap may have changed the target before this frame
+        // rebuilt the editor and reset its previous repayment choice.
+        if (_saving ||
+            !validPair ||
+            from.id != _fromAccountId ||
+            to.id != _toAccountId ||
+            widget.isCurrentMode?.call() == false) {
           return;
         }
         final fromId = _fromAccountId!, toId = _toAccountId!;

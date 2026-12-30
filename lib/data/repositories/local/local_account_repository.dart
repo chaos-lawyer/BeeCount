@@ -1304,14 +1304,17 @@ class LocalAccountRepository implements AccountRepository {
     for (final r in rows) {
       final type = r.read(db.transactions.type)!;
       final amount = r.read(db.transactions.amount)!;
+      final transfer = type == 'transfer'
+          ? FinancialDetails.fromStorage(r.read(db.transactions.financialDetailsJson))
+          : null;
       final entry = CreditCardTxEntry(
         id: r.read(db.transactions.id),
         ledgerId: r.read(db.transactions.ledgerId),
         syncId: r.read(db.transactions.syncId),
-        transferDebit: type == 'transfer'
-            ? _transferDebit(
-                amount, r.read(db.transactions.financialDetailsJson))
-            : null,
+        transferDebit: transfer == null
+            ? null
+            : amount + (transfer.fee - transfer.discount) / 100,
+        countsAsRepayment: transfer?.repaymentFor(toCreditCard: true) ?? false,
         type: type,
         amount: amount,
         accountId: r.read(db.transactions.accountId),

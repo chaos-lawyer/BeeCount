@@ -799,10 +799,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
                           .toList();
 
                       // 转账账户信息
-                      final transferAccountInfo =
-                          (accountName != null && toAccountName != null)
-                              ? '$accountName → $toAccountName'
-                              : null;
+                      final transferAccountInfo = accountName != null && toAccountName != null
+                          ? '$accountName → $toAccountName'
+                          : accountName ?? toAccountName;
 
                       // 获取附件数量（优先使用预加载数据）
                       final attachmentCount =
@@ -824,11 +823,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         icon: getCategoryIconData(
                             category: it.category, categoryName: categoryName),
                         category: it.category,
-                        title: isTransfer
-                            ? (subtitle.isNotEmpty
-                                ? subtitle
-                                : AppLocalizations.of(context).transferTitle)
-                            : subtitle,
+                        title: subtitle,
+                        transferToCreditCard: it.toAccount?.type == 'credit_card',
                         categoryName: isTransfer ? null : categoryName,
                         amount: it.t.amount,
                         currencyCode: it.t.currencyCode,

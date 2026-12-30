@@ -39,6 +39,7 @@ final transactionsByDateProvider = FutureProvider.autoDispose.family<
       List<Tag> tags,
       List<TransactionAttachment> attachments,
       Account? account,
+      Account? toAccount,
     })>,
     ({int ledgerId, DateTime date})>(
   (ref, params) async {
@@ -49,10 +50,30 @@ final transactionsByDateProvider = FutureProvider.autoDispose.family<
     final repo = ref.watch(repositoryProvider);
     final link = ref.keepAlive();
     ref.onDispose(link.close);
-    return repo.getTransactionsByDate(
+    final rows = await repo.getTransactionsByDate(
       ledgerId: params.ledgerId,
       date: params.date,
     );
+    // Resolve both local and shared destinations in one batch. A calendar
+    // entry needs the destination type to classify older transfers.
+    final ids = [for (final row in rows) if (row.t.type == 'transfer') row.t.id];
+    final destinations = <int, Account?>{
+      if (ids.isNotEmpty)
+        for (final row in await repo.getTransactionsWithCategoryByIds(
+            ledgerId: params.ledgerId, transactionIds: ids))
+          row.t.id: row.toAccount,
+    };
+    return [
+      for (final row in rows)
+        (
+          t: row.t,
+          category: row.category,
+          tags: row.tags,
+          attachments: row.attachments,
+          account: row.account,
+          toAccount: destinations[row.t.id],
+        )
+    ];
   },
 );
 

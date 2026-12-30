@@ -118,6 +118,7 @@ void main() {
     Locale locale = const Locale('zh'),
     TargetPlatform? platform,
     bool? financialDetailsEnabled,
+    bool? repaymentEnabled,
     Future<int?>? incomeDefault,
     Future<List<Account>>? transferAccounts,
   }) async {
@@ -165,6 +166,9 @@ void main() {
           if (transferAccounts != null)
             transferInlineAccountsProvider
                 .overrideWith((ref, query) => transferAccounts),
+          if (repaymentEnabled != null)
+            transferRepaymentAvailableProvider
+                .overrideWith((ref) async => repaymentEnabled),
           if (financialDetailsEnabled != null)
             recordingFinancialDetailsAvailableProvider
                 .overrideWith((ref) async => financialDetailsEnabled),
@@ -3630,6 +3634,193 @@ void main() {
     await adjustmentTap(tester, 'adjustment-confirm');
     expect(discount(), 9007199254740799);
   });
+
+  final repayment = find.byKey(const ValueKey('transfer-repayment'));
+  bool paymentChecked(WidgetTester tester) =>
+      tester.widget<BeeCheckTile>(repayment).value;
+
+  Future<TransactionEditorPage> transferPage(
+      {bool credit = true,
+      FinancialDetails? details,
+      bool edit = false,
+      bool copy = false}) async {
+    final from =
+        await repo.createAccount(ledgerId: 1, name: '工资卡', type: 'bank_card');
+    final to = await repo.createAccount(
+        ledgerId: 1,
+        name: credit ? '日常信用卡' : '储蓄卡',
+        type: credit ? 'credit_card' : 'bank_card');
+    final id = edit || copy
+        ? await repo.addTransaction(
+            ledgerId: 1,
+            type: 'transfer',
+            accountId: from,
+            toAccountId: to,
+            amount: 520,
+            happenedAt: DateTime(2026, 12, 25),
+            financialDetailsJson: details?.toStorage())
+        : null;
+    if (copy) {
+      return TransactionEditorPage.copy(
+          source: (await repo.getTransactionById(id!))!, tagIds: const []);
+    }
+    return TransactionEditorPage(
+        initialKind: 'transfer',
+        initialAccountId: from,
+        initialToAccountId: to,
+        initialAmount: 520,
+        editingTransactionId: id,
+        initialFinancialDetailsJson: details?.toStorage());
+  }
+
+  Future<FinancialDetails> saveTransfer(WidgetTester tester) async {
+    await adjustmentTap(tester, 'recording-save');
+    expect(tester.takeException(), isNull);
+    final tx = (await db.select(db.transactions).get()).last;
+    expect(tx.type, 'transfer');
+    expect(tx.amount, 520);
+    return FinancialDetails.fromStorage(tx.financialDetailsJson);
+  }
+
+  recordingTest('转账还款：信用卡默认勾选，保存为还款且保留优惠和手续费', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android,
+        page: await transferPage(
+            details: const FinancialDetails(
+                fee: 200, discount: 100, feeDeducted: true)));
+    expect(paymentChecked(tester), isTrue);
+    expect(find.text('标记为还款').hitTestable(), findsOneWidget);
+    expect(find.text('转入信用卡时默认勾选，可取消。').hitTestable(), findsOneWidget);
+    await capture(tester, 'android-transfer-repayment');
+    final saved = await saveTransfer(tester);
+    expect(saved.isRepayment, isTrue);
+    expect(saved.fee, 200);
+    expect(saved.discount, 100);
+    expect(saved.feeDeducted, isTrue);
+  });
+
+  recordingTest('转账还款：主动取消后切换收支再返回，信用卡保留普通转账', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android, page: await transferPage());
+    await adjustmentTap(tester, 'transfer-repayment');
+    expect(paymentChecked(tester), isFalse);
+    final container =
+        ProviderScope.containerOf(tester.element(repayment), listen: false);
+    container.invalidate(transferInlineAccountsProvider);
+    await tester.pumpAndSettle();
+    expect(paymentChecked(tester), isFalse);
+    await capture(tester, 'android-transfer-unchecked');
+    await tester.tap(find.text('支出').first);
+    await tester.pumpAndSettle();
+    expect(repayment, findsNothing);
+    await tester.tap(find.text('转账').first);
+    await tester.pumpAndSettle();
+    expect(paymentChecked(tester), isFalse);
+    expect((await saveTransfer(tester)).isRepayment, isFalse);
+  });
+
+  recordingTest('转账还款：普通账户保持原有空标记，短屏大字可滚动查看', (tester) async {
+    await open(tester,
+        size: const Size(320, 568),
+        textScale: 1.4,
+        platform: TargetPlatform.android,
+        locale: const Locale('en'),
+        page: await transferPage(credit: false));
+    await tester.ensureVisible(repayment);
+    await tester.pumpAndSettle();
+    expect(repayment.hitTestable(), findsOneWidget);
+    expect(paymentChecked(tester), isFalse);
+    expect((await saveTransfer(tester)).isRepayment, isNull);
+  });
+
+  recordingTest('转账还款：普通转入账户可勾选，换目标或对调后重新按目标默认', (tester) async {
+    final page = await transferPage(credit: false);
+    await repo.createAccount(ledgerId: 1, name: '工行信用卡', type: 'credit_card');
+    await open(tester, platform: TargetPlatform.android, page: page);
+    expect(paymentChecked(tester), isFalse);
+    await adjustmentTap(tester, 'transfer-repayment');
+    expect(paymentChecked(tester), isTrue);
+    await adjustmentTap(tester, 'transfer-swap-accounts');
+    expect(paymentChecked(tester), isFalse);
+    await tester.tap(find.text('工资卡').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('工行信用卡').last);
+    await tester.pumpAndSettle();
+    expect(paymentChecked(tester), isTrue);
+    await adjustmentTap(tester, 'transfer-repayment');
+    await adjustmentTap(tester, 'transfer-swap-accounts');
+    expect(paymentChecked(tester), isFalse);
+    await adjustmentTap(tester, 'transfer-repayment');
+    expect((await saveTransfer(tester)).isRepayment, isTrue);
+  });
+
+  for (final copy in [false, true]) {
+    for (final flag in [false, true]) {
+      recordingTest('转账还款：${copy ? "复制" : "编辑"}保留与默认相反的明确选择 $flag',
+          (tester) async {
+        await open(tester,
+            platform: TargetPlatform.android,
+            page: await transferPage(
+                credit: !flag,
+                edit: !copy,
+                copy: copy,
+                details: FinancialDetails(isRepayment: flag)));
+        expect(paymentChecked(tester), flag);
+        expect((await saveTransfer(tester)).isRepayment, flag);
+        expect(await db.select(db.transactions).get(), hasLength(copy ? 2 : 1));
+      });
+    }
+  }
+
+  recordingTest('转账还款：转为借入时不沿用还款标记', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android,
+        financialDetailsEnabled: true,
+        page: await transferPage(credit: false));
+    await adjustmentTap(tester, 'transfer-repayment');
+    await adjustmentTap(tester, 'recording-more-tools');
+    await adjustmentTap(tester, 'recording-debt');
+    await tester.tap(find.text('借入'));
+    await tester.pumpAndSettle();
+    expect(repayment, findsNothing);
+    final saved = await saveTransfer(tester);
+    expect(saved.debtKind, 'borrow');
+    expect(saved.isRepayment, isNull);
+  });
+
+  recordingTest('转账还款：切成支出再记一笔不带入上次标记', (tester) async {
+    await open(tester,
+        platform: TargetPlatform.android,
+        page: await transferPage(credit: false));
+    await adjustmentTap(tester, 'transfer-repayment');
+    await tester.tap(find.text('支出').first);
+    await tester.pumpAndSettle();
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    await adjustmentTap(tester, 'recording-save-next');
+    final tx = await db.select(db.transactions).getSingle();
+    expect(tx.type, 'expense');
+    expect(FinancialDetails.fromStorage(tx.financialDetailsJson).isRepayment,
+        isNull);
+    await tester.tap(find.text('转账').first);
+    await tester.pumpAndSettle();
+    expect(repayment, findsNothing);
+    expect(find.text('0.00'), findsOneWidget);
+  });
+
+  for (final edit in [false, true]) {
+    recordingTest('转账还款：旧服务端${edit ? "保留已有取消标记" : "不新增信用卡标记"}', (tester) async {
+      await open(tester,
+          platform: TargetPlatform.android,
+          repaymentEnabled: false,
+          page: await transferPage(
+              edit: edit,
+              details:
+                  edit ? const FinancialDetails(isRepayment: false) : null));
+      expect(repayment, findsNothing);
+      expect((await saveTransfer(tester)).isRepayment, edit ? false : null);
+    });
+  }
 
   recordingTest('调整键盘：短屏大字转账扣除手续费，保留已有优惠', (tester) async {
     SharedPreferences.setMockInitialValues(

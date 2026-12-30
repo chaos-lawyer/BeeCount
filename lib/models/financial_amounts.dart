@@ -27,6 +27,7 @@ class FinancialDetails {
     this.reimbursementClosed = false,
     this.debtKind,
     this.debtOriginId,
+    this.isRepayment,
   });
 
   factory FinancialDetails.fromStorage(String? raw) {
@@ -57,6 +58,7 @@ class FinancialDetails {
       reimbursementClosed: data['reimbursement_closed'] == true,
       debtKind: data['debt_kind'] as String?,
       debtOriginId: data['debt_origin_id'] as String?,
+      isRepayment: data['is_repayment'] as bool?,
     );
   }
 
@@ -65,6 +67,13 @@ class FinancialDetails {
   final String? settlementKind, originalTransactionId, debtKind, debtOriginId;
   final String? reimbursementBatchId;
   final bool reimbursementClosed;
+
+  /// Only transfers use this flag. An explicit false must survive editing
+  /// and sync, even when there are no fees or other financial details.
+  final bool? isRepayment;
+
+  bool repaymentFor({required bool toCreditCard}) =>
+      debtKind == null && (isRepayment ?? toCreditCard);
 
   final List<ExpenseSplit> splits;
   final String? refundCategoryId;
@@ -75,6 +84,9 @@ class FinancialDetails {
       splits.isNotEmpty || shares.isNotEmpty || payer != null;
 
   void validateAllocations(String kind, int paid) {
+    if (isRepayment != null && (kind != 'transfer' || debtKind != null)) {
+      throw ArgumentError('Repayment flag requires a non-debt transfer');
+    }
     if (!hasAllocations && refundCategoryId == null) return;
     final ids = splits.map((p) => p.categoryId).toSet();
     if (kind != 'expense' ||
@@ -140,6 +152,7 @@ class FinancialDetails {
       discount != 0 ||
       fee != 0 ||
       settlementKind != null ||
+      isRepayment != null ||
       debtKind != null;
 
   FinancialDetails copyWith({
@@ -153,6 +166,8 @@ class FinancialDetails {
     bool? feeDeducted,
     bool? reimbursementClosed,
     String? debtKind,
+    bool? isRepayment,
+    bool clearRepayment = false,
   }) =>
       FinancialDetails(
         splits: splits ?? this.splits,
@@ -173,6 +188,9 @@ class FinancialDetails {
             ? null
             : debtKind ?? this.debtKind,
         debtOriginId: debtOriginId,
+        isRepayment: clearRepayment || (debtKind ?? this.debtKind ?? '').isNotEmpty
+            ? null
+            : isRepayment ?? this.isRepayment,
       );
 
   String? toStorage() => hasDetails
@@ -205,6 +223,7 @@ class FinancialDetails {
           if (reimbursementClosed) 'reimbursement_closed': true,
           if (debtKind != null) 'debt_kind': debtKind,
           if (debtOriginId != null) 'debt_origin_id': debtOriginId,
+          if (isRepayment != null) 'is_repayment': isRepayment,
         })
       : null;
 

@@ -64,7 +64,7 @@ bool isTransferInlineAccountEligible(Account account,
 
 /// Final write guard uses current production account filtering, rather than a
 /// stale picker list. Only an unchanged historical pair may stay cross-currency.
-Future<void> validateTransferInlineWrite(
+Future<Account> validateTransferInlineWrite(
   WidgetRef ref, {
   required int ledgerId,
   required int fromAccountId,
@@ -163,4 +163,5 @@ Future<void> validateTransferInlineWrite(
       (nativeAmount - amount).abs() > 1e-9) {
     throw StateError('Invalid native-currency transfer snapshot');
   }
+  return to;
 }

@@ -93,7 +93,7 @@ class CreditCardStatement {
   /// 本期退款（`type == 'income'`）。
   final double refund;
 
-  /// 周期内还款（`type == 'transfer' && toAccountId == card && accountId != card`）。
+  /// 周期内转入本卡且标记为还款的本金，未标记的旧转入沿用还款口径。
   final double repayment;
 
   /// 出账日之后截至今日末的新增未出账消费（含取现/转出），作辅助参考。
@@ -155,7 +155,7 @@ class StatementPayment {
   final String key;
   final int appliedMinor;
   int get maximumMinor => (entry.amount * 100).round();
-  int get automaticMinor => entry.type == 'transfer' ? maximumMinor : 0;
+  int get automaticMinor => entry.isRepayment ? maximumMinor : 0;
 }
 
 /// 轻量流水投影，供批量聚合复用同一纯函数口径。
@@ -167,6 +167,7 @@ class CreditCardTxEntry {
     required this.toAccountId,
     required this.happenedAt,
     this.transferDebit,
+    this.countsAsRepayment = true,
     this.id,
     this.syncId,
     this.ledgerId,
@@ -178,6 +179,8 @@ class CreditCardTxEntry {
   final int? toAccountId;
   final DateTime happenedAt;
   final double? transferDebit;
+  final bool countsAsRepayment;
+  bool get isRepayment => type == 'transfer' && countsAsRepayment;
   final int? id, ledgerId;
   final String? syncId;
   double get debit => type == 'transfer' ? (transferDebit ?? amount) : amount;
@@ -300,7 +303,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     totalCount++;
     final at = tx.happenedAt;
     if (isTo &&
-        tx.type == 'transfer' &&
+        tx.isRepayment &&
         tx.amount > 0 &&
         at.isBefore(todayEndExclusive) &&
         (lastRepaymentAt == null || at.isAfter(lastRepaymentAt))) {
@@ -315,6 +318,8 @@ CreditCardStatement? computeCreditCardStatementFromRows({
           openingDelta -= tx.debit;
         }
       }
+      // All transfers affect the real opening balance, even when the
+      // user opted out of applying a payment to a statement.
       if (isTo && tx.type == 'transfer') {
         openingDelta += tx.amount;
       }
@@ -327,13 +332,13 @@ CreditCardStatement? computeCreditCardStatementFromRows({
         } else if (tx.type == 'income') {
           refund += tx.amount;
         }
-      } else if (isTo && tx.type == 'transfer') {
+      } else if (isTo && tx.isRepayment) {
         repayment += tx.amount;
       }
     } else if (at.isBefore(todayEndExclusive)) {
       if (isFrom && (tx.type == 'expense' || tx.type == 'transfer')) {
         unbilledExpense += tx.debit;
-      } else if ((isTo && tx.type == 'transfer') ||
+      } else if ((isTo && tx.isRepayment) ||
           (isFrom && tx.type == 'income')) {
         final maximum = (tx.amount * 100).round();
         if (maximum <= 0) continue;
@@ -356,7 +361,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
             key: key,
             appliedMinor: custom != null && custom >= 0 && custom <= maximum
                 ? custom
-                : tx.type == 'transfer'
+                : tx.isRepayment
                     ? maximum
                     : 0));
       }

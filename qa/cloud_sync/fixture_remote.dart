@@ -71,6 +71,7 @@ Future<void> _checkRemote(RichLedgerFixture f,
         'categoryId': ref(field('categoryId', 'category_id')),
         'accountId': kind == 'transfer' ? (from ?? account) : account,
         'toAccountId': ref(field('toAccountId', 'to_account_id')),
+        'isRepayment': field('financialDetails', 'financial_details')?['is_repayment'],
         'excludeFromStats': field('excludeFromStats', 'exclude_from_stats'),
         'excludeFromBudget': field('excludeFromBudget', 'exclude_from_budget'),
         'tagIds': List<String>.from(field('tagIds', 'tag_ids') ?? [])..sort()

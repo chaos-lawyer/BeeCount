@@ -239,7 +239,10 @@ class _AccountDeletionPageState extends ConsumerState<_AccountDeletionPage> {
       'collect' => l.recordingDebtCollect,
       'refund' => l.recordingRefund,
       'reimbursement_receipt' => l.recordingReimbursementReceipt,
-      'transfer' => l.transferTitle,
+      'transfer' => detail.repaymentFor(
+              toCreditCard: preview.accounts[tx.toAccountId]?.type == 'credit_card')
+          ? l.repaymentLabel
+          : l.transferTitle,
       'income' => l.homeIncome,
       _ => l.homeExpense,
     };

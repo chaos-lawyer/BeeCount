@@ -305,6 +305,7 @@ typedef RecordingModeDraft = ({
   bool excludeFromStats,
   bool excludeFromBudget,
   int discount,
+  ({int targetId, bool value})? repayment,
   int? accountId,
   String currency,
   String? manualRate,
@@ -348,6 +349,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   // Controlled transfer currency. Changing it preserves all draft fields while
   // invalidating only the previous currency's rate / conversion snapshot.
   final String? fixedCurrencyCode;
+  final ({int id, bool? toCreditCard})? transferTarget;
   final String? blockedSubmitLabel;
 
   const AmountEditorSheet({
@@ -384,6 +386,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.initialFinancialDetailsJson,
     this.carriedDraft,
     this.fixedCurrencyCode,
+    this.transferTarget,
     this.blockedSubmitLabel,
   });
 
@@ -504,6 +507,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       _excludeFromStats ||
       _excludeFromBudget;
 
+  // A brief visit to income/expense should not reset an explicit choice
+  // or include it in the income/expense saved there.
+  ({int targetId, bool value})? get _repaymentDraft {
+    if (widget.transactionKind != 'transfer') {
+      return widget.carriedDraft?.repayment;
+    }
+    final choice = _financial.isRepayment;
+    final target = widget.transferTarget;
+    if (choice == null || target == null) return null;
+    return (targetId: target.id, value: choice);
+  }
+
   RecordingModeDraft get modeDraft => (
         calculator: RecordingAmountCalculator.copy(_calc),
         note: _noteCtrl.text,
@@ -513,6 +528,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         excludeFromStats: _excludeFromStats,
         excludeFromBudget: _excludeFromBudget,
         discount: _financial.discount,
+        repayment: _repaymentDraft,
         accountId: _selectedAccountId,
         currency: _txCurrency(),
         manualRate: _rateManuallySet ? _rateStr : null,
@@ -576,7 +592,11 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     _date = draft?.date ?? widget.initialDate;
     _financial = draft == null
         ? FinancialDetails.fromStorage(widget.initialFinancialDetailsJson)
-        : FinancialDetails(discount: draft.discount);
+        : FinancialDetails(
+            discount: draft.discount,
+            isRepayment: widget.transferTarget?.id == draft.repayment?.targetId
+                ? draft.repayment?.value
+                : null);
     _excludeFromStats =
         draft?.excludeFromStats ?? widget.initialExcludeFromStats;
     _excludeFromBudget =
@@ -634,6 +654,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void didUpdateWidget(covariant AmountEditorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.transferTarget?.id != widget.transferTarget?.id) {
+      _financial = _financial.copyWith(clearRepayment: true);
+    }
     if (widget.useCategoryAccount &&
         oldWidget.initialAccountId != widget.initialAccountId &&
         !_isSubmitting && !hasAccountOrCurrencyChoice &&
@@ -1739,6 +1762,11 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             false;
     final isExpense = widget.transactionKind == 'expense';
     final transfer = widget.transactionKind == 'transfer';
+    final toCreditCard = widget.transferTarget?.toCreditCard;
+    final showRepayment = transfer &&
+        ref.watch(transferRepaymentAvailableProvider).valueOrNull == true &&
+        _financial.debtKind == null &&
+        toCreditCard != null;
     final toolbar = inlineAmount
         ? ref.watch(recordingToolbarProvider).valueOrNull ?? const RecordingToolbar()
         : const RecordingToolbar();
@@ -2039,7 +2067,21 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   tween: Tween(begin: .25, end: 1),
                   builder: (_, opacity, child) =>
                       Opacity(opacity: opacity, child: child),
-                  child: widget.categorySection ?? const SizedBox.shrink()),
+                  child: showRepayment
+                      ? Column(mainAxisSize: MainAxisSize.min, children: [
+                          if (widget.categorySection != null)
+                            widget.categorySection!,
+                          BeeCheckTile(
+                            key: const ValueKey('transfer-repayment'),
+                            label: l10n.markAsRepayment,
+                            subtitle: l10n.markAsRepaymentHint,
+                            value: _financial.repaymentFor(
+                                toCreditCard: toCreditCard),
+                            onChanged: (value) => setState(() => _financial =
+                                _financial.copyWith(isRepayment: value)),
+                          ),
+                        ])
+                      : widget.categorySection ?? const SizedBox.shrink()),
               fitCategory: fallback != null,
               authors: widget.editingTransactionId == null
                   ? null

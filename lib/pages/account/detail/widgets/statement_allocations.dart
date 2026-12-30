@@ -106,7 +106,7 @@ class StatementAllocations extends ConsumerWidget {
           for (final payment in statement.payments)
             ListTile(
               title: Text(
-                  '${payment.entry.type == "transfer" ? l.transferTitle : l.homeIncome} ${money(payment.entry.amount)} · ${date.format(payment.entry.happenedAt)}'),
+                  '${payment.entry.isRepayment ? l.repaymentLabel : l.homeIncome} ${money(payment.entry.amount)} · ${date.format(payment.entry.happenedAt)}'),
               subtitle: Text(
                   '${l.creditStatementApplyAmount} ${money(payment.appliedMinor / 100)}'),
               trailing: IconButton(

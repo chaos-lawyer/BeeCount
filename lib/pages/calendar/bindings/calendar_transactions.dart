@@ -77,7 +77,7 @@ class CalendarTransactions extends ConsumerWidget {
                                 title: item.t.note?.isNotEmpty == true
                                     ? item.t.note!
                                     : item.t.type == 'transfer'
-                                        ? l.transferTitle
+                                        ? ''
                                         : item.category?.name ??
                                             l.commonUncategorized,
                                 categoryName: item.t.type != 'transfer' &&
@@ -91,7 +91,13 @@ class CalendarTransactions extends ConsumerWidget {
                                 isExpense: item.t.type == 'expense',
                                 isTransfer: item.t.type == 'transfer',
                                 happenedAt: item.t.happenedAt,
-                                accountName: item.account?.name,
+                                transferToCreditCard:
+                                    item.toAccount?.type == 'credit_card',
+                                accountName: item.t.type == 'transfer'
+                                    ? [item.account?.name, item.toAccount?.name]
+                                        .whereType<String>()
+                                        .join(' → ')
+                                    : item.account?.name,
                                 tags: item.tags.isEmpty
                                     ? null
                                     : item.tags

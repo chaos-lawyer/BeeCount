@@ -73,6 +73,8 @@ Future<void> seedFromWeb(PullServer server, RichLedgerFixture fixture) async {
       'note': r['note'],
       'exclude_from_stats': r['excludeFromStats'],
       'exclude_from_budget': r['excludeFromBudget'],
+      if (r['isRepayment'] != null)
+        'financial_details': {'is_repayment': r['isRepayment']},
       if (category != null) ...{
         'category_id': ids[r['categoryId']],
         'category_name': category['name'],

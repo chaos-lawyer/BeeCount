@@ -23448,6 +23448,24 @@ abstract class AppLocalizations {
   /// **'Repay principal'**
   String get recordingDebtRepay;
 
+  /// No description provided for @repaymentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repayment'**
+  String get repaymentLabel;
+
+  /// No description provided for @markAsRepayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as repayment'**
+  String get markAsRepayment;
+
+  /// No description provided for @markAsRepaymentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected by default for transfers to a credit card.'**
+  String get markAsRepaymentHint;
+
   /// No description provided for @recordingDebtCollect.
   ///
   /// In en, this message translates to:

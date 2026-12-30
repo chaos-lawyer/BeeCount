@@ -12628,6 +12628,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingDebtRepay => '偿还本金';
 
   @override
+  String get repaymentLabel => '还款';
+
+  @override
+  String get markAsRepayment => '标记为还款';
+
+  @override
+  String get markAsRepaymentHint => '转入信用卡时默认勾选，可取消。';
+
+  @override
   String get recordingDebtCollect => '收回本金';
 
   @override
@@ -26179,6 +26188,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingDebtRepay => '償還本金';
+
+  @override
+  String get repaymentLabel => '還款';
+
+  @override
+  String get markAsRepayment => '標記為還款';
+
+  @override
+  String get markAsRepaymentHint => '轉入信用卡時預設勾選，可取消。';
 
   @override
   String get recordingDebtCollect => '收回本金';

@@ -9,6 +9,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../providers/theme_providers.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/transfer_label.dart';
 import '../../../../providers/database_providers.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../services/billing/post_processor.dart';
@@ -43,15 +44,6 @@ Future<void> showTransactionRefund(
   }
   await recordTransactionSettlement(context, ref, repo, data, 'refund');
 }
-
-String? transactionDebtLabel(AppLocalizations l, String? kind) =>
-    switch (kind) {
-      'borrow' => l.recordingDebtBorrow,
-      'lend' => l.recordingDebtLend,
-      'repay' => l.recordingDebtRepay,
-      'collect' => l.recordingDebtCollect,
-      _ => null,
-    };
 
 Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
     LocalRepository repo, TransactionDetailData data, String kind) async {

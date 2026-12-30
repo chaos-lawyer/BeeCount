@@ -14,6 +14,7 @@ import '../../../utils/category_utils.dart';
 import '../../../providers/database_providers.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../utils/format_money.dart';
+import '../../../utils/transfer_label.dart';
 import 'bindings/transaction_row_labels.dart';
 import 'bindings/transaction_gesture_labels.dart';
 import '../../../providers/transaction_gesture_preferences.dart';
@@ -61,6 +62,7 @@ class TransactionListItem extends ConsumerWidget {
   final bool isTransfer; // 是否为转账（转账不显示正负号）
   /// Account history: -1 out, 1 in, 0 same account. Other lists stay neutral.
   final int? transferDirection;
+  final bool transferToCreditCard;
   final bool? hide; // 改为可选,null时使用全局状态
   final VoidCallback? onTap;
   final db.Transaction? gestureTransaction, reimbursementTransaction;
@@ -108,6 +110,7 @@ class TransactionListItem extends ConsumerWidget {
     required this.isExpense,
     this.isTransfer = false,
     this.transferDirection,
+    this.transferToCreditCard = false,
     this.hide,
     this.onTap,
     this.gestureTransaction,
@@ -283,9 +286,13 @@ class TransactionListItem extends ConsumerWidget {
               : '${l10n.settlementRefunded} ${formatMoneyCompact(refunded / 100, trimZeros: false)}';
       reimbursementStatuses[label] = BeeTokens.textSecondary(context);
     }
+    // Keep the transfer kind visible even when a note is present.
+    final labeledTransfer = isTransfer && financialTransaction != null;
     final composed = composeTransactionRowTitle(
-        mode: ref.watch(noteDisplayModeProvider),
-        categoryName: categoryName,
+        mode: labeledTransfer ? 'category' : ref.watch(noteDisplayModeProvider),
+        categoryName: labeledTransfer
+            ? transferLabel(l10n, financial, toCreditCard: transferToCreditCard)
+            : categoryName,
         title: title);
     final value = isTransfer
         ? (transferDirection == -1 ? -amount : amount)

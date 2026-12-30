@@ -7,6 +7,7 @@ import '../../../../models/financial_amounts.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../providers/recording_preferences.dart';
 import '../../../../services/attachment_service.dart';
 import '../../../../services/billing/post_processor.dart';
 import '../../../../services/data/tx_author_service.dart';
@@ -170,7 +171,7 @@ Future<void> persistTransferDraft(
   if (ledgerId != ref.read(currentLedgerIdProvider)) {
     throw StateError('Ledger context changed during transfer');
   }
-  await validateTransferInlineWrite(ref,
+  final to = await validateTransferInlineWrite(ref,
       ledgerId: ledgerId,
       fromAccountId: fromAccountId,
       toAccountId: toAccountId,
@@ -189,6 +190,34 @@ Future<void> persistTransferDraft(
       : null;
   final fromId = fromAccountId < 0 ? null : fromAccountId;
   final toId = toAccountId < 0 ? null : toAccountId;
+  // Resolve the automatic choice against the same fresh, scoped account
+  // used by the final write guard. A user's explicit false always wins.
+  final details = FinancialDetails.fromStorage(result.financialDetailsJson);
+  final supportsRepayment =
+      ref.read(transferRepaymentAvailableProvider).valueOrNull == true;
+  String? financialDetails(Transaction? live) {
+    if (details.debtKind != null) {
+      return details.copyWith(clearRepayment: true).toStorage();
+    }
+    if (!supportsRepayment) {
+      // Older servers reject new flags. Preserve an existing one only when
+      // editing the same transfer with the same destination.
+      final sameTarget = live != null &&
+          live.type == 'transfer' &&
+          live.toAccountId == toId &&
+          live.toAccountSyncIdOverride == toOverride;
+      final previous = sameTarget
+          ? FinancialDetails.fromStorage(live.financialDetailsJson).isRepayment
+          : null;
+      return details
+          .copyWith(isRepayment: previous, clearRepayment: previous == null)
+          .toStorage();
+    }
+    return details.isRepayment == null && to.type == 'credit_card'
+        ? details.copyWith(isRepayment: true).toStorage()
+        : result.financialDetailsJson;
+  }
+
   late final int transactionId;
   if (editingId == null) {
     transactionId = await repo.addTransaction(
@@ -206,7 +235,7 @@ Future<void> persistTransferDraft(
       excludeFromBudget: result.excludeFromBudget,
       currencyCode: result.currencyCode,
       nativeAmount: result.nativeAmount,
-      financialDetailsJson: result.financialDetailsJson,
+      financialDetailsJson: financialDetails(null),
     );
     onCreated(transactionId);
     await TxAuthorService.markCreated(ref, transactionId);
@@ -214,7 +243,7 @@ Future<void> persistTransferDraft(
         transactionId: transactionId, result: result, editing: false);
   } else {
     transactionId = editingId;
-    await _editExisting(ref, ledgerId, transactionId, 'transfer', (_) async {
+    await _editExisting(ref, ledgerId, transactionId, 'transfer', (live) async {
       await repo.updateTransaction(
         id: transactionId,
         type: 'transfer',
@@ -228,7 +257,7 @@ Future<void> persistTransferDraft(
         excludeFromBudget: result.excludeFromBudget,
         currencyCode: result.currencyCode,
         nativeAmount: result.nativeAmount,
-        financialDetailsJson: result.financialDetailsJson,
+        financialDetailsJson: financialDetails(live),
         writeFinancialDetails: true,
       );
       await repo.updateTransactionFields(

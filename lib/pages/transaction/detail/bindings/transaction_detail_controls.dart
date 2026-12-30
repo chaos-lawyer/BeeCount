@@ -24,6 +24,7 @@ import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/transaction_edit_utils.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/transfer_label.dart';
 import 'transaction_receipt_dialog.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
@@ -201,8 +202,10 @@ class _TransactionDetailControlsState
         : tx.type == 'expense'
             ? BeeTransactionKind.expense
             : BeeTransactionKind.transfer;
-    final kindLabel = transactionDebtLabel(l, financial.debtKind) ??
-        (financial.settlementKind == 'refund'
+    final kindLabel = isTransfer
+        ? transferLabel(l, financial,
+            toCreditCard: data.row.toAccount?.type == 'credit_card')
+        : financial.settlementKind == 'refund'
             ? l.recordingRefund
             : financial.settlementKind == 'reimbursement_receipt'
                 ? l.recordingReimbursementReceipt
@@ -210,9 +213,7 @@ class _TransactionDetailControlsState
                     ? l.exportTypeIncome
                     : tx.type == 'expense'
                         ? l.exportTypeExpense
-                        : tx.type == 'transfer'
-                            ? l.exportTypeTransfer
-                            : tx.type);
+                        : tx.type;
     final categoryName = category == null
         ? l.v4DetailMissingCategory
         : CategoryUtils.getDisplayName(category.name, context, kind: tx.type);
@@ -222,11 +223,9 @@ class _TransactionDetailControlsState
             kind: tx.type);
     final title = tx.note?.isNotEmpty == true
         ? tx.note!
-        : isTransfer
-            ? l.transferTitle
-            : financial.settlementKind != null
-                ? kindLabel
-                : categoryName;
+        : isTransfer || financial.settlementKind != null
+            ? kindLabel
+            : categoryName;
     // Same sign convention as TransactionListItem, including negative refunds.
     final signedValue = tx.type == 'expense' ? -tx.amount : tx.amount;
     final sign = isTransfer || signedValue == 0

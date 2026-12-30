@@ -16,7 +16,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 
 void main() {
   for (final incoming in [true, false]) {
-    testWidgets('${incoming ? '信用卡转入' : '银行卡转出'}还款显示方向、中性色和转账标题，筛选不影响统计',
+    testWidgets('${incoming ? '信用卡转入' : '银行卡转出'}还款显示方向、中性色和还款标题，筛选不影响统计',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       final db = BeeDatabase.forTesting(NativeDatabase.memory());
@@ -65,13 +65,11 @@ void main() {
       expect(row, findsOneWidget);
       expect(find.descendant(of: row, matching: find.text('农业银行 → 招商银行')),
           findsOneWidget);
-      expect(
-          find.descendant(
-              of: row, matching: find.text('信用卡还款', findRichText: true)),
-          findsOneWidget);
       final presentation = tester.widget<BeeTransactionRow>(
           find.descendant(of: row, matching: find.byType(BeeTransactionRow)));
       expect(presentation.kind, BeeTransactionKind.transfer);
+      expect(presentation.title, '还款');
+      expect(presentation.note, '信用卡还款');
       expect(presentation.ledgerName, '很长的跨账本名称用于确认不会挤掉转账标题');
       expect(presentation.amount, incoming ? '+¥135.00' : '−¥135.00');
       final renderedAmount = tester.widget<RichText>(find.descendant(

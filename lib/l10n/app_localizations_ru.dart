@@ -13162,6 +13162,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recordingDebtRepay => 'Repay principal';
 
   @override
+  String get repaymentLabel => 'Repayment';
+
+  @override
+  String get markAsRepayment => 'Mark as repayment';
+
+  @override
+  String get markAsRepaymentHint => 'Selected by default for transfers to a credit card.';
+
+  @override
   String get recordingDebtCollect => 'Collect principal';
 
   @override
