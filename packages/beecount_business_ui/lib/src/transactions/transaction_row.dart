@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import '../shared/row_press.dart';
 import 'transaction_fields.dart';
 import 'transaction_presentation.dart';
 import 'transaction_row_layout.dart';
@@ -45,6 +45,8 @@ class BeeTransactionRow extends StatelessWidget {
       this.swipeLeft,
       this.shortSwipeRight,
       this.swipeRight,
+      this.shortSwipeDistance,
+      this.longSwipeDistance,
       this.deleteLabel,
       this.selected,
       this.onSelected,
@@ -84,6 +86,13 @@ class BeeTransactionRow extends StatelessWidget {
       swipeLeft,
       shortSwipeRight,
       swipeRight;
+
+  /// Logical pixels from pointer down. Null uses the adaptive row threshold.
+  final double? shortSwipeDistance, longSwipeDistance;
+
+  static ({double short, double long}) defaultSwipeDistances(double width) =>
+      TransactionSwipeAction.defaultSwipeDistances(width);
+
   final bool? selected;
   final ValueChanged<bool>? onSelected;
   final bool hidden, hasAttachment, readOnly;
@@ -621,7 +630,8 @@ class BeeTransactionRow extends StatelessWidget {
         color: selected == true
             ? theme.colorScheme.primary.withValues(alpha: .1)
             : Colors.transparent,
-        child: _TransactionPress(
+        child: BeeRowPress(
+            feedbackKey: const ValueKey('transaction-press'),
             onTap: selected != null
                 ? (readOnly || onSelected == null
                     ? null
@@ -656,74 +666,8 @@ class BeeTransactionRow extends StatelessWidget {
         left: left,
         shortRight: shortSwipeRight,
         right: right,
+        shortSwipeDistance: shortSwipeDistance,
+        longSwipeDistance: longSwipeDistance,
         child: row);
-  }
-}
-
-/// The pointer may become a scroll, a swipe, a long press or a nested tap.
-/// Preview contact without competing for the gesture. A static overlay also
-/// avoids pausing an ink animation while a pushed route covers the journal.
-class _TransactionPress extends StatefulWidget {
-  const _TransactionPress({
-    required this.onTap,
-    required this.onLongPress,
-    required this.child,
-  });
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final Widget child;
-
-  @override
-  State<_TransactionPress> createState() => _TransactionPressState();
-}
-
-class _TransactionPressState extends State<_TransactionPress> {
-  int? _pointer;
-  Offset _origin = Offset.zero;
-
-  void _clear([int? pointer]) {
-    if (_pointer != null && (pointer == null || pointer == _pointer)) {
-      setState(() => _pointer = null);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.onTap != null || widget.onLongPress != null;
-    final theme = Theme.of(context);
-    return Listener(
-      onPointerDown: !enabled
-          ? null
-          : (event) {
-              if (_pointer != null) return;
-              _origin = event.position;
-              setState(() => _pointer = event.pointer);
-            },
-      onPointerMove: (event) {
-        if ((event.position - _origin).distance > kTouchSlop) {
-          _clear(event.pointer);
-        }
-      },
-      onPointerCancel: (event) => _clear(event.pointer),
-      onPointerUp: (event) => _clear(event.pointer),
-      child: InkWell(
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-        onTap: widget.onTap,
-        onTapCancel: _clear,
-        onLongPress: widget.onLongPress,
-        child: DecoratedBox(
-          key: const ValueKey('transaction-press'),
-          decoration: BoxDecoration(
-            color: enabled && _pointer != null
-                ? theme.colorScheme.onSurface.withValues(
-                    alpha: theme.brightness == Brightness.dark ? .12 : .065)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: widget.child,
-        ),
-      ),
-    );
   }
 }

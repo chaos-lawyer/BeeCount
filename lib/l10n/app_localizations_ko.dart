@@ -12825,7 +12825,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionGesturesTitle => 'Transaction gestures';
 
   @override
-  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+  String get transactionGesturesSubtitle => 'Set tap actions and adjust horizontal and vertical swipe distances.';
+
+  @override
+  String get swipeDistancesTitle => 'Swipe distances';
+
+  @override
+  String get swipeDistanceShort => 'Short swipe';
+
+  @override
+  String get swipeDistanceLong => 'Long swipe';
+
+  @override
+  String get swipeDistanceVertical => 'Date and account swipes';
+
+  @override
+  String get swipeDistancesReset => 'Reset';
 
   @override
   String get transactionGestureTap => 'Tap';

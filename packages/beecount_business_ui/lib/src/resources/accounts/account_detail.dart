@@ -2,6 +2,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/money.dart';
+import '../../shared/row_press.dart';
 import 'account_summary.dart';
 
 /// Credit and repayment presentation. The App supplies balances, dates and actions.
@@ -190,7 +191,9 @@ class BeeCreditStatementBanner extends StatelessWidget {
     return Material(
       color: cards.soft,
       borderRadius: BorderRadius.circular(11),
-      child: InkWell(
+      child: BeeRowPress(
+        immediate: theme.platform == TargetPlatform.android,
+        feedbackKey: const ValueKey('credit-statement-press'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(11),
         child: Padding(

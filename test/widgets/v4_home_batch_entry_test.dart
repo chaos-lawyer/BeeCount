@@ -192,6 +192,26 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('账单列表按自定义距离判断，未到长滑不删除，达到后可以撤销', (tester) async {
+    await container.read(swipeDistancesProvider.notifier).save(
+        const SwipeDistances(horizontal: (short: 56, long: 200)));
+    await open(tester,
+        batch: false,
+        initialFilter: const TransactionSearchFilter(kind: 'expense'));
+    final row = find.byType(TransactionListItem).first;
+    final id = tester.widget<TransactionListItem>(row).gestureTransaction!.id;
+    await tester.drag(row, const Offset(-174, 0));
+    await tester.pumpAndSettle();
+    expect(undo(id), findsNothing);
+    await tester.drag(row, const Offset(-205, 0));
+    await tester.pumpAndSettle();
+    expect(undo(id), findsOneWidget);
+    await tester.tap(undo(id));
+    await tester.pumpAndSettle();
+    expect(undo(id), findsNothing);
+    expect(await repo.getTransactionsByLedger(1), hasLength(2));
+  });
+
   testWidgets('退款手势仅匹配支出，旧左右滑动偏好继续作为长滑', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('transactionGesture.swipeLeft', 'details');

@@ -40,9 +40,11 @@ class AccountDetailPage extends ConsumerStatefulWidget {
   const AccountDetailPage({
     super.key,
     required this.account,
+    this.initialStats,
     this.initialExpandStatement = false,
   });
   final db.Account account;
+  final ({double balance, double income, double expense})? initialStats;
   final bool initialExpandStatement;
   @override
   ConsumerState<AccountDetailPage> createState() => _AccountDetailPageState();
@@ -143,6 +145,22 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
     return totals;
   }
 
+  // Paint the same card on the first route frame. Only the live controller
+  // can provide ledger usage, period totals or actions that depend on them.
+  AccountDetailSummary _summary({Widget? actions}) => AccountDetailSummary(
+        account: c.account,
+        stats: AsyncData(c.hasLoaded ? c.stats : widget.initialStats!),
+        onRetry: _refresh,
+        ledgerCount: c.hasLoaded ? c.usage.length : null,
+        onLedgers: c.hasLoaded ? () => _perform(_ledgers) : null,
+        onInfo: c.hasLoaded ? () => _perform(_info) : null,
+        onEditCreditRule: c.hasLoaded && c.account.id >= 0
+            ? () => _perform(_edit)
+            : null,
+        initialExpandStatement: widget.initialExpandStatement,
+        actions: actions,
+      );
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -202,16 +220,22 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                 action: BeeButton(
                                     label: l.v4RecordingRetry,
                                     onPressed: _refresh)))
-                        : c.loading && !c.hasLoaded
+                        : !c.hasLoaded && widget.initialStats == null
                             ? const Center(child: CircularProgressIndicator())
                             : ListView.builder(
                                 key: const ValueKey('account-detail-content'),
                                 controller: _scroll,
                                 padding:
                                     const EdgeInsets.fromLTRB(17, 4, 17, 28),
-                                itemCount: rows.length + 2,
+                                itemCount: c.hasLoaded ? rows.length + 2 : 1,
                                 itemBuilder: (context, index) {
                                   if (index == 0) {
+                                    if (!c.hasLoaded) {
+                                      return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [_summary()]);
+                                    }
                                     return Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
@@ -245,23 +269,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                             ),
                                             const SizedBox(height: 10),
                                           ],
-                                          AccountDetailSummary(
-                                              account: c.account,
-                                              stats: AsyncData(c.stats),
-                                              onRetry: _refresh,
-                                              onRepay: () =>
-                                                  _perform(_transfer),
-                                              onValue: () =>
-                                                  _perform(_reconcile),
-                                              ledgerCount: c.usage.length,
-                                              onLedgers: () =>
-                                                  _perform(_ledgers),
-                                              onInfo: () => _perform(_info),
-                                              onEditCreditRule: c.account.id < 0
-                                                  ? null
-                                                  : () => _perform(_edit),
-                                              initialExpandStatement:
-                                                  widget.initialExpandStatement,
+                                          _summary(
                                               actions: Row(children: [
                                                 Expanded(
                                                     child: BeeButton(

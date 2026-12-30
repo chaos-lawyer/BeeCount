@@ -2190,8 +2190,20 @@ void main() {
     expect(DateTime.now().difference(initial).abs(),
         lessThan(const Duration(minutes: 1)));
     final date = find.byKey(const ValueKey('recording-date'));
-    await tester.drag(date, const Offset(0, -84));
+    final bounds = tester.getRect(date);
+    final label = find.descendant(of: date, matching: find.byType(Text));
+    final y = tester.getCenter(label).dy;
+    final finger = await tester.startGesture(bounds.center);
+    await finger.moveBy(const Offset(0, -84));
+    await tester.pump();
+    expect(state.modeDraft.date, initial);
+    expect(tester.getRect(date), bounds);
+    expect(tester.getCenter(label).dy, lessThan(y));
+    await finger.up();
+    await tester.pump();
+    expect(tester.getCenter(label).dy, greaterThan(y));
     await tester.pumpAndSettle();
+    expect(tester.getCenter(label).dy, y);
     expect(state.modeDraft.date, initial.copyWith(day: initial.day + 1));
     expect(find.descendant(of: date, matching: find.textContaining('明天')),
         findsOneWidget);
@@ -3841,7 +3853,13 @@ void main() {
     expect(draftAccount(tester), wallet);
     final field = find.byKey(const ValueKey('recording-account'));
     for (final (dy, target) in [(-84.0, bank), (-84.0, cash), (-84.0, loan), (84.0, cash)]) {
+      final y = tester.getCenter(field).dy;
       await tester.drag(field, Offset(0, dy));
+      await tester.pump();
+      final control = tester.widget<RecordingAccountControl>(field);
+      expect(control.label, {bank: '银行卡', cash: '零钱', loan: '贷款'}[target]);
+      final text = find.descendant(of: field, matching: find.text(control.label));
+      expect((tester.getCenter(text).dy - y).sign, -dy.sign);
       await tester.pumpAndSettle();
       expect(draftAccount(tester), target);
     }

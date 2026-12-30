@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
+import '../../../../providers/transaction_gesture_preferences.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
@@ -186,9 +187,12 @@ class HomeHeaderBinding extends ConsumerWidget {
       Expanded(
         flex: 2,
         child: Align(
-          child: jumping || onMonthStep == null
+          child: onMonthStep == null
               ? monthChoice
               : BeeVerticalStepper(
+                  value: month,
+                  threshold: ref.watch(verticalSwipeDistanceProvider),
+                  enabled: !jumping,
                   onStep: onMonthStep!,
                   hint: l.homeSwipeMonth,
                   child: monthChoice,

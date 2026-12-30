@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
@@ -9,6 +13,8 @@ typedef BeeTransactionSwipeAction = ({
   Future<void> Function() onPressed,
 });
 
+typedef _Preview = ({BeeTransactionSwipeAction action, bool armed});
+
 /// The release distance selects one of two actions in each direction.
 class TransactionSwipeAction extends StatefulWidget {
   const TransactionSwipeAction({
@@ -18,10 +24,27 @@ class TransactionSwipeAction extends StatefulWidget {
     this.left,
     this.shortRight,
     this.right,
+    this.shortSwipeDistance,
+    this.longSwipeDistance,
   });
 
   final Widget child;
   final BeeTransactionSwipeAction? shortLeft, left, shortRight, right;
+  final double? shortSwipeDistance, longSwipeDistance;
+
+  static ({double short, double long}) defaultSwipeDistances(double width) {
+    final distance = (width * .34).clamp(84.0, 132.0);
+    return (short: distance * .42, long: distance);
+  }
+
+  ({double short, double long}) _distances(double width) {
+    final defaults = defaultSwipeDistances(width);
+    final short = shortSwipeDistance ?? defaults.short;
+    final long = longSwipeDistance ?? math.max(defaults.long, short + 32);
+    // Leave a start margin on narrow rows and keep the two actions distinct.
+    final reachable = math.min(long, math.max(84.0, width - 24));
+    return (short: math.min(short, reachable - 32), long: reachable);
+  }
 
   @override
   State<TransactionSwipeAction> createState() => _TransactionSwipeActionState();
@@ -36,14 +59,14 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     super.initState();
     // Even an untouched list item can be disposed offscreen. Creating its
     // ticker lazily in dispose would look up an inactive TickerMode.
-    _reveal = AnimationController(
-        vsync: this, lowerBound: -1, upperBound: 1, value: 0);
+    _reveal = AnimationController.unbounded(vsync: this);
   }
 
-  static const _shortThreshold = .42;
+  late ({double short, double long}) _thresholds;
+  double _dragOffset = 0;
   bool _busy = false;
   bool _pointerCancelled = false;
-  BeeTransactionSwipeAction? _releasedPreview;
+  _Preview? _releasedPreview;
 
   @override
   void didUpdateWidget(covariant TransactionSwipeAction oldWidget) {
@@ -51,7 +74,10 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     if (oldWidget.left?.icon != widget.left?.icon ||
         oldWidget.right?.icon != widget.right?.icon ||
         oldWidget.shortLeft?.icon != widget.shortLeft?.icon ||
-        oldWidget.shortRight?.icon != widget.shortRight?.icon) {
+        oldWidget.shortRight?.icon != widget.shortRight?.icon ||
+        oldWidget.shortSwipeDistance != widget.shortSwipeDistance ||
+        oldWidget.longSwipeDistance != widget.longSwipeDistance) {
+      _pointerCancelled = true;
       _reveal.value = 0;
     }
   }
@@ -78,12 +104,8 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
   }
 
   TickerFuture _returnToCenter() {
-    final offset = _reveal.value;
-    // On the way back a long swipe passes through the short swipe threshold.
-    // Keep the released action visible, even when it was intentionally empty.
-    _releasedPreview = offset < 0
-        ? _previewFor(-offset, widget.shortLeft, widget.left)
-        : _previewFor(offset, widget.shortRight, widget.right);
+    // Keep both the icon and its armed state while crossing thresholds back.
+    _releasedPreview = _previewFor(_reveal.value);
     return _reveal.animateTo(0,
         duration: BeeMotion.duration(context, BeeMotion.color),
         curve: BeeMotion.curve);
@@ -95,68 +117,92 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
     }
   }
 
-  Widget _preview(
-      BuildContext context, BeeTransactionSwipeAction action, double distance) {
+  Widget _preview(BuildContext context, _Preview preview) {
+    final (:action, :armed) = preview;
     final theme = Theme.of(context);
-    final background = action.destructive
-        ? (theme.brightness == Brightness.dark
-            ? const Color(0xffae4e43)
-            : const Color(0xffcf6559))
-        : theme.colorScheme.primaryContainer;
-    final foreground = action.destructive
-        ? const Color(0xfffff8f4)
-        : theme.colorScheme.onPrimaryContainer;
-    return SizedBox(
-        width: distance,
-        height: double.infinity,
-        child: Material(
-            color: background,
-            child: Center(
-                key: ValueKey(action.destructive
-                    ? 'transaction-swipe-delete'
-                    : 'transaction-swipe-${action.icon}'),
-                child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      BeeLineIcon(action.icon, size: 18, color: foreground),
-                      const SizedBox(height: 5),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Text(action.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, color: foreground)),
-                      ),
-                    ]))));
+    final background = !armed
+        ? theme.colorScheme.surfaceContainerHigh
+        : action.destructive
+            ? (theme.brightness == Brightness.dark
+                ? const Color(0xffae4e43)
+                : const Color(0xffcf6559))
+            : theme.colorScheme.primaryContainer;
+    final foreground = !armed
+        ? theme.colorScheme.onSurfaceVariant
+        : action.destructive
+            ? const Color(0xfffff8f4)
+            : theme.colorScheme.onPrimaryContainer;
+    return ColoredBox(
+      color: background,
+      child: Center(
+        key: ValueKey(action.destructive
+            ? 'transaction-swipe-delete'
+            : 'transaction-swipe-${action.icon}'),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              BeeLineIcon(action.icon, size: 18, color: foreground),
+              const SizedBox(height: 5),
+              Text(action.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(fontSize: 11, color: foreground)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  _Preview? _previewFor(double offset) {
+    if (offset == 0) return null;
+    final short = offset < 0 ? widget.shortLeft : widget.shortRight;
+    final long = offset < 0 ? widget.left : widget.right;
+    final distance = offset.abs() + precisionErrorTolerance;
+    final target = distance >= _thresholds.long
+        ? long
+        : distance >= _thresholds.short
+            ? short
+            : null;
+    // Keep a lone action visible on both sides of its valid range. Only
+    // highlight and execute an action when its own distance is reached.
+    final action = target ?? short ?? long;
+    return action == null ? null : (action: action, armed: target != null);
   }
 
   void _settle(DragEndDetails _) {
-    final offset = _reveal.value;
-    final distance = offset.abs();
-    final action = distance >= 1
-        ? (offset < 0 ? widget.left : widget.right)
-        : distance >= _shortThreshold
-            ? (offset < 0 ? widget.shortLeft : widget.shortRight)
-            : null;
-    if (!_pointerCancelled && action != null) {
-      _request(action);
+    final preview = _previewFor(_reveal.value);
+    if (!_pointerCancelled && preview != null && preview.armed) {
+      _request(preview.action);
     } else {
       _cancel();
     }
   }
 
-  // With only a long action configured, keep previewing it while the drag
-  // approaches its threshold. A missing long action never runs a short one.
-  BeeTransactionSwipeAction? _previewFor(double distance,
-          BeeTransactionSwipeAction? short, BeeTransactionSwipeAction? long) =>
-      distance >= 1 ? long : short ?? long;
+  void _update(DragUpdateDetails details) {
+    if (_pointerCancelled) return;
+    _dragOffset += details.delta.dx;
+    final enabled = _dragOffset < 0
+        ? widget.left != null || widget.shortLeft != null
+        : widget.right != null || widget.shortRight != null;
+    _reveal.value = enabled ? _dragOffset : 0;
+  }
+
+  // Only the painted position eases near the far edge. Trigger distances
+  // and reversals always use the actual displacement from pointer down.
+  static double _translation(double offset, double width) {
+    final linear = width * .75;
+    if (offset.abs() <= linear) return offset;
+    final beyond = offset.abs() - linear;
+    final remaining = width - linear;
+    return offset.sign * (linear + remaining * beyond / (remaining + beyond));
+  }
 
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, bounds) {
-        final distance = (bounds.maxWidth * .34).clamp(84.0, 132.0);
-        final hasLeft = widget.left != null || widget.shortLeft != null;
-        final hasRight = widget.right != null || widget.shortRight != null;
         final semantics = <CustomSemanticsAction, VoidCallback>{
           for (final action in [
             widget.shortLeft,
@@ -166,75 +212,64 @@ class _TransactionSwipeActionState extends State<TransactionSwipeAction>
           ].whereType<BeeTransactionSwipeAction>())
             CustomSemanticsAction(label: action.label): () => _request(action),
         };
+        final surface = BeeCardTheme.of(context).surface;
         return Semantics(
-            customSemanticsActions: semantics,
-            child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+          customSemanticsActions: semantics,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Listener(
+              onPointerDown: (_) => _pointerCancelled = false,
+              onPointerCancel: (_) {
+                _pointerCancelled = true;
+                _cancel();
+              },
+              child: GestureDetector(
+                key: const ValueKey('transaction-swipe'),
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: _busy
+                    ? null
+                    : (_) {
+                        _reveal.stop();
+                        _dragOffset = 0;
+                        _thresholds = widget._distances(bounds.maxWidth);
+                      },
+                onHorizontalDragUpdate: _busy ? null : _update,
+                onHorizontalDragCancel: _cancel,
+                onHorizontalDragEnd: _busy ? null : _settle,
                 child: AnimatedBuilder(
-                    animation: _reveal,
-                    builder: (context, _) {
-                      final offset = _reveal.value;
-                      final left = _reveal.isAnimating && offset < 0
-                          ? _releasedPreview
-                          : _previewFor(-offset, widget.shortLeft, widget.left);
-                      final right = _reveal.isAnimating && offset > 0
-                          ? _releasedPreview
-                          : _previewFor(
-                              offset, widget.shortRight, widget.right);
-                      Widget strip(BeeTransactionSwipeAction action,
-                              Alignment edge, double fraction) =>
-                          Positioned.fill(
-                              child: ExcludeSemantics(
-                                  excluding: fraction == 0,
-                                  child: IgnorePointer(
-                                      ignoring: true,
-                                      child: Align(
-                                          alignment: edge,
-                                          child: ClipRect(
-                                              child: Align(
-                                                  alignment: edge,
-                                                  widthFactor: fraction,
-                                                  child: _preview(context,
-                                                      action, distance)))))));
-                      return Listener(
-                          onPointerDown: (_) => _pointerCancelled = false,
-                          onPointerCancel: (_) {
-                            _pointerCancelled = true;
-                            _cancel();
-                          },
-                          child: GestureDetector(
-                              key: const ValueKey('transaction-swipe'),
-                              onHorizontalDragStart:
-                                  _busy ? null : (_) => _reveal.stop(),
-                              onHorizontalDragUpdate: _busy
-                                  ? null
-                                  : (d) => _reveal.value =
-                                      (_reveal.value + d.delta.dx / distance)
-                                          .clamp(hasLeft ? -1.0 : 0.0,
-                                              hasRight ? 1.0 : 0.0),
-                              onHorizontalDragCancel: _cancel,
-                              onHorizontalDragEnd: _busy ? null : _settle,
-                              child: Stack(children: [
-                                if (left != null)
-                                  strip(left, Alignment.centerRight,
-                                      offset < 0 ? -offset : 0),
-                                if (right != null)
-                                  strip(right, Alignment.centerLeft,
-                                      offset > 0 ? offset : 0),
-                                Transform.translate(
-                                    offset: Offset(distance * offset, 0),
-                                    child: AbsorbPointer(
-                                        absorbing: offset.abs() > .01,
-                                        child: ColoredBox(
-                                            color: BeeCardTheme.of(context)
-                                                        .surface
-                                                        .a <
-                                                    1
-                                                ? Colors.transparent
-                                                : BeeCardTheme.of(context)
-                                                    .surface,
-                                            child: widget.child))),
-                              ])));
-                    })));
+                  animation: _reveal,
+                  child: ColoredBox(
+                    color: surface.a < 1 ? Colors.transparent : surface,
+                    child: widget.child,
+                  ),
+                  builder: (context, child) {
+                    final offset = _reveal.value;
+                    final dx = _translation(offset, bounds.maxWidth);
+                    final preview = _reveal.isAnimating
+                        ? _releasedPreview
+                        : _previewFor(offset);
+                    return Stack(children: [
+                      if (preview != null && dx != 0)
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          left: dx > 0 ? 0 : null,
+                          right: dx < 0 ? 0 : null,
+                          width: dx.abs(),
+                          child:
+                              IgnorePointer(child: _preview(context, preview)),
+                        ),
+                      Transform.translate(
+                        offset: Offset(dx, 0),
+                        child: AbsorbPointer(absorbing: dx != 0, child: child),
+                      ),
+                    ]);
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
       });
 }

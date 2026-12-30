@@ -10,6 +10,7 @@ import '../../../../providers/reimbursement_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../../../../providers.dart';
+import '../../../../providers/transaction_gesture_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../../utils/format_money.dart';
@@ -159,7 +160,8 @@ class HomeOverview extends ConsumerWidget {
             income: amount(income),
             hidden: hidden,
             onContextTap: jumping ? null : onMonthTap,
-            onMonthStep: jumping ? null : onMonthStep,
+            onMonthStep: onMonthStep,
+            monthStepDistance: ref.watch(verticalSwipeDistanceProvider),
             monthStepHint: l10n.homeSwipeMonth,
             privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
             onPrivacyTap: () =>

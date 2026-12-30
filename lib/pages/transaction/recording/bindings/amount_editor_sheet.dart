@@ -31,6 +31,7 @@ import '../../../../models/note_history.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../services/attachment_service.dart';
 import '../../../../providers.dart';
+import '../../../../providers/transaction_gesture_preferences.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../utils/ui_scale_extensions.dart';
 import '../../../../utils/currencies.dart';
@@ -1613,9 +1614,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final ledger = ref.watch(ledgerByIdProvider(widget.ledgerId)).valueOrNull;
     final accountsEnabled = widget.showAccountPicker &&
         (ref.watch(accountFeatureEnabledProvider).valueOrNull ?? false);
+    final swipeAccounts = inlineAmount && accountsEnabled
+        ? ref.watch(transferInlineAccountsProvider((
+            ledgerId: widget.ledgerId, fromPin: null, toPin: null,
+          ))).asData?.value ?? const <Account>[]
+        : const <Account>[];
+    // The selected account is already in the swipe list. Paint it in the
+    // first frame, including the icon, without flashing the no-account label
+    // while looking up a newly selected ID. Historical accounts may be hidden.
     final account = _selectedAccountId == null
         ? null
-        : ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull;
+        : ref.watch(_recordingAccountProvider(_selectedAccountId!)).valueOrNull ??
+            swipeAccounts.where((a) => a.id == _selectedAccountId).firstOrNull;
     final tags =
         (ref.watch(tagsForCurrentLedgerProvider).valueOrNull ?? <Tag>[])
             .where((tag) => _selectedTagIds.contains(tag.id))
@@ -1838,12 +1848,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       if (mounted && action != null) action();
     }
 
-    final swipeAccounts = inlineAmount && accountsEnabled
-        ? ref.watch(transferInlineAccountsProvider((
-            ledgerId: widget.ledgerId, fromPin: null, toPin: null,
-          ))).asData?.value ?? const <Account>[]
-        : const <Account>[];
     final swipeLayout = ref.watch(recordingAccountLayoutProvider);
+    final swipeDistance = ref.watch(verticalSwipeDistanceProvider);
     final accountControl = accountsEnabled
         ? RecordingAccountControl(
             key: const ValueKey('recording-account'),
@@ -1877,12 +1883,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       recordedAmountHint != null || calculationHint != null)
               : null,
           account: accountControl == null ? null : BeeVerticalStepper(
+            value: _selectedAccountId,
+            contentOnly: true,
+            threshold: swipeDistance,
             hint: l10n.recordingSwipeAccount,
             onStep: (step) => _stepAccount(step,
                 recordingSwipeAccounts(swipeAccounts, _txCurrency(), swipeLayout)),
             child: accountControl,
           ),
           date: BeeVerticalStepper(
+            value: _date,
+            contentOnly: true,
+            threshold: swipeDistance,
             hint: l10n.recordingSwipeDay,
             onStep: _stepDate,
             child: Semantics(

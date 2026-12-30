@@ -23,6 +23,7 @@ import 'package:beecount/pages/main/home/widgets/home_journal.dart';
 import 'package:beecount/pages/main/home/widgets/home_overview.dart';
 import 'package:beecount/pages/main/home/widgets/ledger_cover_editor.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/transaction_gesture_preferences.dart';
 import 'package:beecount/providers/budget_providers.dart';
 import 'package:beecount/providers/ledger_cover.dart';
 import 'package:beecount/pages/shared/branding/bee_artwork.dart';
@@ -319,12 +320,28 @@ void main() {
     final month = find.byKey(const ValueKey('home-month-stepper'),
         skipOffstage: false);
     DateTime selected() => container.read(selectedMonthProvider);
+    await container.read(swipeDistancesProvider.notifier)
+        .save(const SwipeDistances(vertical: 64));
     for (final style in BeeHomeSummaryStyle.values) {
       container.read(homeSummaryStyleProvider.notifier).state = style;
       container.read(selectedMonthProvider.notifier).state = DateTime(2025, 12);
       await tester.pumpAndSettle();
       expect(month.hitTestable(), findsOneWidget);
       expect(tester.getSize(month).width, lessThan(230));
+      final before = tester.getRect(month);
+      final label = find.descendant(
+          of: month,
+          matching: find.byType(Text, skipOffstage: false),
+          skipOffstage: false).first;
+      final y = tester.getCenter(label).dy;
+      final finger = await tester.startGesture(before.center);
+      await finger.moveBy(const Offset(0, -48));
+      await tester.pump();
+      expect(tester.getCenter(label).dy, lessThan(y));
+      expect(tester.getRect(month), before);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2025, 12));
       await tester.drag(month, const Offset(0, -74));
       await tester.pumpAndSettle();
       expect(selected(), DateTime(2026));

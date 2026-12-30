@@ -284,6 +284,9 @@ class TransactionListItem extends ConsumerWidget {
     final preferences = transaction == null || isSelectionMode
         ? null
         : ref.watch(transactionGesturePreferencesProvider).valueOrNull;
+    final distances = transaction == null || isSelectionMode
+        ? null
+        : ref.watch(swipeDistancesProvider).valueOrNull;
     final region = journal ? JournalDetailRegion.of(context) : null;
     final requestedTap = preferences?[TransactionGesture.tap] ??
         TransactionGestureAction.pageDefault;
@@ -348,8 +351,9 @@ class TransactionListItem extends ConsumerWidget {
         ? TransactionGesture.swipeLeft
         : TransactionGesture.swipeRight;
     BeeTransactionSwipeAction? swipe(TransactionGesture gesture) {
+      if (preferences == null || distances == null) return null;
       final choice =
-          preferences?[gesture] ?? TransactionGestureAction.pageDefault;
+          preferences[gesture] ?? TransactionGestureAction.pageDefault;
       final action = choice == TransactionGestureAction.pageDefault
           ? (gesture == legacyDirection
               ? TransactionGestureAction.delete
@@ -398,6 +402,8 @@ class TransactionListItem extends ConsumerWidget {
             alpha: theme.brightness == Brightness.dark ? .15 : .10)
         : BeeCardTheme.of(context).soft;
     final row = BeeTransactionRow(
+      shortSwipeDistance: distances?.horizontal?.short,
+      longSwipeDistance: distances?.horizontal?.long,
       journal: journal,
       compact: ref.watch(compactJournalProvider).valueOrNull ?? false,
       horizontalInset: horizontalInset,

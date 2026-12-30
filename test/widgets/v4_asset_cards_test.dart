@@ -19,6 +19,76 @@ Color? _legendDotColor(WidgetTester tester, int index) {
 }
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets('Android 账户行触碰即反馈，取消、滑动、长按和返回无残留，减少动态效果=$reduced',
+        (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      var taps = 0, edits = 0;
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: nav,
+        theme: beeTheme().copyWith(platform: TargetPlatform.android),
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+            child: child!),
+        home: Scaffold(
+            body: ListView(children: [
+          BeeCompactAccountRow(
+              name: '现金',
+              subtitle: 'CNY',
+              amount: '120.00',
+              icon: const BeeLineIcon('Wallet'),
+              hidden: false,
+              onEdit: () => edits++,
+              onTap: () {
+                taps++;
+                nav.currentState!.push(MaterialPageRoute<void>(
+                    builder: (_) => const Scaffold(body: Text('详情'))));
+              }),
+          const SizedBox(height: 900),
+        ])),
+      ));
+      const key = ValueKey('account-row-press');
+      Color? fill() => (tester
+              .widget<DecoratedBox>(find.byKey(key, skipOffstage: false))
+              .decoration as BoxDecoration)
+          .color;
+      final row = find.text('现金');
+      Future<TestGesture> down() async {
+        final gesture = await tester.startGesture(tester.getCenter(row));
+        await tester.pump(const Duration(milliseconds: 8));
+        expect(fill(), isNot(Colors.transparent));
+        return gesture;
+      }
+
+      await (await down()).cancel();
+      await tester.pump();
+      expect(fill(), Colors.transparent);
+      final drag = await down();
+      await drag.moveBy(const Offset(0, -26));
+      await tester.pump();
+      expect(fill(), Colors.transparent);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect([taps, edits], [0, 0]);
+      await tester.longPress(row);
+      await tester.pumpAndSettle();
+      expect([taps, edits], [0, 1]);
+      expect(fill(), Colors.transparent);
+      await (await down()).up();
+      await tester.pump();
+      expect(fill(), Colors.transparent);
+      await tester.pumpAndSettle();
+      expect([taps, edits], [1, 1]);
+      expect(find.text('详情'), findsOneWidget);
+      nav.currentState!.pop();
+      await tester.pump();
+      expect(fill(), Colors.transparent);
+      await tester.pumpAndSettle();
+      expect(fill(), Colors.transparent);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('下划线选择显式点击且禁用项不触发，小屏大字换行没有横滑', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;

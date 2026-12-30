@@ -12745,7 +12745,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transactionGesturesTitle => '账目手势';
 
   @override
-  String get transactionGesturesSubtitle => '设置点击、左滑和右滑账目的操作';
+  String get transactionGesturesSubtitle => '设置点击操作、左右滑动和上下切换的距离';
+
+  @override
+  String get swipeDistancesTitle => '滑动触发距离';
+
+  @override
+  String get swipeDistanceShort => '账单短滑';
+
+  @override
+  String get swipeDistanceLong => '账单长滑';
+
+  @override
+  String get swipeDistanceVertical => '日期和账户上下滑';
+
+  @override
+  String get swipeDistancesReset => '恢复默认';
 
   @override
   String get transactionGestureTap => '点击';
@@ -26296,7 +26311,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get transactionGesturesTitle => '帳目手勢';
 
   @override
-  String get transactionGesturesSubtitle => '設定點按、左滑和右滑帳目的操作';
+  String get transactionGesturesSubtitle => '設定點按操作、左右滑動和上下切換的距離';
+
+  @override
+  String get swipeDistancesTitle => '滑動觸發距離';
+
+  @override
+  String get swipeDistanceShort => '帳單短滑';
+
+  @override
+  String get swipeDistanceLong => '帳單長滑';
+
+  @override
+  String get swipeDistanceVertical => '日期和帳戶上下滑';
+
+  @override
+  String get swipeDistancesReset => '還原預設值';
 
   @override
   String get transactionGestureTap => '點按';

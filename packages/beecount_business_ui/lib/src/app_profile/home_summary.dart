@@ -26,6 +26,7 @@ class BeeSummaryCard extends StatelessWidget {
       this.onContextTap,
       this.onMonthStep,
       this.monthStepHint = '',
+      this.monthStepDistance = BeeVerticalStepper.defaultThreshold,
       this.onAmountTap,
       this.onPrivacyTap,
       this.privacyLabel});
@@ -36,6 +37,7 @@ class BeeSummaryCard extends StatelessWidget {
   final bool hidden, prominent;
   final ValueChanged<int>? onMonthStep;
   final String monthStepHint;
+  final double monthStepDistance;
 
   Widget _monthControl(Widget child) => onMonthStep == null
       ? child
@@ -43,6 +45,8 @@ class BeeSummaryCard extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: BeeVerticalStepper(
             key: const ValueKey('home-month-stepper'),
+            value: title,
+            threshold: monthStepDistance,
             onStep: onMonthStep!,
             hint: monthStepHint,
             child: child,

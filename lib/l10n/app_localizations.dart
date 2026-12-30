@@ -23685,8 +23685,38 @@ abstract class AppLocalizations {
   /// No description provided for @transactionGesturesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Set what happens when you tap or swipe a transaction.'**
+  /// **'Set tap actions and adjust horizontal and vertical swipe distances.'**
   String get transactionGesturesSubtitle;
+
+  /// No description provided for @swipeDistancesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe distances'**
+  String get swipeDistancesTitle;
+
+  /// No description provided for @swipeDistanceShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short swipe'**
+  String get swipeDistanceShort;
+
+  /// No description provided for @swipeDistanceLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Long swipe'**
+  String get swipeDistanceLong;
+
+  /// No description provided for @swipeDistanceVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and account swipes'**
+  String get swipeDistanceVertical;
+
+  /// No description provided for @swipeDistancesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get swipeDistancesReset;
 
   /// No description provided for @transactionGestureTap.
   ///

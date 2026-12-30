@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
 import '../../../../providers.dart';
+import '../../../../providers/transaction_gesture_preferences.dart';
 import 'recording_accounts.dart';
 import 'recording_save.dart';
 import 'recording_category_section.dart';
@@ -187,6 +188,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
             from.currency.toUpperCase() == to.currency.toUpperCase());
     // Keep a historical cross-currency pair intact until an explicit pick.
     final layout = ref.watch(recordingAccountLayoutProvider);
+    final swipeDistance = ref.watch(verticalSwipeDistanceProvider);
     final swipeAccounts = useRecordingAccountGrid(context) &&
             !_saving &&
             !hasPendingSave &&
@@ -199,8 +201,11 @@ class TransferFormState extends ConsumerState<TransferForm> {
       final selected = isFrom ? _fromAccountId : _toAccountId;
       final other = isFrom ? _toAccountId : _fromAccountId;
       final choices = swipeAccounts.where((item) => item.id != other).toList();
-      if (!choices.any((item) => item.id != selected)) return row;
+      if (!useRecordingAccountGrid(context)) return row;
       return BeeVerticalStepper(
+        value: selected,
+        threshold: swipeDistance,
+        enabled: choices.any((item) => item.id != selected),
         hint: l.recordingSwipeAccount,
         onStep: (step) {
           // Both rows can receive a swipe before the next frame. Ignore a

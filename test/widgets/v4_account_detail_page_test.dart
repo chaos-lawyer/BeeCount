@@ -167,6 +167,67 @@ void main() {
       .widgetList<BeeTransactionRow>(find.byType(BeeTransactionRow))
       .toList();
 
+  testWidgets('Android 从资产进入详情首帧复用真实摘要，延迟流水不展示假数字或可写操作',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(398, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            theme: beeTheme().copyWith(platform: TargetPlatform.android),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const AccountsPage())));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => container.read(allAccountStatsProvider.future));
+    await tester.pumpAndSettle();
+    final row = find.text('日常现金');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    final gate = repo.pageGate = Completer<void>();
+    try {
+      // A local write after the overview query must replace the old snapshot.
+      await tx(type: 'expense', amount: 18, from: cash, category: food);
+      await tester.tap(row);
+      await tester.pump(); // Route installed offstage at t=0.
+      await tester.pump(const Duration(milliseconds: 8));
+      final card = find.byType(BeeAccountSummaryCard);
+      expect(card, findsOneWidget);
+      final element = tester.element(card);
+      BeeAccountSummaryCard summary() =>
+          tester.widget<BeeAccountSummaryCard>(card);
+      expect(model(tester).hasLoaded, isFalse);
+      expect(summary().title, '日常现金');
+      expect(summary().amount, '1,000.00');
+      expect(summary().properties.last.value, '—');
+      expect(summary().properties.last.onPressed, isNull);
+      expect(find.byType(BeeAccountCashflowCard), findsNothing);
+      final l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+      expect(find.text(l.widgetQuickAddLabel), findsNothing);
+      container.read(hideAmountsProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+      expect(summary().amount, '••••');
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      gate.complete();
+      await waitLoaded(tester);
+      expect(tester.element(card), same(element));
+      expect(summary().amount, '••••');
+      container.read(hideAmountsProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      expect(summary().amount, '982.00');
+      expect(summary().properties.last.onPressed, isNotNull);
+      expect(find.text(l.widgetQuickAddLabel), findsOneWidget);
+      expect(find.byType(BeeAccountCashflowCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+      await close(tester);
+    }
+  });
+
   testWidgets('空月份切换全部时保留整页与滚动树，加载结束原位更新', (tester) async {
     await tx(
         type: 'expense',
