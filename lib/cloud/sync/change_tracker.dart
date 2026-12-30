@@ -37,6 +37,9 @@ class ChangeTracker {
 
   ChangeTracker(this.db);
 
+  /// 预取的流水与字典已在本地生效，等顺序同步追上后由引擎删除标记。
+  static const recentPullAction = 'pull_recent';
+
   /// 已知的 user-global 实体类型。recordUserGlobalChange 用白名单校验防止
   /// 调用方误用(把 transaction 之类传进来也能通过,但被 assert 拦住)。
   static const Set<String> _userGlobalEntityTypes = {
@@ -372,6 +375,7 @@ class ChangeTracker {
     final count = await (db.delete(db.localChanges)
           ..where((c) =>
               c.pushedAt.isNotNull() & c.pushedAt.isSmallerThanValue(cutoff) &
+              c.action.equals(recentPullAction).not() &
               const d.CustomExpression<bool>(
                   r"CASE WHEN json_valid(wire_json) THEN coalesce(json_extract(wire_json, '$.saved'), 0) != 1 ELSE 1 END")))
         .go();

@@ -27,6 +27,12 @@ class PullCompleted extends SyncEvent {
   final int applied;
 }
 
+/// 一批最近的交易已经落库，历史页仍在同步。
+class RecentTransactionsApplied extends SyncEvent {
+  const RecentTransactionsApplied(this.count);
+  final int count;
+}
+
 /// push 完成(本地变更已上传到 server)。UI 收到后把「本地有更新」刷回
 /// 「已同步」。与 [PullCompleted] 对称 —— 本地写触发的 auto sync 以 push 为主,
 /// pull 回来自我回声被过滤 applied=0,不能靠 PullCompleted 触发状态刷新。

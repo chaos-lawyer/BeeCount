@@ -28,12 +28,16 @@ class _PausedProvider extends FakeBeeCountCloudProvider {
   Future<BeeCountCloudPullResult> pullChanges({
     int? since,
     int limit = 1000,
+    int recentLimit = 0,
     bool persistCursor = true,
   }) async {
     if (!started.isCompleted) started.complete();
     await resume.future;
-    return super
-        .pullChanges(since: since, limit: limit, persistCursor: persistCursor);
+    return super.pullChanges(
+        since: since,
+        limit: limit,
+        recentLimit: recentLimit,
+        persistCursor: persistCursor);
   }
 }
 

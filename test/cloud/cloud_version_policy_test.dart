@@ -18,6 +18,7 @@ class _UpgradeRequiredProvider extends FakeBeeCountCloudProvider {
   Future<BeeCountCloudPullResult> pullChanges({
     int? since,
     int limit = 500,
+    int recentLimit = 0,
     bool persistCursor = true,
     String? restoreDeviceId,
   }) async {

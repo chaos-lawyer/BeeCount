@@ -232,9 +232,46 @@ Future<Json> checkFullPull(PullServer server) async {
     final target = fixture.id('main');
     final count = fixture.forLedger(fixture.transactions, target).length;
     final ledgerId = await phone.localLedger(target);
+    var recentVisible = 0;
+    phone.provider.beforeSecondPage = (page) async {
+      if (!page.hasMore) return;
+      final recent = page.recentChanges
+          .where((c) => c.entityType == 'transaction')
+          .toList();
+      if (fixture.transactions.length > 500) expect(recent, isNotEmpty);
+      expect(recent.length, lessThanOrEqualTo(100));
+      expect(await phone.engine.appCursor.read(), page.serverCursor);
+      final visible = {
+        for (final tx in await phone.db.select(phone.db.transactions).get())
+          tx.syncId: tx
+      };
+      DateTime? previous;
+      for (final event in recent) {
+        expect(event.changeId, greaterThan(page.serverCursor));
+        final expected = fixture.transactions[event.entitySyncId]!;
+        final when = DateTime.parse(expected['happenedAt'] as String);
+        if (previous != null) expect(when.isAfter(previous), isFalse);
+        previous = when;
+        final row = visible[event.entitySyncId]!;
+        expect(row.amount, expected['amount']);
+        expect(row.happenedAt.toUtc(), when.toUtc());
+        expect(row.accountId, isNotNull);
+        if (expected['categoryId'] != null) expect(row.categoryId, isNotNull);
+        recentVisible++;
+      }
+      expect(
+          (await phone.engine.changeTracker.getUnpushedChanges())
+              .map((c) => c.id)
+              .toSet(),
+          originalPending);
+    };
     final first = await phone.engine
         .downloadAndRestoreToCurrentLedger(ledgerId: ledgerId);
     expect(first.inserted, count);
+    if (fixture.transactions.length > 500) {
+      expect(recentVisible, greaterThan(0));
+    }
+    phone.provider.beforeSecondPage = null;
     await fixture.assertLocal(phone.db);
     final repeated = await phone.engine
         .downloadAndRestoreToCurrentLedger(ledgerId: ledgerId);
@@ -278,6 +315,7 @@ Future<Json> checkFullPull(PullServer server) async {
       'defaultStartup': defaultStartup,
       'withoutCurrentLedger': unselectedStartup,
       'manualWithOtherLocalLedger': {
+        'recentVisibleBeforeSecondPage': recentVisible,
         'addedToTarget': first.inserted,
         'addedOnRepeat': repeated.inserted,
         'untouchedLocalQueueEntries': originalPending.length,

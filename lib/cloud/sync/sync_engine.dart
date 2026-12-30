@@ -54,6 +54,7 @@ part 'sync_engine_profile.dart';
 part 'sync_engine_apply.dart';
 part 'sync_engine_serialization.dart';
 part 'sync_engine_pull.dart';
+part 'sync_engine_recent.dart';
 part 'sync_engine_transaction_moves.dart';
 
 const _uuid = Uuid();
@@ -1068,7 +1069,9 @@ class SyncEngine implements app.SyncService {
     // return,跳过 LookupCache 全表 SELECT(transactions 10k+ 行的 prime
     // 每次都要 200-500ms 主线程时间)。多账本场景这里是大头 — 启动时 5 个
     // ledger 各跑一次 sync,空跑也要 prime 5 次,白白卡 1-2s。
-    final probe = await _readPullPage(nextSince, restoring: restoring);
+    final scope = _receiptScope;
+    final probe = await _readPullPage(nextSince,
+        restoring: restoring, recentLimit: _recentLimit);
     if (probe.changes.isEmpty) {
       if (restoring) {
         await appCursor.commit(probe.serverCursor, restoring: true);
@@ -1085,22 +1088,25 @@ class SyncEngine implements app.SyncService {
 
     try {
       return await _runPullLoop(ledgerId, nextSince,
-          restoring: restoring, firstPage: probe);
+          restoring: restoring, scope: scope, firstPage: probe);
     } finally {
       activePullCache = null;
     }
   }
 
   Future<BeeCountCloudPullResult> _readPullPage(int since,
-          {required bool restoring}) =>
+          {required bool restoring, int recentLimit = 0}) =>
       restoring
-          ? provider.pullRestorePage(since: since, limit: 500)
-          : provider.pullChanges(since: since, limit: 500, persistCursor: false);
+          ? provider.pullRestorePage(
+              since: since, limit: 500, recentLimit: recentLimit)
+          : provider.pullChanges(
+              since: since, limit: 500, recentLimit: recentLimit, persistCursor: false);
 
   Future<int> _runPullLoop(
     String ledgerId,
     int nextSince, {
     required bool restoring,
+    required String scope,
     BeeCountCloudPullResult? firstPage,
   }) async {
     int totalApplied = 0;
@@ -1124,6 +1130,7 @@ class SyncEngine implements app.SyncService {
         logger.info('SyncEngine',
             'pull #$pageIndex: since=$nextSince got ${result.changes.length} hasMore=${result.hasMore} (HTTP ${httpMs}ms)');
       }
+      if (scope.isNotEmpty) _requireReceiptScope(scope);
       if (result.changes.isEmpty) {
         if (restoring) await appCursor.commit(result.serverCursor, restoring: true);
         break;
@@ -1142,6 +1149,9 @@ class SyncEngine implements app.SyncService {
       await appCursor.commit(result.serverCursor,
           restoring: restoring, hasMore: result.hasMore);
       nextSince = result.serverCursor;
+      if (pageIndex == 1 && result.hasMore) {
+        await _applyRecentBills(result, restoring: restoring, scope: scope);
+      }
 
       // 同 change_id 之前如果有未 resolved 错误(server 修了脏数据 + 推新
       // change → apply 通过)→ markResolved 让 UI 不再显示
@@ -1155,6 +1165,7 @@ class SyncEngine implements app.SyncService {
       hasMore = result.hasMore;
     }
 
+    await _clearRecentReceipts(scope, nextSince);
     final totalMs = DateTime.now().difference(loopStart).inMilliseconds;
     if (totalApplied > 0 || pageIndex > 0) {
       logger.info('SyncEngine',

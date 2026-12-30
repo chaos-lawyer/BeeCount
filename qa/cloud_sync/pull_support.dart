@@ -163,22 +163,32 @@ class PullServer {
 class PullObserver extends BeeCountCloudProvider {
   final pages = <PullPage>[];
   Future<int> Function()? readCursor;
+  Future<void> Function(BeeCountCloudPullResult first)? beforeSecondPage;
 
   @override
   Future<BeeCountCloudPullResult> pullChanges(
-      {int? since, int limit = 1000, bool persistCursor = true}) async {
+      {int? since,
+      int limit = 1000,
+      int recentLimit = 0,
+      bool persistCursor = true}) async {
+    if (pages.length == 1) await beforeSecondPage?.call(pages.first.result);
     final before = await readCursor?.call();
-    final result = await super
-        .pullChanges(since: since, limit: limit, persistCursor: persistCursor);
+    final result = await super.pullChanges(
+        since: since,
+        limit: limit,
+        recentLimit: recentLimit,
+        persistCursor: persistCursor);
     pages.add(PullPage(since ?? 0, before, limit, result));
     return result;
   }
 
   @override
   Future<BeeCountCloudPullResult> pullRestorePage(
-      {required int since, required int limit}) async {
+      {required int since, required int limit, int recentLimit = 0}) async {
+    if (pages.length == 1) await beforeSecondPage?.call(pages.first.result);
     final before = await readCursor?.call();
-    final result = await super.pullRestorePage(since: since, limit: limit);
+    final result = await super.pullRestorePage(
+        since: since, limit: limit, recentLimit: recentLimit);
     pages.add(PullPage(since, before, limit, result, restoring: true));
     return result;
   }
