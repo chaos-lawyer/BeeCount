@@ -11,8 +11,10 @@ import '../../data/db.dart';
 import '../../data/ledger_category_preferences.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
+import '../../data/repositories/local/local_transaction_repository.dart';
 import '../../providers.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
+import '../ai/task_center/ai_duplicate_candidates.dart';
 import '../ai/task_center/ai_task_models.dart';
 
 part 'page_rule_mapping.dart';
@@ -416,22 +418,19 @@ class PageRuleLedger {
     return result;
   }
 
-  /// Cross-source proximity is a review hint only. Never merge or discard on
-  /// amount, merchant, or wall-clock alone, even for matching payment methods.
+  /// Same-day matches are review hints. Only the source order/receipt ID
+  /// identifies a replay, even when amount and payment method match.
   static Future<({Transaction? booked, AiRecognitionDraft? pending})?>
       candidateFor(BeeDatabase db, AiRecognitionDraft d) async {
-    const span = Duration(minutes: 10);
-    final start = d.happenedAt.subtract(span);
-    final end = d.happenedAt.add(span);
-    final booked = await (db.select(db.transactions)
+    final matches = await (db.select(db.transactions)
           ..where((t) =>
               t.ledgerId.equals(d.ledgerId) &
               t.type.equals(d.type) &
-              t.happenedAt.isBetweenValues(start, end) &
+              t.happenedAt.onTransactionDay(d.happenedAt) &
               t.amount.isBetweenValues(d.amount - 0.004, d.amount + 0.004) &
-              (t.currencyCode.isNull() | t.currencyCode.equals('CNY')))
-          ..limit(1))
-        .getSingleOrNull();
+              (t.currencyCode.isNull() | t.currencyCode.equals('CNY'))))
+        .get();
+    final booked = AiDuplicateCandidates.bestBooked(d, matches);
     if (booked != null) return (booked: booked, pending: null);
     final pending = await (db.select(db.aiRecognitionDrafts)
           ..where((t) =>
@@ -439,16 +438,16 @@ class PageRuleLedger {
               t.ledgerId.equals(d.ledgerId) &
               t.type.equals(d.type) &
               t.id.equals(d.id).not() &
-              t.happenedAt.isBetweenValues(start, end) &
+              t.happenedAt.onTransactionDay(d.happenedAt) &
               t.amount.isBetweenValues(d.amount - 0.004, d.amount + 0.004) &
               (t.currencyCode.isNull() | t.currencyCode.equals('CNY'))))
         .get();
-    for (final other in pending) {
-      if (!isPageId(other.id) || _meta(other)['owner'] == _meta(d)['owner']) {
-        return (booked: null, pending: other);
-      }
-    }
-    return null;
+    final owner = _meta(d)['owner'];
+    final other = AiDuplicateCandidates.bestPending(
+        d,
+        pending
+            .where((row) => !isPageId(row.id) || _meta(row)['owner'] == owner));
+    return other == null ? null : (booked: null, pending: other);
   }
 
   Future<void> _flagDuplicate(AiRecognitionDraft d) async {

@@ -449,6 +449,36 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  scenario('文件导入按自然日逐笔匹配，已记录与非收支分别提示并计入后台统计', (t) async {
+    final time = DateTime(2026, 10, 20, 22, 45);
+    await repo.addTransaction(
+        ledgerId: 1, type: 'expense', amount: 32.5, happenedAt: time);
+    await chooseAndConfirm(t,
+        csv: '$_header\n'
+            '2026-10-20 01:10:00,支出,32.50,CNY,,,,,,,,\n'
+            '2026-10-20 10:03:25,支出,32.50,CNY,,,,,,,,\n'
+            '2026-10-21,不计收支,10,CNY,,,,,,,,');
+    await t.tap(find.text(l.importStartImport));
+    await flush(t);
+    final container = ProviderScope.containerOf(
+        t.element(find.byType(ImportConfirmPage)),
+        listen: false);
+    await t.tap(find.widgetWithText(FilledButton, l.importStartImport).last);
+    await flush(t, cycles: 20);
+    expect(find.textContaining(l.importDuplicateTransactions(1)), findsOneWidget);
+    expect(find.textContaining(l.importSkippedNonTransactionTypes(1)),
+        findsOneWidget);
+    final progress = container.read(importProgressProvider);
+    expect((progress.done, progress.ok, progress.fail, progress.skipped,
+        progress.duplicates), (3, 1, 0, 2, 1));
+    final txs = await db.select(db.transactions).get();
+    expect(txs.map((t) => t.happenedAt),
+        unorderedEquals([time, DateTime(2026, 10, 20, 1, 10)]));
+    await t.tap(find.text(l.commonConfirm));
+    await t.pump(const Duration(seconds: 6));
+    await t.pumpAndSettle();
+  });
+
   scenario('未知类型跳过后显示详细结果并等待确认', (t) async {
     await chooseAndConfirm(t,
         csv: '$_csv\n2026-10-21,不计收支,10,CNY,QA 餐饮,,QA 现金,,,跳过,,');

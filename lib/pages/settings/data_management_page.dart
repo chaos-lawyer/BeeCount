@@ -31,7 +31,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
     final l = AppLocalizations.of(context),
         p = ref.watch(importProgressProvider);
     final complete = !p.running && p.total > 0,
-        allOk = complete && p.done == p.total && p.fail == 0;
+        allOk = complete && p.done == p.total && p.fail == 0 && p.skipped == 0;
     Widget menu(String title, String icon, Widget page, [String? subtitle]) =>
         BeeMenuRow(
             title: title,
@@ -66,7 +66,14 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
         : allOk
             ? l.mineImportCompleteAllSuccess
             : complete
-                ? '${l.commonSuccess} ${p.ok}，${l.commonFailed} ${p.fail}'
+                ? [
+                    '${l.commonSuccess} ${p.ok}',
+                    if (p.fail > 0) '${l.commonFailed} ${p.fail}',
+                    if (p.duplicates > 0)
+                      l.importDuplicateTransactions(p.duplicates),
+                    if (p.skipped > p.duplicates)
+                      l.importSkippedNonTransactionTypes(p.skipped - p.duplicates)
+                  ].join(' · ')
                 : null;
     return V4PageScaffold(
         body: Column(children: [

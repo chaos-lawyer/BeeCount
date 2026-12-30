@@ -13,6 +13,7 @@ import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/data/repositories/transaction_repository.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
 import 'package:beecount/services/attachment_service.dart';
@@ -138,6 +139,236 @@ void main() {
     return f;
   }
 
+  test('本地自然日使用相邻零点，接受 UTC 时间且兼容夏令时切换与跨年', () {
+    for (final local in [
+      DateTime(2026, 3, 8, 23, 59, 59),
+      DateTime(2026, 11, 1, 0, 0, 1),
+      DateTime(2026, 12, 31, 23, 59, 59),
+    ]) {
+      final day = localTransactionDay(local.toUtc());
+      expect(day.start, DateTime(local.year, local.month, local.day));
+      expect(
+          day.endExclusive, DateTime(local.year, local.month, local.day + 1));
+      expect(day.start.isUtc, isFalse);
+    }
+  });
+
+  test('直记截图同日多笔先匹配商户，再选时间最近的一笔，混合批次及原图保留供核对', () async {
+    final midnight = DateTime(2026, 12, 14);
+    final late = DateTime(2026, 12, 14, 23, 59, 59);
+    Future<int> existing(DateTime time, String note) => repo.addTransaction(
+        ledgerId: ledgerId,
+        type: 'expense',
+        amount: 43.50,
+        happenedAt: time,
+        note: note);
+    await existing(late, '其他商户');
+    await existing(midnight, '茶 餐厅');
+    final closest = await existing(DateTime(2026, 12, 14, 22), '茶餐厅');
+    var calls = 0;
+    engine.onImage = (file) async {
+      calls++;
+      expect(await file.readAsString(), 'compressed');
+      return [
+        BillInfo(
+            amount: -43.50,
+            type: BillType.expense,
+            category: '餐饮',
+            account: '微信零钱',
+            time: late.toUtc(),
+            note: '茶餐厅'),
+        BillInfo(
+            amount: -5,
+            type: BillType.expense,
+            category: '交通',
+            account: '微信零钱',
+            time: late,
+            note: '地铁'),
+      ];
+    };
+    final id = await service.enqueueImage(
+        originalFile: await makeTempFile('source.jpg', 'original'),
+        recognitionFile: await makeTempFile('recognition.jpg', 'compressed'),
+        sourceType: AiTaskSourceType.screenshot,
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['image', 'ai'],
+        reviewBeforeSave: false,
+        autoAddAttachment: true,
+        keepOriginal: true);
+    final result = (await service.waitForTask(id))!;
+    expect(result.task.status, AiTaskStatus.pendingReview);
+    expect(result.pendingDrafts, hasLength(2));
+    final match = result.pendingDrafts.first;
+    expect(match.warnings, contains(AiDraftWarning.possibleDuplicate));
+    expect((await service.candidateFor(match))?.booked?.id, closest);
+    expect(result.pendingDrafts.last.warnings,
+        isNot(contains(AiDraftWarning.possibleDuplicate)));
+    expect(await db.select(db.transactions).get(), hasLength(3));
+    expect(result.task.recognitionMediaPath, isNull);
+    expect(await File(result.task.stagedMediaPath!).readAsString(), 'original');
+    expect(await service.confirmTask(id), (confirmed: 1, skipped: 1));
+    expect(await service.protectedMediaTaskIds(), contains(id));
+    final newId = (await service.confirmDraft(match.id))!;
+    expect((await repo.getTransactionById(newId))!.happenedAt, late);
+    expect(await db.select(db.transactions).get(), hasLength(5));
+    expect(await db.select(db.transactionAttachments).get(), hasLength(2));
+    expect(await File(result.task.stagedMediaPath!).exists(), isFalse);
+    expect(calls, 1);
+  });
+
+  test('语音直记跨日相差一秒仍入账，同日不同金额、方向、账本、币种、账户互不影响', () async {
+    final day = DateTime(2027, 1, 1);
+    final otherId = await repo.createAccount(ledgerId: ledgerId, name: '银行卡');
+    final otherLedger = await repo.createLedger(name: '其他账本');
+    Future<int> add(
+            {DateTime? at,
+            int? ledger,
+            int? account,
+            String? currency,
+            String type = 'expense',
+            double amount = 25}) =>
+        repo.addTransaction(
+            ledgerId: ledger ?? ledgerId,
+            type: type,
+            amount: amount,
+            happenedAt: at ?? day,
+            accountId: account,
+            currencyCode: currency);
+    await add(at: day.subtract(const Duration(seconds: 1)));
+    await add(ledger: otherLedger);
+    await add(type: 'income');
+    await add(amount: 25.01);
+    await add(currency: 'USD');
+    await add(account: otherId);
+    engine.onAudio =
+        (_) async => AudioExtractionResult(recognizedText: '微信支付餐费25元', bills: [
+              BillInfo(
+                  amount: -25,
+                  type: BillType.expense,
+                  account: '微信零钱',
+                  time: day.toUtc(),
+                  category: '餐饮')
+            ]);
+    final id = await service.enqueueAudio(
+        audioFile: await makeTempFile('new.wav', 'voice'),
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['voice', 'ai'],
+        reviewBeforeSave: false);
+    final done = (await service.waitForTask(id))!;
+    expect(done.task.status, AiTaskStatus.autoBooked);
+    final tx = (await repo
+        .getTransactionById(done.drafts.single.confirmedTransactionId!))!;
+    expect(tx.happenedAt, day);
+    expect(tx.accountId, isNot(otherId));
+    expect(await db.select(db.transactions).get(), hasLength(7));
+  });
+
+  test('多图直记首张正常入账，第二张同日相同消费可重试并保留独立原单', () async {
+    var calls = 0;
+    engine.onImage = (_) async {
+      calls++;
+      if (calls == 2) throw Exception('超时');
+      return [
+        BillInfo(
+            amount: -31,
+            type: BillType.expense,
+            category: '餐饮',
+            time: DateTime(2026, 12, 14, calls == 1 ? 1 : 22))
+      ];
+    };
+    Future<String> queue(String name) async => service.enqueueImage(
+        originalFile: await makeTempFile(name, name),
+        sourceType: AiTaskSourceType.image,
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['image', 'ai'],
+        reviewBeforeSave: false,
+        autoAddAttachment: false,
+        keepOriginal: true);
+    final first = await queue('first.png');
+    final next = await queue('next.png');
+    expect((await service.waitForTask(first))!.task.status,
+        AiTaskStatus.autoBooked);
+    expect((await service.waitForTask(next))!.task.status, AiTaskStatus.failed);
+    expect(await service.retryTask(next), isTrue);
+    final retried = (await service.waitForTask(next))!;
+    expect(retried.task.status, AiTaskStatus.pendingReview);
+    expect(retried.pendingDrafts.single.warnings,
+        contains(AiDraftWarning.possibleDuplicate));
+    expect(await db.select(db.transactions).get(), hasLength(1));
+    expect(
+        await service.confirmDraft(retried.pendingDrafts.single.id), isNotNull);
+    expect(await db.select(db.transactions).get(), hasLength(2));
+    expect(calls, 3);
+  });
+
+  test('语音直记同日转账先核对两个账户，时间更近的不同转入卡不替代原单', () async {
+    final source = (await repo.getAllAccounts()).single;
+    final target = await repo.createAccount(ledgerId: ledgerId, name: '工资卡');
+    final other = await repo.createAccount(ledgerId: ledgerId, name: '储蓄卡');
+    Future<int> transfer(int? to, int hour) => repo.addTransaction(
+        ledgerId: ledgerId,
+        type: 'transfer',
+        amount: 32,
+        accountId: source.id,
+        toAccountId: to,
+        happenedAt: DateTime(2026, 12, 14, hour));
+    final original = await transfer(target, 1);
+    await transfer(other, 18);
+    await transfer(null, 17);
+    engine.onAudio = (_) async =>
+        AudioExtractionResult(recognizedText: '微信零钱转工资卡32元', bills: [
+          BillInfo(
+              amount: 32,
+              type: BillType.transfer,
+              fromAccount: source.name,
+              toAccount: '工资卡',
+              time: clock)
+        ]);
+    final id = await service.enqueueAudio(
+        audioFile: await makeTempFile('transfer.wav', 'voice'),
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['voice', 'ai'],
+        reviewBeforeSave: false);
+    final task = (await service.waitForTask(id))!;
+    expect(task.task.status, AiTaskStatus.pendingReview);
+    expect(task.task.rawText, '微信零钱转工资卡32元');
+    final draft = task.pendingDrafts.single;
+    expect(draft.toAccountId, target);
+    expect((await service.candidateFor(draft))?.booked?.id, original);
+    expect(await db.select(db.transactions).get(), hasLength(3));
+  });
+
+  test('文本直记同批早晚两笔进入待确认，次日零点同额不重复', () async {
+    engine.onText = (_) async => [
+          for (final at in [
+            DateTime(2026, 12, 14),
+            DateTime(2026, 12, 14, 23, 59, 59),
+            DateTime(2026, 12, 15)
+          ])
+            BillInfo(
+                amount: -25, type: BillType.expense, category: '餐饮', time: at),
+        ];
+    final id = await service.enqueueText(
+        text: '三笔餐费各25元',
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['ai'],
+        reviewBeforeSave: false);
+    final pending = (await service.waitForTask(id))!.pendingDrafts;
+    expect(pending, hasLength(3));
+    expect((await service.candidateFor(pending[1]))?.pending?.id,
+        pending.first.id);
+    expect(await service.candidateFor(pending[2]), isNull);
+    expect(await service.confirmTask(id), (confirmed: 2, skipped: 1));
+    expect(await service.confirmTask(id, onlyDraftIds: {pending[1].id}),
+        (confirmed: 1, skipped: 0));
+    expect(await db.select(db.transactions).get(), hasLength(3));
+  });
+
   test('默认 auto_book 模式：自动写入正式账本、生成历史并回收暂存图', () async {
     engine.onImage = (_) async => [
           BillInfo(
@@ -196,7 +427,7 @@ void main() {
               type: BillType.expense,
               category: '未知冷门分类',
               account: null,
-              time: DateTime(2026, 12, 14, 12, 18),
+              time: DateTime(2026, 12, 14, 22, 18),
               note: '神秘冷门物品',
             ),
           ],
@@ -504,7 +735,12 @@ void main() {
     expect(await service.getTaskWithDrafts(expiredDoneId), isNull);
   });
 
-  test('前台 waiter 解绑（转入后台）后，完成时正常推送前台 Toast 事件', () async {
+  test('自动入账转入后台，同日重复时通知待确认且不直接写入', () async {
+    await repo.addTransaction(
+        ledgerId: ledgerId,
+        type: 'expense',
+        amount: 25,
+        happenedAt: DateTime(2026, 12, 14));
     final gate = Completer<void>();
     engine.onText = (_) async {
       await gate.future;
@@ -532,7 +768,7 @@ void main() {
       ledgerId: ledgerId,
       ledgerName: '默认账本',
       billingTypes: const ['ai'],
-      reviewBeforeSave: true,
+      reviewBeforeSave: false,
     );
     final waiterFuture = service.waitForTask(id);
     // 模拟用户点「转入后台」
@@ -547,6 +783,7 @@ void main() {
     expect(event.taskId, id);
     expect(event.status, AiTaskStatus.pendingReview);
     expect(event.savedOrPendingCount, 1);
+    expect(await db.select(db.transactions).get(), hasLength(1));
   });
 
   test('语音转写成功后若文本提取抛出异常，标记为 failed 且保留原文与错误原因', () async {

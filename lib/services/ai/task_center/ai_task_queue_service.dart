@@ -19,6 +19,7 @@ import '../../automation/page_rule_ledger.dart';
 import '../../system/logger_service.dart';
 import '../ai_bookkeeper.dart';
 import '../bookkeeping_result.dart';
+import 'ai_duplicate_candidates.dart';
 import 'ai_task_background_bridge.dart';
 import 'ai_task_media_store.dart';
 import 'ai_task_models.dart';
@@ -563,16 +564,13 @@ class AiTaskQueueService {
 
     String? recognizedText = task.rawText;
     try {
-      if (AiTaskSourceType.isImageLike(task.sourceType) &&
-          task.landingMode == AiTaskLandingMode.autoBook) {
-        await _executeImageAutoBook(task, sw);
-        return;
-      }
-
       List<BillInfo> bills;
 
       if (AiTaskSourceType.isImageLike(task.sourceType)) {
-        final imagePath = task.recognitionMediaPath ?? task.stagedMediaPath;
+        final copy = task.recognitionMediaPath;
+        final imagePath = copy != null && await File(copy).exists()
+            ? copy
+            : task.stagedMediaPath;
         if (imagePath == null || !await File(imagePath).exists()) {
           throw StateError(_l10nResolver().aiTaskErrorMediaMissing);
         }
@@ -637,20 +635,29 @@ class AiTaskQueueService {
       }
 
       await _updateStage(task.id, AiTaskStage.matching);
-      final billingTypes = _decodeStringList(task.billingTypesJson);
-
-      if (task.landingMode == AiTaskLandingMode.autoBook) {
+      // Use one precise timestamp when a provider omitted the time, even
+      // if recognition finishes on the other side of local midnight.
+      final fallback = _now();
+      bills = [
+        for (final b in bills) b.time == null ? b.copyWith(time: fallback) : b
+      ];
+      final review = await _reviewDrafts(task, bills, recognizedText);
+      if (_cancelledIds.remove(task.id)) {
+        await _finalizeCancelled(task.id);
+        return;
+      }
+      if (review == null) {
         await _persistAutoBook(
           task: task,
           bills: bills,
-          billingTypes: billingTypes,
+          billingTypes: _decodeStringList(task.billingTypesJson),
           recognizedText: recognizedText,
           elapsedMs: elapsedMs,
         );
       } else {
         await _savePendingReviewDrafts(
           task: task,
-          bills: bills,
+          drafts: review,
           recognizedText: recognizedText,
           elapsedMs: elapsedMs,
         );
@@ -685,75 +692,6 @@ class AiTaskQueueService {
       ));
       await _finishAndNotify(task);
     }
-  }
-
-  /// 图片自动入账路径：直接复用 `AiBookkeeper.fromImage` 主链路（兼顾生产与 mock 契约）。
-  Future<void> _executeImageAutoBook(
-    AiRecognitionTask task,
-    Stopwatch sw,
-  ) async {
-    final imagePath = task.recognitionMediaPath ?? task.stagedMediaPath;
-    if (imagePath == null || !await File(imagePath).exists()) {
-      throw StateError(_l10nResolver().aiTaskErrorMediaMissing);
-    }
-    await _updateStage(task.id, AiTaskStage.inferring);
-
-    final l10n = _l10nResolver();
-    final billingTypes = _decodeStringList(task.billingTypesJson);
-    final shouldAttach = task.autoAddAttachment &&
-        task.stagedMediaPath != null &&
-        await File(task.stagedMediaPath!).exists();
-
-    final result = await _bookkeeper.fromImage(
-      image: File(imagePath),
-      ledgerId: task.targetLedgerId,
-      billingTypes: billingTypes,
-      billGuard: PromptBuilder.billGuardForImage,
-      l10n: l10n,
-      onSaved: shouldAttach && _attachmentService != null
-          ? (txId, _) async {
-              await _attachmentService.saveAttachment(
-                transactionId: txId,
-                sourceFile: File(task.stagedMediaPath!),
-                index: 0,
-                urgent: AiTaskSourceType.isBackgroundTrigger(task.sourceType),
-              );
-            }
-          : null,
-    );
-
-    await _mediaStore.deleteRecognitionCopy(task.recognitionMediaPath);
-    if (_cancelledIds.remove(task.id)) {
-      await _finalizeCancelled(task.id);
-      return;
-    }
-
-    sw.stop();
-    final elapsedMs = sw.elapsedMilliseconds;
-    final finishedAt = _now();
-    if (!result.success) {
-      await (_db.update(_db.aiRecognitionTasks)
-            ..where((t) => t.id.equals(task.id)))
-          .write(AiRecognitionTasksCompanion(
-        status: const Value(AiTaskStatus.noBill),
-        stage: const Value(null),
-        recognitionMediaPath: const Value(null),
-        elapsedMs: Value(elapsedMs),
-        finishedAt: Value(finishedAt),
-        updatedAt: Value(finishedAt),
-      ));
-      await _finishAndNotify(task);
-      return;
-    }
-
-    await _recordAutoBookHistory(
-      task: task,
-      result: result,
-      recognizedText: task.rawText,
-      shouldAttach: shouldAttach,
-      elapsedMs: elapsedMs,
-      finishedAt: finishedAt,
-    );
   }
 
   Future<void> _persistAutoBook({
@@ -886,23 +824,72 @@ class AiTaskQueueService {
     );
   }
 
+  /// Keep the whole image together if one line needs review. Nothing is
+  /// posted or discarded until the user has seen the potential duplicate.
+  Future<List<AiRecognitionDraft>?> _reviewDrafts(
+      AiRecognitionTask task, List<BillInfo> bills, String? sourceText) async {
+    final auto = task.landingMode == AiTaskLandingMode.autoBook;
+    final candidates = AiDuplicateCandidates(_db, _repo, task.targetLedgerId);
+    if (auto && !await candidates.needsReviewCheck(bills)) return null;
+    final resolved = await _bookkeeper.resolveDraftsForReview(
+      bills: bills,
+      ledgerId: task.targetLedgerId,
+      sourceText: sourceText,
+    );
+    final drafts = <AiRecognitionDraft>[];
+    var duplicate = false;
+    for (final d in resolved) {
+      var draft = AiRecognitionDraft(
+        id: _uuid.v4(),
+        taskId: task.id,
+        sortIndex: drafts.length,
+        status: AiDraftStatus.pending,
+        type: d.type,
+        amount: d.amount,
+        currencyCode: d.currencyCode,
+        happenedAt: d.happenedAt,
+        note: d.note,
+        ledgerId: d.ledgerId,
+        categoryId: d.categoryId,
+        categoryName: d.categoryName,
+        accountId: d.accountId,
+        accountName: d.accountName,
+        toAccountId: d.toAccountId,
+        toAccountName: d.toAccountName,
+        attachSourceImage: task.autoAddAttachment &&
+            AiTaskSourceType.isImageLike(task.sourceType),
+        warningsJson: jsonEncode(d.warnings),
+        rawBillJson: jsonEncode(d.bill.toJson()),
+      );
+      if (await candidates.find(draft, earlier: drafts) != null) {
+        duplicate = true;
+        draft = draft.copyWith(
+            warningsJson:
+                jsonEncode([...d.warnings, AiDraftWarning.possibleDuplicate]));
+      }
+      drafts.add(draft);
+    }
+    return auto && !duplicate ? null : drafts;
+  }
+
   Future<void> _savePendingReviewDrafts({
     required AiRecognitionTask task,
-    required List<BillInfo> bills,
+    required List<AiRecognitionDraft> drafts,
     required String? recognizedText,
     required int elapsedMs,
   }) async {
-    final resolvedDrafts = await _bookkeeper.resolveDraftsForReview(
-      bills: bills,
-      ledgerId: task.targetLedgerId,
-      sourceText: recognizedText,
-    );
     final finishedAt = _now();
-    if (resolvedDrafts.isEmpty) {
+    await _db.transaction(() async {
+      await (_db.delete(_db.aiRecognitionDrafts)
+            ..where((d) => d.taskId.equals(task.id)))
+          .go();
+      await _db
+          .batch((batch) => batch.insertAll(_db.aiRecognitionDrafts, drafts));
       await (_db.update(_db.aiRecognitionTasks)
             ..where((t) => t.id.equals(task.id)))
           .write(AiRecognitionTasksCompanion(
-        status: const Value(AiTaskStatus.noBill),
+        status: Value(
+            drafts.isEmpty ? AiTaskStatus.noBill : AiTaskStatus.pendingReview),
         stage: const Value(null),
         recognitionMediaPath: const Value(null),
         rawText: Value(recognizedText),
@@ -910,124 +897,14 @@ class AiTaskQueueService {
         finishedAt: Value(finishedAt),
         updatedAt: Value(finishedAt),
       ));
-      await _finishAndNotify(task);
-      return;
-    }
-
-    await (_db.delete(_db.aiRecognitionDrafts)
-          ..where((d) => d.taskId.equals(task.id)))
-        .go();
-
-    for (var i = 0; i < resolvedDrafts.length; i++) {
-      final d = resolvedDrafts[i];
-      final warnings = List<String>.of(d.warnings);
-      if (await _possibleDuplicate(
-        ledgerId: d.ledgerId,
-        type: d.type,
-        amount: d.amount,
-        happenedAt: d.happenedAt,
-        currency:d.currencyCode, accountId:d.accountId, toAccountId:d.toAccountId,
-        note:d.note, taskId:task.id, index:i,
-      ) != null) {
-        warnings.add(AiDraftWarning.possibleDuplicate);
-      }
-      await _db.into(_db.aiRecognitionDrafts).insert(
-            AiRecognitionDraftsCompanion.insert(
-              id: _uuid.v4(),
-              taskId: task.id,
-              sortIndex: Value(i),
-              status: AiDraftStatus.pending,
-              type: d.type,
-              amount: d.amount,
-              currencyCode: Value(d.currencyCode),
-              happenedAt: d.happenedAt,
-              note: Value(d.note),
-              ledgerId: d.ledgerId,
-              categoryId: Value(d.categoryId),
-              categoryName: Value(d.categoryName),
-              accountId: Value(d.accountId),
-              accountName: Value(d.accountName),
-              toAccountId: Value(d.toAccountId),
-              toAccountName: Value(d.toAccountName),
-              attachSourceImage: Value(task.autoAddAttachment &&
-                  AiTaskSourceType.isImageLike(task.sourceType)),
-              warningsJson: Value(jsonEncode(warnings)),
-              rawBillJson: Value(jsonEncode(d.bill.toJson())),
-            ),
-          );
-    }
-
-    await (_db.update(_db.aiRecognitionTasks)
-          ..where((t) => t.id.equals(task.id)))
-        .write(AiRecognitionTasksCompanion(
-      status: const Value(AiTaskStatus.pendingReview),
-      stage: const Value(null),
-      recognitionMediaPath: const Value(null),
-      rawText: Value(recognizedText),
-      elapsedMs: Value(elapsedMs),
-      finishedAt: Value(finishedAt),
-      updatedAt: Value(finishedAt),
-    ));
-
+    });
     await _finishAndNotify(task);
   }
 
-  /// Filter by currency and known account first. Merchant text can differ
-  /// between a bank notification and a receipt, so use it to rank candidates.
-  Future<({Transaction? booked, AiRecognitionDraft? pending})?> _possibleDuplicate({
-    required int ledgerId, required String type, required double amount,
-    required DateTime happenedAt, required String? currency,
-    required int? accountId, required int? toAccountId, required String? note,
-    required String taskId, required int index,
-  }) async {
-    final start = happenedAt.subtract(const Duration(minutes: 10));
-    final end = happenedAt.add(const Duration(minutes: 10));
-    final base = (await _repo.getLedgerById(ledgerId))?.currency ?? 'CNY';
-    String code(String? value) => (value?.isNotEmpty == true ? value! : base).toUpperCase();
-    bool matches(double value, String? unit, int? account, int? to) =>
-        (value - amount).abs() < 0.005 && code(unit) == code(currency) &&
-        (accountId == null || account == null || account == accountId) &&
-        (toAccountId == null || to == null || to == toAccountId);
-    String merchant(String? value) =>
-        (value ?? '').toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    int score(Transaction t) =>
-        (note?.isNotEmpty == true && merchant(t.note) == merchant(note) ? 2 : 0) +
-        (t.accountId != null && accountId == t.accountId ? 1 : 0);
-    final nearby = await (_db.select(_db.transactions)
-          ..where((t) => t.ledgerId.equals(ledgerId) & t.type.equals(type) &
-              t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerOrEqualValue(end)))
-        .get();
-    final candidates = nearby.where((t) =>
-        matches(t.amount, t.currencyCode, t.accountId, t.toAccountId)).toList()
-      ..sort((a,b) {
-        final byScore = score(b).compareTo(score(a));
-        if (byScore != 0) return byScore;
-        return a.happenedAt.difference(happenedAt).abs().compareTo(
-            b.happenedAt.difference(happenedAt).abs());
-      });
-    if (candidates.isNotEmpty) return (booked:candidates.first, pending:null);
-    if (index > 0) {
-      final earlier = await (_db.select(_db.aiRecognitionDrafts)
-        ..where((t) => t.taskId.equals(taskId) & t.sortIndex.isSmallerThanValue(index) &
-            t.status.equals(AiDraftStatus.pending) & t.ledgerId.equals(ledgerId) &
-            t.type.equals(type) & t.happenedAt.isBiggerOrEqualValue(start) &
-            t.happenedAt.isSmallerOrEqualValue(end))).get();
-      for (final d in earlier) {
-        if (matches(d.amount,d.currencyCode,d.accountId,d.toAccountId)) {
-          return (booked:null,pending:d);
-        }
-      }
-    }
-    return null;
-  }
-
-  Future<({Transaction? booked, AiRecognitionDraft? pending})?> candidateFor(
-      AiRecognitionDraft d) => PageRuleLedger.isPageId(d.taskId)
+  Future<AiDuplicateCandidate?> candidateFor(AiRecognitionDraft d) =>
+      PageRuleLedger.isPageId(d.taskId)
           ? PageRuleLedger.candidateFor(_db, d)
-          : _possibleDuplicate(
-        ledgerId:d.ledgerId, type:d.type, amount:d.amount, happenedAt:d.happenedAt,
-        currency:d.currencyCode, accountId:d.accountId, toAccountId:d.toAccountId,
-        note:d.note, taskId:d.taskId, index:d.sortIndex);
+          : AiDuplicateCandidates(_db, _repo, d.ledgerId).find(d);
 
   /// Claim just this draft. A failed attachment stays in the review queue.
   Future<bool> attachDuplicate(AiRecognitionDraft draft, Transaction reviewed) async {

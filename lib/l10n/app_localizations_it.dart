@@ -1481,6 +1481,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String importDuplicateTransactions(int count) {
+    return 'Skipped $count entries already recorded';
+  }
+
+  @override
   String importSkippedNonTransactionTypes(int count) {
     return 'Saltate $count voci che non sono movimenti (debiti, ecc.)';
   }

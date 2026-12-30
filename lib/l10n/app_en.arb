@@ -852,6 +852,14 @@
   "importBackgroundImport": "Background Import",
   "importCancelled": "Import Cancelled",
   "importCompleted": "Import Completed{cancelled}, success {ok}, failed {fail}",
+  "importDuplicateTransactions": "Skipped {count} entries already recorded",
+  "@importDuplicateTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importSkippedNonTransactionTypes": "Skipped {count} non-transaction records (debts, etc.)",
   "@importSkippedNonTransactionTypes": {
     "placeholders": {
@@ -4940,7 +4948,7 @@
   "positiveAssetBalance": "Positive asset balances",
   "negativeAssetBalanceHint": "Negative account balances are deducted from total assets.",
   "importAccountCurrencyPreview": "Confirm account currencies",
-  "importAccountCurrencyPreviewHint": "Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.",
+  "importAccountCurrencyPreviewHint": "Conflicting currencies get separate accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency. Each existing entry matches one row with the same day and details, preferring the closest time.",
   "importCurrencyInvalid": "Invalid currency; correct this row:",
   "transactionReceiptAction": "Generate receipt",
   "transactionReceiptTitle": "Transaction receipt",
@@ -6534,8 +6542,8 @@
   "smartBillingBackgroundModeDesc": "Get notified when recognition finishes.",
   "smartBillingReviewModeTitle": "Review before saving",
   "smartBillingReviewModeDesc": "When off, each method follows its own rules.",
-  "smartBillingModeSummaryDefault": "Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.",
-  "smartBillingModeSummaryBgAuto": "Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.",
+  "smartBillingModeSummaryDefault": "Foreground · Auto-save (default)\nA possible duplicate sends the whole batch for review. Tap “Background” to leave the dialog.",
+  "smartBillingModeSummaryBgAuto": "Background · Auto-save\nGet notified when done. A possible duplicate sends the whole batch for review. Retry failed tasks in Task Center.",
   "smartBillingModeSummaryFgReview": "Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.",
   "smartBillingModeSummaryBgReview": "Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.",
   "smartBillingNoTasks": "All caught up",
@@ -6665,7 +6673,7 @@
   "aiTaskStageInferring": "Extracting bill details…",
   "aiTaskStageMatching": "Matching category & account…",
   "aiTaskRunningHintReview": "Results will wait in Review; you can leave this page",
-  "aiTaskRunningHintAuto": "Will auto-save and notify you; you can leave this page",
+  "aiTaskRunningHintAuto": "You can leave this page. We’ll notify you when done. A possible duplicate sends the whole batch for review.",
   "aiTaskQueueSerialHint": "Runs serially to keep device memory safe",
   "aiTaskEvidenceImageTitle": "Original receipt saved locally",
   "aiTaskEvidenceImageSubtitle": "Tap to inspect · Attached automatically on save",
@@ -6733,7 +6741,7 @@
   "aiTaskEmptyDoneTitle": "No history in the last 7 days",
   "aiTaskEmptyDoneDesc": "Confirmed, auto-saved, and ignored tasks are kept locally for 7 days.",
   "aiTaskToastQueuedReview": "Queued in background; results will wait for review",
-  "aiTaskToastQueuedAuto": "Queued in background; will auto-save and notify you",
+  "aiTaskToastQueuedAuto": "Running in the background. The batch saves automatically unless a possible duplicate needs review.",
   "aiTaskToastConfirmedCount": "Saved {count} bill(s)",
   "@aiTaskToastConfirmedCount": {
     "placeholders": {

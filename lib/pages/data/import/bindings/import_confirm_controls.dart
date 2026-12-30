@@ -55,7 +55,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     'attachments': null, // 附件文件名（逗号分隔）
   };
   bool importing = false;
-  int ok = 0, fail = 0, skipped = 0; // skipped: 跳过的非收支类型记录
+  int ok = 0, fail = 0;
   int step = 0; // 0: 字段映射, 1: 分类映射
   bool _cancelled = false;
   List<String> distinctCategories = [];
@@ -464,6 +464,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
 
     // 定义进度变量
     int done = 0;
+    int duplicates = 0;
 
     try {
       // 调用统一导入服务
@@ -472,6 +473,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
         ledgerId,
         importData,
         defaultCurrency: ledgerCurrency,
+        matchRecordedByDay: true,
         onProgress: (processed, progressTotal) {
           done = processed;
           // 更新全局进度
@@ -489,7 +491,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
 
       ok = result.inserted;
       fail = result.failed;
-      skipped = skippedTypes.values.fold(0, (a, b) => a + b);
+      duplicates = result.duplicates;
       done = total;
 
       // 显式触发一次同步上推。SyncCoordinator 监听 local_changes 表已经会
@@ -512,6 +514,8 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       fail = total - ok; // 更新失败数
     }
 
+    final typeSkipped = skippedTypes.values.fold(0, (a, b) => a + b);
+    final skipped = typeSkipped + duplicates;
     // 即使页面已被关闭（mounted=false），也要继续更新全局进度供"我的"页展示
     // 先切换为"完成"以驱动 UI 展示成功动画/提示（不等待云上传）
     try {
@@ -523,6 +527,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
         fail: fail,
         ledgerId: ledgerId, // 设置账本ID，用于触发账本列表页面刷新
         skipped: skipped, // 跳过的记录数
+        duplicates: duplicates,
         skippedTypes: skippedTypes, // 跳过的类型及数量
       );
     } catch (_) {
@@ -562,16 +567,14 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     String message = l10nToast.importCompleted(cancelledText, fail, ok);
     bool hasSkipped = skipped > 0;
 
-    if (hasSkipped) {
-      // 显示类型不匹配的跳过记录
-      final typeSkipped = skippedTypes.values.fold(0, (a, b) => a + b);
-
-      if (typeSkipped > 0) {
-        final skippedList =
-            skippedTypes.entries.map((e) => '${e.key}(${e.value})').join('、');
-        message +=
-            '\n${l10nToast.importSkippedNonTransactionTypes(typeSkipped)}\n$skippedList';
-      }
+    if (duplicates > 0) {
+      message += '\n${l10nToast.importDuplicateTransactions(duplicates)}';
+    }
+    if (typeSkipped > 0) {
+      final skippedList =
+          skippedTypes.entries.map((e) => '${e.key}(${e.value})').join('、');
+      message +=
+          '\n${l10nToast.importSkippedNonTransactionTypes(typeSkipped)}\n$skippedList';
     }
 
     // Handle UI operations before cloud upload

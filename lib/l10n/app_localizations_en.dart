@@ -1481,6 +1481,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importDuplicateTransactions(int count) {
+    return 'Skipped $count entries already recorded';
+  }
+
+  @override
   String importSkippedNonTransactionTypes(int count) {
     return 'Skipped $count non-transaction records (debts, etc.)';
   }
@@ -9419,7 +9424,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importAccountCurrencyPreview => 'Confirm account currencies';
 
   @override
-  String get importAccountCurrencyPreviewHint => 'Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.';
+  String get importAccountCurrencyPreviewHint => 'Conflicting currencies get separate accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency. Each existing entry matches one row with the same day and details, preferring the closest time.';
 
   @override
   String get importCurrencyInvalid => 'Invalid currency; correct this row:';
@@ -11905,10 +11910,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
-  String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
+  String get smartBillingModeSummaryDefault => 'Foreground · Auto-save (default)\nA possible duplicate sends the whole batch for review. Tap “Background” to leave the dialog.';
 
   @override
-  String get smartBillingModeSummaryBgAuto => 'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.';
+  String get smartBillingModeSummaryBgAuto => 'Background · Auto-save\nGet notified when done. A possible duplicate sends the whole batch for review. Retry failed tasks in Task Center.';
 
   @override
   String get smartBillingModeSummaryFgReview => 'Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.';
@@ -12076,7 +12081,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiTaskRunningHintReview => 'Results will wait in Review; you can leave this page';
 
   @override
-  String get aiTaskRunningHintAuto => 'Will auto-save and notify you; you can leave this page';
+  String get aiTaskRunningHintAuto => 'You can leave this page. We’ll notify you when done. A possible duplicate sends the whole batch for review.';
 
   @override
   String get aiTaskQueueSerialHint => 'Runs serially to keep device memory safe';
@@ -12223,7 +12228,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiTaskToastQueuedReview => 'Queued in background; results will wait for review';
 
   @override
-  String get aiTaskToastQueuedAuto => 'Queued in background; will auto-save and notify you';
+  String get aiTaskToastQueuedAuto => 'Running in the background. The batch saves automatically unless a possible duplicate needs review.';
 
   @override
   String aiTaskToastConfirmedCount(int count) {

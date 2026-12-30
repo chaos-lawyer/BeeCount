@@ -122,6 +122,9 @@ void main() {
         const ImportProgress(
             running: false, total: 10, done: 10, ok: 10, fail: 0),
         const ImportProgress(
+            running: false, total: 10, done: 10, ok: 8, fail: 0,
+            skipped: 2, duplicates: 2),
+        const ImportProgress(
             running: false, total: 10, done: 10, ok: 8, fail: 2)
       ]) {
         container.read(importProgressProvider.notifier).state = progress;
@@ -129,11 +132,14 @@ void main() {
         final widget = t.widget<BeeFileTransferStatus>(task);
         expect(widget.onTap, isNull);
         if (progress.total == 0) expect(widget.subtitle, l.importPreparing);
+        if (progress.duplicates > 0) {
+          expect(widget.subtitle, contains(l.importDuplicateTransactions(2)));
+        }
         expect(
             widget.state,
             progress.running
                 ? BeeFileTaskState.running
-                : progress.fail == 0
+                : progress.fail == 0 && progress.skipped == 0
                     ? BeeFileTaskState.success
                     : BeeFileTaskState.partial);
         expect(

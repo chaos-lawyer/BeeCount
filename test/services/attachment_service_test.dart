@@ -389,22 +389,29 @@ void main() {
       final recognition = await File('${directory.path}/recognition.jpg')
           .writeAsBytes(compressedBytes);
       final bookkeeper = _MockBookkeeper();
-      when(() => bookkeeper.fromImage(
+      final bills = [BillInfo(amount: -1, type: BillType.expense)];
+      when(() => bookkeeper.extractImageBills(
             image: any(named: 'image'),
             ledgerId: 1,
-            billingTypes: any(named: 'billingTypes'),
             billGuard: any(named: 'billGuard'),
-            l10n: any(named: 'l10n'),
-            onSaved: any(named: 'onSaved'),
           )).thenAnswer((call) async {
         final image = call.namedArguments[#image] as File;
         expect(await image.readAsBytes(),
             separateRecognition ? compressedBytes : originalBytes);
+        return bills;
+      });
+      when(() => bookkeeper.persistBills(
+            bills: any(named: 'bills'),
+            ledgerId: 1,
+            billingTypes: any(named: 'billingTypes'),
+            l10n: any(named: 'l10n'),
+            onSaved: any(named: 'onSaved'),
+          )).thenAnswer((call) async {
         final onSaved =
             call.namedArguments[#onSaved] as Future<void> Function(int, int);
         await onSaved(transactionId, 0);
         return BookkeepingResult(
-          savedBills: [BillInfo(amount: -1, type: BillType.expense)],
+          savedBills: bills,
           transactionIds: [transactionId],
         );
       });

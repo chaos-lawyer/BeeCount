@@ -2778,6 +2778,12 @@ abstract class AppLocalizations {
   /// **'Import Completed{cancelled}, success {ok}, failed {fail}'**
   String importCompleted(Object cancelled, Object fail, Object ok);
 
+  /// No description provided for @importDuplicateTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {count} entries already recorded'**
+  String importDuplicateTransactions(int count);
+
   /// No description provided for @importSkippedNonTransactionTypes.
   ///
   /// In en, this message translates to:
@@ -17625,7 +17631,7 @@ abstract class AppLocalizations {
   /// No description provided for @importAccountCurrencyPreviewHint.
   ///
   /// In en, this message translates to:
-  /// **'Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.'**
+  /// **'Conflicting currencies get separate accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency. Each existing entry matches one row with the same day and details, preferring the closest time.'**
   String get importAccountCurrencyPreviewHint;
 
   /// No description provided for @importCurrencyInvalid.
@@ -22053,13 +22059,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingModeSummaryDefault.
   ///
   /// In en, this message translates to:
-  /// **'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.'**
+  /// **'Foreground · Auto-save (default)\nA possible duplicate sends the whole batch for review. Tap “Background” to leave the dialog.'**
   String get smartBillingModeSummaryDefault;
 
   /// No description provided for @smartBillingModeSummaryBgAuto.
   ///
   /// In en, this message translates to:
-  /// **'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.'**
+  /// **'Background · Auto-save\nGet notified when done. A possible duplicate sends the whole batch for review. Retry failed tasks in Task Center.'**
   String get smartBillingModeSummaryBgAuto;
 
   /// No description provided for @smartBillingModeSummaryFgReview.
@@ -22335,7 +22341,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiTaskRunningHintAuto.
   ///
   /// In en, this message translates to:
-  /// **'Will auto-save and notify you; you can leave this page'**
+  /// **'You can leave this page. We’ll notify you when done. A possible duplicate sends the whole batch for review.'**
   String get aiTaskRunningHintAuto;
 
   /// No description provided for @aiTaskQueueSerialHint.
@@ -22617,7 +22623,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiTaskToastQueuedAuto.
   ///
   /// In en, this message translates to:
-  /// **'Queued in background; will auto-save and notify you'**
+  /// **'Running in the background. The batch saves automatically unless a possible duplicate needs review.'**
   String get aiTaskToastQueuedAuto;
 
   /// No description provided for @aiTaskToastConfirmedCount.

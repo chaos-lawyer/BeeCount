@@ -1537,6 +1537,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String importDuplicateTransactions(int count) {
+    return 'Skipped $count entries already recorded';
+  }
+
+  @override
   String importSkippedNonTransactionTypes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12359,10 +12364,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
-  String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
+  String get smartBillingModeSummaryDefault => 'Foreground · Auto-save (default)\nA possible duplicate sends the whole batch for review. Tap “Background” to leave the dialog.';
 
   @override
-  String get smartBillingModeSummaryBgAuto => 'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.';
+  String get smartBillingModeSummaryBgAuto => 'Background · Auto-save\nGet notified when done. A possible duplicate sends the whole batch for review. Retry failed tasks in Task Center.';
 
   @override
   String get smartBillingModeSummaryFgReview => 'Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.';
@@ -12530,7 +12535,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiTaskRunningHintReview => 'Results will wait in Review; you can leave this page';
 
   @override
-  String get aiTaskRunningHintAuto => 'Will auto-save and notify you; you can leave this page';
+  String get aiTaskRunningHintAuto => 'You can leave this page. We’ll notify you when done. A possible duplicate sends the whole batch for review.';
 
   @override
   String get aiTaskQueueSerialHint => 'Runs serially to keep device memory safe';
@@ -12677,7 +12682,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiTaskToastQueuedReview => 'Queued in background; results will wait for review';
 
   @override
-  String get aiTaskToastQueuedAuto => 'Queued in background; will auto-save and notify you';
+  String get aiTaskToastQueuedAuto => 'Running in the background. The batch saves automatically unless a possible duplicate needs review.';
 
   @override
   String aiTaskToastConfirmedCount(int count) {

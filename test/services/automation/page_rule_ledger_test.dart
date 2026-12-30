@@ -265,6 +265,57 @@ void main() {
     expect((await action('get', answer))['status'], 'booked');
   });
 
+  test('页规按本地自然日对比，跨午夜相距一秒不命中，当天相距近 24 小时仍需核对', () async {
+    final midnight = DateTime(2027, 1, 1);
+    await repo.addTransaction(
+        ledgerId: ledgerId,
+        type: 'expense',
+        amount: 27.30,
+        happenedAt: midnight.subtract(const Duration(seconds: 1)));
+    Future<Map<String, dynamic>> trigger(DateTime time, String order) {
+      service = PageRuleLedger(container, clock: () => time);
+      return service.handle(bill({
+        'orderHash': order * 64,
+        'capturedAt': time.millisecondsSinceEpoch,
+        'occurredAt': time.millisecondsSinceEpoch,
+      }));
+    }
+
+    final first = await trigger(midnight, 'a');
+    expect(first['status'], 'booked');
+    final second = await trigger(DateTime(2027, 1, 1, 23, 59, 59), 'b');
+    expect(second['reason'], 'duplicate');
+    expect(second['canConfirm'], isFalse);
+    expect(await booked(), hasLength(2));
+    expect((await action('reviewed', second))['status'], 'booked');
+    expect((await booked()).last.happenedAt, DateTime(2027, 1, 1, 23, 59, 59));
+  });
+
+  test('页规同日多笔待核对时优先时间接近的，跨天待确认不参与', () async {
+    Future<String> pending(DateTime time, String order, bool possible) async {
+      service = PageRuleLedger(container, clock: () => time);
+      final result = await service.handle(bill({
+        'orderHash': order * 64,
+        'mode': 'silent',
+        'capturedAt': time.millisecondsSinceEpoch,
+        'occurredAt': time.millisecondsSinceEpoch,
+      }));
+      expect(result['status'], 'pending');
+      expect(result['reason'] == 'duplicate', possible);
+      return result['taskId'] as String;
+    }
+
+    await pending(DateTime(2026, 12, 28, 23, 59, 59), 'a', false);
+    await pending(DateTime(2026, 12, 29), 'b', false);
+    final closest = await pending(DateTime(2026, 12, 29, 15), 'c', true);
+    final latest = await pending(DateTime(2026, 12, 29, 20), 'd', true);
+    final current = (await db.select(db.aiRecognitionDrafts).get())
+        .singleWhere((d) => d.taskId == latest);
+    expect((await PageRuleLedger.candidateFor(db, current))?.pending?.taskId,
+        closest);
+    expect(await booked(), isEmpty);
+  });
+
   test('已记账或待确认同额异单只提示比对，不吞掉也不自动写入', () async {
     final first = await service.handle(bill({'mode': 'silent'}));
     final second = await service.handle(bill({'orderHash': 'b' * 64}));
