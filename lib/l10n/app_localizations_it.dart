@@ -4130,6 +4130,18 @@ class AppLocalizationsIt extends AppLocalizations {
   String get cloudBeeCountCloudPasswordHint => 'Inserisci la password';
 
   @override
+  String get syncLedgerDeletedRemotely => 'The ledger was deleted from the cloud. Your local data is preserved and uploads for this ledger are paused.';
+
+  @override
+  String get cloudBeeCountCloudConnect => 'Sign in and enable';
+
+  @override
+  String get cloudBeeCountCloudVerifying => 'Verifying…';
+
+  @override
+  String get cloudBeeCountCloudInvalidUrl => 'Enter a server address starting with http:// or https://.';
+
+  @override
   String get cloudBeeCountCloudLoginSuccess => 'Accesso riuscito';
 
   @override

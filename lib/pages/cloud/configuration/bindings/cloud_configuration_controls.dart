@@ -9,7 +9,6 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
 import 'package:flutter_cloud_sync_icloud/flutter_cloud_sync_icloud.dart';
 import '../../../../cloud/cloud_version_policy.dart';
 import '../../../../providers/sync_providers.dart';
-import '../../../../providers/database_providers.dart';
 import '../../../../services/system/logger_service.dart';
 import '../../../shared/dialogs/app_dialogs.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -64,13 +63,18 @@ class _CloudConfigurationControlsState
     // 多设备同步关闭时，跳过自动测试
     final prefs = await SharedPreferences.getInstance();
     final multiDevice = prefs.getBool('multi_device_sync') ?? false;
-    if (!multiDevice) return;
+    if (!mounted || !multiDevice) return;
 
     final activeAsync = ref.read(activeCloudConfigProvider);
     if (!activeAsync.hasValue) return;
 
     final active = activeAsync.value!;
     if (active.type == CloudBackendType.local || !active.valid) return;
+    if (active.type == CloudBackendType.beecountCloud &&
+        _verifiedLogin(
+            active, ref.read(activeCloudRuntimeProvider).valueOrNull)) {
+      return;
+    }
 
     // 自动测试当前激活的云服务连接（静默测试，不显示对话框）
     await _testConnection(active, showDialog: false);
@@ -281,7 +285,12 @@ class _CloudConfigurationControlsState
                       isSelected: active.type == CloudBackendType.beecountCloud,
                       isConfigured: bcCfg?.valid == true,
                       isDisabled: false,
-                      onTap: () => bcCfg?.valid == true
+                      onTap: () => bcCfg?.valid == true &&
+                              active.type != CloudBackendType.beecountCloud &&
+                              (bcCfg?.beecountCloudEmail?.isNotEmpty ??
+                                  false) &&
+                              (bcCfg?.beecountCloudPassword?.isNotEmpty ??
+                                  false)
                           ? _switchService(CloudBackendType.beecountCloud)
                           : _configureService(CloudBackendType.beecountCloud),
                       onConfigure: bcCfg?.valid == true
@@ -300,9 +309,18 @@ class _CloudConfigurationControlsState
     ]));
   }
 
+  bool _verifiedLogin(CloudServiceConfig config, ActiveCloudRuntime? runtime) =>
+      runtime != null &&
+      runtime.identity == ActiveCloudRuntime.identityFor(config) &&
+      runtime.hasVerifiedLogin;
+
   Widget _buildConnectionStatus(CloudServiceConfig config) {
     final l = AppLocalizations.of(context);
-    final result = _connectionTestResults[config.id];
+    final verified = config.type == CloudBackendType.beecountCloud &&
+        _verifiedLogin(
+            config, ref.watch(activeCloudRuntimeProvider).valueOrNull);
+    final result =
+        _connectionTestResults[config.id] ?? (verified ? true : null);
     return BeeCloudConnectionSummary(
         currentLabel: l.commonCurrent,
         service: _getTypeName(config.type),
@@ -1137,8 +1155,9 @@ class _CloudConfigurationControlsState
     if (!confirmed || !mounted) return;
 
     try {
-      // 登出（iCloud 使用系统账号，跳过登出）
-      if (active.type != CloudBackendType.icloud &&
+      // BeeCount Cloud authenticates before retiring the previous service.
+      if (type != CloudBackendType.beecountCloud &&
+          active.type != CloudBackendType.icloud &&
           active.type != CloudBackendType.local) {
         try {
           final authService = await ref.read(authServiceProvider.future);
@@ -1164,10 +1183,22 @@ class _CloudConfigurationControlsState
       }
 
       if (mounted) {
+        if (type == CloudBackendType.beecountCloud) {
+          final current = ref.read(activeCloudConfigProvider).valueOrNull;
+          if (current?.type == type) {
+            setState(() => _connectionTestResults[current!.id] = true);
+          }
+        }
         showBeeToast(context,
             AppLocalizations.of(context).cloudSwitchedTo(_getTypeName(type)));
       }
+    } on TwoFactorCancelledException {
+      return;
     } catch (e) {
+      if (type == CloudBackendType.beecountCloud && mounted) {
+        await _showBeeCountCloudConfigDialog(loginError: e);
+        return;
+      }
       if (mounted) {
         await AppDialog.error(context,
             title: AppLocalizations.of(context).cloudSwitchFailedTitle,
@@ -1189,117 +1220,31 @@ class _CloudConfigurationControlsState
     }
   }
 
-  Future<void> _showBeeCountCloudConfigDialog() async {
+  Future<void> _showBeeCountCloudConfigDialog({Object? loginError}) async {
     final existing = await ref.read(beecountCloudConfigProvider.future);
-
     if (!mounted) return;
-
-    final result = await showDialog<Map<String, dynamic>?>(
+    final l = AppLocalizations.of(context);
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => _BeeCountCloudConfigDialog(
+      barrierDismissible: false,
+      builder: (_) => _BeeCountCloudConfigDialog(
         initialUrl: existing?.beecountCloudBaseUrl ?? '',
         initialApiPrefix: existing?.beecountCloudApiPrefix ?? '/api/v1',
         initialEmail: existing?.beecountCloudEmail ?? '',
         initialPassword: existing?.beecountCloudPassword ?? '',
+        initialError: loginError == null ? null : _loginError(l, loginError),
+        onSubmit: (config) async {
+          await ref
+              .read(activeCloudRuntimeProvider.notifier)
+              .saveAndActivate(config);
+          if (mounted) setState(() => _connectionTestResults[config.id] = true);
+        },
       ),
     );
-
-    if (!mounted) return;
-    if (result != null) {
-      final url = result['url'] as String;
-      final apiPrefix = result['apiPrefix'] as String;
-      final email = result['email'] as String;
-      final password = result['password'] as String;
-
-      if (url.isEmpty) {
-        if (mounted) {
-          await AppDialog.error(context,
-              title: AppLocalizations.of(context).cloudConfigInvalidTitle,
-              message: AppLocalizations.of(context).cloudConfigInvalidMessage);
-        }
-        return;
-      }
-
-      final cfg = CloudServiceConfig(
-        type: CloudBackendType.beecountCloud,
-        name: AppLocalizations.of(context).cloudBeeCountCloudTitle,
-        beecountCloudBaseUrl: url,
-        beecountCloudApiPrefix: apiPrefix.isEmpty ? '/api/v1' : apiPrefix,
-        beecountCloudEmail: email.isNotEmpty ? email : null,
-        beecountCloudPassword: password.isNotEmpty ? password : null,
-      );
-
-      if (!cfg.valid) {
-        if (mounted) {
-          await AppDialog.error(context,
-              title: AppLocalizations.of(context).cloudConfigInvalidTitle,
-              message: AppLocalizations.of(context).cloudConfigInvalidMessage);
-        }
-        return;
-      }
-
-      try {
-        await ref.read(activeCloudRuntimeProvider.notifier).saveOnly(cfg);
-        if (mounted) {
-          showBeeToast(context, AppLocalizations.of(context).cloudConfigSaved,
-              tone: BeeTone.success);
-        }
-
-        // 如果提供了邮箱和密码，尝试登录（恢复旧行为）
-        if (email.isNotEmpty && password.isNotEmpty) {
-          try {
-            // 在全 App 唯一的 provider 上登录，避免 2FA session 只写入临时
-            // auth 实例、SyncEngine 仍持有未登录实例。
-            final provider =
-                await ref.read(beecountCloudProviderInstance.future);
-            if (provider != null) {
-              await provider.auth.signInWithEmail(
-                email: email,
-                password: password,
-              );
-              ref.invalidate(authServiceProvider);
-
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setBool('auto_sync', true);
-              ref.invalidate(autoSyncValueProvider);
-
-              Future(() async {
-                try {
-                  final sync = ref.read(syncServiceProvider);
-                  final ledgerId = ref.read(currentLedgerIdProvider);
-                  await sync.uploadCurrentLedger(ledgerId: ledgerId);
-                  ref.read(syncStatusRefreshProvider.notifier).state++;
-                  ref.read(ledgerListRefreshProvider.notifier).state++;
-                } catch (e) {
-                  logger.error(
-                      'CloudConfigurationControls', 'BeeCount Cloud 首次同步失败', e);
-                }
-              });
-
-              if (mounted) {
-                showBeeToast(context,
-                    AppLocalizations.of(context).cloudBeeCountCloudLoginSuccess,
-                    tone: BeeTone.success);
-              }
-            }
-          } catch (e) {
-            if (mounted) {
-              await AppDialog.error(
-                context,
-                title:
-                    AppLocalizations.of(context).cloudBeeCountCloudLoginFailed,
-                message: e.toString(),
-              );
-            }
-          }
-        }
-      } catch (e) {
-        if (mounted) {
-          await AppDialog.error(context,
-              title: AppLocalizations.of(context).cloudSaveFailed,
-              message: e.toString());
-        }
-      }
+    if (mounted && saved == true) {
+      // The authenticated runtime owns bootstrap. Do not start another upload.
+      showBeeToast(context, l.cloudBeeCountCloudLoginSuccess,
+          tone: BeeTone.success);
     }
   }
 
@@ -1800,18 +1745,41 @@ class _CloudConfigurationControlsState
   }
 }
 
-// Supabase配置对话框(独立Widget,避免controller生命周期问题)
+String _loginError(AppLocalizations l, Object error) {
+  if (error is CloudConfigurationException) return l.cloudConfigInvalidMessage;
+  if (error is StateError) return l.cloudSaveFailed;
+  final message = error.toString().toLowerCase();
+  if (message.contains('invalid credentials') ||
+      message.contains('invalid email') ||
+      message.contains('incorrect password')) {
+    return l.authErrorInvalidCredentials;
+  }
+  if (message.contains('rate limit') || message.contains('too many')) {
+    return l.authErrorRateLimit;
+  }
+  if (error is CloudNetworkException ||
+      error is http.ClientException ||
+      message.contains('timeout')) {
+    return l.authErrorNetworkIssue;
+  }
+  return l.authErrorLoginFailed;
+}
+
 class _BeeCountCloudConfigDialog extends StatefulWidget {
   final String initialUrl;
   final String initialApiPrefix;
   final String initialEmail;
   final String initialPassword;
+  final String? initialError;
+  final Future<void> Function(CloudServiceConfig) onSubmit;
 
   const _BeeCountCloudConfigDialog({
     required this.initialUrl,
     required this.initialApiPrefix,
-    this.initialEmail = '',
-    this.initialPassword = '',
+    required this.initialEmail,
+    required this.initialPassword,
+    required this.initialError,
+    required this.onSubmit,
   });
 
   @override
@@ -1821,72 +1789,130 @@ class _BeeCountCloudConfigDialog extends StatefulWidget {
 
 class _BeeCountCloudConfigDialogState
     extends State<_BeeCountCloudConfigDialog> {
-  late final TextEditingController urlController;
-  late final TextEditingController apiPrefixController;
-  late final TextEditingController emailController;
-  late final TextEditingController passwordController;
+  late final urlController = TextEditingController(text: widget.initialUrl);
+  late final emailController = TextEditingController(text: widget.initialEmail);
+  late final passwordController =
+      TextEditingController(text: widget.initialPassword);
+  late String? error = widget.initialError;
   bool obscurePassword = true;
-
-  @override
-  void initState() {
-    super.initState();
-    urlController = TextEditingController(text: widget.initialUrl);
-    apiPrefixController = TextEditingController(text: widget.initialApiPrefix);
-    emailController = TextEditingController(text: widget.initialEmail);
-    passwordController = TextEditingController(text: widget.initialPassword);
-  }
+  bool busy = false;
 
   @override
   void dispose() {
     urlController.dispose();
-    apiPrefixController.dispose();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    if (busy) return;
+    final l = AppLocalizations.of(context);
+    final url = urlController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    if (!isValidBeeCountCloudUrl(url)) {
+      setState(() => error = l.cloudBeeCountCloudInvalidUrl);
+      return;
+    }
+    if (email.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => error = l.authInvalidEmail);
+      return;
+    }
+    // A legacy session may still be valid with no saved credentials.
+    // The runtime verifies that exception against the same server and user.
+    if ((email.isEmpty || password.isEmpty) &&
+        (url != widget.initialUrl ||
+            email != widget.initialEmail ||
+            password != widget.initialPassword)) {
+      setState(() => error = l.cloudConfigInvalidMessage);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      error = null;
+      busy = true;
+    });
+    try {
+      await widget.onSubmit(CloudServiceConfig(
+        type: CloudBackendType.beecountCloud,
+        name: l.cloudBeeCountCloudTitle,
+        beecountCloudBaseUrl: url,
+        beecountCloudApiPrefix: widget.initialApiPrefix.trim().isEmpty
+            ? '/api/v1'
+            : widget.initialApiPrefix.trim(),
+        beecountCloudEmail: email.isEmpty ? null : email,
+        beecountCloudPassword: password.isEmpty ? null : password,
+      ));
+      if (mounted) Navigator.of(context).pop(true);
+    } on TwoFactorCancelledException {
+      // Keep the entered credentials so the user can retry or cancel.
+    } catch (e) {
+      if (mounted) error = _loginError(l, e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return BeeCloudConfigurationDialog(
+    return PopScope(
+      canPop: !busy,
+      child: BeeCloudConfigurationDialog(
         title: l.cloudConfigureBeeCountCloudTitle,
         cancelLabel: l.commonCancel,
-        saveLabel: l.commonSave,
-        onCancel: () => Navigator.of(context).pop(null),
+        saveLabel:
+            busy ? l.cloudBeeCountCloudVerifying : l.cloudBeeCountCloudConnect,
+        onCancel: busy ? null : () => Navigator.of(context).pop(false),
+        onSave: busy ? null : _submit,
         fields: [
           BeeField(
-              key: const ValueKey('cc91-beecount-url'),
-              label: l.cloudBeeCountCloudUrlLabel,
-              hint: l.cloudBeeCountCloudUrlHint,
-              controller: urlController,
-              keyboardType: TextInputType.url),
+            key: const ValueKey('cc91-beecount-url'),
+            label: l.cloudBeeCountCloudUrlLabel,
+            hint: l.cloudBeeCountCloudUrlHint,
+            controller: urlController,
+            enabled: !busy,
+            onChanged: (url) {
+              // Never silently send a stored password to a new endpoint.
+              if (url.trim() != widget.initialUrl &&
+                  passwordController.text == widget.initialPassword) {
+                passwordController.clear();
+              }
+            },
+            keyboardType: TextInputType.url,
+          ),
           BeeField(
-              key: const ValueKey('cc91-beecount-email'),
-              label: l.cloudBeeCountCloudEmailLabel,
-              hint: l.cloudBeeCountCloudEmailHint,
-              controller: emailController,
-              keyboardType: TextInputType.emailAddress),
+            key: const ValueKey('cc91-beecount-email'),
+            label: l.cloudBeeCountCloudEmailLabel,
+            hint: l.cloudBeeCountCloudEmailHint,
+            controller: emailController,
+            enabled: !busy,
+            keyboardType: TextInputType.emailAddress,
+          ),
           BeeField(
-              key: const ValueKey('cc91-beecount-password'),
+            key: const ValueKey('cc91-beecount-password'),
+            label: l.cloudBeeCountCloudPasswordLabel,
+            hint: l.cloudBeeCountCloudPasswordHint,
+            controller: passwordController,
+            enabled: !busy,
+            obscure: obscurePassword,
+            onSubmitted: (_) => _submit(),
+            suffixIcon: BeeIconButton(
               label: l.cloudBeeCountCloudPasswordLabel,
-              hint: l.cloudBeeCountCloudPasswordHint,
-              controller: passwordController,
-              obscure: obscurePassword,
-              suffixIcon: BeeIconButton(
-                  label: l.cloudBeeCountCloudPasswordLabel,
-                  icon:
-                      BeeLineIcon(obscurePassword ? 'Eye' : 'EyeOff', size: 20),
-                  onPressed: () =>
-                      setState(() => obscurePassword = !obscurePassword)))
+              icon: BeeLineIcon(obscurePassword ? 'Eye' : 'EyeOff', size: 20),
+              onPressed: busy
+                  ? null
+                  : () => setState(() => obscurePassword = !obscurePassword),
+            ),
+          ),
+          if (error != null)
+            Text(error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
-        onSave: () {
-          Navigator.of(context).pop({
-            'url': urlController.text.trim(),
-            'apiPrefix': apiPrefixController.text.trim(),
-            'email': emailController.text.trim(),
-            'password': passwordController.text.trim(),
-          });
-        });
+      ),
+    );
   }
 }
 

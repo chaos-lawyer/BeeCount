@@ -15,8 +15,10 @@ import '../../data/db.dart';
 import '../../data/ledger_category_preferences.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/credit_card_statement_providers.dart';
 import '../../services/custom_icon_service.dart';
+import '../../services/data/seed_service.dart';
 import '../../services/system/logger_service.dart';
 import '../../services/ui/avatar_service.dart';
 import '../../utils/account_icon_value.dart';
@@ -47,6 +49,7 @@ part 'sync_engine_attachments.dart';
 part 'sync_engine_outbox.dart';
 part 'sync_engine_resolvers.dart';
 part 'sync_engine_status.dart';
+part 'sync_engine_category_seeds.dart';
 part 'sync_engine_conflicts.dart';
 part 'sync_engine_realtime.dart';
 part 'sync_engine_recurring.dart';
@@ -83,7 +86,7 @@ class SyncResult {
 /// 同步状态
 enum SyncEngineStatus { idle, pushing, pulling, syncing, error }
 
-enum InitialUploadAction { incremental, create, resume }
+enum InitialUploadAction { incremental, create, resume, deleted }
 
 /// 核心同步编排器 — 实现 SyncService 接口
 /// 负责 push 本地变更到服务端、pull 远程变更到本地
@@ -214,6 +217,10 @@ class SyncEngine implements app.SyncService {
   /// 正常走 ChangeTracker 流程。flag 持久存在 SyncEngine 实例上(per-session),
   /// 实例重建时(冷启)再跑一次,代价是一次轻量 SELECT。
   bool _userGlobalLegacyBackfilled = false;
+  bool? _hasRemoteBooks;
+  Future<void>? _preparingDictionary;
+  Set<String> _localOnlyCategorySeeds = {};
+  Set<String>? _remoteCategoryIds;
 
   SyncEngine({
     required this.db,
@@ -233,12 +240,23 @@ class SyncEngine implements app.SyncService {
 
     // A partial restore must never replace an existing remote snapshot. Only
     // this device's persisted, unfinished preparation can resume an initial upload.
-    final ledger = await (db.select(db.ledgers)..where((l) => l.id.equals(ledgerId))).getSingleOrNull();
-    if (ledger != null && await _hasFullPreparation(ledger)) {
+    final ledger = await (db.select(db.ledgers)
+          ..where((l) => l.id.equals(ledgerId)))
+        .getSingleOrNull();
+    if (ledger != null && ledger.myRole == 'owner') {
       final remote = await provider.storage.list(path: '');
-      final action = await initialUploadAction(ledger, remoteExists: remote.any((r) => r.path == ledger.syncId));
-      if (action != InitialUploadAction.incremental) {
-        await fullPush(ledgerId: ledgerId, resumePreparation: action == InitialUploadAction.resume);
+      if (remote.isNotEmpty) _hasRemoteBooks = true;
+      final action = await initialUploadAction(ledger,
+          remoteExists: remote.any((r) => r.path == ledger.syncId));
+      if (action == InitialUploadAction.deleted) {
+        throw CloudStorageException(
+            resolveAppLocalizations(null).syncLedgerDeletedRemotely);
+      }
+      if (action != InitialUploadAction.incremental &&
+          await _hasFullPreparation(ledger)) {
+        await fullPush(
+            ledgerId: ledgerId,
+            resumePreparation: action == InitialUploadAction.resume);
       }
     }
     final pushed = await push(ledgerId.toString());
@@ -411,25 +429,8 @@ class SyncEngine implements app.SyncService {
       }
       var outcome = const _PushTally();
 
-      // 先上传附件文件，确保 cloudFileId 写入本地 DB，后续 push 的 payload 才包含 cloudFileId
-      try {
-        await uploadAttachments(ledgerId: ledgerIdInt);
-      } catch (e, st) {
-        logger.error('SyncEngine', '附件上传失败（不阻塞主同步）', e, st);
-      }
-
-      // 决策：fullPush 还是增量 push
-      //
-      // 单 ledger 粒度:本账本的 syncId **不在** 远端 `/sync/ledgers` 列表
-      // 里 → fullPush;在 → 增量 _push。
-      //
-      // 跟旧 `storage.exists(path: ledger.syncId)` 等价(后者内部就是 list +
-      // path 比对),但显式 list 一次自己比对,避免后续 snapshot 概念退场后
-      // 误判持续返 false。
-      //
-      // 边界:`ledger.syncId == null`(本地刚建账本还没 sync 过)→ 一定不在
-      // 远端列表,触发 fullPush。fullPush 内部 `_ensureLedgerSyncId` 会先
-      // 生成 UUID 写回,确保 `pathForSnapshot` 合法。
+      // Inspect the remote identity before any attachment, metadata or
+      // snapshot write. A deleted ledger is also absent from the live list.
       final ledgerRow = await (db.select(db.ledgers)
             ..where((l) => l.id.equals(ledgerIdInt)))
           .getSingleOrNull();
@@ -452,37 +453,46 @@ class SyncEngine implements app.SyncService {
       // §7 共享账本:Editor 永不 fullPush(会把 Editor 本地状态覆盖 Owner 的)。
       bool? remoteExists;
       if (!ledgerRow.isShared || ledgerRow.myRole == 'owner') {
-        try {
-          final remote = await provider.storage.list(path: '');
-          remoteExists = remote.any((r) => r.path == ledgerRow.syncId);
-        } catch (e, st) {
-          logger.warning('SyncEngine', '远端 ledger 列表查询失败,仅推已登记变更: $e', st);
+        final remote = await provider.storage.list(path: '');
+        if (remote.isNotEmpty) _hasRemoteBooks = true;
+        remoteExists = remote.any((r) => r.path == ledgerRow.syncId);
+        if (!remoteExists && ledgerRow.syncId == null &&
+            await _unusedWelcomeLedger(ledgerRow)) {
+          // A reconnect can beat discovery. Never mint an identity for an
+          // untouched welcome placeholder, even if all books were deleted.
+          if (remote.isNotEmpty) await syncLedgersFromServer();
+          final pulled = restored + await pull(ledgerId);
+          return (await _pushUserGlobalResult()).syncResult(pulled);
         }
       }
-      if (remoteExists == true && restored == 0 && await appCursor.read() == 0) {
+      final action =
+          await initialUploadAction(ledgerRow, remoteExists: remoteExists);
+      if (action == InitialUploadAction.deleted) {
+        // Keep real offline edits and their outbox. A subsequent explicit
+        // restore on the server will make the same identity available again.
+        final removed = await _removeDeletedPlaceholder(ledgerRow);
+        return SyncResult(
+          pulled: restored,
+          error: removed
+              ? null
+              : resolveAppLocalizations(null).syncLedgerDeletedRemotely,
+        );
+      }
+      if (action != InitialUploadAction.create &&
+          remoteExists != null && restored == 0 && await appCursor.read() == 0) {
         restored = await pull(ledgerId);
       }
-      final action = await initialUploadAction(ledgerRow, remoteExists: remoteExists);
       if (action != InitialUploadAction.incremental) {
         final resumePreparation = action == InitialUploadAction.resume;
-        // 远端没这个账本 → 首次绑定 / server 数据被清。
-        // fullPush 推所有 entity + ledger 自身。
-
-        // 关键:fullPush 前先确保 ledger.syncId 已生成(UUID 串)。否则会
-        // fallback 到 `ledger.id.toString()` = 短数字串(如 "2"),触发
-        // server 端 WriteLedgerCreateRequest 的 min_length=3 校验失败,并且
-        // 跨设备时 server 上挂着的 external_id 也会变成本地 int id,后续多
-        // 设备 sync 必然分裂。
-        await _ensureLedgerSyncId(ledgerRow);
-
-        if (!resumePreparation) {
-          // Only a genuinely new remote ledger needs fresh attachment references.
-          await _resetAttachmentCloudRefs(ledgerIdInt);
-        }
         outcome = await _fullPushResult(ledgerIdInt, remoteExists: resumePreparation);
         // Deletes and edits made during the upload need their own receipts.
         if (outcome.rejected == 0) outcome += await _pushResult(ledgerId);
       } else {
+        try {
+          await uploadAttachments(ledgerId: ledgerIdInt);
+        } catch (e, st) {
+          logger.error('SyncEngine', '附件上传失败（不阻塞主同步）', e, st);
+        }
         outcome = await _pushResult(ledgerId);
         logger.info('SyncEngine', '增量推送: ${outcome.accepted} 条');
       }
@@ -570,9 +580,8 @@ class SyncEngine implements app.SyncService {
   /// 此时设备全局 cursor 可能已经前移、普通 `_pull` 再也拉不回历史。
   ///
   /// 返回新增（非已存在）的账本数，调用方可据此决定要不要 bump 刷新信号。
-  /// 并发互斥锁 — **static** 跨 SyncEngine 实例共享。
-  /// Runtime 已统一 engine 实例；static 锁同时兜住独立测试容器或并行调用方。
-  static Completer<int>? _syncLedgersInFlight;
+  /// Only coalesce requests for this account/runtime.
+  Completer<int>? _syncLedgersInFlight;
 
   Future<int> syncLedgersFromServer() async {
     final existing = _syncLedgersInFlight;
@@ -606,6 +615,7 @@ class SyncEngine implements app.SyncService {
         return (row.read(lastId) ?? 0, await _ledgerChangesToProtect());
       });
       final remote = await provider.readLedgers();
+      _hasRemoteBooks = remote.isNotEmpty;
       int upserted = 0;
       int inserted = 0;
       // 新设备登录场景:Editor 已是 server LedgerMember 但本地 ledgers 表为空。
@@ -619,6 +629,21 @@ class SyncEngine implements app.SyncService {
         final recent = await _ledgerChangesToProtect(afterId: watermark);
         for (final c in [...pendingBeforeRead, ...recent]) {
           (edits[c.entitySyncId] ??= []).add(c);
+        }
+        // Welcome inserts row 1 without an ID. Manual creation always
+        // assigns a UUID, even if the user chose the same display name.
+        final seed = remote.isEmpty ? null : await (db.select(db.ledgers)
+              ..where((l) => l.id.equals(1) & l.syncId.isNull()))
+            .getSingleOrNull();
+        if (seed != null && await _unusedWelcomeLedger(seed)) {
+          final owners = remote.where((r) => r.role == 'owner' &&
+              r.ledgerId.isNotEmpty && !edits.containsKey(r.ledgerId));
+          final target = owners.where((r) => r.ledgerName == seed.name).firstOrNull ??
+              owners.firstOrNull;
+          if (target != null && (await (db.select(db.ledgers)..limit(2)).get()).length == 1) {
+            await (db.update(db.ledgers)..where((l) => l.id.equals(seed.id)))
+                .write(LedgersCompanion(syncId: d.Value(target.ledgerId)));
+          }
         }
         for (final r in remote) {
           final syncId = r.ledgerId;
@@ -848,12 +873,7 @@ class SyncEngine implements app.SyncService {
       throw CloudStorageException(
           resolveAppLocalizations(null).cloudSyncRestorePending);
     }
-    // Legacy backfill:v19 migration 给老 user-global 实体填了 syncId 但没登记
-    // local_changes,这里一次性补登记。每 SyncEngine 实例只跑一次。
-    if (!_userGlobalLegacyBackfilled && _pullInFlight == null) {
-      await _registerUntrackedDictionary(legacyUpload: true);
-      _userGlobalLegacyBackfilled = true;
-    }
+    await _prepareDictionaryForUpload();
 
     final globalChanges = await changeTracker.getUnpushedChangesForLedger(0);
     if (globalChanges.isEmpty) {
@@ -1030,8 +1050,9 @@ class SyncEngine implements app.SyncService {
     _pullInFlightSince = sinceOverride;
     try {
       final n = await _doPull(ledgerId, sinceOverride);
-      completer.complete(n);
-      return n;
+      final restored = await _finishLedgerRestores();
+      completer.complete(n + restored);
+      return n + restored;
     } on BeeCountCloudUpgradeRequiredException catch (e) {
       logger.warning('SyncEngine', '拉取时服务端要求升级 App，已暂停云同步: $e');
       onUpgradeRequired?.call(CloudVersionCompatibility.fromUpgradeRequired(e));
@@ -1147,7 +1168,9 @@ class SyncEngine implements app.SyncService {
           'pull #$pageIndex: applied $applied/${result.changes.length} (apply ${applyMs}ms, page total ${DateTime.now().difference(pageStart).inMilliseconds}ms)');
       totalApplied += applied;
 
-      // 整页成功:推进 cursor,处理本页 enqueue 的自定义图标
+      // An explicitly restored ledger may already exist on this device.
+      // Remember its ID before committing the cursor, even across a crash.
+      await appCursor._recordLedgerRestores(result.changes);
       await appCursor.commit(result.serverCursor,
           restoring: restoring, hasMore: result.hasMore);
       nextSince = result.serverCursor;

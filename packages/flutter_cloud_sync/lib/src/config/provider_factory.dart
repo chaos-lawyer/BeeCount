@@ -19,8 +19,9 @@ import 'cloud_service_config.dart';
 /// - Supabase: 使用独立包内的初始化逻辑
 /// - WebDAV: 创建新的 WebDAV provider
 Future<({CloudProvider? provider, CloudAuthService? auth})> createCloudServices(
-  CloudServiceConfig config,
-) async {
+  CloudServiceConfig config, {
+  bool prepareLogin = false,
+}) async {
   if (!config.valid) {
     return (provider: null, auth: null);
   }
@@ -34,6 +35,7 @@ Future<({CloudProvider? provider, CloudAuthService? auth})> createCloudServices(
       await _initializeProvider(provider, {
         'baseUrl': config.beecountCloudBaseUrl!,
         'apiPrefix': config.beecountCloudApiPrefix ?? '/api/v1',
+        'prepareLogin': prepareLogin,
       });
       return (provider: provider, auth: provider.auth);
 

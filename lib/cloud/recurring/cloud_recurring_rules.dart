@@ -27,6 +27,12 @@ final _recurringAuthUserIdProvider = StreamProvider.autoDispose
   yield* auth.authStateChanges.map((user) => user?.id).distinct();
 });
 
+// A welcome row starts without a cloud identity. Follow SQLite until the
+// identity is assigned, without ever using a local row number as a remote ID.
+final _ruleLedger = Provider.family<Future<Ledger?>, int>((ref, id) =>
+    ref.watch(ledgersStreamProvider.selectAsync(
+        (rows) => rows.where((row) => row.id == id).firstOrNull)));
+
 final cachedCloudRuleBookProvider =
     FutureProvider.family<CloudRuleBook?, int>((ref, id) async {
   final api = await ref.watch(beecountCloudProviderInstance.future);
@@ -36,11 +42,11 @@ final cachedCloudRuleBookProvider =
   ref.watch(_recurringAuthUserIdProvider(auth));
   final userId = auth.currentUserId;
   if (userId == null) return null;
-  final ledger = await ref.watch(repositoryProvider).getLedgerById(id);
-  if (ledger == null) return null;
+  final ledger = await ref.watch(_ruleLedger(id));
+  if (ledger == null || (ledger.syncId ?? '').isEmpty) return null;
   final prefs = await SharedPreferences.getInstance();
   if (auth.currentUserId != userId) return null;
-  final scope = ruleScope(api, userId, ledger.syncId ?? id.toString());
+  final scope = ruleScope(api, userId, ledger.syncId!);
   return readCachedRuleBook(prefs, api, ledger, scope);
 });
 
@@ -53,12 +59,21 @@ final cloudRuleBookProvider =
     ref.watch(_recurringAuthUserIdProvider(auth));
   }
   final repo = ref.watch(repositoryProvider);
-  final ledger = await repo.getLedgerById(id);
+  final ledger = await ref.watch(_ruleLedger(id));
   final userId =
       (auth is BeeCountCloudAuthService ? auth.currentUserId : null) ??
           (await auth.currentUser)?.id;
   if (ledger == null || userId == null) {
     throw CloudNotAuthenticatedException('BeeCount Cloud');
+  }
+  if ((ledger.syncId ?? '').isEmpty) {
+    return CloudRuleBook(api, ledger, ruleScope(api, userId, ''), const {
+      'items': [],
+      'accounts': [],
+      'categories': [],
+      'time_zone': '',
+      'can_create': false,
+    }, true);
   }
   return refreshRecurringRuleBook(
       api: api, ledger: ledger, repo: repo, userId: userId);

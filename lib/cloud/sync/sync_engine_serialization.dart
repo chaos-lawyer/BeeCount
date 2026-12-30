@@ -186,6 +186,52 @@ extension SyncEngineSerializationExt on SyncEngine {
     return prefs.containsKey(_fullPreparationKey(_receiptScope, key));
   }
 
+  /// Check the actual stored row in the same transaction as its adoption
+  /// or removal. A name alone never identifies a disposable welcome ledger.
+  Future<bool> _unusedWelcomeLedger(Ledger ledger) async {
+    if (ledger.myRole != 'owner' || ledger.isShared ||
+        ledger.type != 'personal' || ledger.memberCount != 1 ||
+        ledger.monthStartDay != 1 || ledger.categoryPreferences != null ||
+        (ledger.syncId == null && ledger.id != 1) ||
+        !AppLocalizations.supportedLocales.any((locale) =>
+            lookupAppLocalizations(locale).ledgerDefaultName == ledger.name)) {
+      return false;
+    }
+    final references = await db.customSelect("""
+      SELECT EXISTS(SELECT 1 FROM transactions WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM budgets WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM recurring_transactions WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM ai_recognition_drafts WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM conversations WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM agent_memories WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM agent_conversation_summaries WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM agent_runs WHERE ledger_id = ?1)
+          OR EXISTS(SELECT 1 FROM pending_transaction_moves)
+          OR EXISTS(SELECT 1 FROM local_changes
+                    WHERE ledger_id = ?1 AND pushed_at IS NULL) AS in_use
+    """, variables: [d.Variable.withInt(ledger.id)]).getSingle();
+    return references.read<int>('in_use') == 0;
+  }
+
+  Future<bool> _removeDeletedPlaceholder(Ledger previous) async {
+    final id = previous.syncId!;
+    final removed = await db.transaction(() async {
+      final current = await (db.select(db.ledgers)
+            ..where((l) => l.id.equals(previous.id) & l.syncId.equals(id)))
+          .getSingleOrNull();
+      if (current == null) return true;
+      if (!await _unusedWelcomeLedger(current)) return false;
+      await (db.delete(db.ledgers)..where((l) => l.id.equals(current.id))).go();
+      return true;
+    });
+    if (removed) {
+      clearStatusCache(ledgerId: previous.id);
+      _emit(PullCompleted(
+          ledgerId: id, applied: 1, removedLocalLedger: previous.id));
+    }
+    return removed;
+  }
+
   /// Missing metadata is authoritative only after a successful remote list.
   /// A device with no bootstrap checkpoint only sends its normal journal to
   /// an existing ledger, including a partial restore or a shared editor copy.
@@ -194,7 +240,19 @@ extension SyncEngineSerializationExt on SyncEngine {
     if (remoteExists == null || (ledger.isShared && ledger.myRole != 'owner')) {
       return InitialUploadAction.incremental;
     }
-    if (!remoteExists) return InitialUploadAction.create;
+    if (!remoteExists) {
+      final id = ledger.syncId;
+      if (id == null || id.isEmpty) return InitialUploadAction.create;
+      switch (await provider.probeLedger(id)) {
+        case BeeCountLedgerState.deleted:
+          return InitialUploadAction.deleted;
+        case BeeCountLedgerState.missing:
+          return InitialUploadAction.create;
+        case BeeCountLedgerState.active:
+          // The list raced another device's creation. Do not replace its data.
+          break;
+      }
+    }
     return await _hasFullPreparation(ledger)
         ? InitialUploadAction.resume
         : InitialUploadAction.incremental;
@@ -237,6 +295,9 @@ extension SyncEngineSerializationExt on SyncEngine {
       {required int ledgerId, required bool remoteExists}) async {
     logger.info('SyncEngine', '开始全量推送 ledger=$ledgerId');
 
+    // Establish whether this is an empty cloud before writing the first book.
+    await _prepareDictionaryForUpload(fullPush: true);
+
     Future<Ledger> readLedger() =>
         (db.select(db.ledgers)..where((l) => l.id.equals(ledgerId)))
             .getSingle();
@@ -257,36 +318,25 @@ extension SyncEngineSerializationExt on SyncEngine {
       throw CloudStorageException('Could not save initial upload progress');
     }
 
-    // 0. 先用专用的 writeCreateLedger API(POST /write/ledgers)显式带 currency
-    //    创建 server 端账本。这是修复"app 选 JPY 创建账本,server 端却是 CNY"的
-    //    关键:之前 fullPush 只走 storage.upload,server auto-create ledger 时
-    //    可能不读 metadata 的 currency,fallback 到默认 CNY;后续的 ledger:upsert
-    //    change 在某些 server 实现下也只更新已存在 ledger,不能改它的 currency。
-    //    用 dedicated API 显式声明 ledger_id + ledger_name + currency,server
-    //    能正确建账本。
-    //    幂等性:如果账本已存在(例如老数据 / 重试),server 会返回 409 或类似错误,
-    //    这里 try/catch 吞掉,不阻塞后续 storage.upload + _pushAllEntities。
+    // Even old servers reject creation of a tombstoned ID with HTTP 409.
+    // Never turn that rejection (or a lost acknowledgement) into an upsert.
+    // A retry will discover any committed creation and resume its journal.
     if (!remoteExists) {
-      try {
-        await provider.writeCreateLedger(
-          ledgerId: pathForSnapshot,
-          ledgerName: ledger.name,
-          currency: ledger.currency,
-          // The create endpoint emits ledger metadata before later snapshot/upserts.
-          // Preserve the period there so its default 1 cannot be replayed over us.
-          monthStartDay: ledger.monthStartDay,
-          categoryPreferences: LedgerCategoryPreferences.fromLedger(ledger).toJson(),
-          idempotencyKey:
-              'initial-${sha256.convert(utf8.encode('$pathForSnapshot/$startedAt'))}',
-        );
-        logger.info('SyncEngine',
-            'writeCreateLedger 成功: ledgerId=$pathForSnapshot, name=${ledger.name}, currency=${ledger.currency}');
-      } catch (e, st) {
-        // 已存在 / 其他错误都不阻断流程,后续 storage.upload + _pushAllEntities
-        // 仍会跑,部分 server 实现会从这两条路径 auto-create / 修正 meta。
-        logger.warning('SyncEngine',
-            'writeCreateLedger 失败（已存在或其他原因,继续走 storage 上传）: $e', st);
-      }
+      await provider.writeCreateLedger(
+        ledgerId: pathForSnapshot,
+        ledgerName: ledger.name,
+        currency: ledger.currency,
+        // The create endpoint emits ledger metadata before later snapshot/upserts.
+        // Preserve the period there so its default 1 cannot be replayed over us.
+        monthStartDay: ledger.monthStartDay,
+        categoryPreferences: LedgerCategoryPreferences.fromLedger(ledger).toJson(),
+        idempotencyKey:
+            'initial-${sha256.convert(utf8.encode('$pathForSnapshot/$startedAt'))}',
+      );
+    }
+
+    if (!remoteExists) {
+      await _resetAttachmentCloudRefs(ledgerId);
     }
 
     // A recurring ledger may already have server-only entries and later edits.
@@ -299,21 +349,16 @@ extension SyncEngineSerializationExt on SyncEngine {
     //    path 用 ledger.syncId，跟 _push/_pushAllEntities 的 ledger_id 一致，
     //    避免 server 出现两条 external_id 指向同一账本的分裂。
     if (bulkExclusions == null && !remoteExists) {
-      try {
-        final jsonData = await _exportLedgerJson(ledger);
-        await provider.storage.upload(
-          path: pathForSnapshot,
-          data: jsonData,
-          metadata: {
-            'ledger_name': ledger.name,
-            'currency': ledger.currency,
-            'type': 'full_push',
-          },
-        );
-        logger.info('SyncEngine', 'JSON 快照上传成功');
-      } catch (e, st) {
-        logger.error('SyncEngine', 'JSON 快照上传失败（继续推送个体变更）', e, st);
-      }
+      final jsonData = await _exportLedgerJson(ledger);
+      await provider.storage.upload(
+        path: pathForSnapshot,
+        data: jsonData,
+        metadata: {
+          'ledger_name': ledger.name,
+          'currency': ledger.currency,
+          'type': 'full_push',
+        },
+      );
     }
 
     // 2. ledger 已就绪，这时再上传附件文件、回填 cloudFileId 到本地 DB。
@@ -652,7 +697,7 @@ extension SyncEngineSerializationExt on SyncEngine {
                     : null,
               ))
           .toList(),
-      'categories': categories.map((c) {
+      'categories': categories.where((c) => !_localOnlyCategorySeeds.contains(c.syncId)).map((c) {
         String? parentName;
         String? parentSyncId;
         if (c.parentId != null) {

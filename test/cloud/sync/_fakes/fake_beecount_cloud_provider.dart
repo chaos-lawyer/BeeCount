@@ -135,6 +135,12 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
   /// 测试通过 [pushFakeLedger] 注入。
   final List<BeeCountCloudReadLedger> _serverLedgers = [];
 
+  final ledgerStates = <String, BeeCountLedgerState>{};
+
+  @override
+  Future<BeeCountLedgerState> probeLedger(String ledgerId) async =>
+      ledgerStates[ledgerId] ?? BeeCountLedgerState.missing;
+
   /// 历次 push 操作记录(用于断言"几次 push" / "推了哪些 change")
   final List<List<Map<String, dynamic>>> pushedBatches = [];
 

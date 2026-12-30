@@ -156,12 +156,23 @@ final s3ConfigProvider = FutureProvider<CloudServiceConfig?>((ref) async {
 
 typedef CloudServicesFactory
     = Future<({CloudProvider? provider, CloudAuthService? auth})> Function(
-  CloudServiceConfig config,
-);
+  CloudServiceConfig config, {
+  bool prepareLogin,
+});
 
 final cloudServicesFactoryProvider = Provider<CloudServicesFactory>(
   (ref) => createCloudServices,
 );
+
+bool isValidBeeCountCloudUrl(String? value) {
+  final uri = Uri.tryParse(value?.trim() ?? '');
+  return uri != null &&
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment;
+}
 
 /// Owns the one active provider/auth/sync graph for the app.
 class ActiveCloudRuntime {
@@ -180,6 +191,17 @@ class ActiveCloudRuntime {
   final SyncService syncService;
   final SyncEngine? syncEngine;
   final String identity;
+
+  // A successful interactive login is also a connection check. Keep it with
+  // this runtime so rebuilding the settings page does not lose the result.
+  String? _verifiedUserId;
+
+  bool get hasVerifiedLogin {
+    final service = auth;
+    return _verifiedUserId != null &&
+        (service is! BeeCountCloudAuthService ||
+            service.currentUserId == _verifiedUserId);
+  }
 
   Future<void> Function()? _syncBindingsClose;
   Future<void>? _closeFuture;
@@ -296,6 +318,12 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
   Future<bool> activate(CloudBackendType type) => _enqueue(() async {
         await _ensureReady();
         final store = ref.read(cloudServiceStoreProvider);
+        if (type == CloudBackendType.beecountCloud) {
+          final config = await store.loadBeeCountCloud();
+          if (config == null || !config.valid) return false;
+          await _connectBeeCount(config);
+          return true;
+        }
         final success = await store.activate(type);
         if (!success) return false;
         await _refreshConfigProviders(type);
@@ -305,10 +333,88 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
 
   Future<void> saveAndActivate(CloudServiceConfig config) => _enqueue(() async {
         await _ensureReady();
+        if (config.type == CloudBackendType.beecountCloud) {
+          await _connectBeeCount(config);
+          return;
+        }
         await ref.read(cloudServiceStoreProvider).saveAndActivate(config);
         await _refreshConfigProviders(config.type);
         await _install(await ref.read(cloudServiceStoreProvider).loadActive());
       });
+
+  /// Only an explicit configuration action waits for authentication. Startup
+  /// and ordinary navigation continue to restore the local session immediately.
+  Future<void> _connectBeeCount(CloudServiceConfig config) async {
+    if (!isValidBeeCountCloudUrl(config.beecountCloudBaseUrl)) {
+      throw CloudConfigurationException('Invalid BeeCount Cloud URL');
+    }
+    final email = config.beecountCloudEmail?.trim() ?? '';
+    final password = config.beecountCloudPassword ?? '';
+    final old = _runtime;
+    final auth = old?.auth;
+    final provider = old?.provider;
+    final user =
+        auth is BeeCountCloudAuthService ? auth.cachedCurrentUser : null;
+    if (old != null &&
+        provider is BeeCountCloudProvider &&
+        old.config.beecountCloudBaseUrl == config.beecountCloudBaseUrl &&
+        (old.config.beecountCloudApiPrefix ?? '/api/v1') ==
+            (config.beecountCloudApiPrefix ?? '/api/v1') &&
+        user != null &&
+        email == (old.config.beecountCloudEmail ?? '') &&
+        password == (old.config.beecountCloudPassword ?? '') &&
+        (email.isEmpty || email.toLowerCase() == user.email?.toLowerCase())) {
+      // Legacy configurations may have a valid session but no saved password.
+      try {
+        final profile = await provider.getMyProfile();
+        if (profile.userId != user.id) throw CloudAuthException('Account changed');
+        old._verifiedUserId = user.id;
+        await ref.read(autoSyncSetterProvider).set(true);
+        return;
+      } on CloudNotAuthenticatedException {
+        // An explicitly rejected session needs a fresh interactive login.
+        // Missing credentials are handled by the configuration form below.
+      }
+    }
+    if (email.isEmpty || password.isEmpty) {
+      throw CloudConfigurationException('Missing BeeCount Cloud credentials');
+    }
+
+    final next = await _open(config, prepareLogin: true);
+    try {
+      if (next.provider is! BeeCountCloudProvider) {
+        throw CloudConfigurationException('BeeCount Cloud is unavailable');
+      }
+      final account =
+          await next.auth.signInWithEmail(email: email, password: password);
+      if (account.id.isEmpty ||
+          (account.email != null &&
+              account.email!.toLowerCase() != email.toLowerCase())) {
+        throw CloudNotAuthenticatedException();
+      }
+      if (_closing) throw StateError('Cloud runtime closed');
+      next._verifiedUserId = account.id;
+      await ref.read(cloudServiceStoreProvider).saveAndActivate(config);
+      await ref.read(autoSyncSetterProvider).set(true);
+      await _refreshConfigProviders(config.type);
+      // The prior instance must stay usable until verification succeeds.
+      // Switching away from a backup service still signs out its account.
+      if (old != null &&
+          old.config.type != CloudBackendType.beecountCloud &&
+          old.config.type != CloudBackendType.local &&
+          old.config.type != CloudBackendType.icloud) {
+        try {
+          await old.auth.signOut();
+        } catch (_) {
+          // A remote logout failure must not discard the new verified login.
+        }
+      }
+      await _install(config, prepared: next);
+    } catch (_) {
+      await next.close();
+      rethrow;
+    }
+  }
 
   Future<void> saveOnly(CloudServiceConfig config) => _enqueue(() async {
         await _ensureReady();
@@ -383,9 +489,12 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
     }
   }
 
-  Future<void> _install(CloudServiceConfig config) async {
+  Future<void> _install(CloudServiceConfig config,
+      {ActiveCloudRuntime? prepared}) async {
     final old = _runtime;
-    if (old != null && old.identity == ActiveCloudRuntime.identityFor(config)) {
+    if (prepared == null &&
+        old != null &&
+        old.identity == ActiveCloudRuntime.identityFor(config)) {
       old.updateConfig(config);
       state = AsyncData(old);
       return;
@@ -395,7 +504,12 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
     _runtime = null;
     try {
       await old?.close();
-      final next = await _open(config);
+      final next = prepared ?? await _open(config);
+      // The prior account at the same endpoint shares this storage key.
+      // Finish retiring it before persisting the new authenticated session.
+      if (prepared?.auth case BeeCountCloudAuthService auth) {
+        await auth.commitPreparedLogin();
+      }
       if (_closing) {
         await next.close();
         return;
@@ -408,7 +522,8 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
     }
   }
 
-  Future<ActiveCloudRuntime> _open(CloudServiceConfig config) async {
+  Future<ActiveCloudRuntime> _open(CloudServiceConfig config,
+      {bool prepareLogin = false}) async {
     await ref.read(activeCloudConfigProvider.future);
     final db = _database;
     final repo = ref.read(repositoryProvider);
@@ -423,7 +538,10 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
       );
     }
 
-    final services = await ref.read(cloudServicesFactoryProvider)(config);
+    final services = await ref.read(cloudServicesFactoryProvider)(
+      config,
+      prepareLogin: prepareLogin,
+    );
     final provider = services.provider;
     final auth = services.auth ?? NoopAuthService();
     if (provider == null) {
@@ -568,6 +686,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     //     冷启动头像闪一下。
     //   - ProfileFieldApplied:server 下来的 theme/income/appearance/aiConfig
     //     回写本地 Riverpod state + SharedPreferences。
+    var closed = false;
     final eventSub = engine.events.listen((event) {
       switch (event) {
         case RecentTransactionsApplied():
@@ -575,7 +694,19 @@ final syncServiceProvider = Provider<SyncService>((ref) {
           ref.read(homeSwitchToStreamProvider.notifier).state++;
           ref.read(syncGenerationProvider.notifier).state++;
           ref.read(calendarRefreshProvider.notifier).state++;
-        case PullCompleted(:final applied):
+        case PullCompleted(:final applied, :final removedLocalLedger):
+          if (removedLocalLedger != null) {
+            ref.read(ledgerListRefreshProvider.notifier).state++;
+            if (ref.read(currentLedgerIdProvider) == removedLocalLedger) {
+              unawaited(() async {
+                final rows = await db.select(db.ledgers).get();
+                if (closed || ref.read(currentLedgerIdProvider) != removedLocalLedger) return;
+                final preferred = ref.read(defaultLedgerProvider).valueOrNull;
+                ref.read(currentLedgerIdProvider.notifier).state =
+                    startupLedgerId(rows, preferred, null) ?? 0;
+              }());
+            }
+          }
           // pulled=0 是大量"空 sync"场景的常态:WS 重连、connectivity 恢复、
           // 自我推送回声被过滤掉、profile_change 触发的 pull、新设备首次绑定
           // 后又被触发的 sync 等等。这些场景下没有任何实质数据变化,如果照样
@@ -710,7 +841,6 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     });
 
     // Runtime 关闭时先停止触发源，再关闭 engine 和 provider。
-    var closed = false;
     Future<void>? closeFuture;
     Future<void> closeBindings() => closeFuture ??= () async {
           if (closed) return;
@@ -841,6 +971,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
                 .map((item) => item.path).toSet();
             for (final book in books) {
               if (book.id == active || pending.contains(book.id)) continue;
+              if (book.isShared && book.myRole != 'owner') continue;
               // An unbound, empty placeholder is not a new cloud book.
               if (book.syncId == null || book.syncId!.isEmpty) {
                 final tx = await (db.select(db.transactions)
@@ -849,9 +980,12 @@ final syncServiceProvider = Provider<SyncService>((ref) {
                     .getSingleOrNull();
                 if (tx == null) continue;
               }
-              final action = await engine.initialUploadAction(book,
-                  remoteExists: paths.contains(book.syncId));
-              if (action != InitialUploadAction.incremental) pending.add(book.id);
+              // Let sync() verify absent identities exactly once before creating.
+              if (!paths.contains(book.syncId) ||
+                  await engine.initialUploadAction(book, remoteExists: true) ==
+                      InitialUploadAction.resume) {
+                pending.add(book.id);
+              }
             }
           } catch (error) {
             logger.warning('SyncProvider', '检查首次上传失败，保留待同步记录', error);

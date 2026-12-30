@@ -562,12 +562,16 @@ extension SyncEngineRealtime on SyncEngine {
   /// older installation. Seed missing identities before resolving references.
   Future<void> _restoreMissingSnapshotDictionaries(
       String externalId, Map<String, dynamic> snapshot) async {
+    // A Welcome seed has the same ID on all devices. Only an untouched,
+    // unjournalled seed can be replaced by a personalized server snapshot.
+    final categories = await db.select(db.categories).get();
+    final placeholders = _defaultCandidates(categories, await _trackedCategoryIds());
     final known = <String, Set<String>>{
       'account': (await db.select(db.accounts).get())
           .map((a) => a.syncId)
           .whereType<String>()
           .toSet(),
-      'category': (await db.select(db.categories).get())
+      'category': categories.where((c) => !placeholders.containsKey(c.id))
           .map((a) => a.syncId)
           .whereType<String>()
           .toSet(),
@@ -634,6 +638,25 @@ extension SyncEngineRealtime on SyncEngine {
     _pullInFlight = completer;
     _pullInFlightSince = -1;
     try {
+      final applied = await _hydrateRegisteredLedger(ledgerExternalId,
+          recoveryTarget: recoveryTarget, journalWatermark: journalWatermark);
+      completer.complete(applied);
+      return applied;
+    } catch (e, st) {
+      completer.completeError(e, st);
+      rethrow;
+    } finally {
+      if (_pullInFlight == completer) {
+        _pullInFlight = null;
+        _pullInFlightSince = null;
+      }
+    }
+  }
+
+  /// The caller owns the pull lock. A restore notification processed in a
+  /// pull must not wait for its own in-flight future.
+  Future<int> _hydrateRegisteredLedger(String ledgerExternalId,
+      {Ledger? recoveryTarget, int? journalWatermark}) async {
       Future<Ledger> currentTarget() async {
         final rows = await (db.select(db.ledgers)
               ..where((row) => recoveryTarget == null
@@ -656,7 +679,6 @@ extension SyncEngineRealtime on SyncEngine {
       if (content == null) {
         if (recoveryTarget == null)
           throw StateError('Hydration target has no formal snapshot');
-        completer.complete(0);
         return 0;
       }
       final decoded = jsonDecode(content);
@@ -696,7 +718,6 @@ extension SyncEngineRealtime on SyncEngine {
               repo, ledger.id, jsonEncode({...decoded, 'items': missing}),
               recordChanges: false);
         });
-        completer.complete(restored.inserted);
         return restored.inserted;
       }
       if (decoded is! Map<String, dynamic> ||
@@ -1037,17 +1058,7 @@ extension SyncEngineRealtime on SyncEngine {
         }
         return txs.length + budgets.length;
       });
-      completer.complete(applied);
       return applied;
-    } catch (e, st) {
-      completer.completeError(e, st);
-      rethrow;
-    } finally {
-      if (_pullInFlight == completer) {
-        _pullInFlight = null;
-        _pullInFlightSince = null;
-      }
-    }
   }
 
   Future<void> onInviteAccepted(String ledgerExternalId) async {

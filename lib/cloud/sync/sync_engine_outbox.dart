@@ -247,6 +247,17 @@ extension _SyncEngineOutbox on SyncEngine {
         } else if (item.status == 'conflict') {
           conflicts++;
         }
+        // A deletion can race a valid list lookup. Its winner identifies the
+        // ledger, not the outgoing transaction or setting. Do not settle that
+        // edit against another entity or roll back unrelated receipts.
+        if (item.reason == 'ledger_deleted' ||
+            (item.winner?.entityType == 'ledger_snapshot' &&
+                item.winner?.action == 'delete' &&
+                outgoing[i]['action'] != 'delete')) {
+          if (item.status == 'accepted') accepted--;
+          rejected++;
+          continue;
+        }
         if (item.status != 'accepted' && item.winner == null) {
           rejected++;
           continue;

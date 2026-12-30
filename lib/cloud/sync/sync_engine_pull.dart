@@ -55,6 +55,29 @@ class AppCursorStore {
     if (restoring && !hasMore) await prefs.remove('$key.restore');
   }
 
+  Future<void> _recordLedgerRestores(List<BeeCountCloudSyncChange> changes) async {
+    final markers = changes.where((c) =>
+        c.entityType == 'ledger_snapshot' && c.ledgerId.isNotEmpty &&
+        (c.action == 'delete' ||
+            (c.action == 'upsert' && c.entitySyncId == 'ledger_snapshot_restore')));
+    if (markers.isEmpty) return;
+    final key = await _key();
+    if (key == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final name = '$key.ledger_restores';
+    final ids = {...?prefs.getStringList(name)};
+    for (final marker in markers) {
+      if (marker.action == 'delete') {
+        ids.remove(marker.ledgerId);
+      } else {
+        ids.add(marker.ledgerId);
+      }
+    }
+    if (!await prefs.setStringList(name, ids.toList())) {
+      throw CloudStorageException('Could not save restored ledger identities');
+    }
+  }
+
   Future<int?> _readRestoreCursor() async {
     final key = await _key();
     if (key == null) return null;
@@ -355,4 +378,36 @@ class CustomIconDownloadJob {
   final int categoryId;
   final String cloudFileId;
   final String? expectedPath;
+}
+
+extension _RestoredLedgers on SyncEngine {
+  /// Hydrate the current scoped snapshot, never the raw backup in an old
+  /// event. A local edit or a failed download leaves the ID for a later pull.
+  Future<int> _finishLedgerRestores() async {
+    final cursor = await appCursor._key();
+    if (cursor == null) return 0;
+    final name = '$cursor.ledger_restores';
+    final prefs = await SharedPreferences.getInstance();
+    final pending = prefs.getStringList(name) ?? [];
+    if (pending.isEmpty) return 0;
+    final scope = _receiptScope;
+    await syncLedgersFromServer();
+    var applied = 0;
+    for (final id in pending.toList()) {
+      _requireReceiptScope(scope);
+      if (_eventsController.isClosed) break;
+      try {
+        applied += await _hydrateRegisteredLedger(id);
+        pending.remove(id);
+        if (pending.isEmpty) {
+          await prefs.remove(name);
+        } else {
+          await prefs.setStringList(name, pending);
+        }
+      } catch (error, stack) {
+        logger.warning('SyncEngine', '账本恢复待重试: $error', stack);
+      }
+    }
+    return applied;
+  }
 }

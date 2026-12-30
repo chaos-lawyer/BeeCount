@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:drift/native.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/pages/auth/login_page.dart';
@@ -42,6 +45,17 @@ class _Auth extends NoopAuthService {
 }
 
 class _Runtime extends ActiveCloudRuntimeController {
+  _Runtime(this.auth);
+  final _Auth auth;
+  @override
+  Future<void> saveAndActivate(CloudServiceConfig config) async {
+    await auth.signInWithEmail(
+        email: config.beecountCloudEmail!,
+        password: config.beecountCloudPassword!);
+    await saveOnly(config);
+    activations.add(config.type);
+  }
+
   final saves = <CloudServiceConfig>[];
   final activations = <CloudBackendType>[];
   Object? saveError;
@@ -88,7 +102,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     auth = _Auth();
-    runtime = _Runtime();
+    runtime = _Runtime(auth);
     sync = _Sync();
     active = CloudServiceConfig.localStorage();
     configs.clear();
@@ -320,33 +334,70 @@ void main() {
       expect(find.byType(BeeCloudConfigurationDialog), findsNothing);
     });
   }
-  scenario('BeeCount地址独立保存，隐藏API前缀和空账号原语义保留', (t) async {
+  scenario('BeeCount新配置要求有效服务地址和完整凭证', (t) async {
     await openConfig(t, CloudBackendType.beecountCloud);
-    await fields(t, 'cc91-beecount-url', ' https://qa.example.invalid/ ');
-    await t.tap(find.text(l.commonSave));
+    await fields(t, 'cc91-beecount-url', 'qa.example.invalid');
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
     await settle(t);
-    final saved = runtime.saves.single;
-    expect(saved.beecountCloudBaseUrl, 'https://qa.example.invalid/');
-    expect(saved.beecountCloudApiPrefix, '/api/v1');
-    expect(saved.beecountCloudEmail, isNull);
-    expect(saved.beecountCloudPassword, isNull);
+    expect(find.text(l.cloudBeeCountCloudInvalidUrl), findsOneWidget);
+    await fields(t, 'cc91-beecount-url', ' https://qa.example.invalid/ ');
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
+    await settle(t);
+    expect(find.text(l.cloudConfigInvalidMessage), findsOneWidget);
+    expect(runtime.saves, isEmpty);
     expect(runtime.activations, isEmpty);
     expect(auth.logins, 0);
   });
-  scenario('BeeCount凭证保存使用原唯一provider登录并调度首次同步', (t) async {
+  scenario('BeeCount验证时禁用重复提交，成功后启用且不额外上传', (t) async {
+    auth.gate = Completer<void>();
     await openConfig(t, CloudBackendType.beecountCloud);
     await fields(t, 'cc91-beecount-url', 'https://qa.example.invalid');
     await fields(t, 'cc91-beecount-email', ' qa@example.invalid ');
     await fields(t, 'cc91-beecount-password', ' qa-password ');
-    await t.tap(find.text(l.commonSave));
-    await settle(t);
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
+    await t.pump();
+    expect(find.text(l.cloudBeeCountCloudVerifying), findsOneWidget);
+    await t.tap(find.text(l.cloudBeeCountCloudVerifying));
     expect(auth.logins, 1);
+    expect(runtime.saves, isEmpty);
+    auth.gate!.complete();
+    await settle(t);
     expect(auth.submittedEmail, 'qa@example.invalid');
-    expect(auth.submittedPassword, 'qa-password');
-    expect(runtime.saves.single.beecountCloudPassword, 'qa-password');
-    expect(sync.uploads, 1);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('auto_sync'), isTrue);
+    expect(auth.submittedPassword, ' qa-password ');
+    expect(runtime.saves.single.beecountCloudPassword, ' qa-password ');
+    expect(runtime.activations, [CloudBackendType.beecountCloud]);
+    expect(sync.uploads, 0);
+    expect(find.byType(BeeCloudConfigurationDialog), findsNothing);
+  });
+  scenario('BeeCount验证失败和取消双重验证保留输入，不保存或切换', (t) async {
+    await openConfig(t, CloudBackendType.beecountCloud);
+    await fields(t, 'cc91-beecount-url', 'https://qa.example.invalid');
+    await fields(t, 'cc91-beecount-email', 'qa@example.invalid');
+    await fields(t, 'cc91-beecount-password', 'qa-password');
+    auth.error = CloudAuthException('Invalid credentials');
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
+    await settle(t);
+    expect(find.text(l.authErrorInvalidCredentials), findsOneWidget);
+    auth.error = const TwoFactorCancelledException();
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
+    await settle(t);
+    expect(find.byType(BeeCloudConfigurationDialog), findsOneWidget);
+    expect(find.text(l.authErrorInvalidCredentials), findsNothing);
+    expect(
+        t
+            .widgetList<TextFormField>(find.byType(TextFormField))
+            .last
+            .controller!
+            .text,
+        'qa-password');
+    expect(runtime.saves, isEmpty);
+    expect(runtime.activations, isEmpty);
+    expect(auth.signouts, 0);
+    auth.error = null;
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
+    await settle(t);
+    expect(auth.logins, 3);
+    expect(runtime.activations, [CloudBackendType.beecountCloud]);
   });
   scenario('Supabase保存保留多行AnonKey和默认bucket', (t) async {
     await openConfig(t, CloudBackendType.supabase);
@@ -406,23 +457,13 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  scenario('已配置卡点击走切换确认，独立配置保留旧隐藏前缀与草稿', (t) async {
+  scenario('旧地址未填凭证时直接编辑并保留自定义 API 前缀', (t) async {
     configs[CloudBackendType.beecountCloud] = const CloudServiceConfig(
         type: CloudBackendType.beecountCloud,
         name: 'QA',
         beecountCloudBaseUrl: 'https://qa.example.invalid',
         beecountCloudApiPrefix: '/qa/v2');
-    await t.pumpWidget(host(const CloudServicePage()));
-    await settle(t);
-    await t.tap(find.text(l.cloudTabCloudSync));
-    await settle(t);
-    await t.tap(find.text(l.cloudBeeCountCloudTitle));
-    await settle(t);
-    expect(find.text(l.cloudSwitchConfirmTitle), findsOneWidget);
-    await t.tap(find.text(l.commonCancel));
-    await settle(t);
-    await t.tap(find.text(l.commonConfigure));
-    await settle(t);
+    await openConfig(t, CloudBackendType.beecountCloud);
     expect(
         t
             .widgetList<TextFormField>(find.byType(TextFormField))
@@ -430,9 +471,35 @@ void main() {
             .controller!
             .text,
         'https://qa.example.invalid');
-    await t.tap(find.text(l.commonSave));
+    await fields(t, 'cc91-beecount-email', 'qa@example.invalid');
+    await fields(t, 'cc91-beecount-password', 'qa-password');
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
     await settle(t);
     expect(runtime.saves.single.beecountCloudApiPrefix, '/qa/v2');
+    expect(auth.logins, 1);
+  });
+
+  scenario('切到已配置服务需确认，改地址清除旧密码', (t) async {
+    configs[CloudBackendType.beecountCloud] = const CloudServiceConfig(
+        type: CloudBackendType.beecountCloud,
+        name: 'QA',
+        beecountCloudBaseUrl: 'https://qa.example.invalid',
+        beecountCloudEmail: 'qa@example.invalid',
+        beecountCloudPassword: 'qa-password');
+    await openConfig(t, CloudBackendType.beecountCloud);
+    expect(find.text(l.cloudSwitchConfirmTitle), findsOneWidget);
+    await t.tap(find.text(l.commonCancel));
+    await settle(t);
+    await t.tap(find.text(l.commonConfigure));
+    await settle(t);
+    await fields(t, 'cc91-beecount-url', 'https://another.example.invalid');
+    expect(
+        t
+            .widgetList<TextFormField>(find.byType(TextFormField))
+            .last
+            .controller!
+            .text,
+        isEmpty);
     expect(auth.logins, 0);
   });
 
@@ -443,14 +510,17 @@ void main() {
     expect(find.text(l.cloudConfigInvalidTitle), findsOneWidget);
     expect(runtime.saves, isEmpty);
   });
-  scenario('保存失败保留原错误流程', (t) async {
+  scenario('保存失败不退出配置页或泄露调试信息', (t) async {
     runtime.saveError = StateError('QA save failure');
     await openConfig(t, CloudBackendType.beecountCloud);
     await fields(t, 'cc91-beecount-url', 'https://qa.example.invalid');
-    await t.tap(find.text(l.commonSave));
+    await fields(t, 'cc91-beecount-email', 'qa@example.invalid');
+    await fields(t, 'cc91-beecount-password', 'qa-password');
+    await t.tap(find.text(l.cloudBeeCountCloudConnect));
     await settle(t);
     expect(find.text(l.cloudSaveFailed), findsOneWidget);
-    expect(find.textContaining('QA save failure'), findsOneWidget);
+    expect(find.textContaining('QA save failure'), findsNothing);
+    expect(find.byType(BeeCloudConfigurationDialog), findsOneWidget);
   });
   scenario('切换取消不退出，确认后先退出旧服务再activate', (t) async {
     active = config(CloudBackendType.webdav);
@@ -507,6 +577,70 @@ void main() {
     await t.tap(find.text(l.cloudTutorialGotIt));
     await settle(t);
     expect(auth.logins, 0);
+  });
+  scenario('登录启用后立即显示连接正常，重进设置仍已验证且无重复登录或上传', (t) async {
+    SharedPreferences.setMockInitialValues({'multi_device_sync': true});
+    final db = BeeDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final calls = <http.Request>[];
+    await http.runWithClient(() async {
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          repositoryProvider.overrideWithValue(LocalRepository(db)),
+          cloudServicesFactoryProvider.overrideWithValue(
+            (config, {bool prepareLogin = false}) async {
+              expect(prepareLogin, isTrue);
+              return (provider: _Provider(auth), auth: auth);
+            },
+          ),
+          syncServiceProvider.overrideWithValue(sync),
+        ],
+        child: MaterialApp(
+          theme: beeTheme(brightness: Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => const CloudServicePage())),
+                child: const Text('Settings'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('Settings'));
+      await settle(t);
+      await t.tap(find.text(l.cloudTabCloudSync));
+      await settle(t);
+      await t.tap(find.text(l.cloudBeeCountCloudTitle));
+      await settle(t);
+      await fields(t, 'cc91-beecount-url', 'https://qa.example.invalid');
+      await fields(t, 'cc91-beecount-email', 'qa@example.invalid');
+      await fields(t, 'cc91-beecount-password', 'qa-password');
+      await t.tap(find.text(l.cloudBeeCountCloudConnect));
+      await settle(t);
+      expect(find.text(l.cloudStatusNormal), findsOneWidget);
+      expect(find.text(l.cloudStatusNotTested), findsNothing);
+      await t.pageBack();
+      await settle(t);
+      await t.tap(find.text('Settings'));
+      await settle(t);
+      expect(find.text(l.cloudStatusNormal), findsOneWidget);
+      expect(find.text(l.cloudStatusNotTested), findsNothing);
+    },
+        () => MockClient((request) async {
+              calls.add(request);
+              return http.Response('{}', 200);
+            }));
+    expect(calls, isEmpty);
+    expect(auth.logins, 1);
+    expect(sync.uploads, 0);
   });
   scenario('BeeCount公开version测试通过MockClient且无认证请求', (t) async {
     active = config(CloudBackendType.beecountCloud);

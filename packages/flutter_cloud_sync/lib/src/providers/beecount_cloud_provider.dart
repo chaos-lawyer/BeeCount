@@ -127,7 +127,12 @@ class BeeCountCloudProvider implements CloudProvider {
       apiPrefix: apiPrefix,
       twoFactorHandler: BeeCountCloudProvider.globalTwoFactorHandler,
     );
-    await authService.initialize();
+    if (config['prepareLogin'] == true) {
+      // 配置页用候选实例验证。不要在同一地址上读取、续期或覆盖旧账号的会话。
+      authService._preparingLogin = true;
+    } else {
+      await authService.initialize();
+    }
 
     _auth = authService;
     final storage = BeeCountCloudStorageService(
@@ -585,6 +590,16 @@ class BeeCountCloudProvider implements CloudProvider {
           'BeeCount Cloud storage is not initialized.');
     }
     return storage.revokeDevice(deviceId: deviceId);
+  }
+
+  /// Check only identities absent from the ordinary list. A missing path is
+  /// not permission to recreate a soft-deleted ledger.
+  Future<BeeCountLedgerState> probeLedger(String ledgerId) {
+    final store = _storage;
+    if (store == null) {
+      throw CloudConfigurationException('BeeCount Cloud storage is not initialized.');
+    }
+    return store.probeLedger(ledgerId);
   }
 
   Future<List<BeeCountCloudReadLedger>> readLedgers() async {
@@ -1346,6 +1361,17 @@ class BeeCountCloudAuthService implements CloudAuthService {
   /// 登录成功后会清掉(见 _saveSession)。
   DateTime? _silentRecoveryCooldownUntil;
   static const _silentRecoveryCooldown = Duration(seconds: 30);
+  bool _preparingLogin = false;
+
+  /// Only publish a configuration login after all challenges and the config
+  /// save have succeeded. The same auth object is handed to the sync engine.
+  Future<void> commitPreparedLogin() async {
+    if (!_preparingLogin) return;
+    final session = _session;
+    if (session == null) throw CloudNotAuthenticatedException();
+    _preparingLogin = false;
+    await _saveSession(session);
+  }
 
   void setRecoveryCredentials({String? email, String? password}) {
     _recoveryEmail = (email != null && email.isNotEmpty) ? email : null;
@@ -1783,6 +1809,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
 
   @override
   Future<void> signOut() async {
+    // Explicit logout is different from an expired token. Background reads
+    // must not immediately sign the same account back in.
+    setRecoveryCredentials();
     final session = _session;
     if (session == null) {
       return;
@@ -1968,7 +1997,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
   }
 
   Future<void> _saveSession(_BeeCountCloudSession session) async {
+    if (_authStateController.isClosed) return;
     _session = session;
+    if (_preparingLogin) return;
     // 任何成功登录路径都清掉静默恢复冷却,避免之前的失败状态拖到现在。
     _silentRecoveryCooldownUntil = null;
     final prefs = await SharedPreferences.getInstance();
@@ -1989,6 +2020,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
   }
 
   Future<void> _clearSession() async {
+    if (_authStateController.isClosed) return;
     _session = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_sessionStorageKey);
@@ -2054,6 +2086,8 @@ class _RefreshRejectedException implements Exception {
   @override
   String toString() => message;
 }
+
+enum BeeCountLedgerState { missing, active, deleted }
 
 class BeeCountCloudStorageService implements CloudStorageService {
   static const Duration defaultRequestTimeout = Duration(seconds: 30);
@@ -2180,6 +2214,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
       path: '/sync/push',
       body: {
         'device_id': deviceId,
+        'return_results': true,
         'changes': [
           {
             'ledger_id': ledgerId,
@@ -2200,11 +2235,14 @@ class BeeCountCloudStorageService implements CloudStorageService {
       throw CloudStorageException(
           'Upload failed: ${_extractErrorMessage(response)}');
     }
+    final result = BeeCountCloudPushResult.fromJson(
+        _decodeJsonObject(response.body), 1);
+    if (result.items.single.status != 'accepted') {
+      throw CloudStorageException('Snapshot rejected: ${result.items.single.reason}');
+    }
   }
 
-  @override
-  Future<String?> download({required String path}) async {
-    final ledgerId = _ledgerIdFromPath(path);
+  Future<Map<String, dynamic>?> _readFull(String ledgerId) async {
     final response = await _authedRequest(
       method: 'GET',
       path: '/sync/full',
@@ -2219,7 +2257,30 @@ class BeeCountCloudStorageService implements CloudStorageService {
           'Download failed: ${_extractErrorMessage(response)}');
     }
 
-    final payload = _decodeJsonObject(response.body);
+    return _decodeJsonObject(response.body);
+  }
+
+  Future<BeeCountLedgerState> probeLedger(String ledgerId) async {
+    final row = await _readFull(ledgerId);
+    if (row == null || row['ledger_id'] != ledgerId || !row.containsKey('snapshot')) {
+      throw CloudStorageException('Cannot confirm ledger state');
+    }
+    final deletion = row['deleted_change_id'];
+    if (deletion is int && deletion > 0 && row['snapshot'] == null) {
+      return BeeCountLedgerState.deleted;
+    }
+    if (deletion != null || (row['snapshot'] != null && row['snapshot'] is! Map)) {
+      throw CloudStorageException('Invalid ledger state');
+    }
+    return row['snapshot'] == null
+        ? BeeCountLedgerState.missing
+        : BeeCountLedgerState.active;
+  }
+
+  @override
+  Future<String?> download({required String path}) async {
+    final payload = await _readFull(_ledgerIdFromPath(path));
+    if (payload == null) return null;
     final snapshot = payload['snapshot'];
     if (snapshot == null || snapshot is! Map<String, dynamic>) {
       return null;
@@ -2279,7 +2340,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
 
     final data = jsonDecode(response.body);
     if (data is! List) {
-      return const [];
+      throw CloudStorageException('Invalid ledger list');
     }
 
     final files = <CloudFile>[];
