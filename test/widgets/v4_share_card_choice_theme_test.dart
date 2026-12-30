@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   for (final dark in [false, true]) {
     for (final small in [false, true]) {
-      testWidgets('原分享双模板跟随主题、可切换且忙碌时禁用 $dark/$small', (t) async {
+      testWidgets('分享卡双模板跟随主题、可切换且忙碌时禁用 $dark/$small', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(small ? 320 : 398, small ? 568 : 844);
         addTearDown(t.view.resetDevicePixelRatio);
@@ -43,7 +43,7 @@ void main() {
                       child: SizedBox(width: 120, height: 200)),
                   templates: const [
                     BeeShareCardTemplate('profile', '我的档案'),
-                    BeeShareCardTemplate('app', '分享应用')
+                    BeeShareCardTemplate('year', '年度总结')
                   ],
                   selected: selected,
                   busy: busy,
@@ -54,7 +54,7 @@ void main() {
             }))));
         final profile =
             find.byKey(const ValueKey('share-card-template-profile'));
-        final app = find.byKey(const ValueKey('share-card-template-app'));
+        final year = find.byKey(const ValueKey('share-card-template-year'));
         Color selectedPaint(Finder target) {
           final inkColors = t
               .widgetList<Ink>(
@@ -74,10 +74,10 @@ void main() {
         expect(selectedPaint(profile),
             BeeCardTheme.of(t.element(find.byType(BeeShareCard))).surface);
         expect(t.getSize(profile).height, greaterThanOrEqualTo(44));
-        await t.tap(app);
+        await t.tap(year);
         await t.pumpAndSettle();
-        expect(calls, ['app']);
-        expect(selectedPaint(app),
+        expect(calls, ['year']);
+        expect(selectedPaint(year),
             BeeCardTheme.of(t.element(find.byType(BeeShareCard))).surface);
         redraw(() => busy = true);
         // Busy shows an intentional indeterminate spinner; verify the disabled
@@ -85,7 +85,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 400));
         await t.tap(profile);
         await t.pump(const Duration(milliseconds: 400));
-        expect(calls, ['app']);
+        expect(calls, ['year']);
         expect(find.byKey(const ValueKey('unchanged-poster')), findsOneWidget);
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox.shrink());

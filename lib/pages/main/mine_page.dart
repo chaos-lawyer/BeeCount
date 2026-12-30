@@ -9,7 +9,6 @@ import '../../l10n/app_localizations.dart';
 import 'mine/widgets/mine_profile.dart';
 import 'mine/bindings/mine_cloud.dart';
 import '../../services/ai/task_center/ai_task_providers.dart';
-import '../../services/export/share_poster_service.dart';
 import '../shared/widgets/feature_dot.dart';
 import '../settings/data_management_page.dart';
 import '../settings/appearance_settings_page.dart';
@@ -153,12 +152,6 @@ class MinePage extends ConsumerWidget {
                       () => open(const AnnualReportPage())),
                   row(l.about, l.aboutDesc, 'Info',
                       () => open(const AboutPage())),
-                  row(
-                      l.mineShareApp,
-                      l.mineShareWithFriends,
-                      'Share2',
-                      () => SharePosterService.showPosterCarouselPreview(
-                          context)),
                 ])
               ]))
         ]));

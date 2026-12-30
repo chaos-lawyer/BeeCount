@@ -1,4 +1,5 @@
 import '../../../../l10n/app_localizations.dart';
+import 'category_line_icon_names.dart';
 
 class CategoryIconGroupData {
   const CategoryIconGroupData(this.label, this.iconKeys);
@@ -8,7 +9,34 @@ class CategoryIconGroupData {
 
 List<CategoryIconGroupData> categoryEditorIconGroups(
     AppLocalizations l10n, String kind) {
-  if (kind == 'expense') {
+  final expense = kind == 'expense';
+  final preferred = _categoryIconGroups(l10n, expense);
+  // Preserve the existing groups and their saved keys. Both kinds can also
+  // choose any remaining artwork without an oversized all-icons grid.
+  final seen = {
+    for (final group in preferred)
+      for (final key in group.iconKeys) categoryLineIconNames[key],
+  };
+  final groups = {for (final group in preferred) group.label: group.iconKeys};
+  for (final group in _categoryIconGroups(l10n, !expense)) {
+    final label = expense && group.label == l10n.categoryIconGroupOtherIncome
+        ? l10n.categoryIconGroupOtherMiscellaneous
+        : group.label;
+    for (final key in group.iconKeys) {
+      if (seen.add(categoryLineIconNames[key])) {
+        (groups[label] ??= []).add(key);
+      }
+    }
+  }
+  return [
+    for (final entry in groups.entries)
+      CategoryIconGroupData(entry.key, entry.value),
+  ];
+}
+
+List<CategoryIconGroupData> _categoryIconGroups(
+    AppLocalizations l10n, bool expense) {
+  if (expense) {
     return [
       CategoryIconGroupData(l10n.categoryIconGroupBasic, [
         'category',
@@ -17,6 +45,7 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'star',
         'favorite',
         'circle',
+        'more_horiz',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupFoodDining, [
         'restaurant',
@@ -37,6 +66,20 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'restaurant_menu',
         'set_meal',
         'ramen_dining',
+        'soup_kitchen',
+        'cookie',
+        'candy',
+        'rice_bowl',
+        'kebab_dining',
+        'bento',
+      ]),
+      CategoryIconGroupData(l10n.categoryIconGroupGroceries, [
+        'local_drink',
+        'egg',
+        'grain',
+        'apple',
+        'juice',
+        'outdoor_grill',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupTransportation, [
         'directions_car',
@@ -57,6 +100,29 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'airport_shuttle',
         'pedal_bike',
         'car_rental',
+        'local_shipping',
+        'local_car_wash',
+        'two_wheeler',
+        'electric_car',
+        'ev_station',
+        'car_repair',
+        'alt_route',
+        'report_problem',
+      ]),
+      CategoryIconGroupData(l10n.categoryIconGroupTravel, [
+        'luggage',
+        'backpack',
+        'card_travel',
+        'hotel',
+        'cabin',
+        'castle',
+        'landscape',
+        'sailing',
+        'kayaking',
+        'umbrella',
+        'directions_run',
+        'sports_volleyball',
+        'sports_martial_arts',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupShopping, [
         'shopping_cart',
@@ -75,6 +141,7 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'inventory',
         'add_shopping_cart',
         'loyalty',
+        'inventory_2',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupHomeLiving, [
         'home',
@@ -95,6 +162,43 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'hvac',
         'roofing',
         'foundation',
+        'shower',
+        'microwave',
+        'weekend',
+        'desk',
+        'local_fire_department',
+        'bedtime',
+        'recycling',
+        'vpn_key',
+        'lock',
+      ]),
+      CategoryIconGroupData(l10n.categoryIconGroupFamily, [
+        'family_restroom',
+        'group',
+        'crib',
+        'stroller',
+        'toys',
+      ]),
+      CategoryIconGroupData(l10n.categoryIconGroupRenovation, [
+        'engineering',
+        'carpenter',
+        'construction',
+        'design_services',
+        'handyman',
+        'home_repair_service',
+        'format_paint',
+        'layers',
+        'grid_view',
+        'countertops',
+        'outlet',
+        'light',
+        'curtains',
+        'blinds',
+        'window',
+        'door_sliding',
+        'image',
+        'fence',
+        'build',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupCommunicationDevices, [
         'phone',
@@ -113,6 +217,14 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'wifi',
         'router',
         'cable',
+        'devices',
+        'cloud',
+        'tv',
+        'speaker',
+        'memory',
+        'scanner',
+        'sim_card',
+        'network_cell',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupEntertainmentLeisure, [
         'movie',
@@ -133,6 +245,11 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'sports_soccer',
         'sports_basketball',
         'sports_tennis',
+        'workspace_premium',
+        'subscriptions',
+        'play_circle',
+        'mic',
+        'hiking',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupHealthMedical, [
         'local_hospital',
@@ -151,6 +268,10 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'biotech',
         'coronavirus',
         'vaccines',
+        'child_care',
+        'bloodtype',
+        'monitor_weight',
+        'medication_liquid',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupEducationLearning, [
         'school',
@@ -169,6 +290,10 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'translate',
         'language',
         'quiz',
+        'local_library',
+        'history_edu',
+        'attach_file',
+        'model_training',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupPetsAnimals, [
         'pets',
@@ -182,6 +307,7 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'eco',
         'local_florist',
         'yard',
+        'pet_supplies',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupClothingBeauty, [
         'checkroom',
@@ -195,6 +321,25 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'watch_later',
         'ring_volume',
         'gesture',
+        'back_hand',
+        'face_retouching_natural',
+      ]),
+      CategoryIconGroupData(l10n.categoryIconGroupFinance, [
+        'account_balance',
+        'credit_card',
+        'trending_up',
+        'trending_down',
+        'savings',
+        'payments',
+        'swap_horiz',
+        'balance',
+        'money_off',
+        'receipt_long',
+        'security',
+        'handshake',
+        'volunteer_activism',
+        'pie_chart',
+        'description',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupOtherMiscellaneous, [
         'business',
@@ -213,6 +358,8 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'compass',
         'schedule',
         'access_time',
+        'warning',
+        'smoking_rooms',
       ]),
     ];
   } else {
@@ -264,6 +411,7 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'price_change',
         'euro',
         'yen',
+        'payments',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupRewardsGifts, [
         'card_giftcard',
@@ -282,6 +430,7 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'toll',
         'casino',
         'confirmation_number',
+        'mail',
       ]),
       CategoryIconGroupData(l10n.categoryIconGroupInvestmentReturns, [
         'apartment',
@@ -315,6 +464,8 @@ List<CategoryIconGroupData> categoryEditorIconGroups(
         'move_down',
         'south',
         'call_made',
+        'more_horiz',
+        'help',
       ]),
     ];
   }

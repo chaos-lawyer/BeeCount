@@ -11,7 +11,6 @@ import '../../../../providers/budget_providers.dart';
 import '../../../../providers/budget_reserve_provider.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/month_range.dart';
-import '../../../category/editor/bindings/category_line_icon_names.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 
 bool canEditLedgerBudget(WidgetRef ref) {
@@ -165,8 +164,8 @@ class BudgetOverviewContent extends ConsumerWidget {
                           tone: budgetTone(item.usage),
                           icon: item.category == null
                               ? BeeLineIcon(
-                                  categoryLineIconNames[item.categoryIcon] ??
-                                      'Shapes',
+                                  categoryLineIcon(
+                                      item.categoryIcon, item.categoryName),
                                   size: 20)
                               : RecordingCategoryIcon(
                                   category: item.category!, size: 20),

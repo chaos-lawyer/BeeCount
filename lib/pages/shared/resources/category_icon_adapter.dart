@@ -8,24 +8,12 @@ import '../../../data/db.dart';
 import '../../../data/models/category_icon.dart';
 import '../../../providers/theme_providers.dart';
 
-/// 获取分类的图标数据。**永远只读 `category.icon` 字段**,不再按名字推导。
-///
-/// 历史上本函数在 icon 为空时走 `getCategoryIconByName`(40 条中文关键字正则)
-/// 模糊推导 —— 问题多(改名换图标、只认中文、web/server 必须复刻两套)。v23
-/// DB migration 已把所有 icon 为空的分类按 byName 一次性固化到 DB,此后渲染
-/// 路径只信任 icon 字段。彻底删除 byName 逻辑的毒瘤。
-///
-/// [category] 分类对象
-/// [categoryName] 兼容保留:当 category 为 null 但需要提示性显示时使用(兜底
-///   永远是 `Icons.category`,不再按名字推导)
-IconData getCategoryIconData({Category? category, String? categoryName}) {
-  if (category != null && category.icon != null && category.icon!.isNotEmpty) {
-    return CategoryService.getCategoryIcon(category.icon);
-  }
-  // icon 空(v23 后理论上不应该发生,除非分类刚创建还没走过 migration)→
-  // 统一兜底 Icons.category,跟 getCategoryIcon(null) 行为一致。
-  return CategoryService.getCategoryIcon(null);
-}
+/// 与线框图标共用精确名称建议，已有图标和自定义图片优先。
+IconData getCategoryIconData({Category? category, String? categoryName}) =>
+    CategoryService.getCategoryIcon(category?.icon,
+        categoryName: category?.iconType == 'custom'
+            ? null
+            : category?.name ?? categoryName);
 
 /// 分类图标组件
 /// 支持 Material Icons 和自定义图片

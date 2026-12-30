@@ -149,6 +149,7 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                               fontSize: 15, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 12),
                       BeeCategoryIconEditor(
+                          key: ValueKey(_suggestedIcon),
                           source: _iconSource,
                           value: _icon,
                           enabled: !_busy,
@@ -203,7 +204,12 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                           onSourceChanged: (v) =>
                               setState(() => _iconSource = v),
                           onChanged: (v) => setState(() {
-                                _icon = v;
+                                _presetChanged = true;
+                                _pickedIcon = v == 'category' ? null : v;
+                                if (_pickedIcon == null) {
+                                  _suggestedIcon = categoryPresetKey(
+                                      null, _nameController.text);
+                                }
                                 _iconSource = BeeCategoryIconSource.preset;
                               }),
                           onChooseImage: _pickIcon)

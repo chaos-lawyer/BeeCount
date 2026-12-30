@@ -1227,6 +1227,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryIconGroupHomeLiving => 'Home & Living';
 
   @override
+  String get categoryIconGroupRenovation => 'Renovation & Tools';
+
+  @override
+  String get categoryIconGroupGroceries => 'Groceries & Drinks';
+
+  @override
+  String get categoryIconGroupTravel => 'Travel & Outdoors';
+
+  @override
+  String get categoryIconGroupFamily => 'Family & Kids';
+
+  @override
   String get categoryIconGroupCommunicationDevices => 'Communication & Devices';
 
   @override
@@ -1869,46 +1881,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get annualReportSaveSuccess => '연간 리포트 포스터를 저장했습니다';
 
   @override
-  String get mineShareApp => '앱 공유';
-
-  @override
-  String get mineShareWithFriends => '친구에게 BeeCount 공유하기';
-
-  @override
-  String get mineCopyPromoText => '홍보 문구 복사';
-
-  @override
-  String get mineCopyPromoSubtitle => '복사해서 친구에게 공유하세요';
-
-  @override
-  String get mineShareGenerating => '공유 포스터 생성 중...';
-
-  @override
   String get sharePosterAppName => 'BeeCount';
 
   @override
   String get sharePosterSlogan => '스마트한 가계부, 아름다운 삶';
-
-  @override
-  String get sharePosterFeature1 => '데이터 보안·직접 관리';
-
-  @override
-  String get sharePosterFeature2 => '오픈소스·검증 가능';
-
-  @override
-  String get sharePosterFeature3 => 'AI 스마트·사진 및 음성 인식';
-
-  @override
-  String get sharePosterFeature4 => '사진 기록·자동 인식';
-
-  @override
-  String get sharePosterFeature5 => '다중 가계부·다크 모드';
-
-  @override
-  String get sharePosterFeature6 => '셀프 호스팅 클라우드·영구 무료';
-
-  @override
-  String get sharePosterScanText => '스캔하여 오픈소스 프로젝트 방문하기';
 
   @override
   String get appPromoTagOpenSource => '오픈소스';
@@ -10015,16 +9991,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4SharePosterProfileJourney => 'A small habit, a lasting story.';
 
   @override
-  String get v4SharePosterPromoInvite => 'Make a record of your days.';
-
-  @override
   String get v4SharePosterOpenSourceBody => 'Your data stays yours. Our code stays open.\nKeep bookkeeping simple, together.';
 
   @override
   String get v4SharePosterOpenSourceAction => 'Explore the source';
-
-  @override
-  String get v4SharePosterRecommend => 'Recommend to a friend';
 
   @override
   String get v4SharePosterTopIncome => 'TOP 3 income';

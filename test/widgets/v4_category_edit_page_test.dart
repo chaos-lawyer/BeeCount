@@ -187,6 +187,68 @@ void main() {
     expect(find.byType(CategoryEditPage), findsNothing);
     await close(tester);
   });
+  testWidgets('新建分类预览和保存推荐图标，手选后改名保留选择', (tester) async {
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    String selected() => tester
+        .widget<BeeCategoryIconEditor>(find.byType(BeeCategoryIconEditor))
+        .value;
+    await tester.enterText(find.byType(TextFormField), '窗帘');
+    await idle(tester);
+    expect(selected(), 'curtains');
+    expect(find.bySemanticsLabel('curtains'), findsOneWidget);
+    await touch(tester, find.text(l(tester).commonSave));
+    expect((await repo.getAllCategories()).single.icon, 'curtains');
+
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    await tester.enterText(find.byType(TextFormField), '插座');
+    await idle(tester);
+    expect(selected(), 'outlet');
+    await touch(tester, find.bySemanticsLabel('light'));
+    await tester.enterText(find.byType(TextFormField), '门窗');
+    await idle(tester);
+    expect(selected(), 'light');
+    await touch(tester, find.text(l(tester).commonSave));
+    final saved =
+        (await repo.getAllCategories()).singleWhere((c) => c.name == '门窗');
+    expect(saved.icon, 'light');
+    await close(tester);
+  });
+
+  testWidgets('收入分类也能从旅行户外选择行李箱，只加载当前图标分组', (tester) async {
+    await open(tester, const CategoryEditPage(kind: 'income'));
+    await tester.enterText(find.byType(TextFormField), '差旅补贴');
+    await idle(tester);
+    expect(find.bySemanticsLabel('luggage'), findsNothing);
+    await touch(tester, find.text(l(tester).categoryIconGroupTravel));
+    expect(find.byType(BeeIconChoiceGrid<String>), findsOneWidget);
+    expect(find.bySemanticsLabel('luggage'), findsOneWidget);
+    expect(find.bySemanticsLabel('crib'), findsNothing);
+    await touch(tester, find.bySemanticsLabel('luggage'));
+    await touch(tester, find.text(l(tester).commonSave));
+    final saved = (await repo.getAllCategories()).single;
+    expect(saved.kind, 'income');
+    expect(saved.icon, 'luggage');
+    await close(tester);
+  });
+
+  testWidgets('编辑预览使用推荐图标，未手选时保留原始未知键', (tester) async {
+    final id = await repo.createCategory(
+        name: '家具', kind: 'expense', icon: 'newer-client');
+    await open(
+        tester,
+        CategoryEditPage(
+            kind: 'expense', category: await repo.getCategoryById(id)));
+    expect(
+        tester
+            .widget<BeeCategoryIconEditor>(find.byType(BeeCategoryIconEditor))
+            .value,
+        'chair');
+    await tester.enterText(find.byType(TextFormField), '家电');
+    await touch(tester, find.text(l(tester).commonSave));
+    expect((await repo.getCategoryById(id))!.icon, 'newer-client');
+    await close(tester);
+  });
+
   testWidgets('二级创建锁定层级与父分类，编辑保留身份排序和历史账单', (tester) async {
     final parentId = await repo.createCategory(
         name: '父分类', kind: 'expense', icon: 'restaurant');

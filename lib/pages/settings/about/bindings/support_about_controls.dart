@@ -1,4 +1,3 @@
-import '../../../report/share/bindings/share_card_controls.dart';
 import 'package:beecount_business_ui/support.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -56,10 +55,6 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                   (versionFailed ? l.commonError : l.aboutPageLoadingVersion),
               description: l.v4SharePosterOpenSourceBody,
               tag: '${l.appPromoTagOpenSource} · ${l.appPromoTagFree}',
-              recommendLabel: l.v4SharePosterRecommend,
-              onRecommend: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => const ShareCardDialog(type: 'app')),
               socials: const []),
           BeeSupportActions(actions: [
             BeeSupportAction(

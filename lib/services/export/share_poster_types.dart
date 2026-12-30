@@ -12,9 +12,6 @@ enum PosterType {
   /// 账本总结
   ledgerSummary,
 
-  /// 应用推广海报
-  appPromo,
-
   /// 用户档案海报
   userProfile,
 }
@@ -29,8 +26,6 @@ extension PosterTypeExtension on PosterType {
         return '自定义区间总结';
       case PosterType.ledgerSummary:
         return '账本总结';
-      case PosterType.appPromo:
-        return '分享应用';
       case PosterType.userProfile:
         return '我的档案';
     }
@@ -44,8 +39,6 @@ extension PosterTypeExtension on PosterType {
         return '分享你的自定义区间收支总结';
       case PosterType.ledgerSummary:
         return '分享你的账本统计';
-      case PosterType.appPromo:
-        return '推荐蜜蜂记账给好友';
       case PosterType.userProfile:
         return '分享你的记账档案';
     }

@@ -289,7 +289,8 @@ class AnalyticsContent extends ConsumerWidget {
       else ...[
         AnalyticsTrend(
             seriesColor: amountColor ?? theme.colorScheme.onSurfaceVariant,
-            key: ValueKey((scope, month, type, data)),
+            // 后台统计会创建新结果，同一视角和账期内保留图表及选中状态。
+            key: ValueKey((scope, type, data.start, data.end)),
             data: data,
             scope: scope,
             title: l.v4InsightsTrendTitle(label),

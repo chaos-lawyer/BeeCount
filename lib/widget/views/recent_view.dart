@@ -274,6 +274,7 @@ class RecentTransactionRow extends StatelessWidget {
     }
     return widgetCategoryIcon(
       icon: item.category?.icon,
+      categoryName: item.category?.name,
       color: ink,
       size: glyphSize,
     );

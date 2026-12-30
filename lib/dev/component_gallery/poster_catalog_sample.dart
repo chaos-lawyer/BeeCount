@@ -6,7 +6,6 @@ import '../../services/export/share_poster_types.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../../pages/shared/branding/bee_artwork.dart';
 import '../../pages/report/annual/bindings/annual_poster_projection.dart';
-import '../../pages/shared/sharing/bindings/app_promo_poster.dart';
 import '../../pages/shared/sharing/bindings/ledger_summary_poster.dart';
 import '../../pages/shared/sharing/bindings/custom_range_poster.dart';
 import '../../pages/shared/sharing/bindings/user_profile_poster.dart';
@@ -59,7 +58,6 @@ class _PosterCatalogSampleState extends State<PosterCatalogSample> {
               recordCount: 360,
               ledgerCount: 2,
               ledgerName: 'QA ledger')),
-      '应用分享': AppPromoPoster(l10n: l, primaryColor: color),
       '自定义区间总结': CustomRangePoster(
           primaryColor: color, hideIncome: hidden, data: range),
       '年度总结': YearSummaryPoster(

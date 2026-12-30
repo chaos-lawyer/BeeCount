@@ -390,6 +390,69 @@ void main() {
     repo.gate!.complete();
     await close(t);
   });
+  final trend = find.byType(BeeColumnChart);
+  final plot = find.byKey(const ValueKey('column-chart-plot'));
+
+  Future<void> refreshTrend(WidgetTester t) async {
+    final content = find.byType(AnalyticsContent);
+    final old = t.widget<AnalyticsContent>(content).data;
+    c.read(statsRefreshProvider.notifier).state++;
+    await ready(
+        t,
+        find.byWidgetPredicate(
+            (w) => w is AnalyticsContent && !identical(w.data, old)));
+  }
+
+  testWidgets('同一账期统计刷新不重播趋势淡入，选中的日期同步显示最新金额', (t) async {
+    await open(t);
+    final element = t.element(trend);
+    await t.tapAt(t.getTopLeft(plot) + const Offset(3, 50));
+    await t.pumpAndSettle();
+    expect(t.widget<BeeColumnChart>(trend).selected, 0);
+    await refreshTrend(t);
+    expect(t.element(trend), same(element));
+    expect(t.widget<BeeColumnChart>(trend).selected, 0);
+
+    await db.customStatement(
+        "UPDATE transactions SET amount = 15 WHERE note = '仅排除预算'");
+    await refreshTrend(t);
+    expect(t.element(trend), same(element));
+    final updated = t.widget<BeeColumnChart>(trend);
+    expect(updated.selected, 0);
+    expect(updated.values.first, closeTo(100.2, 1e-8));
+    expect(find.byKey(const ValueKey('column-point-detail')), findsOneWidget);
+
+    await t.tap(find.text('收入'));
+    await t.pump();
+    expect(t.element(trend), isNot(same(element)));
+    expect(t.widget<BeeColumnChart>(trend).selected, isNull);
+    await close(t);
+  });
+
+  testWidgets('全部年份趋势补录更早账单后仍选中原年份，移除所选年份后取消选择', (t) async {
+    await open(t);
+    await t.tap(find.text('全部'));
+    await ready(t, trend);
+    await t.tapAt(t.getTopLeft(plot) + const Offset(15, 50));
+    await t.pumpAndSettle();
+    expect(t.widget<BeeColumnChart>(trend).selected, 0);
+
+    final prior = DateTime(now.year - 2, 6, 1).millisecondsSinceEpoch ~/ 1000;
+    await db.customStatement(
+        "INSERT INTO transactions(ledger_id,type,amount,category_id,happened_at,note) VALUES(1,'expense',35,$child,$prior,'历史')");
+    await refreshTrend(t);
+    final updated = t.widget<BeeColumnChart>(trend);
+    expect(
+        updated.labels, ['${now.year - 2}', '${now.year - 1}', '${now.year}']);
+    expect(updated.selected, 2);
+
+    await db.customStatement("DELETE FROM transactions WHERE note != '历史'");
+    await refreshTrend(t);
+    expect(t.widget<BeeColumnChart>(trend).selected, isNull);
+    expect(find.byKey(const ValueKey('column-point-detail')), findsNothing);
+    await close(t);
+  });
+
   testWidgets('统计刷新保留当前内容，分类管理入口贴齐卡片右边界', (t) async {
     await open(t);
     final element = t.element(find.byType(BeeAnalyticsSummary));

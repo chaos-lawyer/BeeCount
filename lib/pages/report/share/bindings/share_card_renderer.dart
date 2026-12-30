@@ -10,7 +10,6 @@ import '../../../../providers.dart';
 import '../../../../services/export/share_poster_data_service.dart';
 import '../../../../services/export/share_poster_types.dart';
 import '../../../main/analytics/bindings/analytics_data.dart';
-import '../../../shared/sharing/bindings/app_promo_poster.dart';
 import '../../../shared/sharing/bindings/ledger_summary_poster.dart';
 import '../../../shared/sharing/bindings/custom_range_poster.dart';
 import '../../../shared/sharing/bindings/user_profile_poster.dart';
@@ -39,8 +38,6 @@ class ShareCardRenderer {
     final now = DateTime.now();
     final Widget poster;
     switch (type) {
-      case PosterType.appPromo:
-        poster = AppPromoPoster(l10n: l, primaryColor: color);
       case PosterType.userProfile:
         final value = await data.calculateUserProfile(ledgerId: ledgerId);
         poster = UserProfilePoster(data: value, l10n: l, primaryColor: color);
