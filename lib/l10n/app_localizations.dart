@@ -2304,6 +2304,24 @@ abstract class AppLocalizations {
   /// **'Renovation & Tools'**
   String get categoryIconGroupRenovation;
 
+  /// No description provided for @categoryIconGroupGroceries.
+  ///
+  /// In en, this message translates to:
+  /// **'Groceries & Drinks'**
+  String get categoryIconGroupGroceries;
+
+  /// No description provided for @categoryIconGroupTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel & Outdoors'**
+  String get categoryIconGroupTravel;
+
+  /// No description provided for @categoryIconGroupFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family & Kids'**
+  String get categoryIconGroupFamily;
+
   /// No description provided for @categoryIconGroupCommunicationDevices.
   ///
   /// In en, this message translates to:

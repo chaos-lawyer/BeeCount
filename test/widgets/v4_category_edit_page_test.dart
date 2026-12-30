@@ -214,6 +214,23 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('收入分类也能从旅行户外选择行李箱，只加载当前图标分组', (tester) async {
+    await open(tester, const CategoryEditPage(kind: 'income'));
+    await tester.enterText(find.byType(TextFormField), '差旅补贴');
+    await idle(tester);
+    expect(find.bySemanticsLabel('luggage'), findsNothing);
+    await touch(tester, find.text(l(tester).categoryIconGroupTravel));
+    expect(find.byType(BeeIconChoiceGrid<String>), findsOneWidget);
+    expect(find.bySemanticsLabel('luggage'), findsOneWidget);
+    expect(find.bySemanticsLabel('crib'), findsNothing);
+    await touch(tester, find.bySemanticsLabel('luggage'));
+    await touch(tester, find.text(l(tester).commonSave));
+    final saved = (await repo.getAllCategories()).single;
+    expect(saved.kind, 'income');
+    expect(saved.icon, 'luggage');
+    await close(tester);
+  });
+
   testWidgets('编辑预览使用推荐图标，未手选时保留原始未知键', (tester) async {
     final id = await repo.createCategory(
         name: '家具', kind: 'expense', icon: 'newer-client');

@@ -1230,6 +1230,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryIconGroupRenovation => '装修建材';
 
   @override
+  String get categoryIconGroupGroceries => '食材饮品';
+
+  @override
+  String get categoryIconGroupTravel => '旅行户外';
+
+  @override
+  String get categoryIconGroupFamily => '家庭育儿';
+
+  @override
   String get categoryIconGroupCommunicationDevices => '通讯设备';
 
   @override
@@ -14761,6 +14770,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryIconGroupRenovation => '裝修建材';
+
+  @override
+  String get categoryIconGroupGroceries => '食材飲品';
+
+  @override
+  String get categoryIconGroupTravel => '旅行戶外';
+
+  @override
+  String get categoryIconGroupFamily => '家庭育兒';
 
   @override
   String get categoryIconGroupCommunicationDevices => '通訊裝置';

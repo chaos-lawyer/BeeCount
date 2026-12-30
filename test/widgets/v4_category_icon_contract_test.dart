@@ -99,6 +99,55 @@ void main() {
     expect(material, hasLength(names.length));
   });
 
+  test('支出与收入分别可选 300 种以上图案，按实际 SVG 内容去重', () async {
+    final assets = <String, String>{};
+    for (final locale in [
+      AppLocalizationsZh(),
+      AppLocalizationsZhTw(),
+      AppLocalizationsEn(),
+    ]) {
+      for (final kind in ['expense', 'income']) {
+        final groups = categoryEditorIconGroups(locale, kind);
+        final keys = groups.expand((group) => group.iconKeys).toList();
+        expect(keys.toSet().length, keys.length);
+        expect(groups.every((group) => group.iconKeys.isNotEmpty), isTrue);
+        expect(groups.every((group) => group.iconKeys.length <= 36), isTrue,
+            reason: '分类选择按组展示，避免超长图标网格');
+        expect(
+            keys,
+            containsAll([
+              'luggage',
+              'backpack',
+              'cabin',
+              'sailing',
+              'kayaking',
+              'crib',
+              'sports_volleyball',
+              'local_library',
+              'tv',
+              'electric_car',
+              'vpn_key',
+              'bloodtype',
+              'egg',
+              'recycling',
+              'umbrella',
+            ]));
+        final graphics = <String>{};
+        for (final key in keys) {
+          if (key == 'category' || key == 'circle') continue;
+          final name = categoryLineIconNames[key]!;
+          final svg = assets[name] ??= await rootBundle
+              .loadString('packages/beecount_ui/assets/icons/$name.svg');
+          graphics.add(svg.substring(svg.indexOf('>') + 1).trim());
+          expect(CategoryService.getCategoryIcon(key), isNot(Icons.category),
+              reason: key);
+        }
+        expect(graphics.length, greaterThanOrEqualTo(300),
+            reason: '${locale.localeName} $kind');
+      }
+    }
+  });
+
   test('仅精确匹配缺失图标，保留手选和未匹配分类', () {
     expect(categoryPresetKey(null, '  電器數碼  '), 'devices');
     expect(categoryPresetKey('category', '全屋訂製'), 'carpenter');
