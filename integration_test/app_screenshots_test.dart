@@ -21,7 +21,6 @@ import 'package:beecount/pages/data/import_page.dart';
 import 'package:beecount/pages/main/analytics_page.dart';
 import 'package:beecount/pages/main/analytics/widgets/analytics_content.dart';
 import 'package:beecount/pages/main/home_page.dart';
-import 'package:beecount/pages/main/home/widgets/home_reminders.dart';
 import 'package:beecount/services/ui/avatar_service.dart';
 import 'package:beecount/pages/main/ledgers_page_new.dart';
 import 'package:beecount/pages/main/mine_page.dart';
@@ -899,7 +898,6 @@ void main() {
     await prefs.setBool('analytics_header_hint_dismissed', true);
     await prefs.setBool('analytics_chart_hint_dismissed', true);
     await prefs.setBool('fab_speed_dial_tip_dismissed', true);
-    await HomeReminderPolicy(now, prefs).dismissMonthly();
     if (_captureMedia) {
       expect(qaAiKey, isNotEmpty,
           reason:

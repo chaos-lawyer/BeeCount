@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../shared/appearance/bindings/page_skin_composition.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../data/db.dart' show Ledger;
 import '../../../../providers/budget_providers.dart';
 import '../../../../providers/ledger_cover.dart';
 import '../../../../providers/ledger_icons_provider.dart';
@@ -25,20 +25,6 @@ String homeMonthLabel(AppLocalizations l, DateTime month,
     android
         ? DateFormat.yMMM(l.localeName).format(month)
         : '${l.homeYear(month.year)} ${l.homeMonth('${month.month}')}';
-
-final homeBrandVisibleProvider = StateProvider<bool>((ref) => true);
-final homeBrandPreferenceInitProvider = FutureProvider<void>((ref) async {
-  final prefs = await SharedPreferences.getInstance();
-  ref.read(homeBrandVisibleProvider.notifier).state =
-      prefs.getBool('v4_home_show_brand') ?? true;
-});
-Future<void> setHomeBrandVisible(WidgetRef ref, bool value) async {
-  await ref.read(homeBrandPreferenceInitProvider.future);
-  if (!ref.context.mounted) return;
-  ref.read(homeBrandVisibleProvider.notifier).state = value;
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool('v4_home_show_brand', value);
-}
 
 class HomeIdentityBinding extends ConsumerWidget {
   const HomeIdentityBinding(
@@ -226,6 +212,49 @@ class HomeSubsequentRefunds extends ConsumerWidget {
               label: Text(
                   '${l.reportSubsequentRefunds} · ${l.tagTransactionCount(later)}'),
             )));
+  }
+}
+
+/// Only the current ledger can reuse HomeOverview's totals and budget.
+class LedgerCoverPreview extends ConsumerWidget {
+  const LedgerCoverPreview(
+      {super.key, required this.ledger, required this.image});
+  final Ledger ledger;
+  final ImageProvider? image;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(currentLedgerIdProvider) == ledger.id &&
+        ref.watch(currentLedgerProvider).valueOrNull?.id == ledger.id) {
+      return HomeOverview(
+        showIdentity: false,
+        coverPreview: (image: image),
+        actions: const [],
+        onLedgerTap: () {},
+        onMonthTap: () {},
+      );
+    }
+    final l = AppLocalizations.of(context);
+    final prominent = Theme.of(context).platform == TargetPlatform.android;
+    ref.watch(homeSummaryPreferenceInitProvider);
+    return _SummarySurface(
+      hasCover: image != null,
+      child: BeeSummaryCard(
+        background: image == null ? null : _CoverImage(image!),
+        prominent: prominent,
+        style: ref.watch(homeSummaryStyleProvider),
+        title: homeMonthLabel(l, ref.watch(selectedMonthProvider),
+            android: prominent),
+        currencyLabel: ledger.currency,
+        amountLabel: l.reportNetExpense,
+        incomeLabel: l.v4HomeMonthIncome,
+        expenseLabel: l.v4HomeMonthBalance,
+        hidden: true,
+        amount: '',
+        income: '',
+        expense: '',
+      ),
+    );
   }
 }
 

@@ -92,6 +92,16 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
   Future<void> _showLocalLedgerActions(BuildContext _, LedgerDisplayItem ledger,
       {String? initialAction}) async {
     final isOwner = ledger.myRole == 'owner';
+    final diff = ref.read(syncStatusProvider(ledger.id)).valueOrNull?.diff;
+    // A local ledger can have a sync ID before its first successful upload.
+    final hasCloudCopy = ledger.isShared ||
+        !isOwner ||
+        const {
+          SyncDiff.inSync,
+          SyncDiff.localNewer,
+          SyncDiff.cloudNewer,
+          SyncDiff.different,
+        }.contains(diff);
     final isBeeCountCloud =
         ref.read(activeCloudConfigProvider).valueOrNull?.type ==
             CloudBackendType.beecountCloud;
@@ -105,23 +115,7 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                     '${ledger.currency} · ${l.ledgersRecords('${ledger.transactionCount}')}',
                 shared: ledger.isShared,
                 icon: LedgerListIcon.forRow(ledger),
-                details: Text('ID: ${ledger.id}',
-                    style: TextStyle(
-                        fontSize: 11, color: Theme.of(context).hintColor)),
                 actions: [
-                  if (isOwner)
-                    BeeAction(
-                        id: 'edit',
-                        label: l.ledgersEdit,
-                        icon: const BeeLineIcon('Pencil')),
-                  BeeAction(
-                      id: 'icon',
-                      label: l.ledgerIconTitle,
-                      icon: const BeeLineIcon('BookOpen')),
-                  BeeAction(
-                      id: 'budget',
-                      label: l.budgetManagement,
-                      icon: const BeeLineIcon('ChartPie')),
                   if (isBeeCountCloud) ...[
                     BeeAction(
                         id: 'members',
@@ -138,18 +132,23 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                     BeeAction(
                         id: 'clear',
                         label: l.ledgersClear,
+                        subtitle: l.ledgerClearHint,
                         icon: const BeeLineIcon('ListX'),
                         danger: true),
-                  // Local copy removal remains available to editors as in the original.
-                  BeeAction(
-                      id: 'deleteLocal',
-                      label: l.ledgersDeleteLocal,
-                      icon: const BeeLineIcon('FolderMinus'),
-                      danger: true),
+                  if (hasCloudCopy)
+                    BeeAction(
+                        id: 'deleteLocal',
+                        label: l.ledgersDeleteLocal,
+                        subtitle: l.ledgerRemoveDeviceHint,
+                        icon: const BeeLineIcon('FolderMinus'),
+                        danger: true),
                   if (isOwner)
                     BeeAction(
                         id: 'delete',
                         label: l.ledgersDelete,
+                        subtitle: hasCloudCopy || isBeeCountCloud
+                            ? l.ledgerDeleteCloudHint
+                            : l.ledgerDeleteHint,
                         icon: const BeeLineIcon('Trash2'),
                         danger: true),
                 ],
@@ -159,10 +158,6 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
 
     if (action == 'edit') {
       await _handleEditLedger(context, ledger);
-    } else if (action == 'icon') {
-      final row = await ref.read(repositoryProvider).getLedgerById(ledger.id);
-      if (!mounted || row == null) return;
-      await showLedgerIconPicker(context, ref, row);
     } else if (action == 'budget') {
       // 切到长按的账本(BudgetPage 内部 watch currentLedger,不接 ledgerId 参
       // 数),再 push。语义上"从账本列表 → 长按 A → 预算管理"自然就是切到 A。
@@ -270,13 +265,38 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
 
       final result = await _showLedgerEditorDialog(
         context,
-        title: AppLocalizations.of(context).ledgersEdit,
+        title: ledger.myRole == 'owner'
+            ? AppLocalizations.of(context).ledgersEdit
+            : AppLocalizations.of(context).ledgerAppearanceTitle,
+        ledger: ledgerData,
+        appearanceOnly: ledger.myRole != 'owner',
         initialName: ledgerData.name,
         initialCurrency: ledgerData.currency,
         initialMonthStartDay: ledgerData.monthStartDay,
       );
 
       if (result == null || !mounted) return;
+
+      final container = ProviderScope.containerOf(context, listen: false);
+      Future<void> saveAppearance() async {
+        if (!result.appearance.hasChanges) return;
+        try {
+          await result.appearance.save(container, ledgerData);
+        } catch (_) {
+          if (mounted) {
+            showBeeToast(context, AppLocalizations.of(context).cloudSaveFailed,
+                tone: BeeTone.error);
+          }
+        }
+      }
+
+      if (ledger.myRole != 'owner' ||
+          (result.name == ledgerData.name &&
+              result.currency == ledgerData.currency &&
+              result.monthStartDay == ledgerData.monthStartDay)) {
+        await saveAppearance();
+        return;
+      }
 
       // v30 本位币变更:存量交易的 nativeAmount 快照是按旧本位币算的,需按新
       // 本位币全量重算(边界 5,.docs/multi-currency-ledger 02 §八)。先确认再改。
@@ -342,6 +362,8 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
       ref.read(statsRefreshProvider.notifier).state++;
       ref.read(budgetRefreshProvider.notifier).state++;
 
+      await saveAppearance();
+      if (!mounted) return;
       // 修改账本元数据后,触发同步以更新云端(本地非 tx 写入不会自动 push)。
       // 放刷新信号之后:UI 不等 push 完成;失败也不影响本地展示(下次同步兜底)。
       try {
@@ -462,7 +484,7 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
       final attachmentFiles =
           await repo.getAttachmentFileNamesByLedger(ledger.id);
       // 只删除本地账本，不删除云端备份
-      await repo.deleteLedger(ledger.id);
+      await repo.removeLedgerFromDevice(ledger.id);
       await _cleanupLedgerAttachmentFiles(attachmentFiles);
 
       if (!mounted) return;
@@ -498,7 +520,8 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
       context,
       danger: true,
       title: l10n.ledgersDeleteConfirm,
-      message: l10n.ledgersDeleteMessage,
+      message:
+          '${translateLedgerName(context, ledger.name)}\n${l10n.ledgersDeleteMessage}',
     );
 
     if (confirmed != true || !mounted) return;
@@ -736,17 +759,20 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
     }
   }
 
-  Future<({String name, String currency, int monthStartDay})?>
-      _showLedgerEditorDialog(BuildContext _,
-          {String? title,
-          String? initialName,
-          String? initialCurrency,
-          int? initialMonthStartDay}) {
+  Future<_LedgerEdits?> _showLedgerEditorDialog(BuildContext _,
+      {String? title,
+      Ledger? ledger,
+      bool appearanceOnly = false,
+      String? initialName,
+      String? initialCurrency,
+      int? initialMonthStartDay}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    return showDialog<({String name, String currency, int monthStartDay})>(
+    return showDialog<_LedgerEdits>(
         context: context,
         barrierColor: Colors.black.withValues(alpha: .26),
         builder: (_) => _LedgerEditorDialog(
+            ledger: ledger,
+            appearanceOnly: appearanceOnly,
             title: title,
             name: initialName ?? '',
             currency: initialCurrency ?? 'CNY',
@@ -1008,9 +1034,20 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
 
 // The route owns its controller: disposal follows actual unmount rather than a
 // timer racing the route transition or system keyboard animation.
+typedef _LedgerEdits = ({
+  String name,
+  String currency,
+  int monthStartDay,
+  LedgerAppearanceDraft appearance,
+});
+
 class _LedgerEditorDialog extends StatefulWidget {
+  final Ledger? ledger;
+  final bool appearanceOnly;
   const _LedgerEditorDialog(
       {this.title,
+      this.ledger,
+      required this.appearanceOnly,
       required this.name,
       required this.currency,
       required this.day});
@@ -1025,6 +1062,7 @@ class _LedgerEditorDialogState extends State<_LedgerEditorDialog> {
   late final controller = TextEditingController(text: widget.name);
   late String currency = widget.currency;
   late int day = widget.day;
+  var appearance = const LedgerAppearanceDraft();
   @override
   void dispose() {
     controller.dispose();
@@ -1036,32 +1074,46 @@ class _LedgerEditorDialogState extends State<_LedgerEditorDialog> {
     final l = AppLocalizations.of(context);
     return BeeDialog(
         title: Text(widget.title ?? l.ledgersEdit),
-        content: BeeLedgerEditorForm(
-            nameController: controller,
-            nameLabel: l.ledgersName,
-            currencyLabel: l.ledgerBaseCurrencyLabel,
-            currency: displayCurrency(currency, context),
-            periodLabel: l.ledgersMonthStartDay,
-            period: day == 1
-                ? l.ledgersMonthStartDayNatural
-                : l.ledgersMonthStartDayValue(day),
-            onCurrency: () async {
-              final code = await showCurrencyPickerSheet(context,
-                  selected: currency,
-                  primaryColor: Theme.of(context).colorScheme.primary,
-                  title: l.ledgersSelectCurrency);
-              if (mounted && code != null) setState(() => currency = code);
-            },
-            onPeriod: () async {
-              final selected = await showBeeSheet<int>(context,
-                  title: l.ledgersMonthStartDay,
-                  child: SingleChildScrollView(
-                      child: BeeMonthStartDayGrid(
-                          value: day,
-                          hint: l.ledgersMonthStartDayHint,
-                          onSelected: (day) => Navigator.pop(context, day))));
-              if (mounted && selected != null) setState(() => day = selected);
-            }),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!widget.appearanceOnly)
+            BeeLedgerEditorForm(
+                nameController: controller,
+                nameLabel: l.ledgersName,
+                currencyLabel: l.ledgerBaseCurrencyLabel,
+                currency: displayCurrency(currency, context),
+                periodLabel: l.ledgersMonthStartDay,
+                period: day == 1
+                    ? l.ledgersMonthStartDayNatural
+                    : l.ledgersMonthStartDayValue(day),
+                onCurrency: () async {
+                  final code = await showCurrencyPickerSheet(context,
+                      selected: currency,
+                      primaryColor: Theme.of(context).colorScheme.primary,
+                      title: l.ledgersSelectCurrency);
+                  if (mounted && code != null) setState(() => currency = code);
+                },
+                onPeriod: () async {
+                  final selected = await showBeeSheet<int>(context,
+                      title: l.ledgersMonthStartDay,
+                      child: SingleChildScrollView(
+                          child: BeeMonthStartDayGrid(
+                              value: day,
+                              hint: l.ledgersMonthStartDayHint,
+                              onSelected: (day) =>
+                                  Navigator.pop(context, day))));
+                  if (mounted && selected != null) {
+                    setState(() => day = selected);
+                  }
+                }),
+          if (widget.ledger case final ledger?) ...[
+            if (!widget.appearanceOnly) const Divider(height: 1),
+            LedgerAppearanceFields(
+              ledger: ledger,
+              draft: appearance,
+              onChanged: (value) => setState(() => appearance = value),
+            ),
+          ],
+        ]),
         actions: [
           BeeButton(
               label: l.commonCancel,
@@ -1078,7 +1130,8 @@ class _LedgerEditorDialogState extends State<_LedgerEditorDialog> {
                       : () => Navigator.pop(context, (
                             name: value.text.trim(),
                             currency: currency,
-                            monthStartDay: day
+                            monthStartDay: day,
+                            appearance: appearance,
                           ))))
         ]);
   }

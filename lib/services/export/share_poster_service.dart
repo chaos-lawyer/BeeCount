@@ -15,7 +15,6 @@ import '../../providers.dart';
 import '../../pages/report/share/bindings/share_card_controls.dart';
 import '../../pages/shared/sharing/bindings/app_promo_poster.dart';
 import '../../pages/shared/sharing/bindings/year_summary_poster.dart';
-import '../../pages/shared/sharing/bindings/month_summary_poster.dart';
 import '../../pages/shared/sharing/bindings/ledger_summary_poster.dart';
 import 'share_poster_data_service.dart';
 
@@ -167,42 +166,6 @@ class SharePosterService {
     }
   }
 
-  /// 生成月度总结海报（静态方法）
-  static Future<Uint8List?> generateMonthSummaryPoster(
-    BuildContext context,
-    WidgetRef ref, {
-    required int ledgerId,
-    required int year,
-    required int month,
-    required Color primaryColor,
-    bool hideIncome = false,
-  }) async {
-    try {
-      final repository = ref.read(repositoryProvider);
-      final dataService = SharePosterDataService(repository);
-
-      final data = await dataService.calculateMonthSummary(
-        ledgerId: ledgerId,
-        year: year,
-        month: month,
-      );
-
-      final currency =
-          (await repository.getLedgerById(ledgerId))?.currency ?? 'CNY';
-      if (!context.mounted) return null;
-      return await _generatePosterFromWidgetStatic(
-        context,
-        MonthSummaryPoster(
-            data: data,
-            primaryColor: primaryColor,
-            hideIncome: hideIncome,
-            currencyCode: currency),
-      );
-    } catch (e) {
-      return null;
-    }
-  }
-
   /// 生成账本总结海报（静态方法）
   static Future<Uint8List?> generateLedgerSummaryPoster(
     BuildContext context,
@@ -286,21 +249,14 @@ class SharePosterService {
     }
   }
 
-  /// 显示海报轮播预览对话框
-  ///
-  /// [year] 和 [month] 用于指定时间范围，默认为当前年月
-  /// 如果不传参数，默认显示当前年月的海报
+  /// 指定 [year] 时展示年度总结，默认展示个人档案和应用分享。
   static Future<void> showPosterCarouselPreview(
     BuildContext context, {
     int? year,
-    int? month,
   }) async {
     await showDialog(
       context: context,
-      builder: (context) => ShareCardDialog(
-        year: year,
-        month: month,
-      ),
+      builder: (context) => ShareCardDialog(year: year),
     );
   }
 
@@ -317,10 +273,9 @@ class SharePosterService {
   static Future<void> showDynamicPosterPreview(
     BuildContext context,
     WidgetRef ref, {
-    required String type, // 'year', 'month', 'ledger', 'custom'
+    required String type, // 'year', 'ledger', 'custom'
     required int ledgerId,
     int? year,
-    int? month,
     DateTime? customStart,
     DateTime? customEnd,
   }) async {
@@ -330,7 +285,6 @@ class SharePosterService {
         type: type,
         ledgerId: ledgerId,
         year: year,
-        month: month,
         customStart: customStart,
         customEnd: customEnd,
       ),

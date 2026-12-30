@@ -1,3 +1,4 @@
+import 'package:beecount/pages/settings/appearance_settings_page.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -421,10 +422,6 @@ void main() {
     for (final title in [l.calendarTitle, l.searchFilterTitle, l.v4HomeBatch]) {
       expect(find.widgetWithText(BeeMenuRow, title), findsOneWidget);
     }
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(BeeMenuButton<String>));
-    await tester.pumpAndSettle();
     expect(find.text(l.budgetTitle), findsOneWidget);
     expect(find.text(l.recordingReimbursement), findsOneWidget);
     expect(find.byKey(const ValueKey('home-reimbursement-entry'), skipOffstage: false), findsNothing);
@@ -1023,8 +1020,19 @@ void main() {
     });
   }
 
+  Future<void> openAppearance(WidgetTester tester) async {
+    Navigator.of(tester.element(find.byType(HomePage))).push(
+        MaterialPageRoute<void>(builder: (_) => const AppearanceSettingsPage()));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
   for (final small in [false, true]) {
-    testWidgets('首页更多菜单与品牌偏好完整可达，${small ? '320深色大字' : '标准屏'}', (tester) async {
+    testWidgets('首页操作合并，外观偏好在设置中可达，${small ? '320深色大字' : '标准屏'}', (tester) async {
       tester.view.physicalSize =
           small ? const Size(320, 568) : const Size(398, 900);
       tester.view.devicePixelRatio = 1;
@@ -1038,7 +1046,7 @@ void main() {
             container: container,
             child: MaterialApp(
                 theme: beeTheme(
-                    brightness: small ? Brightness.dark : Brightness.light),
+                    brightness: small ? Brightness.dark : Brightness.light).copyWith(platform: TargetPlatform.android),
                 builder: (context, child) => MediaQuery(
                     data: MediaQuery.of(context).copyWith(
                         textScaler: TextScaler.linear(small ? 1.4 : 1)),
@@ -1051,7 +1059,8 @@ void main() {
                     bottomNavigationBar: SizedBox(height: 76)))));
         await tester.pumpAndSettle();
         final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
-        final menu = find.byType(BeeMenuButton<String>);
+        final menu = find.byKey(const ValueKey('home-journal-tools'));
+        expect(find.byType(BeeMenuButton<String>), findsNothing);
         expect(menu, findsOneWidget);
         expect(
             tester.getSemantics(menu).hasFlag(SemanticsFlag.isButton), isTrue);
@@ -1060,16 +1069,27 @@ void main() {
         await tester.tap(menu);
         await tester.pumpAndSettle();
         for (final title in [
-          l.calendarTitle,
-          l.v4HomeMonthShare,
-          l.annualReportTitle,
-          l.homeManageLedgers,
-          l.v4HomeBrandHide
+          l.calendarTitle, l.searchFilterTitle, l.v4HomeBatch, l.budgetTitle, l.recordingReimbursement,
         ]) {
-          expect(find.text(title), findsOneWidget);
+          expect(find.widgetWithText(BeeMenuRow, title), findsOneWidget);
         }
-        await tester.tap(find.text(l.v4HomeBrandHide));
-        await tester.pumpAndSettle();
+        for (final title in [
+          '月账单分享', l.annualReportTitle, l.homeManageLedgers, l.homeDefaultBrandIcon,
+          l.ledgerIconTitle, l.ledgerCoverTitle, l.v4HomeSummaryStyle,
+        ]) {
+          expect(find.widgetWithText(BeeMenuRow, title), findsNothing);
+        }
+        await back(tester);
+        Future<void> toggleBrand() async {
+          await openAppearance(tester);
+          final toggle = find.text(l.homeDefaultBrandIcon);
+          await tester.ensureVisible(toggle);
+          await tester.pumpAndSettle();
+          await tester.tap(toggle);
+          await tester.pumpAndSettle();
+          await back(tester);
+        }
+        await toggleBrand();
         expect(
             (await SharedPreferences.getInstance())
                 .getBool('v4_home_show_brand'),
@@ -1079,10 +1099,7 @@ void main() {
                 .widget<BeeHomeIdentity>(find.byType(BeeHomeIdentity))
                 .showBrand,
             isFalse);
-        await tester.tap(menu);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l.v4HomeBrandShow));
-        await tester.pumpAndSettle();
+        await toggleBrand();
         expect(
             (await SharedPreferences.getInstance())
                 .getBool('v4_home_show_brand'),
@@ -1165,7 +1182,7 @@ void main() {
     });
   }
 
-  testWidgets('首页更多选择三种汇总样式，可取消且不重建明细或改数据', (tester) async {
+  testWidgets('外观设置选择三种汇总样式，可取消且不重建明细或改数据', (tester) async {
     final original = await repo.getTransactionsByLedger(1);
     tester.view.physicalSize = const Size(398, 900);
     tester.view.devicePixelRatio = 1;
@@ -1191,12 +1208,12 @@ void main() {
         tester.state<TransactionListState>(find.byType(TransactionList));
 
     Future<void> openStyles(String current) async {
-      await tester.tap(find.byType(BeeMenuButton<String>));
-      await tester.pumpAndSettle();
+      await openAppearance(tester);
+      await tester.ensureVisible(find.text(l.v4HomeSummaryStyle));
       expect(find.text(current), findsOneWidget);
       await tester.tap(find.text(l.v4HomeSummaryStyle));
       await tester.pumpAndSettle();
-      expect(find.byType(BeeSheet), findsOneWidget);
+      expect(find.byType(BeeDialog), findsOneWidget);
       expect(
           tester
               .widget<BeeMenuRow>(find.widgetWithText(
@@ -1208,12 +1225,13 @@ void main() {
     Future<void> pick(String label) async {
       await tester.tap(find.text(l.v4HomeSummaryStyleOption(label)));
       await tester.pumpAndSettle();
-      expect(find.byType(BeeSheet), findsNothing);
+      expect(find.byType(BeeDialog), findsNothing);
+      await back(tester);
     }
 
     await openStyles(l.v4HomeSummaryFull);
-    await tester.tap(find.byType(CloseButton));
-    await tester.pumpAndSettle();
+    await back(tester);
+    await back(tester);
     expect(tester.widget<BeeSummaryCard>(card).style, BeeHomeSummaryStyle.full);
     expect((await SharedPreferences.getInstance()).get(homeSummaryStyleKey),
         isNull);
@@ -1307,7 +1325,8 @@ void main() {
     }
 
     Future<void> edit() async {
-      await tap(find.byType(BeeMenuButton<String>));
+      await tap(find.text('日常生活').first);
+      expect(find.text(l.homeManageLedgers), findsOneWidget);
       await tap(find.text(l.ledgerIconTitle));
     }
 
@@ -1380,7 +1399,8 @@ void main() {
     }
 
     Future<void> edit() async {
-      await tap(find.byType(BeeMenuButton<String>));
+      await tap(find.text('日常生活').first);
+      expect(find.text(l.homeManageLedgers), findsOneWidget);
       await tap(find.text(l.ledgerCoverTitle));
       expect(tester.widget<BeeButton>(save).onPressed, isNull);
     }

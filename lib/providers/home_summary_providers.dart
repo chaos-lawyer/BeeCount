@@ -29,3 +29,17 @@ Future<void> setHomeSummaryStyle(
   final preferences = await SharedPreferences.getInstance();
   await preferences.setString(homeSummaryStyleKey, style.name);
 }
+
+final homeBrandVisibleProvider = StateProvider<bool>((ref) => true);
+final homeBrandPreferenceInitProvider = FutureProvider<void>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  ref.read(homeBrandVisibleProvider.notifier).state =
+      prefs.getBool('v4_home_show_brand') ?? true;
+});
+Future<void> setHomeBrandVisible(WidgetRef ref, bool value) async {
+  await ref.read(homeBrandPreferenceInitProvider.future);
+  if (!ref.context.mounted) return;
+  ref.read(homeBrandVisibleProvider.notifier).state = value;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('v4_home_show_brand', value);
+}

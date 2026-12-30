@@ -303,10 +303,14 @@ void main() {
   });
   testWidgets('月年全部切换、原年月滚轮取消与不允许未来', (t) async {
     await open(t);
+    final l = AppLocalizations.of(t.element(find.byType(AnalyticsContent)));
+    expect(find.byTooltip(l.sharePosterShare), findsNothing);
+    expect(find.text(l.annualReportShareButton), findsNothing);
     await t.tap(find.text('年'));
     await ready(t, find.byType(BeeAnalyticsSummary));
     expect(t.widget<AnalyticsContent>(find.byType(AnalyticsContent)).scope,
         'year');
+    expect(find.byTooltip(l.sharePosterShare), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, '${now.year}年'));
     await t.pumpAndSettle();
     await t.tap(find.byType(CloseButton).last);

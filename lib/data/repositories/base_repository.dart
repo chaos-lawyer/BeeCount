@@ -35,6 +35,9 @@ abstract class BaseRepository
         BudgetRepository,
         AttachmentRepository,
         ExchangeRateRepository {
+  /// 仅移除本机账本及其待同步操作，保留云端账本。完整删除使用 [deleteLedger]。
+  Future<void> removeLedgerFromDevice(int id);
+
   /// Read a small, complete first screen and its full-day totals in one snapshot.
   /// The ordering must be the exact prefix of transactionsWithCategoryAll.
   Future<HomeTransactionPreview> getHomeTransactionPreview({

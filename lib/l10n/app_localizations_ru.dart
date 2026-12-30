@@ -659,12 +659,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeNoRecordsSubtext => 'Нажмите на плюс внизу, чтобы добавить транзакцию';
 
   @override
-  String get homeLastMonthReportSubtitle => 'Посмотрите отчёт о расходах за прошлый месяц и поделитесь им';
-
-  @override
-  String get homeLastMonthReportView => 'Посмотреть';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return 'Годовой отчёт за $year готов';
   }
@@ -2073,12 +2067,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sharePosterYearSubtitle => 'Цифры помогают понять прошлое и спланировать будущее';
 
   @override
-  String get sharePosterMonthTitle => 'Отчёт по транзакциям за месяц';
-
-  @override
-  String get sharePosterMonthSubtitle => 'Планируйте бюджет, тратьте с умом';
-
-  @override
   String get sharePosterLedgerTitle => 'Отчёт по ведомости';
 
   @override
@@ -2100,9 +2088,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sharePosterYearDeficit => 'Дефицит за год';
 
   @override
-  String get sharePosterMonthBalance => 'Остаток за месяц';
-
-  @override
   String get sharePosterBalance => 'Общий остаток';
 
   @override
@@ -2119,18 +2104,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => 'Топ-3 расходов';
-
-  @override
-  String get sharePosterCompareLastMonth => 'К прошлому месяцу';
-
-  @override
-  String get sharePosterIncreaseRate => 'Рост';
-
-  @override
-  String get sharePosterDecreaseRate => 'Снижение';
-
-  @override
-  String get sharePosterSavedMoneyTitle => 'Поздравляем! Вы потратили меньше, чем в прошлом месяце';
 
   @override
   String get sharePosterLedgerName => 'Название ведомости';
@@ -9948,15 +9921,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4HomeBatch => 'Выбрать';
 
   @override
-  String get v4HomeMonthShare => 'Поделиться итогами месяца';
-
-  @override
-  String get v4HomeBrandShow => 'Показать логотип BeeCount';
-
-  @override
-  String get v4HomeBrandHide => 'Скрыть логотип BeeCount';
-
-  @override
   String get v4HomeMonthExpense => 'Расходы за месяц';
 
   @override
@@ -10590,10 +10554,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4HomeUseStandardSummary => 'Показать полную сводку';
 
   @override
-  String get v4HomeSummaryStyle => 'Summary style';
+  String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
   String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get homeDefaultBrandIcon => 'Show default home icon';
+
+  @override
+  String get ledgerAppearanceTitle => 'Appearance';
+
+  @override
+  String get ledgerClearHint => 'Delete all transactions and keep the ledger.';
+
+  @override
+  String get ledgerRemoveDeviceHint => 'Keep the cloud copy. Unsynced changes will be lost.';
+
+  @override
+  String get ledgerDeleteHint => 'Delete the ledger and all its transactions.';
+
+  @override
+  String get ledgerDeleteCloudHint => 'Delete the ledger and transactions here and in the cloud.';
 
   @override
   String get ledgerCoverTitle => 'Ledger cover';
@@ -10608,10 +10590,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeReleaseSearch => 'Release to search';
 
   @override
-  String get homeJournalTools => 'Transaction options';
+  String get homeJournalTools => 'Home actions';
 
   @override
-  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+  String get ledgerCoverHint => 'This image stays on this device and only appears on this ledger’s home summary.';
 
   @override
   String get ledgerCoverPick => 'Choose photo';

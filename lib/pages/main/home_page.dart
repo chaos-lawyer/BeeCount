@@ -28,7 +28,6 @@ import '../ai/ai_chat_page.dart';
 import '../ai/task_center/ai_task_center_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/month_range.dart';
-import '../../services/export/share_poster_service.dart';
 import '../report/annual_report_page.dart';
 import '../calendar/calendar_page.dart';
 import '../cloud/beecount_cloud_sync_page.dart';
@@ -278,7 +277,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _openHomeTool(String value) {
-    final month = ref.read(selectedMonthProvider);
     switch (value) {
       case 'period':
         _togglePeriod();
@@ -301,15 +299,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       case 'ai-tasks':
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const AiTaskCenterPage()));
-      case 'annual':
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const AnnualReportPage()));
-      case 'share':
-        SharePosterService.showPosterCarouselPreview(context,
-            year: month.year, month: month.month);
-      case 'ledgers':
-        Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const LedgersPageNew()));
       case 'components':
         if (kDebugMode) {
           Navigator.push(context,
@@ -321,9 +310,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           ref.read(themeModeProvider.notifier).state =
               current == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
         }
-      case 'brand':
-        unawaited(
-            setHomeBrandVisible(ref, !ref.read(homeBrandVisibleProvider)));
     }
   }
 
@@ -383,7 +369,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 builder: (_) =>
                     const LedgersPageNew(autoOpenCreateDialog: true)));
       } else {
-        showLedgerPicker(context);
+        showLedgerPicker(context, ref);
       }
     }
 
@@ -417,9 +403,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           if (android) HomePendingBilling(ledgerId: ledgerId),
           HomeReminders(
               pendingInOverview: android,
-              onMonthly: (month) =>
-                  SharePosterService.showPosterCarouselPreview(context,
-                      year: month.year, month: month.month),
               onAnnual: (year) => Navigator.push(
                   context,
                   MaterialPageRoute(

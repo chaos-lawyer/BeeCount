@@ -316,17 +316,19 @@ class AnalyticsContent extends ConsumerWidget {
                     style: TextStyle(fontSize: android ? 12 : 10)),
                 trailing: const BeeLineIcon('ChevronRight', size: 14),
                 onTap: onAnnual),
-            Divider(
-                height: 1,
-                indent: 17,
-                endIndent: 17,
-                color: BeeCardTheme.of(context).divider),
-            ListTile(
-                leading: const BeeLineIcon('Image', size: 20),
-                title: Text(l.annualReportShareButton,
-                    style: TextStyle(fontSize: android ? 14 : 12)),
-                trailing: const BeeLineIcon('ChevronRight', size: 14),
-                onTap: onShare)
+            if (scope != 'month') ...[
+              Divider(
+                  height: 1,
+                  indent: 17,
+                  endIndent: 17,
+                  color: BeeCardTheme.of(context).divider),
+              ListTile(
+                  leading: const BeeLineIcon('Image', size: 20),
+                  title: Text(l.annualReportShareButton,
+                      style: TextStyle(fontSize: android ? 14 : 12)),
+                  trailing: const BeeLineIcon('ChevronRight', size: 14),
+                  onTap: onShare)
+            ]
           ]))
     ];
     return LayoutBuilder(

@@ -635,12 +635,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeNoRecordsSubtext => '하단의 플러스 버튼을 눌러 기록을 추가하세요';
 
   @override
-  String get homeLastMonthReportSubtitle => '지난달 리포트를 보고 공유하세요';
-
-  @override
-  String get homeLastMonthReportView => '보기';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return '$year년 연간 리포트가 준비되었습니다';
   }
@@ -1985,12 +1979,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterYearSubtitle => '데이터로 삶을 기록하고, 이성적으로 미래를 계획하세요';
 
   @override
-  String get sharePosterMonthTitle => '월간 명세서 리포트';
-
-  @override
-  String get sharePosterMonthSubtitle => '현명한 예산, 합리적인 지출';
-
-  @override
   String get sharePosterLedgerTitle => '가계부 통계 리포트';
 
   @override
@@ -2012,9 +2000,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterYearDeficit => '연간 적자';
 
   @override
-  String get sharePosterMonthBalance => '월간 잔액';
-
-  @override
   String get sharePosterBalance => '총 잔액';
 
   @override
@@ -2031,18 +2016,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => '지출 TOP 3';
-
-  @override
-  String get sharePosterCompareLastMonth => '지난달 대비';
-
-  @override
-  String get sharePosterIncreaseRate => '증가';
-
-  @override
-  String get sharePosterDecreaseRate => '감소';
-
-  @override
-  String get sharePosterSavedMoneyTitle => '축하합니다! 이번 달 저축에 성공했어요';
 
   @override
   String get sharePosterLedgerName => '가계부 이름';
@@ -9582,15 +9555,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeBatch => 'Batch';
 
   @override
-  String get v4HomeMonthShare => 'Share monthly summary';
-
-  @override
-  String get v4HomeBrandShow => 'Show BeeCount branding';
-
-  @override
-  String get v4HomeBrandHide => 'Hide BeeCount branding';
-
-  @override
   String get v4HomeMonthExpense => 'Monthly expenses';
 
   @override
@@ -10160,10 +10124,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeUseStandardSummary => 'Use full summary';
 
   @override
-  String get v4HomeSummaryStyle => 'Summary style';
+  String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
   String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get homeDefaultBrandIcon => 'Show default home icon';
+
+  @override
+  String get ledgerAppearanceTitle => 'Appearance';
+
+  @override
+  String get ledgerClearHint => 'Delete all transactions and keep the ledger.';
+
+  @override
+  String get ledgerRemoveDeviceHint => 'Keep the cloud copy. Unsynced changes will be lost.';
+
+  @override
+  String get ledgerDeleteHint => 'Delete the ledger and all its transactions.';
+
+  @override
+  String get ledgerDeleteCloudHint => 'Delete the ledger and transactions here and in the cloud.';
 
   @override
   String get ledgerCoverTitle => 'Ledger cover';
@@ -10178,10 +10160,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeReleaseSearch => 'Release to search';
 
   @override
-  String get homeJournalTools => 'Transaction options';
+  String get homeJournalTools => 'Home actions';
 
   @override
-  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+  String get ledgerCoverHint => 'This image stays on this device and only appears on this ledger’s home summary.';
 
   @override
   String get ledgerCoverPick => 'Choose photo';

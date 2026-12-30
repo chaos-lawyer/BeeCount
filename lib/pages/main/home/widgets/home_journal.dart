@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -157,9 +158,11 @@ class HomeJournalToolsButton extends ConsumerWidget {
     super.key,
     required this.periodOnly,
     required this.onTool,
+    this.onAI,
   });
 
   final bool periodOnly;
+  final VoidCallback? onAI;
   final ValueChanged<String> onTool;
 
   Future<void> _open(BuildContext context, WidgetRef ref) async {
@@ -191,15 +194,28 @@ class HomeJournalToolsButton extends ConsumerWidget {
           ),
           const Divider(height: 12),
           tool('filter', l.searchFilterTitle, 'SlidersHorizontal'),
-          tool('calendar', l.calendarTitle, 'CalendarDays'),
           tool('batch', l.v4HomeBatch, 'List'),
+          tool('calendar', l.calendarTitle, 'CalendarDays'),
+          const Divider(height: 12),
+          tool('budget', l.budgetTitle, 'ChartPie'),
+          tool('reimbursement', l.recordingReimbursement, 'ReceiptText'),
+          if (onAI != null) tool('ai', l.aiChatTitle, 'Sparkles'),
+          if (kDebugMode &&
+              const bool.fromEnvironment('BEECOUNT_V4_RECORDING')) ...[
+            tool('components', 'V4 组件验收', 'Grid2x2'),
+            tool('theme', '切换深浅色', 'Palette'),
+          ],
         ]);
       }),
     );
     if (context.mounted &&
         selected != null &&
         ledgerId == ref.read(currentLedgerIdProvider)) {
-      onTool(selected);
+      if (selected == 'ai') {
+        onAI?.call();
+      } else {
+        onTool(selected);
+      }
     }
   }
 
@@ -215,7 +231,7 @@ class HomeJournalToolsButton extends ConsumerWidget {
       icon: Badge(
         isLabelVisible: periodOnly,
         backgroundColor: Theme.of(context).colorScheme.primary,
-        child: const BeeLineIcon('SlidersHorizontal', size: 20),
+        child: const BeeLineIcon('Ellipsis', size: 22),
       ),
       onPressed: () => _open(context, ref),
     );

@@ -103,10 +103,11 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                                 }
                               })));
                 }),
-            BeeIconButton(
-                label: l.sharePosterShare,
-                icon: const BeeLineIcon('Share2'),
-                onPressed: _share)
+            if (_scope != 'month')
+              BeeIconButton(
+                  label: l.sharePosterShare,
+                  icon: const BeeLineIcon('Share2'),
+                  onPressed: _share)
           ]),
       Padding(
           padding:

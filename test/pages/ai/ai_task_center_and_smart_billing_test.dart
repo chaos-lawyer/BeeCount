@@ -182,7 +182,6 @@ void main() {
   testWidgets('HomeReminders 无任务时不显示 AI 条，有待确认任务时显示并可点击', (tester) async {
     SharedPreferences.setMockInitialValues({
       HomeReminderPolicy.budgetKey: true,
-      HomeReminderPolicy.monthlyKey: '2026-12',
       HomeReminderPolicy.annualKey: 2026,
     });
     var tapped = false;
@@ -191,7 +190,6 @@ void main() {
       Scaffold(
         body: HomeReminders(
           now: DateTime(2026, 12, 14),
-          onMonthly: (_) {},
           onAnnual: (_) {},
           onBudget: () {},
           onAiTasks: () => tapped = true,
@@ -260,7 +258,6 @@ void main() {
   testWidgets('首页、我的与智能记账入口的异常与待确认计数与任务中心严格一致并实时刷新', (tester) async {
     SharedPreferences.setMockInitialValues({
       HomeReminderPolicy.budgetKey: true,
-      HomeReminderPolicy.monthlyKey: '2026-12',
       HomeReminderPolicy.annualKey: 2026,
     });
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -293,7 +290,6 @@ void main() {
           children: [
             HomeReminders(
               now: DateTime(2026, 12, 14),
-              onMonthly: (_) {},
               onAnnual: (_) {},
               onBudget: () {},
               onAiTasks: () {},

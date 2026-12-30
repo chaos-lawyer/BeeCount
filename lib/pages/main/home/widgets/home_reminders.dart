@@ -13,7 +13,6 @@ import '../../../../providers/local_day_provider.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../../utils/currencies.dart';
 import '../../../../utils/format_money.dart';
-import '../../../../utils/month_range.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import '../../../ai/task_center/ai_task_editor_launcher.dart';
 import '../../../report/annual/annual_reminder.dart';
@@ -21,36 +20,27 @@ import '../../../transaction/transaction_editor_page.dart';
 import '../bindings/credit_card_reminders.dart';
 import 'annual_invitation.dart';
 
-/// Monthly and budget reminders have independent dismissal preferences.
 class HomeReminderPolicy {
-  HomeReminderPolicy(this.now, this.preferences);
-  final DateTime now;
+  HomeReminderPolicy(this.preferences);
   final SharedPreferences preferences;
-  static const monthlyKey = 'last_month_reminder_dismissed';
   // Kept for callers that seed an existing pre-upgrade dismissal.
   static const annualKey = AnnualReminder.legacyKey;
   static const budgetKey = 'budget_setup_hint_dismissed';
-  String get monthKey => '${now.year}-${now.month}';
-  bool get monthly =>
-      now.day <= 7 && preferences.getString(monthlyKey) != monthKey;
   bool get budget => !(preferences.getBool(budgetKey) ?? false);
-  Future<void> dismissMonthly() => preferences.setString(monthlyKey, monthKey);
   Future<void> dismissBudget() => preferences.setBool(budgetKey, true);
 }
 
-/// Preferences, budget visibility and month boundaries belong to the App.
+/// Preferences and budget visibility belong to the App.
 /// The reusable UI only renders the status, actions and dismiss control.
 class HomeReminders extends ConsumerStatefulWidget {
   const HomeReminders(
       {super.key,
-      required this.onMonthly,
       required this.onAnnual,
       required this.onBudget,
       this.onCloudVersion,
       this.onAiTasks,
       this.pendingInOverview = false,
       this.now});
-  final ValueChanged<DateTime> onMonthly;
   final ValueChanged<int> onAnnual;
   final VoidCallback onBudget;
   final VoidCallback? onCloudVersion;
@@ -63,7 +53,7 @@ class HomeReminders extends ConsumerStatefulWidget {
 
 class _HomeRemindersState extends ConsumerState<HomeReminders> {
   HomeReminderPolicy? policy;
-  bool monthly = false, budget = false;
+  bool budget = false;
   @override
   void initState() {
     super.initState();
@@ -73,11 +63,9 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
   Future<void> _load() async {
     final preferences = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final loaded =
-        HomeReminderPolicy(widget.now ?? DateTime.now(), preferences);
+    final loaded = HomeReminderPolicy(preferences);
     setState(() {
       policy = loaded;
-      monthly = loaded.monthly;
       budget = loaded.budget;
     });
   }
@@ -106,9 +94,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
         overview.hasValue &&
         !overview.hasError &&
         overview.valueOrNull?.totalBudget == null;
-    final label =
-        labelForDate(current.now, ref.watch(currentMonthStartDayProvider));
-    final lastMonth = DateTime(label.year, label.month - 1);
     final cloudCompat =
         ref.watch(cloudVersionCompatibilityProvider).valueOrNull;
     final dismissedPairs =
@@ -136,7 +121,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
         iconName = 'Inbox';
         labelText = appFlavor == 'rules'
             ? l10n.aiTaskBadgePending(aiTaskSummary.pendingDraftCount)
-            : l10n.aiTaskHomeBannerPendingTitle(aiTaskSummary.pendingDraftCount);
+            : l10n
+                .aiTaskHomeBannerPendingTitle(aiTaskSummary.pendingDraftCount);
         detailText = aiTaskSummary.activeCount > 0
             ? l10n.aiTaskHomeBannerPendingWithRunning(aiTaskSummary.activeCount)
             : (aiTaskSummary.anomalyCount > 0
@@ -217,18 +203,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
         ),
       if (!android)
         for (final notice in creditReminders) _creditReminder(context, notice),
-      if (monthly)
-        _notice(context,
-            icon: 'Sparkles',
-            label:
-                '${DateFormat.MMMM(l10n.localeName).format(lastMonth)} ${l10n.homeLastMonthReportSubtitle}',
-            action: l10n.homeLastMonthReportView,
-            onOpen: () {
-              widget.onMonthly(lastMonth);
-              setState(() => monthly = false);
-            },
-            onDismiss: () =>
-                _dismiss(current.dismissMonthly, () => monthly = false)),
       if (showBudget)
         _notice(context,
             icon: 'ChartPie',

@@ -635,12 +635,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNoRecordsSubtext => '点击底部加号，马上记一笔';
 
   @override
-  String get homeLastMonthReportSubtitle => '查看上月消费报告并分享';
-
-  @override
-  String get homeLastMonthReportView => '查看';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return '$year年度账单已生成，回顾你的财务足迹';
   }
@@ -1010,7 +1004,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ledgersNew => '新建账本';
 
   @override
-  String get ledgersClear => '清空账本';
+  String get ledgersClear => '清空账单';
 
   @override
   String ledgersClearMessage(Object name) {
@@ -1039,24 +1033,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ledgersDeleteFailed => '删除失败';
 
   @override
-  String get ledgersClearTitle => '清空账本';
+  String get ledgersClearTitle => '清空账单';
 
   @override
   String get ledgersClearSuccess => '账本已清空';
 
   @override
-  String get ledgersDeleteLocal => '仅删除本地账本';
+  String get ledgersDeleteLocal => '仅移除本机副本';
 
   @override
-  String get ledgersDeleteLocalTitle => '删除本地账本';
+  String get ledgersDeleteLocalTitle => '仅移除本机副本';
 
   @override
   String ledgersDeleteLocalMessage(Object name) {
-    return '确定要删除本地账本\"$name\"吗？\\n云端备份会保留，您可以随时恢复。';
+    return '从本机移除「$name」？云端数据会保留，未同步的更改将丢失。再次同步时，此账本可能重新出现。';
   }
 
   @override
-  String get ledgersDeleteLocalSuccess => '本地账本已删除';
+  String get ledgersDeleteLocalSuccess => '已从本机移除账本';
 
   @override
   String get ledgersName => '名称';
@@ -1091,7 +1085,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ledgersCreate => '创建';
 
   @override
-  String get ledgersActions => '操作';
+  String get ledgersActions => '账本操作';
 
   @override
   String ledgersRecords(String count) {
@@ -1985,12 +1979,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sharePosterYearSubtitle => '用数据记录生活 用理性规划未来';
 
   @override
-  String get sharePosterMonthTitle => '月度账单报告';
-
-  @override
-  String get sharePosterMonthSubtitle => '精打细算 理性消费';
-
-  @override
   String get sharePosterLedgerTitle => '账本统计报告';
 
   @override
@@ -2012,9 +2000,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sharePosterYearDeficit => '年度赤字';
 
   @override
-  String get sharePosterMonthBalance => '月度结余';
-
-  @override
   String get sharePosterBalance => '总结余';
 
   @override
@@ -2031,18 +2016,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => 'TOP 3 支出';
-
-  @override
-  String get sharePosterCompareLastMonth => '环比上月';
-
-  @override
-  String get sharePosterIncreaseRate => '较上月增长';
-
-  @override
-  String get sharePosterDecreaseRate => '较上月减少';
-
-  @override
-  String get sharePosterSavedMoneyTitle => '恭喜！本月比上月省了';
 
   @override
   String get sharePosterLedgerName => '账本名称';
@@ -9562,15 +9535,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4HomeBatch => '批量';
 
   @override
-  String get v4HomeMonthShare => '月账单分享';
-
-  @override
-  String get v4HomeBrandShow => '显示蜜蜂记账品牌';
-
-  @override
-  String get v4HomeBrandHide => '隐藏蜜蜂记账品牌';
-
-  @override
   String get v4HomeMonthExpense => '本月支出';
 
   @override
@@ -10140,10 +10104,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4HomeUseStandardSummary => '切换为完整汇总';
 
   @override
-  String get v4HomeSummaryStyle => '汇总样式';
+  String get v4HomeSummaryStyle => '首页汇总样式';
 
   @override
   String get ledgerIconTitle => '账本图标';
+
+  @override
+  String get homeDefaultBrandIcon => '显示首页默认图标';
+
+  @override
+  String get ledgerAppearanceTitle => '账本外观';
+
+  @override
+  String get ledgerClearHint => '删除全部账单，保留账本';
+
+  @override
+  String get ledgerRemoveDeviceHint => '保留云端副本，未同步的更改会丢失';
+
+  @override
+  String get ledgerDeleteHint => '删除账本及其全部账单';
+
+  @override
+  String get ledgerDeleteCloudHint => '同时删除本机和云端的账本及账单';
 
   @override
   String get ledgerCoverTitle => '账本背景图';
@@ -10158,10 +10140,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeReleaseSearch => '松开搜索';
 
   @override
-  String get homeJournalTools => '明细选项';
+  String get homeJournalTools => '首页操作';
 
   @override
-  String get ledgerCoverHint => '图片仅保存在本机，只用于当前账本的首页汇总卡。';
+  String get ledgerCoverHint => '图片仅保存在本机，只用于此账本的首页汇总卡。';
 
   @override
   String get ledgerCoverPick => '从相册选择';
@@ -14204,12 +14186,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get homeNoRecordsSubtext => '點擊底部加號，馬上記一筆';
 
   @override
-  String get homeLastMonthReportSubtitle => '查看上月消費報告並分享';
-
-  @override
-  String get homeLastMonthReportView => '查看';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return '$year年度帳單已生成，回顧你的財務足跡';
   }
@@ -14579,7 +14555,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ledgersNew => '新建帳本';
 
   @override
-  String get ledgersClear => '清空當前帳本';
+  String get ledgersClear => '清空帳單';
 
   @override
   String ledgersClearMessage(Object name) {
@@ -14608,24 +14584,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ledgersDeleteFailed => '刪除失敗';
 
   @override
-  String get ledgersClearTitle => '清空帳本';
+  String get ledgersClearTitle => '清空帳單';
 
   @override
   String get ledgersClearSuccess => '帳本已清空';
 
   @override
-  String get ledgersDeleteLocal => '僅刪除本地帳本';
+  String get ledgersDeleteLocal => '僅移除本機副本';
 
   @override
-  String get ledgersDeleteLocalTitle => '刪除本地帳本';
+  String get ledgersDeleteLocalTitle => '僅移除本機副本';
 
   @override
   String ledgersDeleteLocalMessage(Object name) {
-    return '確定要刪除本地帳本「$name」嗎？\n雲端備份會保留，您可以隨時恢復。';
+    return '從本機移除「$name」？雲端資料會保留，未同步的變更將遺失。再次同步時，此帳本可能重新出現。';
   }
 
   @override
-  String get ledgersDeleteLocalSuccess => '本地帳本已刪除';
+  String get ledgersDeleteLocalSuccess => '已從本機移除帳本';
 
   @override
   String get ledgersName => '名稱';
@@ -14660,7 +14636,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ledgersCreate => '建立';
 
   @override
-  String get ledgersActions => '操作';
+  String get ledgersActions => '帳本操作';
 
   @override
   String ledgersRecords(String count) {
@@ -15554,12 +15530,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get sharePosterYearSubtitle => '用數據記錄生活 用理性規劃未來';
 
   @override
-  String get sharePosterMonthTitle => '月度帳單報告';
-
-  @override
-  String get sharePosterMonthSubtitle => '精打細算 理性消費';
-
-  @override
   String get sharePosterLedgerTitle => '帳本統計報告';
 
   @override
@@ -15581,9 +15551,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get sharePosterYearDeficit => '年度赤字';
 
   @override
-  String get sharePosterMonthBalance => '月度結餘';
-
-  @override
   String get sharePosterBalance => '總結餘';
 
   @override
@@ -15600,18 +15567,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get sharePosterTopExpense => 'TOP 3 支出';
-
-  @override
-  String get sharePosterCompareLastMonth => '環比上月';
-
-  @override
-  String get sharePosterIncreaseRate => '較上月增長';
-
-  @override
-  String get sharePosterDecreaseRate => '較上月減少';
-
-  @override
-  String get sharePosterSavedMoneyTitle => '恭喜！本月比上月省了';
 
   @override
   String get sharePosterLedgerName => '帳本名稱';
@@ -23131,15 +23086,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4HomeBatch => '批次';
 
   @override
-  String get v4HomeMonthShare => '月帳單分享';
-
-  @override
-  String get v4HomeBrandShow => '顯示蜜蜂記帳品牌';
-
-  @override
-  String get v4HomeBrandHide => '隱藏蜜蜂記帳品牌';
-
-  @override
   String get v4HomeMonthExpense => '本月支出';
 
   @override
@@ -23709,10 +23655,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4HomeUseStandardSummary => '切換為完整彙總';
 
   @override
-  String get v4HomeSummaryStyle => '彙總樣式';
+  String get v4HomeSummaryStyle => '首頁彙總樣式';
 
   @override
   String get ledgerIconTitle => '帳本圖示';
+
+  @override
+  String get homeDefaultBrandIcon => '顯示首頁預設圖示';
+
+  @override
+  String get ledgerAppearanceTitle => '帳本外觀';
+
+  @override
+  String get ledgerClearHint => '刪除全部帳單，保留帳本';
+
+  @override
+  String get ledgerRemoveDeviceHint => '保留雲端副本，未同步的變更會遺失';
+
+  @override
+  String get ledgerDeleteHint => '刪除帳本及其全部帳單';
+
+  @override
+  String get ledgerDeleteCloudHint => '同時刪除本機和雲端的帳本及帳單';
 
   @override
   String get ledgerCoverTitle => '帳本背景圖';
@@ -23727,10 +23691,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get homeReleaseSearch => '放開搜尋';
 
   @override
-  String get homeJournalTools => '明細選項';
+  String get homeJournalTools => '首頁操作';
 
   @override
-  String get ledgerCoverHint => '圖片只儲存在本機，僅用於目前帳本的首頁彙總卡。';
+  String get ledgerCoverHint => '圖片僅儲存在本機，只用於此帳本的首頁彙總卡。';
 
   @override
   String get ledgerCoverPick => '從相簿選擇';

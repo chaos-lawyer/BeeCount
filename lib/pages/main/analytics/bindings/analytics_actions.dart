@@ -83,6 +83,7 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   }
 
   Future<void> _share() async {
+    if (_scope == 'month') return;
     final l = AppLocalizations.of(context),
         id = ref.read(currentLedgerIdProvider),
         month = ref.read(selectedMonthProvider);
@@ -91,20 +92,12 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
       return;
     }
     try {
-      final range = _scope == 'custom'
-          ? (_customRange ?? defaultCustomRange())
-          : null;
+      final range =
+          _scope == 'custom' ? (_customRange ?? defaultCustomRange()) : null;
       await SharePosterService.showDynamicPosterPreview(context, ref,
-          type: _scope == 'month'
-              ? 'month'
-              : _scope == 'year'
-                  ? 'year'
-                  : _scope == 'custom'
-                      ? 'custom'
-                      : 'ledger',
+          type: _scope == 'year' || _scope == 'custom' ? _scope : 'ledger',
           ledgerId: id,
-          year: (_scope == 'all' || _scope == 'custom') ? null : month.year,
-          month: _scope == 'month' ? month.month : null,
+          year: _scope == 'year' ? month.year : null,
           customStart: range?.start,
           customEnd: range?.end);
     } catch (e) {

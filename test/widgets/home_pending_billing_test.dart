@@ -156,7 +156,6 @@ void main() {
                   pendingInOverview: true,
                   now: now,
                   onBudget: () {},
-                  onMonthly: (_) {},
                   onAnnual: (_) {},
                   onAiTasks: () {}),
           ]),

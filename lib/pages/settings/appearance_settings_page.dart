@@ -1,5 +1,5 @@
 import 'package:beecount_business_ui/beecount_business_ui.dart'
-    show RecordingKeypad, RecordingKeypadAction;
+    show BeeHomeSummaryStyle, RecordingKeypad, RecordingKeypadAction;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -328,6 +328,29 @@ class _AppearanceSettingsPageState
       ];
 
   List<List<Widget>> _appearance(AppLocalizations l) {
+    ref.watch(homeBrandPreferenceInitProvider);
+    ref.watch(homeSummaryPreferenceInitProvider);
+    final summary = ref.watch(homeSummaryStyleProvider);
+    final styles = [
+      (
+        value: BeeHomeSummaryStyle.full,
+        title: l.v4HomeSummaryFull,
+        subtitle: l.v4HomeSummaryFullDescription,
+        icon: 'PanelsTopLeft'
+      ),
+      (
+        value: BeeHomeSummaryStyle.compact,
+        title: l.v4HomeSummaryCompact,
+        subtitle: l.v4HomeSummaryCompactDescription,
+        icon: 'ChartPie'
+      ),
+      (
+        value: BeeHomeSummaryStyle.sliding,
+        title: l.v4HomeSummarySliding,
+        subtitle: l.v4HomeSummarySlidingDescription,
+        icon: 'ArrowLeftRight'
+      ),
+    ];
     final mode = ref.watch(themeModeProvider),
         skinId = ref.watch(headerSkinProvider);
     final paid = ref.watch(premiumSkinsProvider);
@@ -372,6 +395,33 @@ class _AppearanceSettingsPageState
             () => open(const PersonalizePage())),
         entry('Maximize', l.mineDisplayScale, l.mineDisplayScaleSubtitle,
             () => open(const FontSettingsPage())),
+      ],
+      [
+        BeeMenuRow(
+          title: l.v4HomeSummaryStyle,
+          leading: const BeeLineIcon('PanelsTopLeft'),
+          inlineValue:
+              Text(styles.firstWhere((item) => item.value == summary).title),
+          onTap: () => choose(
+              l.v4HomeSummaryStyle,
+              summary,
+              [
+                for (final item in styles)
+                  (
+                    value: item.value,
+                    title: l.v4HomeSummaryStyleOption(item.title),
+                    subtitle: item.subtitle,
+                    icon: item.icon
+                  )
+              ],
+              (v) => setHomeSummaryStyle(ref, v)),
+        ),
+        BeeToggleRow(
+          title: l.homeDefaultBrandIcon,
+          leading: const BeeLineIcon('BookOpen'),
+          value: ref.watch(homeBrandVisibleProvider),
+          onChanged: (v) => setHomeBrandVisible(ref, v),
+        ),
       ],
       if (ref.watch(headerSkinsEnabledProvider))
         [

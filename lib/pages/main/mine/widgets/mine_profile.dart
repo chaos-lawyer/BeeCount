@@ -346,7 +346,7 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
         onCountTap: () => ref.read(bottomTabIndexProvider.notifier).state = 0,
         hidden: hidden,
         privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
-        onLedgerTap: () => showLedgerPicker(context),
+        onLedgerTap: () => showLedgerPicker(context, ref),
         onPrivacyTap: () =>
             ref.read(hideAmountsProvider.notifier).state = !hidden,
       ),

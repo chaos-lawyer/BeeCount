@@ -635,12 +635,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNoRecordsSubtext => 'Tap the plus button at the bottom to add a record';
 
   @override
-  String get homeLastMonthReportSubtitle => 'View and share last month\'s report';
-
-  @override
-  String get homeLastMonthReportView => 'View';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return 'Your $year Annual Report is ready';
   }
@@ -1010,7 +1004,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ledgersNew => 'New Ledger';
 
   @override
-  String get ledgersClear => 'Clear Ledger';
+  String get ledgersClear => 'Clear transactions';
 
   @override
   String ledgersClearMessage(Object name) {
@@ -1039,24 +1033,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ledgersDeleteFailed => 'Delete Failed';
 
   @override
-  String get ledgersClearTitle => 'Clear Ledger';
+  String get ledgersClearTitle => 'Clear transactions';
 
   @override
   String get ledgersClearSuccess => 'Ledger cleared';
 
   @override
-  String get ledgersDeleteLocal => 'Delete Local Ledger Only';
+  String get ledgersDeleteLocal => 'Remove from this device';
 
   @override
-  String get ledgersDeleteLocalTitle => 'Delete Local Ledger';
+  String get ledgersDeleteLocalTitle => 'Remove from this device';
 
   @override
   String ledgersDeleteLocalMessage(Object name) {
-    return 'Are you sure to delete local ledger \"$name\"?\\nCloud backup will be kept and you can restore it anytime.';
+    return 'Remove “$name” from this device? Cloud data stays intact. Unsynced changes will be lost. This ledger may reappear after syncing.';
   }
 
   @override
-  String get ledgersDeleteLocalSuccess => 'Local ledger deleted';
+  String get ledgersDeleteLocalSuccess => 'Ledger removed from this device';
 
   @override
   String get ledgersName => 'Name';
@@ -1091,7 +1085,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ledgersCreate => 'Create';
 
   @override
-  String get ledgersActions => 'Actions';
+  String get ledgersActions => 'Ledger actions';
 
   @override
   String ledgersRecords(String count) {
@@ -1985,12 +1979,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharePosterYearSubtitle => 'Record life with data, plan future with reason';
 
   @override
-  String get sharePosterMonthTitle => 'Monthly Bill Report';
-
-  @override
-  String get sharePosterMonthSubtitle => 'Budget Wisely, Spend Rationally';
-
-  @override
   String get sharePosterLedgerTitle => 'Ledger Statistics Report';
 
   @override
@@ -2012,9 +2000,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharePosterYearDeficit => 'Annual Deficit';
 
   @override
-  String get sharePosterMonthBalance => 'Monthly Balance';
-
-  @override
   String get sharePosterBalance => 'Total Balance';
 
   @override
@@ -2031,18 +2016,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => 'TOP 3 Expenses';
-
-  @override
-  String get sharePosterCompareLastMonth => 'vs Last Month';
-
-  @override
-  String get sharePosterIncreaseRate => 'Increase';
-
-  @override
-  String get sharePosterDecreaseRate => 'Decrease';
-
-  @override
-  String get sharePosterSavedMoneyTitle => 'Congrats! You saved this month';
 
   @override
   String get sharePosterLedgerName => 'Ledger Name';
@@ -9582,15 +9555,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4HomeBatch => 'Batch';
 
   @override
-  String get v4HomeMonthShare => 'Share monthly summary';
-
-  @override
-  String get v4HomeBrandShow => 'Show BeeCount branding';
-
-  @override
-  String get v4HomeBrandHide => 'Hide BeeCount branding';
-
-  @override
   String get v4HomeMonthExpense => 'Monthly expenses';
 
   @override
@@ -10160,10 +10124,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4HomeUseStandardSummary => 'Use full summary';
 
   @override
-  String get v4HomeSummaryStyle => 'Summary style';
+  String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
   String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get homeDefaultBrandIcon => 'Show default home icon';
+
+  @override
+  String get ledgerAppearanceTitle => 'Appearance';
+
+  @override
+  String get ledgerClearHint => 'Delete all transactions and keep the ledger.';
+
+  @override
+  String get ledgerRemoveDeviceHint => 'Keep the cloud copy. Unsynced changes will be lost.';
+
+  @override
+  String get ledgerDeleteHint => 'Delete the ledger and all its transactions.';
+
+  @override
+  String get ledgerDeleteCloudHint => 'Delete the ledger and transactions here and in the cloud.';
 
   @override
   String get ledgerCoverTitle => 'Ledger cover';
@@ -10178,10 +10160,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeReleaseSearch => 'Release to search';
 
   @override
-  String get homeJournalTools => 'Transaction options';
+  String get homeJournalTools => 'Home actions';
 
   @override
-  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+  String get ledgerCoverHint => 'This image stays on this device and only appears on this ledger’s home summary.';
 
   @override
   String get ledgerCoverPick => 'Choose photo';

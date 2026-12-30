@@ -1218,18 +1218,6 @@ abstract class AppLocalizations {
   /// **'Tap the plus button at the bottom to add a record'**
   String get homeNoRecordsSubtext;
 
-  /// No description provided for @homeLastMonthReportSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'View and share last month\'s report'**
-  String get homeLastMonthReportSubtitle;
-
-  /// No description provided for @homeLastMonthReportView.
-  ///
-  /// In en, this message translates to:
-  /// **'View'**
-  String get homeLastMonthReportView;
-
   /// No description provided for @homeAnnualReportReminder.
   ///
   /// In en, this message translates to:
@@ -1911,7 +1899,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersClear.
   ///
   /// In en, this message translates to:
-  /// **'Clear Ledger'**
+  /// **'Clear transactions'**
   String get ledgersClear;
 
   /// No description provided for @ledgersClearMessage.
@@ -1965,7 +1953,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersClearTitle.
   ///
   /// In en, this message translates to:
-  /// **'Clear Ledger'**
+  /// **'Clear transactions'**
   String get ledgersClearTitle;
 
   /// No description provided for @ledgersClearSuccess.
@@ -1977,25 +1965,25 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersDeleteLocal.
   ///
   /// In en, this message translates to:
-  /// **'Delete Local Ledger Only'**
+  /// **'Remove from this device'**
   String get ledgersDeleteLocal;
 
   /// No description provided for @ledgersDeleteLocalTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete Local Ledger'**
+  /// **'Remove from this device'**
   String get ledgersDeleteLocalTitle;
 
   /// No description provided for @ledgersDeleteLocalMessage.
   ///
   /// In en, this message translates to:
-  /// **'Are you sure to delete local ledger \"{name}\"?\\nCloud backup will be kept and you can restore it anytime.'**
+  /// **'Remove “{name}” from this device? Cloud data stays intact. Unsynced changes will be lost. This ledger may reappear after syncing.'**
   String ledgersDeleteLocalMessage(Object name);
 
   /// No description provided for @ledgersDeleteLocalSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Local ledger deleted'**
+  /// **'Ledger removed from this device'**
   String get ledgersDeleteLocalSuccess;
 
   /// No description provided for @ledgersName.
@@ -2061,7 +2049,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersActions.
   ///
   /// In en, this message translates to:
-  /// **'Actions'**
+  /// **'Ledger actions'**
   String get ledgersActions;
 
   /// No description provided for @ledgersRecords.
@@ -3726,18 +3714,6 @@ abstract class AppLocalizations {
   /// **'Record life with data, plan future with reason'**
   String get sharePosterYearSubtitle;
 
-  /// No description provided for @sharePosterMonthTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Monthly Bill Report'**
-  String get sharePosterMonthTitle;
-
-  /// No description provided for @sharePosterMonthSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Budget Wisely, Spend Rationally'**
-  String get sharePosterMonthSubtitle;
-
   /// No description provided for @sharePosterLedgerTitle.
   ///
   /// In en, this message translates to:
@@ -3780,12 +3756,6 @@ abstract class AppLocalizations {
   /// **'Annual Deficit'**
   String get sharePosterYearDeficit;
 
-  /// No description provided for @sharePosterMonthBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Monthly Balance'**
-  String get sharePosterMonthBalance;
-
   /// No description provided for @sharePosterBalance.
   ///
   /// In en, this message translates to:
@@ -3821,30 +3791,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TOP 3 Expenses'**
   String get sharePosterTopExpense;
-
-  /// No description provided for @sharePosterCompareLastMonth.
-  ///
-  /// In en, this message translates to:
-  /// **'vs Last Month'**
-  String get sharePosterCompareLastMonth;
-
-  /// No description provided for @sharePosterIncreaseRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Increase'**
-  String get sharePosterIncreaseRate;
-
-  /// No description provided for @sharePosterDecreaseRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Decrease'**
-  String get sharePosterDecreaseRate;
-
-  /// No description provided for @sharePosterSavedMoneyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Congrats! You saved this month'**
-  String get sharePosterSavedMoneyTitle;
 
   /// No description provided for @sharePosterLedgerName.
   ///
@@ -17940,24 +17886,6 @@ abstract class AppLocalizations {
   /// **'Batch'**
   String get v4HomeBatch;
 
-  /// No description provided for @v4HomeMonthShare.
-  ///
-  /// In en, this message translates to:
-  /// **'Share monthly summary'**
-  String get v4HomeMonthShare;
-
-  /// No description provided for @v4HomeBrandShow.
-  ///
-  /// In en, this message translates to:
-  /// **'Show BeeCount branding'**
-  String get v4HomeBrandShow;
-
-  /// No description provided for @v4HomeBrandHide.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide BeeCount branding'**
-  String get v4HomeBrandHide;
-
   /// No description provided for @v4HomeMonthExpense.
   ///
   /// In en, this message translates to:
@@ -19035,7 +18963,7 @@ abstract class AppLocalizations {
   /// No description provided for @v4HomeSummaryStyle.
   ///
   /// In en, this message translates to:
-  /// **'Summary style'**
+  /// **'Home summary style'**
   String get v4HomeSummaryStyle;
 
   /// No description provided for @ledgerIconTitle.
@@ -19043,6 +18971,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ledger icon'**
   String get ledgerIconTitle;
+
+  /// No description provided for @homeDefaultBrandIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Show default home icon'**
+  String get homeDefaultBrandIcon;
+
+  /// No description provided for @ledgerAppearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get ledgerAppearanceTitle;
+
+  /// No description provided for @ledgerClearHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all transactions and keep the ledger.'**
+  String get ledgerClearHint;
+
+  /// No description provided for @ledgerRemoveDeviceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the cloud copy. Unsynced changes will be lost.'**
+  String get ledgerRemoveDeviceHint;
+
+  /// No description provided for @ledgerDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the ledger and all its transactions.'**
+  String get ledgerDeleteHint;
+
+  /// No description provided for @ledgerDeleteCloudHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the ledger and transactions here and in the cloud.'**
+  String get ledgerDeleteCloudHint;
 
   /// No description provided for @ledgerCoverTitle.
   ///
@@ -19071,13 +19035,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeJournalTools.
   ///
   /// In en, this message translates to:
-  /// **'Transaction options'**
+  /// **'Home actions'**
   String get homeJournalTools;
 
   /// No description provided for @ledgerCoverHint.
   ///
   /// In en, this message translates to:
-  /// **'Saved on this device for this ledger’s home summary only.'**
+  /// **'This image stays on this device and only appears on this ledger’s home summary.'**
   String get ledgerCoverHint;
 
   /// No description provided for @ledgerCoverPick.

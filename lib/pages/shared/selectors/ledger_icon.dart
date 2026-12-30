@@ -39,28 +39,44 @@ class LedgerListIcon extends ConsumerWidget {
   }
 }
 
-Future<void> showLedgerIconPicker(
-    BuildContext context, WidgetRef ref, Ledger ledger) async {
+/// A null value means "restore default". A dismissed picker returns no draft.
+class LedgerIconDraft {
+  const LedgerIconDraft(this.value, this.profile);
+  final String? value;
+  final String? profile;
+
+  Future<void> save(ProviderContainer container, Ledger ledger) => container
+      .read(ledgerIconsProvider.notifier)
+      .save(ledger, value, expectedProfile: profile);
+}
+
+Future<LedgerIconDraft?> pickLedgerIcon(BuildContext context, WidgetRef ref,
+    Ledger ledger, String? selected) async {
   final l = AppLocalizations.of(context);
   final profile = ref.read(ledgerIconSessionProvider)?.key;
-  final current = ref.read(ledgerIconProvider(ledger));
   final result = await showAccountIconPicker(
     context,
     title: l.ledgerIconTitle,
-    selected: current,
+    selected: selected,
     resetLabel: l.ledgerCoverReset,
     automaticIcon: BeeLineIcon(ledger.isShared ? 'Users' : 'BookOpen'),
   );
-  if (result == null || !context.mounted) return;
+  if (result == null) return null;
   final icon = result.isEmpty ? null : result;
-  if (icon == current) return;
+  return icon == selected ? null : LedgerIconDraft(icon, profile);
+}
+
+Future<void> showLedgerIconPicker(
+    BuildContext context, WidgetRef ref, Ledger ledger) async {
+  final current = ref.read(ledgerIconProvider(ledger));
+  final draft = await pickLedgerIcon(context, ref, ledger, current);
+  if (draft == null || !context.mounted) return;
   try {
-    await ref
-        .read(ledgerIconsProvider.notifier)
-        .save(ledger, icon, expectedProfile: profile);
+    await draft.save(ProviderScope.containerOf(context, listen: false), ledger);
   } catch (_) {
     if (context.mounted) {
-      showBeeToast(context, l.cloudSaveFailed, tone: BeeTone.error);
+      showBeeToast(context, AppLocalizations.of(context).cloudSaveFailed,
+          tone: BeeTone.error);
     }
   }
 }

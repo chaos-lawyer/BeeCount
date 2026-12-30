@@ -320,9 +320,13 @@ void main() {
     expect(find.text(s.recordingOpenOnLaunch), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('主题和皮肤选项独立成组，保留紧凑间距和即时偏好', (t) async {
+  testWidgets('主题、首页和皮肤选项独立成组，保留紧凑间距和即时偏好', (t) async {
     await mount(t, section: PreferenceSection.appearance);
-    expect(find.byType(BeeSurface), findsNWidgets(2));
+    expect(find.byType(BeeSurface), findsNWidgets(3));
+    final homeGroup = find.byType(BeeSurface).at(1);
+    for (final title in [l(t).v4HomeSummaryStyle, l(t).homeDefaultBrandIcon]) {
+      expect(find.descendant(of: homeGroup, matching: find.text(title)), findsOneWidget);
+    }
     expect(t.getSize(find.byType(BeeSurface).first).height, lessThan(360),
         reason: '外观设置保持紧凑间距');
     final s = l(t);

@@ -203,6 +203,36 @@ class LocalRepository extends BaseRepository {
       });
 
   @override
+  Future<void> removeLedgerFromDevice(int id) => db.transaction(() async {
+        // 0 属于用户全局变更。已完整删除的账本仍可能有待上传的删除指令，
+        // 过期的本机移除请求不能撤销它们。
+        if (id <= 0) return;
+        final ledger = await _ledgerRepo.getLedgerById(id);
+        if (ledger == null) return;
+
+        // 自动同步也会推送已不存在的账本的待传记录。仅清本账本的队列，
+        // 保留已确认回执，不调用会登记云删除的聚合层 deleteLedger。
+        await (db.delete(db.localChanges)
+              ..where((c) => c.ledgerId.equals(id) & c.pushedAt.isNull()))
+            .go();
+        final syncId = ledger.syncId;
+        if (syncId != null && syncId.isNotEmpty) {
+          // 跨账本移动有独立重试队列。两种 ID 都匹配才清理，防止误删
+          // 另一账号或同一本地编号下的其他账本操作。
+          await db.customUpdate(r'''
+            DELETE FROM pending_transaction_moves
+            WHERE CASE WHEN json_valid(payload) THEN
+              (json_extract(payload, '$.sourceId') = ?1 AND json_extract(payload, '$.source') = ?2)
+              OR (json_extract(payload, '$.targetId') = ?1 AND json_extract(payload, '$.target') = ?2)
+            END
+          ''',
+              variables: [d.Variable.withInt(id), d.Variable.withString(syncId)],
+              updates: {db.pendingTransactionMoves});
+        }
+        await _ledgerRepo.deleteLedger(id);
+      });
+
+  @override
   Future<void> deleteLedger(int id) async {
     if (changeTracker == null) {
       await _ledgerRepo.deleteLedger(id);
@@ -212,10 +242,6 @@ class LocalRepository extends BaseRepository {
     // change。之前只记 ledger_snapshot:delete 一条,server 端如果不做级联
     // (或对端 mobile 各按自己的契约 apply),本地删干净的 tx 在云端可能继续
     // 残留。多记不会错,server 重复 delete 是幂等的。
-    //
-    // 顺便清掉 budgets:子仓库 deleteLedger 当前只 cascade tx,budgets 留着
-    // 会成 ledgerId 悬空的孤儿行(pre-existing 小 bug)。在同一个 db.transaction
-    // 里清掉,登记 budget:delete 推到 server。
     //
     // 关键修复:必须先把 ledger.syncId 拿出来,否则 _ledgerRepo.deleteLedger
     // 之后 ledger 行就没了,后续 _push 拿不到 syncId 推不掉云端账本。
@@ -236,10 +262,6 @@ class LocalRepository extends BaseRepository {
           .get();
 
       await _ledgerRepo.deleteLedger(id);
-      // 顺便把残留的 budgets 一起清,见上面注释。
-      if (budgets.isNotEmpty) {
-        await (db.delete(db.budgets)..where((b) => b.ledgerId.equals(id))).go();
-      }
 
       for (final tx in txs) {
         if (tx.syncId == null) continue;
