@@ -1362,6 +1362,10 @@ class BeeCountCloudAuthService implements CloudAuthService {
   DateTime? _silentRecoveryCooldownUntil;
   static const _silentRecoveryCooldown = Duration(seconds: 30);
   bool _preparingLogin = false;
+  // Token rotation belongs to the current login. An explicit login starts a
+  // new generation, so a late response for an old device cannot log it out.
+  int _loginGeneration = 0;
+  String? _revokedKey;
 
   /// Only publish a configuration login after all challenges and the config
   /// save have succeeded. The same auth object is handed to the sync engine.
@@ -1370,7 +1374,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
     final session = _session;
     if (session == null) throw CloudNotAuthenticatedException();
     _preparingLogin = false;
-    await _saveSession(session);
+    await _saveSession(session, interactive: true);
   }
 
   void setRecoveryCredentials({String? email, String? password}) {
@@ -1398,6 +1402,64 @@ class BeeCountCloudAuthService implements CloudAuthService {
     return 'beecount_cloud_local_device_id_$digest';
   }
 
+  String _revocationKey(String? email) {
+    final account = email?.trim().toLowerCase() ?? '';
+    final digest = sha256.convert(utf8.encode('$baseUrl|$apiPrefix|$account'));
+    return 'beecount_cloud_device_revoked_$digest';
+  }
+
+  bool _isRevoked(SharedPreferences prefs, String? email) {
+    for (final key in [_revocationKey(email), _revocationKey(null)]) {
+      if (_revokedKey == key || prefs.getBool(key) == true) {
+        _revokedKey = key;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _revokeDevice(String? account, int generation) async {
+    if (_loginGeneration != generation ||
+        _authStateController.isClosed ||
+        _preparingLogin) {
+      return;
+    }
+    final key = _revocationKey(account);
+    _revokedKey = key;
+    _session = null;
+    final revoked = ++_loginGeneration;
+    final prefs = await SharedPreferences.getInstance();
+    if (_loginGeneration != revoked || _authStateController.isClosed) return;
+    // Save the recovery block first. If interrupted, initialize() will also
+    // reject a leftover session without advertising a signed-in user.
+    await prefs.setBool(key, true);
+    if (_loginGeneration != revoked || _authStateController.isClosed) return;
+    await prefs.remove(_sessionStorageKey);
+    if (_loginGeneration == revoked && !_authStateController.isClosed) {
+      _authStateController.add(null);
+    }
+  }
+
+  Future<http.Response> _checkDevice(Future<http.Response> request,
+      {String? recoveryEmail}) async {
+    final account = recoveryEmail ?? _session?.email ?? _recoveryEmail;
+    final generation = _loginGeneration;
+    final response = await request;
+    if (response.statusCode == 401) {
+      Object? error;
+      try {
+        error = jsonDecode(response.body);
+      } on FormatException {
+        // A proxy or an older server can return a plain 401.
+      }
+      if (error is Map && error['detail'] == 'device_revoked') {
+        await _revokeDevice(account, generation);
+        throw CloudNotAuthenticatedException();
+      }
+    }
+    return response;
+  }
+
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_sessionStorageKey);
@@ -1407,7 +1469,12 @@ class BeeCountCloudAuthService implements CloudAuthService {
 
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
-      _session = _BeeCountCloudSession.fromJson(json);
+      final restored = _BeeCountCloudSession.fromJson(json);
+      if (_isRevoked(prefs, restored.email ?? _recoveryEmail)) {
+        await _clearSession();
+        return;
+      }
+      _session = restored;
       _emitCurrentUser();
       if (_isAccessTokenExpired(_session!)) {
         // Local-First: cold start must not block on network refresh. Refresh
@@ -1486,6 +1553,14 @@ class BeeCountCloudAuthService implements CloudAuthService {
     final email = _recoveryEmail;
     final password = _recoveryPassword;
     if (email == null || password == null) return null;
+    final generation = _loginGeneration;
+    final prefs = await SharedPreferences.getInstance();
+    if (_authStateController.isClosed ||
+        generation != _loginGeneration ||
+        _isRevoked(prefs, email)) {
+      return null;
+    }
+    if (_session != null) return cachedCurrentUser;
 
     // 冷却期内直接返 null,不打网络请求
     final cooldown = _silentRecoveryCooldownUntil;
@@ -1767,6 +1842,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
     required String password,
   }) async {
     final body = await _buildAuthBody(email: email, password: password);
+    // Only a user-initiated login may re-enroll a revoked device. Recovery
+    // also builds the same metadata, but never sends this permission.
+    body['interactive_login'] = true;
     final session = await _authenticate(
       path: '/auth/login',
       body: body,
@@ -1783,12 +1861,14 @@ class BeeCountCloudAuthService implements CloudAuthService {
     required String email,
     required String password,
   }) async {
+    final generation = _loginGeneration;
     final body = await _buildAuthBody(email: email, password: password);
+    if (generation != _loginGeneration) throw CloudNotAuthenticatedException();
     final session = await _authenticate(
       path: '/auth/login',
       body: body,
       actionName: 'login',
-      silent2fa: true,
+      silentRecovery: true,
     );
     return _toCloudUser(session);
   }
@@ -1812,6 +1892,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
     // Explicit logout is different from an expired token. Background reads
     // must not immediately sign the same account back in.
     setRecoveryCredentials();
+    _loginGeneration++;
     final session = _session;
     if (session == null) {
       return;
@@ -1852,9 +1933,15 @@ class BeeCountCloudAuthService implements CloudAuthService {
     required String path,
     required Map<String, dynamic> body,
     required String actionName,
-    bool silent2fa = false,
+    bool silentRecovery = false,
   }) async {
-    final response = await _request(method: 'POST', path: path, body: body);
+    final generation = _loginGeneration;
+    final request = _request(method: 'POST', path: path, body: body);
+    // Recovery can be rejected even with no session (e.g. an older app
+    // already cleared its tokens). Block further automatic attempts too.
+    final response = silentRecovery
+        ? await _checkDevice(request, recoveryEmail: body['email'] as String?)
+        : await request;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudAuthException(
           '${actionName[0].toUpperCase()}${actionName.substring(1)} failed: ${_extractErrorMessage(response)}');
@@ -1865,10 +1952,10 @@ class BeeCountCloudAuthService implements CloudAuthService {
     // server 返回 requires_2fa=true → 弹 challenge UI 拿 6 位码,POST /auth/2fa/verify
     // 兑换真 token。register 不会要 2FA(新用户尚未启用),仅 login 路径会进这个分支。
     if (payload['requires_2fa'] == true) {
-      // 后台 token recovery / 自动恢复登录场景:silent2fa=true,直接跑 cancel 异常,
+      // 后台 token recovery / 自动恢复登录场景:silentRecovery=true,直接跑 cancel 异常,
       // 不弹 dialog。让 UI 上的「重新登录」按钮触发用户感知到的登录,那条路径走的是
       // 公开 signInWithEmail,会正常弹。
-      if (silent2fa) {
+      if (silentRecovery) {
         throw const TwoFactorCancelledException(
             '2FA required but skipped in silent recovery mode');
       }
@@ -1879,7 +1966,10 @@ class BeeCountCloudAuthService implements CloudAuthService {
     }
 
     final session = _BeeCountCloudSession.fromAuthResponse(payload);
-    await _saveSession(session);
+    if (silentRecovery && generation != _loginGeneration) {
+      throw CloudNotAuthenticatedException();
+    }
+    await _saveSession(session, interactive: !silentRecovery);
     return session;
   }
 
@@ -1911,6 +2001,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
     Future<String?> verify(String method, String code) async {
       final verifyBody = Map<String, dynamic>.of(loginBody)
         ..remove('email')
+        ..remove('interactive_login')
         ..remove('password');
       verifyBody['challenge_token'] = challengeToken;
       verifyBody['method'] = method;
@@ -1927,7 +2018,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
       }
       final verifyPayload = _decodeJsonObject(verifyResp.body);
       final session = _BeeCountCloudSession.fromAuthResponse(verifyPayload);
-      await _saveSession(session);
+      await _saveSession(session, interactive: true);
       successSession = session;
       return null;
     }
@@ -1996,15 +2087,34 @@ class BeeCountCloudAuthService implements CloudAuthService {
     return true;
   }
 
-  Future<void> _saveSession(_BeeCountCloudSession session) async {
+  Future<void> _saveSession(_BeeCountCloudSession session,
+      {bool interactive = false}) async {
     if (_authStateController.isClosed) return;
     _session = session;
     if (_preparingLogin) return;
+    if (interactive) {
+      _loginGeneration++;
+      _revokedKey = null;
+    }
     // 任何成功登录路径都清掉静默恢复冷却,避免之前的失败状态拖到现在。
     _silentRecoveryCooldownUntil = null;
+    bool active() =>
+        identical(_session, session) && !_authStateController.isClosed;
     final prefs = await SharedPreferences.getInstance();
+    if (!active()) return;
     await prefs.setString(_sessionStorageKey, jsonEncode(session.toJson()));
+    if (!active()) return;
     await prefs.setString(_localDeviceIdStorageKey, session.deviceId);
+    if (interactive) {
+      for (final key in {
+        _revocationKey(session.email ?? _recoveryEmail),
+        _revocationKey(null),
+      }) {
+        if (!active()) return;
+        if (prefs.containsKey(key)) await prefs.remove(key);
+      }
+    }
+    if (!active()) return;
     final metadata = _deviceMetadataCache;
     if (metadata != null && metadata.deviceId != session.deviceId) {
       _deviceMetadataCache = _BeeCountDeviceMetadata(
@@ -2023,8 +2133,11 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_authStateController.isClosed) return;
     _session = null;
     final prefs = await SharedPreferences.getInstance();
+    if (_session != null || _authStateController.isClosed) return;
     await prefs.remove(_sessionStorageKey);
-    _authStateController.add(null);
+    if (_session == null && !_authStateController.isClosed) {
+      _authStateController.add(null);
+    }
   }
 
   void _emitCurrentUser() {
@@ -2072,10 +2185,13 @@ class BeeCountCloudAuthService implements CloudAuthService {
       request.body = jsonEncode(body);
     }
 
-    return _httpClient
+    final response = _httpClient
         .send(request)
         .then(http.Response.fromStream)
         .timeout(timeout);
+    return accessToken != null || path == '/auth/refresh'
+        ? _checkDevice(response)
+        : response;
   }
 }
 
@@ -2817,27 +2933,13 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (bytes.isEmpty) {
       throw CloudStorageException('Avatar upload failed: empty file');
     }
-    var token = await auth.requireAccessToken();
-    var response = await _profileAvatarMultipartRequest(
-      bytes: bytes,
-      fileName: fileName,
-      mimeType: mimeType,
-      token: token,
-    );
-    if (response.statusCode == 401) {
-      final refreshed = await auth.tryRefreshSession();
-      if (!refreshed) {
-        throw CloudNotAuthenticatedException(
-            'Session expired, please login again.');
-      }
-      token = await auth.requireAccessToken();
-      response = await _profileAvatarMultipartRequest(
-        bytes: bytes,
-        fileName: fileName,
-        mimeType: mimeType,
-        token: token,
-      );
-    }
+    final response =
+        await _withAccessToken((token) => _profileAvatarMultipartRequest(
+              bytes: bytes,
+              fileName: fileName,
+              mimeType: mimeType,
+              token: token,
+            ));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudStorageException(
           'Avatar upload failed: ${_extractErrorMessage(response)}');
@@ -2857,29 +2959,13 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (bytes.isEmpty) {
       throw CloudStorageException('Attachment upload failed: empty file');
     }
-    var token = await auth.requireAccessToken();
-    var response = await _multipartRequest(
-      ledgerId: ledgerId,
-      bytes: bytes,
-      fileName: fileName,
-      mimeType: mimeType,
-      token: token,
-    );
-    if (response.statusCode == 401) {
-      final refreshed = await auth.tryRefreshSession();
-      if (!refreshed) {
-        throw CloudNotAuthenticatedException(
-            'Session expired, please login again.');
-      }
-      token = await auth.requireAccessToken();
-      response = await _multipartRequest(
-        ledgerId: ledgerId,
-        bytes: bytes,
-        fileName: fileName,
-        mimeType: mimeType,
-        token: token,
-      );
-    }
+    final response = await _withAccessToken((token) => _multipartRequest(
+          ledgerId: ledgerId,
+          bytes: bytes,
+          fileName: fileName,
+          mimeType: mimeType,
+          token: token,
+        ));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudStorageException(
           'Attachment upload failed: ${_extractErrorMessage(response)}');
@@ -2902,27 +2988,13 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (bytes.isEmpty) {
       throw CloudStorageException('Category icon upload failed: empty file');
     }
-    var token = await auth.requireAccessToken();
-    var response = await _categoryIconMultipartRequest(
-      bytes: bytes,
-      fileName: fileName,
-      mimeType: mimeType,
-      token: token,
-    );
-    if (response.statusCode == 401) {
-      final refreshed = await auth.tryRefreshSession();
-      if (!refreshed) {
-        throw CloudNotAuthenticatedException(
-            'Session expired, please login again.');
-      }
-      token = await auth.requireAccessToken();
-      response = await _categoryIconMultipartRequest(
-        bytes: bytes,
-        fileName: fileName,
-        mimeType: mimeType,
-        token: token,
-      );
-    }
+    final response =
+        await _withAccessToken((token) => _categoryIconMultipartRequest(
+              bytes: bytes,
+              fileName: fileName,
+              mimeType: mimeType,
+              token: token,
+            ));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudStorageException(
           'Category icon upload failed: ${_extractErrorMessage(response)}');
@@ -3789,48 +3861,53 @@ class BeeCountCloudStorageService implements CloudStorageService {
     Map<String, String>? headers,
     String? expectedUserId,
   }) async {
-    // A queued edit must not follow a token refresh into another account.
-    void checkUser() {
-      if (expectedUserId != null && expectedUserId != auth.currentUserId) {
-        throw CloudNotAuthenticatedException('Account changed.');
-      }
-    }
-
-    checkUser();
-    var token = await auth.requireAccessToken();
-    checkUser();
-    var response = await _request(
-      method: method,
-      path: path,
-      query: query,
-      body: body,
-      headers: headers,
-      token: token,
-    );
-
-    if (response.statusCode == 401) {
-      final refreshed = await auth.tryRefreshSession();
-      if (!refreshed) {
-        throw CloudNotAuthenticatedException(
-            'Session expired, please login again.');
-      }
-      token = await auth.requireAccessToken();
-      checkUser();
-      response = await _request(
+    final response = await _withAccessToken(
+      (token) => _request(
         method: method,
         path: path,
         query: query,
         body: body,
         headers: headers,
         token: token,
-      );
-    }
-
+      ),
+      expectedUserId: expectedUserId,
+    );
     if (response.statusCode == 426) {
       throw BeeCountCloudUpgradeRequiredException.fromResponse(response);
     }
-
     return response;
+  }
+
+  /// Check both the first response and the one permitted retry, including
+  /// multipart uploads. A revoked device must not try an ordinary refresh.
+  Future<http.Response> _withAccessToken(
+    Future<http.Response> Function(String token) send, {
+    String? expectedUserId,
+  }) async {
+    // A queued edit must not follow a retry into a replacement login.
+    final generation = auth._loginGeneration;
+    void checkUser() {
+      if (generation != auth._loginGeneration ||
+          (expectedUserId != null && expectedUserId != auth.currentUserId)) {
+        throw CloudNotAuthenticatedException('Account changed.');
+      }
+    }
+
+    Future<http.Response> attempt() async {
+      checkUser();
+      final token = await auth.requireAccessToken();
+      checkUser();
+      return auth._checkDevice(send(token));
+    }
+
+    final response = await attempt();
+    if (response.statusCode != 401) return response;
+    checkUser();
+    if (!await auth.tryRefreshSession()) {
+      throw CloudNotAuthenticatedException(
+          'Session expired, please login again.');
+    }
+    return attempt();
   }
 
   Future<http.Response> _sendPullPage(http.Request request) async {
@@ -4903,6 +4980,8 @@ class BeeCountCloudRealtimeClient {
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _channelSub;
+  StreamSubscription<CloudUser?>? _authSub;
+  bool _waitingForLogin = false;
   Timer? _reconnectTimer;
   Timer? _heartbeatTimer;
   bool _running = false;
@@ -4915,21 +4994,33 @@ class BeeCountCloudRealtimeClient {
       return;
     }
     _running = true;
+    _authSub = auth.authStateChanges.listen((user) {
+      if (user == null && auth._revokedKey != null) {
+        _scheduleReconnect();
+      } else if (user != null && _waitingForLogin) {
+        _waitingForLogin = false;
+        unawaited(_connect());
+      }
+    });
     await _connect();
   }
 
   Future<void> stop() async {
     final handshaking = _connectionAttempt != null;
     _running = false;
+    _waitingForLogin = false;
     _connectionAttempt = null;
     _reconnectTimer?.cancel();
     _heartbeatTimer?.cancel();
     _reconnectTimer = null;
     _heartbeatTimer = null;
     final subscription = _channelSub;
+    final authSub = _authSub;
+    _authSub = null;
     final channel = _channel;
     _channelSub = null;
     _channel = null;
+    await authSub?.cancel();
     await subscription?.cancel();
     if (handshaking) {
       // 握手前关闭会排队等服务器应答，不能让退出或切换账号也等它。
@@ -4950,16 +5041,31 @@ class BeeCountCloudRealtimeClient {
     final attempt = _connectionAttempt = Object();
 
     try {
+      final generation = auth._loginGeneration;
       final token = await auth.requireAccessToken();
       if (_connectionAttempt != attempt) return;
+      if (generation != auth._loginGeneration) {
+        _scheduleReconnect();
+        return;
+      }
+      final account = auth._session?.email ?? auth._recoveryEmail;
       final uri = _buildWebSocketUri(token);
       final channel = WebSocketChannel.connect(uri);
       _channel = channel;
 
+      void disconnected() {
+        if (_channel != channel) return;
+        if (channel.closeCode == 4401 &&
+            channel.closeReason == 'device_revoked') {
+          auth._revokeDevice(account, generation).ignore();
+        }
+        _scheduleReconnect();
+      }
+
       _channelSub = channel.stream.listen(
         _onMessage,
-        onDone: _scheduleReconnect,
-        onError: (_, __) => _scheduleReconnect(),
+        onDone: disconnected,
+        onError: (_, __) => disconnected(),
         cancelOnError: true,
       );
 
@@ -5029,7 +5135,7 @@ class BeeCountCloudRealtimeClient {
     } catch (_) {}
   }
 
-  void _scheduleReconnect([Object? _, StackTrace? __]) {
+  void _scheduleReconnect() {
     if (!_running) {
       return;
     }
@@ -5043,6 +5149,11 @@ class BeeCountCloudRealtimeClient {
     _channel = null;
 
     _reconnectTimer?.cancel();
+    if (auth._revokedKey != null && auth._session == null) {
+      _reconnectTimer = null;
+      _waitingForLogin = true;
+      return;
+    }
     _reconnectTimer = Timer(const Duration(seconds: 3), () async {
       if (!_running) {
         return;

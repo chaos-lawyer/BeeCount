@@ -57,6 +57,8 @@ void main() {
   late SharedPreferences prefs;
   final requests = <String>[];
   var twoFactor = false, reject = false, expired = false;
+  var revoked = false;
+  var deviceId = 'local-test';
   final previousHandler = BeeCountCloudProvider.globalTwoFactorHandler;
 
   void mount() {
@@ -84,6 +86,7 @@ void main() {
             headers: {'content-type': 'application/json'});
     switch (req.url.path) {
       case '/api/v1/auth/login':
+        expect(body['interactive_login'], isTrue);
         if (reject) return reply({'detail': 'Invalid credentials'}, 401);
         if (twoFactor) {
           return reply({
@@ -93,6 +96,7 @@ void main() {
           });
         }
       case '/api/v1/auth/2fa/verify':
+        expect(body.containsKey('interactive_login'), isFalse);
         expect(body['challenge_token'], 'test-challenge');
         expect(body['method'], 'totp');
         if (body['code'] != '123456') {
@@ -101,6 +105,7 @@ void main() {
       case '/api/v1/auth/refresh':
         return reply({'detail': 'refresh rejected'}, 401);
       case '/api/v1/profile/me':
+        if (revoked) return reply({'detail': 'device_revoked'}, 401);
         if (expired) return reply({'detail': 'expired'}, 401);
         expect(req.headers['Authorization'], 'Bearer token-owner');
         return reply({'user_id': 'owner', 'email': email});
@@ -113,7 +118,7 @@ void main() {
     final id = address == email ? 'owner' : 'second';
     return reply({
       'user': {'id': id, 'email': address},
-      'device_id': 'local-test',
+      'device_id': deviceId,
       'access_token': 'token-$id',
       'refresh_token': 'refresh-$id',
       'expires_in': 3600,
@@ -129,7 +134,8 @@ void main() {
               db = BeeDatabase.forTesting(NativeDatabase.memory());
               store = _Store();
               requests.clear();
-              twoFactor = reject = expired = false;
+              twoFactor = reject = expired = revoked = false;
+              deviceId = 'local-test';
               mount();
               try {
                 await action();
@@ -263,5 +269,50 @@ void main() {
     await auth.signOut();
     expect(await auth.currentUser, isNull);
     expect(requests, ['/api/v1/auth/login', '/api/v1/auth/logout']);
+  });
+
+  scenario(
+      'device revocation survives a restart until configuration login commits',
+      () async {
+    await db
+        .into(db.ledgers)
+        .insert(LedgersCompanion.insert(name: 'Local ledger'));
+    await controller.saveAndActivate(cfg);
+    final runtime = (await container.read(activeCloudRuntimeProvider.future))!;
+    final auth = runtime.auth as BeeCountCloudAuthService;
+    final cloud = runtime.provider! as BeeCountCloudProvider;
+    revoked = true;
+    await expectLater(
+        cloud.getMyProfile(), throwsA(isA<CloudNotAuthenticatedException>()));
+    expect(auth.cachedCurrentUser, isNull);
+    expect(runtime.hasVerifiedLogin, isFalse);
+    expect(prefs.getString(auth.sessionStorageKey), isNull);
+    expect((await store.loadActive()).beecountCloudEmail, email);
+    await unmount();
+    mount();
+    final restored = (await container.read(authServiceProvider.future))
+        as BeeCountCloudAuthService;
+    expect(await restored.currentUser, isNull);
+    await expectLater(restored.requireAccessToken(),
+        throwsA(isA<CloudNotAuthenticatedException>()));
+    expect(requests, ['/api/v1/auth/login', '/api/v1/profile/me']);
+
+    revoked = false;
+    deviceId = 'replacement';
+    store.fail = true;
+    await expectLater(controller.saveAndActivate(cfg), throwsStateError);
+    expect(await restored.currentUser, isNull);
+    expect(prefs.getString(auth.sessionStorageKey), isNull);
+    store.fail = false;
+    await controller.saveAndActivate(cfg);
+    await unmount();
+    mount();
+    final next = (await container.read(authServiceProvider.future))
+        as BeeCountCloudAuthService;
+    expect(next.currentDeviceId, 'replacement');
+    expect((await next.currentUser)?.id, 'owner');
+    expect((await db.select(db.ledgers).getSingle()).name, 'Local ledger');
+    expect(
+        requests.where((path) => path.endsWith('/auth/login')), hasLength(3));
   });
 }
