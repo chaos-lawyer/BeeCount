@@ -6,6 +6,7 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/pages/settings/smart_billing/bindings/schedule_status.dart';
 import 'package:beecount/providers.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,6 +144,27 @@ void main() {
       await repo.toggleRecurringTransaction(rule, false);
       await expectCount(2);
       expect(container.exists(beecountCloudProviderInstance), isFalse);
+    });
+
+    test('welcome waits for the cloud ledger identity before reading rules',
+        () async {
+      final local = await db.into(db.ledgers).insert(
+          LedgersCompanion.insert(name: '默认账本'));
+      final ready = Completer<void>();
+      final sub = container.listen(cloudRuleBookProvider(local), (_, next) {
+        if (next.asData?.value.ledger.syncId == 'ready' && !ready.isCompleted) {
+          ready.complete();
+        }
+      });
+      final pending = await container.read(cloudRuleBookProvider(local).future);
+      expect(pending.rules, isEmpty);
+      expect(pending.canCreate, isFalse);
+      expect(cloud.reads, 0);
+      await (db.update(db.ledgers)..where((l) => l.id.equals(local)))
+          .write(const LedgersCompanion(syncId: Value('ready')));
+      await ready.future.timeout(const Duration(seconds: 3));
+      expect(cloud.reads, 1);
+      sub.close();
     });
 
     test(

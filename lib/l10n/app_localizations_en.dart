@@ -4130,6 +4130,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudBeeCountCloudPasswordHint => 'Enter password';
 
   @override
+  String get syncLedgerDeletedRemotely => 'The ledger was deleted from the cloud. Your local data is preserved and uploads for this ledger are paused.';
+
+  @override
+  String get cloudBeeCountCloudConnect => 'Sign in and enable';
+
+  @override
+  String get cloudBeeCountCloudVerifying => 'Verifying…';
+
+  @override
+  String get cloudBeeCountCloudInvalidUrl => 'Enter a server address starting with http:// or https://.';
+
+  @override
   String get cloudBeeCountCloudLoginSuccess => 'Login successful';
 
   @override
@@ -5241,7 +5253,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudTutorialStep3Title => 'Step 3: Login + enable sync';
 
   @override
-  String get cloudTutorialStep3Desc => 'In the app, pick BeeCount Cloud, enter the server URL and the account you got in step 2. First login uploads your entire local ledger; every subsequent edit is pushed in real time.';
+  String get cloudTutorialStep3Desc => 'In Cloud Services, choose BeeCount Cloud and enter the server address, email and password. Select Sign in and enable. Complete two-factor authentication if prompted. Your ledgers will sync automatically.';
 
   @override
   String get cloudTutorialStep4Title => 'Step 4: Login from other devices';
@@ -10122,6 +10134,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
+  String get ledgerSetDefault => 'Set as default ledger';
+
+  @override
+  String get ledgerClearDefault => 'Clear default ledger';
+
+  @override
+  String get ledgerSetDefaultHint => 'Open this ledger at startup';
+
+  @override
+  String get ledgerClearDefaultHint => 'Open the last used ledger at startup';
+
+  @override
   String get ledgerIconTitle => 'Ledger icon';
 
   @override
@@ -12409,14 +12433,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountExcludedTag => 'Excluded';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count account(s) excluded from net worth';
-  }
-
-  @override
-  String get accountGroupHasExcluded => 'Contains excluded';
 
   @override
   String accountMoreAccountsCount(int count) {

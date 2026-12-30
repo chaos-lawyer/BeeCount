@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../providers/insights_preferences.dart';
+import '../../providers/local_day_provider.dart';
+import '../../providers/shared_ledger_providers.dart';
+import '../../data/repositories/base_repository.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import '../../services/export/share_poster_service.dart';
 import '../../utils/month_range.dart';
@@ -14,6 +17,7 @@ import 'analytics/widgets/analytics_content.dart';
 import 'analytics/widgets/custom_range_dialog.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 part 'analytics/bindings/analytics_actions.dart';
+part 'analytics/bindings/insights_cache.dart';
 
 class AnalyticsPage extends ConsumerStatefulWidget {
   const AnalyticsPage({super.key, this.showBack = false});
@@ -24,8 +28,6 @@ class AnalyticsPage extends ConsumerStatefulWidget {
 
 class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     with _AnalyticsActions {
-  final _results = <Object, Map<String, AnalyticsResult>>{};
-
   bool _scopeReady = false;
 
   @override
@@ -49,39 +51,24 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     }
     final compact = MediaQuery.sizeOf(context).width < 350;
     final l = AppLocalizations.of(context),
-        repo = ref.watch(repositoryProvider),
+        cache = ref.watch(_insightsCacheProvider),
         id = ref.watch(currentLedgerIdProvider),
-        month = ref.watch(selectedMonthProvider),
-        sd = ref.watch(currentMonthStartDayProvider),
-        tick = ref.watch(statsRefreshProvider);
-    final activeCustomRange = _scope == 'custom' ? _customRange : null;
-    final periodKey = (
-      repo,
-      id,
-      month,
-      _scope,
-      activeCustomRange,
-      sd,
-      DateUtils.dateOnly(DateTime.now())
-    );
-    final key = (periodKey, tick);
-    if (_queryKey != key) {
-      _queryKey = key;
-      _query = loadAnalyticsViews(repo,
-              ledgerId: id,
-              scope: _scope,
-              selMonth: month,
-              startDay: sd,
-              customRange: activeCustomRange)
-          .then((result) {
-        if (mounted && _queryKey == key) {
-          _results.remove(periodKey);
-          _results[periodKey] = result;
-          if (_results.length > 8) _results.remove(_results.keys.first);
-        }
-        return result;
-      });
+        ledger = ref.watch(currentLedgerProvider),
+        month = ref.watch(selectedMonthProvider);
+    // A previous ledger can remain in the StreamProvider while its replacement
+    // loads. Do not compute the new ledger using the old period or currency.
+    if (ledger.isLoading && ledger.valueOrNull?.id != id) {
+      return const V4PageScaffold(body: SizedBox.shrink());
     }
+    final period = _period(
+        id: id,
+        currency: ref.watch(currentLedgerCurrencyProvider),
+        startDay: ref.watch(currentMonthStartDayProvider),
+        today: ref.watch(localDayProvider),
+        month: month,
+        scope: _scope,
+        range: _scope == 'custom' ? _customRange : null);
+    final request = cache.load(period, ref.watch(_insightsRevisionProvider));
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
@@ -98,7 +85,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                   final type = _type,
                       scope = _scope,
                       customRange = _customRange;
-                  final views = await _query!
+                  final views = await request.future
                       .onError((_, __) => <String, AnalyticsResult>{});
                   if (!context.mounted ||
                       id != ref.read(currentLedgerIdProvider) ||
@@ -155,8 +142,15 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
           child: FutureBuilder<Map<String, AnalyticsResult>>(
               // Retain the date control and its gesture animation across
               // adjacent periods. The cache below is still keyed by date.
-              key: ValueKey((repo, id, _scope, activeCustomRange, sd)),
-              future: _query,
+              key: ValueKey((
+                cache,
+                id,
+                _scope,
+                period.range,
+                period.startDay,
+                period.currency
+              )),
+              future: request.future,
               builder: (context, snapshot) {
                 final done = snapshot.connectionState == ConnectionState.done;
                 if (done && snapshot.hasError) {
@@ -165,9 +159,9 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                       message: '${snapshot.error}',
                       action: BeeButton(
                           label: l.v4RecordingRetry,
-                          onPressed: () => setState(() => _queryKey = null)));
+                          onPressed: () => setState(() {})));
                 }
-                final views = done ? snapshot.data : _results[periodKey];
+                final views = done ? snapshot.data : request.data;
                 if (views == null && !snapshot.hasData) {
                   return Align(
                       alignment: Alignment.topCenter,

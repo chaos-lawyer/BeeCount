@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/repositories/local/local_repository.dart';
 import 'database_providers.dart';
-import 'ui_state_providers.dart';
 import 'currency_providers.dart';
 import '../services/system/logger_service.dart';
 
@@ -45,41 +49,49 @@ final countsAllProvider =
   return res;
 });
 
-// 统计：当前账本总余额
-final currentBalanceProvider =
-    FutureProvider.family.autoDispose<double, int>((ref, ledgerId) async {
-  final repo = ref.watch(repositoryProvider);
-  // 依赖 tick 触发刷新
+/// One inexpensive invalidation signal for local reports, including inserts
+/// committed by history pages before the final sync refresh. No SQL is run
+/// for a period that is no longer on screen.
+final reportingRevisionProvider = Provider<Object>((ref) {
   ref.watch(statsRefreshProvider);
-  final link = ref.keepAlive();
-  ref.onDispose(() => link.close());
-
-  // 获取账户功能开启状态
-  final accountFeatureEnabled = await ref.watch(accountFeatureEnabledProvider.future);
-
-  final stats = await repo.getLedgerStats(
-    ledgerId: ledgerId,
-    accountFeatureEnabled: accountFeatureEnabled,
-  );
-  return stats.balance;
+  final repo = ref.watch(repositoryProvider);
+  if (repo is LocalRepository) {
+    final db = repo.db;
+    final changes = db
+        .tableUpdates(TableUpdateQuery.onAllTables({db.transactions, db.ledgers}))
+        .listen((_) => ref.invalidateSelf());
+    ref.onDispose(changes.cancel);
+  }
+  return Object();
 });
 
-// 统计：月度汇总最近值（避免loading闪烁）
-final lastMonthlyTotalsProvider = StateProvider.family<(double income, double expense)?, ({int ledgerId, DateTime month})>((ref, params) => null);
+typedef _MonthlyTotals = (double income, double expense);
+typedef _MonthKey = ({int ledgerId, DateTime month});
 
-// 统计：月度汇总（收入、支出）
-final monthlyTotalsProvider = FutureProvider.family
-    .autoDispose<(double income, double expense), ({int ledgerId, DateTime month})>(
-        (ref, params) async {
+/// Share the startup read and recent months without keeping historical
+/// providers alive. Replacing the map on commit fences off late responses.
+final _monthCache = Provider((ref) {
+  ref.watch(reportingRevisionProvider);
+  return <_MonthKey, FutureOr<_MonthlyTotals>>{};
+});
+
+final monthlyTotalsProvider =
+    FutureProvider.autoDispose.family<_MonthlyTotals, _MonthKey>((ref, params) {
+  final cache = ref.watch(_monthCache);
+  final existing = cache.remove(params);
+  if (existing != null) return cache[params] = existing;
   final repo = ref.watch(repositoryProvider);
-  // 依赖 tick 触发刷新
-  ref.watch(statsRefreshProvider);
-  final link = ref.keepAlive();
-  ref.onDispose(() => link.close());
-  final res = await repo.monthlyTotals(ledgerId: params.ledgerId, month: params.month);
-  // 写入最近一次成功值，供 UI 在刷新期间显示旧值
-  ref.read(lastMonthlyTotalsProvider(params).notifier).state = res;
-  return res;
+  final pending =
+      repo.monthlyTotals(ledgerId: params.ledgerId, month: params.month);
+  cache[params] = pending;
+  if (cache.length > 12) cache.remove(cache.keys.first);
+  return pending.then((totals) {
+    if (identical(cache[params], pending)) cache[params] = totals;
+    return totals;
+  }, onError: (Object error, StackTrace stack) {
+    if (identical(cache[params], pending)) cache.remove(params);
+    Error.throwWithStackTrace(error, stack);
+  });
 });
 
 // 统计：单个账户统计（余额、消费、收入）

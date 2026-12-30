@@ -364,6 +364,64 @@ void main() {
     expect((await db.select(db.transactions).get()).length, 5);
     await close(t);
   });
+  testWidgets('预热和开页复用同一次本地读取，结余不重复查询，重挂首帧可见', (t) async {
+    late WidgetRef ref;
+    await t.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: Consumer(builder: (_, reader, __) {
+          ref = reader;
+          return const SizedBox();
+        })));
+    await t.runAsync(() => prewarmInsights(ref));
+    expect(repo.countReads, 2, reason: '每个收支方向只查一次笔数');
+    repo.gate = Completer<void>();
+    await open(t);
+    expect(repo.countReads, 2);
+    await close(t);
+    await t.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+            theme: beeTheme(brightness: Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const AnalyticsPage())));
+    expect(t.widget<AnalyticsContent>(find.byType(AnalyticsContent)).data.total,
+        closeTo(95.2, 1e-8));
+    expect(repo.countReads, 2);
+    repo.gate!.complete();
+    await close(t);
+  });
+
+  testWidgets('切换账本不显示旧账本缓存，切回后保留同账期且刷新能更新数据', (t) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,month_start_day) VALUES(2,'新账本','USD',8)");
+    await open(t);
+    repo.gate = Completer<void>();
+    c.read(currentLedgerIdProvider.notifier).state = 2;
+    await t.pump();
+    expect(find.byType(AnalyticsContent), findsNothing);
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byType(AnalyticsContent), findsNothing);
+    repo.gate!.complete();
+    await ready(t, find.byType(AnalyticsContent));
+    AnalyticsResult result() =>
+        t.widget<AnalyticsContent>(find.byType(AnalyticsContent)).data;
+    expect(result().total, 0);
+    expect(result().start.day, 8);
+    c.read(currentLedgerIdProvider.notifier).state = 1;
+    await ready(t, find.byType(AnalyticsContent));
+    expect(result().total, closeTo(95.2, 1e-8));
+    await db.customUpdate(
+        "UPDATE transactions SET amount=15 WHERE note='仅排除预算'",
+        updates: {db.transactions});
+    await ready(
+        t,
+        find.byWidgetPredicate((w) =>
+            w is AnalyticsContent && (w.data.total - 100.2).abs() < 1e-8));
+    await close(t);
+  });
+
   testWidgets('同周期视角切换同步显示正确值且不卸载页面或重新请求', (t) async {
     await open(t);
     final beforeReads = repo.countReads;

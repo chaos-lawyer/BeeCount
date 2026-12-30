@@ -155,6 +155,31 @@ void main() {
         'note-conflict');
   });
 
+  test('deletion during push keeps offline edits and settles other receipts',
+      () async {
+    final first = await add('one', 1);
+    final second = await add('two', 2);
+    await edit(first, 11);
+    await edit(second, 22);
+    provider.pushFakeLedgerSnapshot(ledgerId: 'ledger-test');
+    provider.send = (_) async => const BeeCountCloudPushResult([
+      BeeCountCloudPushItem('accepted', changeId: 6),
+      BeeCountCloudPushItem('conflict',
+          reason: 'ledger_deleted',
+          changeId: 7,
+          winner: BeeCountCloudSyncChange(
+              changeId: 7,
+              ledgerId: 'ledger-test',
+              entityType: 'ledger_snapshot',
+              entitySyncId: 'ledger-test',
+              action: 'delete')),
+    ]);
+    final result = await engine.sync(ledgerId: '$ledgerId');
+    expect([result.pushed, result.conflicts, result.hasError], [1, 1, true]);
+    expect((await tracker.getUnpushedChanges()).single.entitySyncId, 'two');
+    expect((await repo.getTransactionById(second))!.amount, 22);
+  });
+
   test('mixed receipts acknowledge only accepted or reconciled operations',
       () async {
     final t1 = await add('one', 1);

@@ -154,13 +154,13 @@ void main() {
     await openOverview(tester);
     final l = AppLocalizations.of(tester.element(find.byType(AccountsPage)));
 
-    // 净资产汇总跳过不计入账户，且底部给出不计入数量提示
+    // 净资产汇总跳过不计入账户，不展示排除数量或误标「全部账户」
     final summary =
         tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary));
     expect(summary.assets, ['95,000']);
     expect(summary.liabilities, ['100,000']);
     expect(summary.balances.single.text, '-5,000');
-    expect(summary.footnote, l.accountExcludedSummaryCount(1));
+    expect(summary.footnote, isNull);
 
     // 4 大分组均存在
     for (final key in [
@@ -174,12 +174,11 @@ void main() {
       expect(find.byKey(ValueKey(key)), findsOneWidget);
     }
 
-    // 投资与储蓄分组：带「含不计入」角标，且分组小计只计入 50,000（不含 68,400）
+    // 投资与储蓄分组仅显示名称、数量和小计，排除状态只保留在账户行。
     await tester.scrollUntilVisible(
         find.byKey(const ValueKey('account-group-investment')), -200,
         scrollable: find.byType(Scrollable).first, maxScrolls: 20);
-    expect(find.byKey(const ValueKey('group-has-excluded-investment')),
-        findsOneWidget);
+    expect(find.text('含不计入'), findsNothing);
     expect(
         tester
             .widget<Text>(
@@ -803,9 +802,9 @@ void main() {
 
     await openOverview(tester);
     var l = AppLocalizations.of(tester.element(find.byType(AccountsPage)));
-    // 仅有 hidden && excludeFromTotal 账户时，脚注不再误写「含 1 个隐藏账户」，但仍可点击滚至隐藏区
+    // 隐藏账户都不计入时，只保留中性的隐藏区入口。
     var summary = tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary));
-    expect(summary.footnote, l.accountExcludedSummaryCount(1));
+    expect(summary.footnote, l.accountHiddenSection);
     expect(summary.onFootnote, isNotNull);
     await tester.scrollUntilVisible(
         find.text(l.v4AssetsHiddenAllExcluded), 200,
@@ -825,8 +824,7 @@ void main() {
     l = AppLocalizations.of(tester.element(find.byType(AccountsPage)));
     summary = tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary));
     expect(summary.footnote, l.v4AssetsIncludesHidden(1));
-    expect(find.byKey(const ValueKey('assets-excluded-summary-hint')),
-        findsOneWidget);
+    expect(find.textContaining('个账户不计入总资产'), findsNothing);
     await tester.scrollUntilVisible(
         find.text(l.v4AssetsHiddenPartialIncluded), 200,
         scrollable: find.byType(Scrollable).first, maxScrolls: 15);

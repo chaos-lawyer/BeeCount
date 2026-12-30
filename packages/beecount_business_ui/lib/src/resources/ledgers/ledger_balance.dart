@@ -100,10 +100,13 @@ class BeeLedgerBalance extends StatelessWidget {
                         children: [
                           if (balanceLabel != null && currencyLabel != null)
                             Text(balanceLabel!,
-                                maxLines: 1,
+                                textAlign: TextAlign.end,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 9, height: 1.5, color: hint)),
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    height: 1.25,
+                                    fontWeight: FontWeight.w500)),
                           if (days != null && count != null)
                             FittedBox(
                                 fit: BoxFit.scaleDown,

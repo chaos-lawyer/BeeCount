@@ -99,15 +99,15 @@ class HomeOverview extends ConsumerWidget {
     final showBudget = ref.watch(homeBudgetCardEnabledProvider);
     final budgetInScope = showBudget && ref.watch(homeBudgetInScopeProvider);
     final id = ref.watch(currentLedgerIdProvider);
-    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final current = ref.watch(currentLedgerProvider).valueOrNull;
+    final ledger = current?.id == id ? current : null;
     final month = ref.watch(selectedMonthProvider);
-    final startDay = ref.watch(currentMonthStartDayProvider);
+    final startDay = ledger?.monthStartDay ?? 1;
     final range = periodForLabel(month.year, month.month, startDay);
     final rangeLabel = periodRangeText(month.year, month.month, startDay);
-    final params = (ledgerId: id, month: month);
-    ref.watch(monthlyTotalsProvider(params));
-    final (income, expense) =
-        ref.watch(lastMonthlyTotalsProvider(params)) ?? (0.0, 0.0);
+    final provider = monthlyTotalsProvider((ledgerId: id, month: month));
+    final summary = ref.watch(provider);
+    final totals = ledger == null ? null : summary.valueOrNull;
     final hidden = ref.watch(hideAmountsProvider);
     final currency = ledger?.currency ?? 'CNY';
     final compact = ref.watch(compactAmountProvider);
@@ -148,23 +148,24 @@ class HomeOverview extends ConsumerWidget {
             title:
                 '${homeMonthLabel(l10n, month, android: prominent)}${rangeLabel == null ? '' : ' · $rangeLabel'}${jumping ? ' …' : ''}',
             amountLabel: l10n.reportNetExpense,
-            onAmountTap: () =>
-                openSpendingReport(context, id, range.start, range.end),
-            amount: amount(expense),
+            onAmountTap: totals == null
+                ? null
+                : () => openSpendingReport(context, id, range.start, range.end),
+            amount: totals == null ? '—' : amount(totals.$2),
             amountColor: cover == null && !hidden
                 ? BeeTokens.expenseColor(context, ref)
                 : null,
             incomeColor: cover == null && !hidden
                 ? BeeTokens.incomeColor(context, ref)
                 : null,
-            prefix: getCurrencySymbol(currency),
+            prefix: totals == null ? null : getCurrencySymbol(currency),
             currencyLabel: fullSummary && !prominent
                 ? '${getCurrencyName(currency, context)} · $currency'
                 : currency,
             expenseLabel: l10n.v4HomeMonthBalance,
-            expense: amount(income - expense),
+            expense: totals == null ? '—' : amount(totals.$1 - totals.$2),
             incomeLabel: l10n.v4HomeMonthIncome,
-            income: amount(income),
+            income: totals == null ? '—' : amount(totals.$1),
             hidden: hidden,
             onContextTap: jumping ? null : onMonthTap,
             onMonthStep: onMonthStep,
@@ -183,6 +184,11 @@ class HomeOverview extends ConsumerWidget {
                 ? const HomeBudgetSummary()
                 : null,
           )),
+      if (summary.hasError && !summary.isLoading)
+        TextButton.icon(
+            onPressed: () => ref.invalidate(provider),
+            icon: const Icon(Icons.refresh, size: 16),
+            label: Text('${l10n.commonError} · ${l10n.v4RecordingRetry}')),
       if (showBudget &&
           !budgetInScope &&
           ref.watch(budgetOverviewProvider).asData?.value?.totalBudget != null)

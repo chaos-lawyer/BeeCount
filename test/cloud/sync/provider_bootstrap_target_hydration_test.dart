@@ -137,7 +137,7 @@ void main() {
   }
 
   Future<void> normalSyncFinished() =>
-      eventually(() => container!.read(syncGenerationProvider) > 0);
+      runtime.bootstrapComplete.timeout(const Duration(seconds: 3));
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -361,6 +361,8 @@ void main() {
       () async {
     await start();
     await normalSyncFinished();
+    expect(container!.read(syncGenerationProvider), 0,
+        reason: 'A successful empty sync must not invalidate local data');
     expect(cloud.snapshots.downloads, isEmpty);
     expect(cloud.pullCalls, isEmpty);
     expect(await rows('transactions'), oldTransactions);
@@ -397,6 +399,17 @@ void main() {
         oldTransactions);
     expect(engine.syncCalls, [own.toString()]);
     expect(cloud.pullCalls, isEmpty);
+  });
+
+  test('bootstrap includes offline edits and deleted non-active books', () async {
+    final other = await repo.createLedger(name: 'Offline trip');
+    final removed = await repo.createLedger(name: 'Removed');
+    await repo.addTransaction(ledgerId: other, type: 'expense', amount: 7, happenedAt: DateTime(2026));
+    await repo.deleteLedger(removed);
+    await start();
+    await normalSyncFinished();
+    expect(engine.syncCalls.first, '$own');
+    expect(engine.syncCalls, unorderedEquals(['$own', '$other', '$removed']));
   });
 
   test('provider rebuild preserves existing bootstrap single flight', () async {

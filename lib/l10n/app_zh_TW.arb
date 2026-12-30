@@ -977,6 +977,10 @@
     "cloudBeeCountCloudEmailHint": "your@email.com",
     "cloudBeeCountCloudPasswordLabel": "密碼",
     "cloudBeeCountCloudPasswordHint": "輸入密碼",
+    "syncLedgerDeletedRemotely": "雲端帳本已刪除，已保留本機資料並暫停上傳此帳本。",
+    "cloudBeeCountCloudConnect": "登入並啟用",
+    "cloudBeeCountCloudVerifying": "正在驗證…",
+    "cloudBeeCountCloudInvalidUrl": "請輸入包含 http:// 或 https:// 的伺服器位址。",
     "cloudBeeCountCloudLoginSuccess": "登入成功",
     "cloudBeeCountCloudLoginFailed": "登入失敗",
     "cloudBeeCountCloudSyncSubtitle": "增量同步 · 多裝置協同",
@@ -1166,7 +1170,7 @@
     "cloudTutorialStep2Title": "第二步:取得帳號",
     "cloudTutorialStep2Desc": "BeeCount Cloud 不支援自助註冊(避免公網服務被濫用)。自行部署:Docker 首次啟動日誌會印出隨機管理員帳密,直接用。加入他人伺服器:請管理員在 Web 後台 →「使用者」裡為你建立帳號。",
     "cloudTutorialStep3Title": "第三步:登入並開啟同步",
-    "cloudTutorialStep3Desc": "App 內選「BeeCount Cloud」,填伺服器位址 + 管理員給你的帳號,登入。首次會全量上傳你本機所有帳本資料,之後每次編輯即時推送。",
+    "cloudTutorialStep3Desc": "在雲端服務中選擇 BeeCount Cloud，填寫伺服器位址、電子信箱和密碼，點選「登入並啟用」。如果開啟了雙重驗證，請依提示完成驗證。登入後會自動同步帳本。",
     "cloudTutorialStep4Title": "第四步:其他裝置登入",
     "cloudTutorialStep4Desc": "手機、平板、Web 三端用同一帳號登入,資料即刻互通。修改數秒內互相感知。",
     "cloudTutorialTipTitle": "小提示",
@@ -4954,15 +4958,6 @@
     "accountExcludeFromTotal": "不計入總資產",
     "accountExcludeFromTotalDesc": "開啟後該帳戶餘額不計入淨資產、總資產/總負債、資產構成與淨值趨勢，仍可正常記帳和轉帳",
     "accountExcludedTag": "不計入",
-    "accountExcludedSummaryCount": "{count} 個帳戶不計入總資產",
-    "@accountExcludedSummaryCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "accountGroupHasExcluded": "含不計入",
     "accountMoreAccountsCount": "更多帳戶 +{count}",
     "@accountMoreAccountsCount": {
         "placeholders": {
@@ -5148,6 +5143,10 @@
         }
     },
     "v4HomeSummaryStyle": "首頁彙總樣式",
+    "ledgerSetDefault": "設為預設帳本",
+    "ledgerClearDefault": "取消預設帳本",
+    "ledgerSetDefaultHint": "下次啟動時優先開啟此帳本",
+    "ledgerClearDefaultHint": "下次啟動時開啟上次使用的帳本",
     "ledgerIconTitle": "帳本圖示",
     "homeDefaultBrandIcon": "顯示首頁預設圖示",
     "ledgerAppearanceTitle": "帳本外觀",

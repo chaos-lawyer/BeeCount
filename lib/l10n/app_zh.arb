@@ -1699,6 +1699,10 @@
   "cloudBeeCountCloudEmailHint": "your@email.com",
   "cloudBeeCountCloudPasswordLabel": "密码",
   "cloudBeeCountCloudPasswordHint": "输入密码",
+  "syncLedgerDeletedRemotely": "云端账本已删除，已保留本地数据并暂停上传此账本。",
+  "cloudBeeCountCloudConnect": "登录并启用",
+  "cloudBeeCountCloudVerifying": "正在验证…",
+  "cloudBeeCountCloudInvalidUrl": "请输入包含 http:// 或 https:// 的服务器地址。",
   "cloudBeeCountCloudLoginSuccess": "登录成功",
   "cloudBeeCountCloudLoginFailed": "登录失败",
   "cloudBeeCountCloudSyncSubtitle": "增量同步 · 多设备协同",
@@ -2158,7 +2162,7 @@
   "cloudTutorialStep2Title": "第二步:获取账号",
   "cloudTutorialStep2Desc": "BeeCount Cloud 不支持自助注册(避免公网服务被滥用)。自己部署的同学:首次启动 Docker 日志里会打印随机管理员账号密码,直接用。加入他人服务器的同学:让管理员在 Web 后台 →「用户」里帮你添加账号。",
   "cloudTutorialStep3Title": "第三步:登录并开启同步",
-  "cloudTutorialStep3Desc": "App 里选「BeeCount Cloud」,填服务器地址 + 管理员给你的账号,登录。首次会全量上传你本地所有账本数据,之后每次编辑实时推送。",
+  "cloudTutorialStep3Desc": "在云服务中选择 BeeCount Cloud，填写服务器地址、邮箱和密码，点击「登录并启用」。如果开启了双重验证，请按提示完成验证。登录后会自动同步账本。",
   "cloudTutorialStep4Title": "第四步:其他设备登录",
   "cloudTutorialStep4Desc": "手机、平板、Web 三端用同一账号登录,数据即刻互通。修改几秒内互相感知。",
   "cloudTutorialTipTitle": "小贴士",
@@ -4523,6 +4527,10 @@
   "v4HomeUseCompactSummary": "切换为紧凑汇总",
   "v4HomeUseStandardSummary": "切换为完整汇总",
   "v4HomeSummaryStyle": "首页汇总样式",
+  "ledgerSetDefault": "设为默认账本",
+  "ledgerClearDefault": "取消默认账本",
+  "ledgerSetDefaultHint": "下次启动时优先打开此账本",
+  "ledgerClearDefaultHint": "下次启动时打开上次使用的账本",
   "ledgerIconTitle": "账本图标",
   "homeDefaultBrandIcon": "显示首页默认图标",
   "ledgerAppearanceTitle": "账本外观",
@@ -5653,15 +5661,6 @@
   "accountExcludeFromTotal": "不计入总资产",
   "accountExcludeFromTotalDesc": "开启后该账户余额不计入净资产、总资产/总负债、资产构成与净值趋势，仍可正常记账和转账",
   "accountExcludedTag": "不计入",
-  "accountExcludedSummaryCount": "{count} 个账户不计入总资产",
-  "@accountExcludedSummaryCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "accountGroupHasExcluded": "含不计入",
   "accountMoreAccountsCount": "更多账户 +{count}",
   "@accountMoreAccountsCount": {
     "placeholders": {

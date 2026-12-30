@@ -12,6 +12,25 @@ import '../../../../providers/home_startup_preview_provider.dart';
 import 'transaction_list.dart';
 import '../../../../utils/month_range.dart';
 
+// A short list of complete first screens, never a full-ledger cache. A
+// repository change or any local write drops them all. In-flight reads then
+// populate only their old map, never the next database generation.
+final _recentPreviews = Provider((ref) {
+  ref.watch(repositoryProvider);
+  final updates = ref.watch(databaseProvider).tableUpdates().listen((_) {
+    ref.invalidateSelf();
+  });
+  ref.onDispose(updates.cancel);
+  return <int, HomeTransactionPreview>{};
+});
+
+void _remember(
+    Map<int, HomeTransactionPreview> cache, HomeTransactionPreview value) {
+  cache.remove(value.ledgerId);
+  cache[value.ledgerId] = value;
+  if (cache.length > 3) cache.remove(cache.keys.first);
+}
+
 /// First publish a bounded, complete preview. Only then start the full query,
 /// so its decoding and relationship reads cannot block the first useful frame.
 class HomeTransactionFeed extends ConsumerStatefulWidget {
@@ -66,13 +85,18 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
     _error = null;
     _sourceLoading = true;
     final startup = firstBind ? widget.startupPreview : null;
-    if (startup?.matches(repository, ledger) == true) {
-      _preview = startup!.preview;
-      // The first build paints the already complete startup snapshot. Do not
+    final cache = ref.read(_recentPreviews);
+    final available = startup?.matches(repository, ledger) == true
+        ? startup!.preview
+        : cache[ledger];
+    if (available != null) {
+      _remember(cache, available);
+      _preview = available;
+      // The first build paints the already complete snapshot. Do not
       // run a second preview query or notify the parent during its build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || generation != _generation) return;
-        widget.onPreviewReady?.call(startup.preview);
+        widget.onPreviewReady?.call(available);
         _watchFull(repository, ledger, generation);
       });
       return;
@@ -83,11 +107,11 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
   Future<void> _readPreview(
       BaseRepository repository, int ledger, int generation) async {
     try {
-      // Always read a current snapshot: splash data may predate a manual FX
-      // correction, a sync pull or a relationship edit during initialization.
+      final cache = ref.read(_recentPreviews);
       final preview =
           await repository.getHomeTransactionPreview(ledgerId: ledger);
       if (!mounted || generation != _generation) return;
+      _remember(cache, preview);
       widget.onPreviewReady?.call(preview);
       setState(() => _preview = preview);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -172,7 +196,7 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
   @override
   Widget build(BuildContext context) {
     final repository = ref.watch(repositoryProvider);
-    if (_repository != repository || _ledger != widget.ledgerId) {
+    if (!identical(_repository, repository) || _ledger != widget.ledgerId) {
       _bind(repository, widget.ledgerId);
     }
     final preview = _preview;

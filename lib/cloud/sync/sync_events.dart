@@ -17,7 +17,14 @@ sealed class SyncEvent {
 /// pull 完成(包括空 pull / 有变更 / 自动触发)。**老 `onAutoPullCompleted`
 /// 等价物**。订阅者用 `ledgerId` 决定是否要刷新自己的 widget。
 class PullCompleted extends SyncEvent {
-  const PullCompleted({required this.ledgerId, this.applied = 0});
+  const PullCompleted({
+    required this.ledgerId,
+    this.applied = 0,
+    this.removedLocalLedger,
+  });
+
+  /// A confirmed tombstone retired an unused local placeholder.
+  final int? removedLocalLedger;
 
   /// server 推过来的 ledgerId(external_id / syncId)。WS sync_change 事件
   /// 带的 ledgerId,可能为空(用户级 change 或者 bootstrap 时)。

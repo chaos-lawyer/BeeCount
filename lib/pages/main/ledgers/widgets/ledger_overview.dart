@@ -22,8 +22,7 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
               detail: '${localAsync.error}',
               action: BeeButton(
                   label: l.helpCenterRetry,
-                  onPressed: () =>
-                      ref.read(ledgerListRefreshProvider.notifier).state++)));
+                  onPressed: () => ref.invalidate(localLedgersProvider))));
     }
     final beeCloud = ref.watch(activeCloudConfigProvider).valueOrNull?.type ==
         CloudBackendType.beecountCloud;

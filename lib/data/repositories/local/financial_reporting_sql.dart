@@ -5,10 +5,15 @@ const recognizedExpenseSql = r"""
   """;
 const _receiptOrigin = r"json_extract(transactions.financial_details_json, '$.original_transaction_id')";
 const _joinedReceiptOrigin = r"json_extract(receipt.financial_details_json, '$.original_transaction_id')";
+// json_extract has no affinity. A TEXT column on the right of "=" makes
+// SQLite coerce the indexed expression, scanning the ledger once per expense.
+// Unary + strips the column affinity without changing the string ID. Force the
+// matching indexes for the correlated reads even before SQLite has statistics.
 const _receivedCents = """
   COALESCE((SELECT SUM(ROUND(receipt.amount * 100)) FROM transactions receipt
+    INDEXED BY idx_transactions_settlement_origin
     WHERE receipt.ledger_id = transactions.ledger_id
-      AND $_joinedReceiptOrigin = transactions.sync_id), 0)
+      AND $_joinedReceiptOrigin = +transactions.sync_id), 0)
   """;
 const _nativeRate = "COALESCE(native_amount / NULLIF(amount, 0), 1.0)";
 const netExpenseSql = """
@@ -18,8 +23,10 @@ const netExpenseSql = """
 const settlementExcessSql = """
   MAX(ROUND(amount * 100) - MAX(
     COALESCE((SELECT ROUND(original.amount * 100) FROM transactions original
+      INDEXED BY idx_transactions_sync_id
       WHERE original.ledger_id = transactions.ledger_id AND original.sync_id = $_receiptOrigin), 0)
     - COALESCE((SELECT SUM(ROUND(receipt.amount * 100)) FROM transactions receipt
+      INDEXED BY idx_transactions_settlement_origin
       WHERE receipt.ledger_id = transactions.ledger_id
         AND $_joinedReceiptOrigin = $_receiptOrigin
         AND (receipt.happened_at, receipt.sync_id) < (transactions.happened_at, transactions.sync_id)), 0),

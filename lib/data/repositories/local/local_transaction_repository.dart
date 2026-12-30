@@ -189,15 +189,23 @@ class LocalTransactionRepository implements TransactionRepository {
             .where((c) => c != table.ledgerId)
             .map((c) => '"${c.$name}"')
             .join(', ');
-        transactions = await db
-            .customSelect(
-              'SELECT $columns FROM transactions WHERE ledger_id = ? ORDER BY happened_at DESC',
-              variables: [d.Variable.withInt(ledgerId)],
-              readsFrom: {table},
-            )
-            .map((row) =>
-                table.map({...row.data, table.ledgerId.$name: ledgerId}))
-            .get();
+        final source = await db.customSelect(
+          'SELECT $columns FROM transactions WHERE ledger_id = ? ORDER BY happened_at DESC',
+          variables: [d.Variable.withInt(ledgerId)],
+          readsFrom: {table},
+        ).get();
+        // Drift decodes the snapshot on the UI isolate. Yield between slow
+        // batches so an old book cannot monopolize gestures after first paint.
+        transactions = <Transaction>[];
+        final slice = Stopwatch()..start();
+        for (final row in source) {
+          transactions.add(table.map({...row.data, table.ledgerId.$name: ledgerId}));
+          if (transactions.length % 128 == 0 && slice.elapsedMilliseconds >= 6) {
+            await Future<void>.delayed(Duration.zero);
+            checkCurrent();
+            slice.reset();
+          }
+        }
       }
       checkCurrent();
       final categoryIds = <int>{};

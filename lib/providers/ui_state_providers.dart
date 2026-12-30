@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,7 +25,7 @@ import '../ai/providers/ai_constants.dart';
 import '../services/platform/app_link_service.dart';
 import 'security_providers.dart';
 import 'sync_providers.dart';
-import '../models/home_transaction_preview.dart';
+import '../models/home_transaction_preview.dart' show TransactionDisplayItem;
 import 'home_startup_preview_provider.dart';
 export '../models/home_transaction_preview.dart' show TransactionDisplayItem;
 
@@ -235,7 +237,7 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
     // repositoryProvider 可能因配置尚在异步读取而未挂载 ChangeTracker，导致生成的周期
     // 交易漏写 local_changes、首次云同步被 fast-skip 丢单。
     try {
-      await ref.watch(activeCloudConfigProvider.future);
+      await ref.read(activeCloudConfigProvider.future);
     } catch (e) {
       logger.warning(tag, '读取云服务配置失败，继续执行本地周期扫描: $e');
     }
@@ -268,7 +270,9 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       final ledgerId = ref.read(currentLedgerIdProvider);
       final now = DateTime.now();
       // 月份周期标签:startDay>1 时今天可能属于「上个标签月」(如 6月5日属 5月周期)
-      final ledgerRow = await repo.getLedgerById(ledgerId);
+      final ledgerRow = await ref.read(currentLedgerProvider.future);
+      if (disposed) return;
+      if (ledgerId != ref.read(currentLedgerIdProvider)) continue;
       final startDay = (ledgerRow?.monthStartDay ?? 1).clamp(1, 28);
       final currentMonth = labelForDate(now, startDay);
       ref.read(selectedMonthProvider.notifier).state = currentMonth;
@@ -290,18 +294,15 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       // 首屏预加载条数限制（只加载前 N 条，加快启动速度）
       const preloadLimit = 20;
 
-      final results = await Future.wait([
-        timed('月度统计', ref.read(monthlyTotalsProvider(monthlyParams).future)),
-        // 只查询前 N 条，而非全部
-        timed('完整首屏(前$preloadLimit条)',
-            handoff.prepare(repo, ledgerId, ref.read(databaseProvider))),
-        // 预加载预算概览，避免首页进度条闪现
-        timed('预算概览', ref.read(budgetOverviewProvider.future)),
-        timed('账本信息', ref.read(currentLedgerProvider.future)),
-      ]);
-
-      final monthlyResult = results[0] as (double, double);
-      final preview = results[1] as HomeTransactionPreview;
+      // Home joins this request. Slow or failed totals must not withhold the
+      // independently available journal, which has its own complete day sums.
+      unawaited(timed(
+              '月度统计', ref.read(monthlyTotalsProvider(monthlyParams).future))
+          .then<void>((_) {}, onError: (Object error, StackTrace stack) {
+        logger.error(tag, '月度统计预加载失败', error, stack);
+      }));
+      final preview = await timed('完整首屏(前$preloadLimit条)',
+          handoff.prepare(repo, ledgerId, ref.read(databaseProvider)));
       if (disposed) return;
       if (!identical(repo, ref.read(repositoryProvider)) ||
           ledgerId != ref.read(currentLedgerIdProvider) ||
@@ -309,23 +310,16 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
         continue;
       }
 
-      ref.read(lastMonthlyTotalsProvider(monthlyParams).notifier).state =
-          monthlyResult;
       ref.read(cachedTransactionsProvider.notifier).state = preview.rows;
       logger.info(tag,
           '并行预加载完成: ${DateTime.now().difference(stepTime).inMilliseconds}ms, 完整首屏${preview.rows.length}条');
       stepTime = DateTime.now();
 
-      // 账本统计异步加载（不阻塞启动）
-      Future.microtask(() async {
-        if (disposed) return;
-        final start = DateTime.now();
-        await ref.read(countsForLedgerProvider(ledgerId).future);
-        if (disposed) return;
-        logger.info(tag,
-            '账本统计(异步): ${DateTime.now().difference(start).inMilliseconds}ms');
-      });
-
+      // Counts are only used by the menu. Its auto-disposed query would
+      // otherwise compete with the home frame and run again when opened.
+      if (ref.read(homeBudgetCardEnabledProvider)) {
+        ref.read(budgetOverviewProvider);
+      }
       break;
     }
   } catch (e, stackTrace) {

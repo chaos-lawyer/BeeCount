@@ -182,6 +182,15 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.task")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "background") {
+                    // Only the root of our own task may send it to the background.
+                    result.success(moveTaskToBack(false))
+                } else {
+                    result.notImplemented()
+                }
+            }
         bindPageProbe(flutterEngine)
         AutoBookingNotifications.attach(applicationContext, flutterEngine)
 

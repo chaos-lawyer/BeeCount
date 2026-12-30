@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
 import '../../../../data/recording_category_usage.dart';
+import '../../../../data/ledger_category_preferences.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_edit_page.dart';
@@ -21,44 +22,84 @@ import '../../../../utils/category_utils.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 
-final recordingCategoriesProvider =
-    FutureProvider.family<List<Category>, ({int ledgerId, String kind})>(
-        (ref, query) async {
-  ref.watch(categoryListRefreshProvider);
-  ref.watch(sharedResourceRefreshProvider);
-  ref.watch(syncGenerationProvider);
+typedef RecordingCategoryScope = ({int ledgerId, String kind});
+
+// Coalesce the simultaneous expense/income reads, but let an explicit retry
+// or icon edit bypass the old result even when no refresh tick was emitted.
+final _readLibrary = Provider((ref) {
   final repo = ref.watch(repositoryProvider);
-  if (repo is LocalRepository) {
-    ref.watch(ledgersStreamProvider.select((ledgers) => ledgers.valueOrNull
-        ?.where((row) => row.id == query.ledgerId).firstOrNull?.categoryPreferences));
+  ref.watch(categoryListRefreshProvider);
+  ref.watch(syncGenerationProvider);
+  Future<List<Category>>? reading;
+  return () => reading ??= repo.getAllCategories().whenComplete(() {
+    reading = null;
+  });
+});
+
+final recordingCategoriesProvider =
+    FutureProvider.family<List<Category>, RecordingCategoryScope>((ref, query) async {
+  final repo = ref.watch(repositoryProvider);
+  final read = ref.watch(_readLibrary);
+  if (repo is! LocalRepository) {
+    return (await read()).where((c) => c.kind == query.kind).toList();
   }
-  final all = (await repo.getAllCategories())
-      .where((category) => category.kind == query.kind)
-      .toList();
-  if (repo is! LocalRepository) return all;
-  final scope = await repo.db.loadLedgerPickerContext(query.ledgerId);
-  return repo.db.filterCategoriesForLedger(all, scope,
+  ref.watch(sharedResourceRefreshProvider);
+  final rows = await ref.watch(ledgersStreamProvider.future);
+  final ledger = rows.where((l) => l.id == query.ledgerId).firstOrNull;
+  if (ledger == null) return const [];
+  final scope = LedgerPickerContext(
+    ledgerSyncId: ledger.syncId,
+    isShared: ledger.isShared,
+    myRole: ledger.myRole,
+    categories: LedgerCategoryPreferences.fromLedger(ledger),
+  );
+  final library = scope.isEditorInShared ? const <Category>[] : await read();
+  return repo.db.filterCategoriesForLedger(
+      library.where((c) => c.kind == query.kind).toList(), scope,
       kind: query.kind, topLevelOnly: false, forRecording: true);
 });
 
 typedef RecordingCategoryDraft = ({int ledgerId, String kind, Object session});
 
-// Read usage once per draft and scope. The next editor (including "continue
-// adding") gets a fresh snapshot. Sync can still refresh the category list.
-final _categoryUsageProvider = FutureProvider.autoDispose
-    .family<List<RecordingCategoryUsage>, RecordingCategoryDraft>(
-        (ref, draft) async {
-  final db = ref.watch(repositoryProvider.select(
-    (repo) => repo is LocalRepository ? repo.db : null,
-  ));
-  if (db == null) return const [];
+final _latestUsageProvider = FutureProvider.autoDispose
+    .family<List<RecordingCategoryUsage>, (Object, RecordingCategoryScope)>((ref, key) async {
+  final (repo, scope) = key;
+  ref.watch(statsRefreshProvider);
+  ref.watch(syncGenerationProvider);
+  ref.watch(categoryListRefreshProvider);
+  if (repo is! LocalRepository) return const [];
   try {
-    return await db.loadRecordingCategoryUsage(
-        ledgerId: draft.ledgerId, kind: draft.kind);
+    return await repo.db.loadRecordingCategoryUsage(
+        ledgerId: scope.ledgerId, kind: scope.kind);
   } catch (error) {
     logger.warning('Recording', '读取分类排序数据失败', error);
     return const [];
   }
+});
+
+/// Keep just the current ledger warm. Custom ordering never scans transactions.
+final recordingPreloadProvider = Provider.autoDispose.family<void, int>((ref, ledger) {
+  final repo = ref.watch(repositoryProvider);
+  final sort = ref.watch(recordingCategorySortProvider).valueOrNull;
+  for (final kind in const ['expense', 'income']) {
+    final scope = (ledgerId: ledger, kind: kind);
+    ref.listen(recordingCategoriesProvider(scope), (_, __) {});
+    if (sort != null && sort != RecordingCategorySort.custom) {
+      ref.listen(_latestUsageProvider((repo, scope)), (_, __) {});
+    }
+  }
+});
+
+// Freeze the warm usage snapshot per draft. A sync may update the next
+// draft's ranking without moving tiles beneath the user's finger.
+final _categoryUsageProvider = FutureProvider.autoDispose
+    .family<List<RecordingCategoryUsage>, RecordingCategoryDraft>((ref, draft) {
+  final repo = ref.watch(repositoryProvider);
+  final latest = _latestUsageProvider(
+      (repo, (ledgerId: draft.ledgerId, kind: draft.kind)));
+  ref.listen(latest, (_, __) {});
+  // A new draft after Save & Next must include the just-committed bill.
+  return ref.read(latest).asData?.value ?? ref.read(latest.future);
 });
 
 final orderedRecordingCategoriesProvider = Provider.autoDispose

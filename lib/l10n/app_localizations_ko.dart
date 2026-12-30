@@ -4130,6 +4130,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudBeeCountCloudPasswordHint => '비밀번호를 입력하세요';
 
   @override
+  String get syncLedgerDeletedRemotely => 'The ledger was deleted from the cloud. Your local data is preserved and uploads for this ledger are paused.';
+
+  @override
+  String get cloudBeeCountCloudConnect => 'Sign in and enable';
+
+  @override
+  String get cloudBeeCountCloudVerifying => 'Verifying…';
+
+  @override
+  String get cloudBeeCountCloudInvalidUrl => 'Enter a server address starting with http:// or https://.';
+
+  @override
   String get cloudBeeCountCloudLoginSuccess => '로그인 성공';
 
   @override
@@ -10122,6 +10134,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
+  String get ledgerSetDefault => 'Set as default ledger';
+
+  @override
+  String get ledgerClearDefault => 'Clear default ledger';
+
+  @override
+  String get ledgerSetDefaultHint => 'Open this ledger at startup';
+
+  @override
+  String get ledgerClearDefaultHint => 'Open the last used ledger at startup';
+
+  @override
   String get ledgerIconTitle => 'Ledger icon';
 
   @override
@@ -12409,14 +12433,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountExcludedTag => 'Excluded';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count account(s) excluded from net worth';
-  }
-
-  @override
-  String get accountGroupHasExcluded => 'Contains excluded';
 
   @override
   String accountMoreAccountsCount(int count) {

@@ -1523,8 +1523,10 @@ class BeeDatabase extends _$BeeDatabase {
   /// Historical upgrade branches create these indexes, but fresh createAll()
   /// does not run those branches. Also repair already-created v33 databases
   /// without changing their rows, constraints or schema version.
-  Future<void> _ensureQueryIndexes() async {
-    for (final ddl in const [
+  Future<void> _ensureQueryIndexes() {
+    // One trip to the SQLite isolate on open, including existing databases
+    // where every statement is a no-op. Keep the same repair statements.
+    const indexes = [
       'CREATE INDEX IF NOT EXISTS idx_local_changes_entity '
           'ON local_changes(entity_type, entity_sync_id, id)',
       'CREATE INDEX IF NOT EXISTS idx_transaction_tags_transaction '
@@ -1589,9 +1591,12 @@ class BeeDatabase extends _$BeeDatabase {
           'ON ai_recognition_drafts(task_id, sort_index)',
       'CREATE INDEX IF NOT EXISTS idx_ai_drafts_status '
           'ON ai_recognition_drafts(status)',
-    ]) {
-      await customStatement(ddl);
-    }
+    ];
+    return batch((batch) {
+      for (final ddl in indexes) {
+        batch.customStatement(ddl);
+      }
+    });
   }
 
   Future<void> _createAgentMemoryFtsTable() => customStatement(

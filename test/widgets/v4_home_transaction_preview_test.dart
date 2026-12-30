@@ -26,6 +26,7 @@ class _FeedRepository extends LocalRepository {
   final previewGates = <int, Completer<void>>{};
   final fullGates = <int, Completer<void>>{};
   final subscriptions = <int>[];
+  int fullMetadataReads = 0;
   Completer<void>? fullMetadataGate;
   bool failFullSource = false, failFullMetadata = false, failPreview = false;
 
@@ -49,6 +50,7 @@ class _FeedRepository extends LocalRepository {
   @override
   Future<Map<int, List<Tag>>> getTagsForTransactions(List<int> ids) async {
     if (ids.length > 20) {
+      fullMetadataReads++;
       await fullMetadataGate?.future;
       if (failFullMetadata) throw StateError('Synthetic full-metadata failure');
     }
@@ -315,6 +317,35 @@ void main() {
             skipOffstage: false),
         findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('返回未变更的账本首帧有完整数据，修改后重新读取', (tester) async {
+    await open(tester);
+    final initial = repo.fullMetadataReads;
+    expect(initial, greaterThan(0));
+    listKey.currentState!.switchToStreamMode();
+    await flush(tester);
+    expect(repo.fullMetadataReads, initial, reason: '账单已实时更新，打开详情无需重读标签和附件');
+    selected.value = 2;
+    await flush(tester);
+    repo.previewGates[1] = Completer<void>();
+    selected.value = 1;
+    await tester.pump();
+    expect(listKey.currentState!.showingPreview, isTrue);
+    expect(visible(tester).first.tags.single.label, 'Complete label');
+    expect(visible(tester).first.attachmentCount, 1);
+    selected.value = 2;
+    await flush(tester);
+    await db.customUpdate(
+        'UPDATE transactions SET native_amount=17 WHERE ledger_id=1',
+        updates: {db.transactions});
+    await flush(tester);
+    selected.value = 1;
+    await tester.pump();
+    expect(visible(tester), isEmpty, reason: '本地写入后不得重放旧账单');
+    repo.previewGates[1]!.complete();
+    await flush(tester);
+    expect(list(tester).transactionsWithDetails!.first.t.nativeAmount, 17);
   });
 
   testWidgets(

@@ -9,6 +9,10 @@ import 'package:beecount/pages/auth/splash_page.dart';
 import 'package:beecount/pages/main/home_page.dart';
 import 'package:beecount/pages/main/home/bindings/home_startup_gate.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/default_ledger_provider.dart';
+import 'package:beecount/providers/security_providers.dart';
+import 'package:beecount/providers/recording_category_sort_provider.dart';
+import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/providers/home_startup_preview_provider.dart';
 import 'package:beecount/services/system/logger_service.dart';
 import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
@@ -287,6 +291,57 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+
+  testWidgets('首次解锁按默认账本准备，短暂锁定回来保留页面和账单', (tester) async {
+    await container.read(defaultLedgerProvider.notifier)
+        .save(defaultLedgerKey(2, null), expectedProfile: null);
+    await container.read(appInitProvider.future);
+    expect(container.read(currentLedgerIdProvider), 2);
+    container.read(isAppLockedProvider.notifier).state = true;
+    await mount(tester, const HomeStartupGate(child: Text('已进入')));
+    expect(find.text('已进入'), findsNothing);
+    expect(repo.previews, 0);
+    container.read(isAppLockedProvider.notifier).state = false;
+    await tick(tester, 8);
+    expect(find.text('已进入'), findsOneWidget);
+    expect(repo.preparedCounts, [1]);
+    container.read(isAppLockedProvider.notifier).state = true;
+    await tick(tester);
+    container.read(isAppLockedProvider.notifier).state = false;
+    await tick(tester);
+    expect(find.text('已进入'), findsOneWidget);
+    expect(repo.previews, 1);
+  });
+
+  for (final order in ['custom', 'count', 'recent']) {
+    test('分类预热后第一帧直接读取 $order 排序，草稿内排序保持稳定', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('recording_category_sort', order);
+      await container.read(recordingCategorySortProvider.future);
+      final other = await repo.createCategory(name: 'Other', kind: 'expense');
+      const query = (ledgerId: 1, kind: 'expense');
+      final warm = container.listen(recordingPreloadProvider(1), (_, __) {});
+      await container.read(recordingCategoriesProvider(query).future);
+      await db.customSelect('SELECT 1').get();
+      final draft = orderedRecordingCategoriesProvider(
+          (ledgerId: 1, kind: 'expense', session: Object()));
+      final sub = container.listen(draft, (_, __) {});
+      final before = sub.read().requireValue.map((c) => c.id).toList();
+      expect(before, contains(other));
+      await repo.addTransaction(ledgerId: 1, type: 'expense', amount: 30,
+          categoryId: other, happenedAt: day.add(const Duration(minutes: 1)));
+      container.read(statsRefreshProvider.notifier).state++;
+      await container.pump();
+      await db.customSelect('SELECT 1').get();
+      expect(sub.read().requireValue.map((c) => c.id), before);
+      final next = container.read(orderedRecordingCategoriesProvider(
+          (ledgerId: 1, kind: 'expense', session: Object())));
+      if (order == 'recent') expect(next.requireValue.first.id, other);
+      expect(next.hasValue, isTrue);
+      sub.close();
+      warm.close();
+    });
+  }
 
   testWidgets('first Home uses the saved ledger rather than the default ledger',
       (tester) async {

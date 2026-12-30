@@ -27,7 +27,14 @@ class LedgerIconSession {
   final Future<Map<String, dynamic>?> Function(LedgerIconMap changes) patch;
 }
 
-final ledgerIconSessionProvider = Provider<LedgerIconSession?>((ref) {
+typedef LedgerProfile = ({
+  String key,
+  String uid,
+  BeeCountCloudProvider cloud,
+  BeeCountCloudAuthService auth,
+});
+
+final ledgerProfileProvider = Provider<LedgerProfile?>((ref) {
   final runtime = ref.watch(activeCloudRuntimeProvider).asData?.value;
   final cloud = runtime?.provider;
   if (runtime == null || cloud is! BeeCountCloudProvider) return null;
@@ -41,6 +48,13 @@ final ledgerIconSessionProvider = Provider<LedgerIconSession?>((ref) {
   if (uid == null) return null;
   final key =
       sha256.convert(utf8.encode('${runtime.identity}:$uid')).toString();
+  return (key: key, uid: uid, cloud: cloud, auth: auth);
+});
+
+final ledgerIconSessionProvider = Provider<LedgerIconSession?>((ref) {
+  final profile = ref.watch(ledgerProfileProvider);
+  if (profile == null) return null;
+  final (:key, :uid, :cloud, :auth) = profile;
   return LedgerIconSession(key, (changes) async {
     if (auth.currentUserId != uid) throw StateError('Account changed');
     final updated = await cloud.updateMyProfileLedgerIcons(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../auth/splash_page.dart';
 import '../../../../providers/database_providers.dart';
+import '../../../../providers/security_providers.dart';
 import '../../../../providers/home_startup_preview_provider.dart';
 
 /// Enter Home only with a complete snapshot. Normally Splash already prepared
@@ -61,6 +62,9 @@ class _HomeStartupGateState extends ConsumerState<HomeStartupGate> {
   Widget build(BuildContext context) {
     // Once entered, normal ledger changes belong to the live Home feed.
     if (_entered) return widget.child;
+    // Cold launch waits for unlock. Subsequent locks hide the live Navigator
+    // in MainApp, preserving the tab, scroll position and prepared data.
+    if (ref.watch(isAppLockedProvider)) return const SizedBox.shrink();
     final repository = ref.watch(repositoryProvider);
     final ledger = ref.watch(currentLedgerIdProvider);
     if (!identical(repository, _repository) || ledger != _ledger) {

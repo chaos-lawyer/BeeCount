@@ -368,13 +368,22 @@ class ChangeTracker {
     logger.debug('ChangeTracker', '标记 ${changeIds.length} 条变更已推送');
   }
 
-  /// 清理已推送的旧变更（保留最近 7 天）
+  /// 清理已推送的旧变更。每个用户级字典项保留最后一条回执，否则
+  /// 下次启动会把已同步的分类、账户和标签误认成未登记的本地数据。
   Future<int> cleanupPushedChanges(
       {Duration retention = const Duration(days: 7)}) async {
     final cutoff = DateTime.now().subtract(retention);
+    final changes = db.localChanges;
+    final dictionaryReceipts = db.selectOnly(changes)
+      ..addColumns([changes.id.max()])
+      ..where(changes.entityType.isIn(['category', 'account', 'tag']) &
+          changes.pushedAt.isNotNull() &
+          changes.action.equals(recentPullAction).not())
+      ..groupBy([changes.entityType, changes.entitySyncId]);
     final count = await (db.delete(db.localChanges)
           ..where((c) =>
               c.pushedAt.isNotNull() & c.pushedAt.isSmallerThanValue(cutoff) &
+              c.id.isNotInQuery(dictionaryReceipts) &
               c.action.equals(recentPullAction).not() &
               const d.CustomExpression<bool>(
                   r"CASE WHEN json_valid(wire_json) THEN coalesce(json_extract(wire_json, '$.saved'), 0) != 1 ELSE 1 END")))

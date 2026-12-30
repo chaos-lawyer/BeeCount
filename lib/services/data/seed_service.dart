@@ -624,48 +624,74 @@ class SeedService {
     return key; // fallback
   }
 
-  /// 生成默认分类（一级分类模式）
-  static Future<void> createFlatCategories(BeeDatabase db, AppLocalizations l10n) async {
-    // 创建支出分类
-    for (var i = 0; i < flatExpenseCategoryKeys.length; i++) {
-      final key = flatExpenseCategoryKeys[i];
-      final translatedName = _getTranslatedCategoryName(key, 'expense', l10n);
-
-      logger.info('seed_service', '创建支出分类: key=$key, name=$translatedName');
-
-      await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          name: translatedName, // 使用翻译后的名称
-          kind: 'expense',
-          icon: Value(getDefaultIcon(key)),
-          sortOrder: Value(i),
-          level: const Value(1),
-          syncId: Value(
-              deterministicCategorySyncId(kind: 'expense', level: 1, key: key)),
-        ),
-      );
-    }
-
-    // 创建收入分类
-    for (var i = 0; i < flatIncomeCategoryKeys.length; i++) {
-      final key = flatIncomeCategoryKeys[i];
-      final translatedName = _getTranslatedCategoryName(key, 'income', l10n);
-
-      logger.info('seed_service', '创建收入分类: key=$key, name=$translatedName');
-
-      await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          name: translatedName, // 使用翻译后的名称
-          kind: 'income',
-          icon: Value(getDefaultIcon(key)),
-          sortOrder: Value(i),
-          level: const Value(1),
-          syncId: Value(
-              deterministicCategorySyncId(kind: 'income', level: 1, key: key)),
-        ),
-      );
+  /// Seed creation and first-login reconciliation must agree on the entire
+  /// definition. An ID alone cannot distinguish a renamed or reordered seed.
+  static Iterable<_CategorySeed> _definitions(bool hierarchical) sync* {
+    for (final kind in const ['expense', 'income']) {
+      final flat = kind == 'expense' ? flatExpenseCategoryKeys : flatIncomeCategoryKeys;
+      final groups = kind == 'expense' ? hierarchicalExpenseCategories : hierarchicalIncomeCategories;
+      final keys = hierarchical ? groups.keys : flat;
+      for (final (order, key) in keys.indexed) {
+        final parent = _CategorySeed(kind, key, order, hierarchical);
+        yield parent;
+        if (hierarchical) {
+          for (final (index, child) in groups[key]!.indexed) {
+            yield _CategorySeed(kind, child, index, true, parent: parent.syncId);
+          }
+        }
+      }
     }
   }
+
+  static final _flat = _definitions(false).toList();
+  static final _hierarchical = _definitions(true).toList();
+  static final _defaults = [
+    for (final rows in [_flat, _hierarchical, [_CategorySeed('transfer', 'transfer', -1, false)]])
+      {for (final seed in rows) seed.syncId: seed},
+  ];
+
+  /// Match the stored language, which may differ from the current UI locale.
+  /// Explicit category edits in the journal always take priority over this test.
+  static bool isUnmodifiedDefault(Category row, String? parentSyncId) {
+    if (row.syncId == null || row.iconType != 'material' ||
+        row.customIconPath != null || row.communityIconId != null ||
+        (row.parentId != null && parentSyncId == null)) {
+      return false;
+    }
+    for (final catalog in _defaults) {
+      final seed = catalog[row.syncId];
+      if (seed == null || seed.kind != row.kind || seed.parent != parentSyncId ||
+          seed.level != row.level || seed.order != row.sortOrder ||
+          seed.icon != row.icon) {
+        continue;
+      }
+      if (seed.names.contains(row.name)) return true;
+    }
+    return false;
+  }
+
+  static Future<void> _createCategories(BeeDatabase db, AppLocalizations l10n,
+      List<_CategorySeed> seeds) async {
+    final parents = <String, int>{};
+    for (final seed in seeds) {
+      final id = await db.into(db.categories).insert(CategoriesCompanion.insert(
+        name: seed.name(l10n),
+        kind: seed.kind,
+        icon: Value(seed.icon),
+        sortOrder: Value(seed.order),
+        level: Value(seed.level),
+        parentId: Value(parents[seed.parent]),
+        syncId: Value(seed.syncId),
+      ));
+      if (seed.level == 1) parents[seed.syncId] = id;
+    }
+  }
+
+  static Future<void> createFlatCategories(BeeDatabase db, AppLocalizations l10n) =>
+      _createCategories(db, l10n, _flat);
+
+  static Future<void> createHierarchicalCategories(BeeDatabase db, AppLocalizations l10n) =>
+      _createCategories(db, l10n, _hierarchical);
 
   /// 按指定类型和层级补充默认分类，已存在的 seed ID 或名称会被跳过。
   static Future<int> addDefaultCategories({
@@ -801,97 +827,6 @@ class SeedService {
     return createdCount;
   }
 
-  /// 生成默认分类（二级分类模式）
-  static Future<void> createHierarchicalCategories(BeeDatabase db, AppLocalizations l10n) async {
-    // 创建支出分类
-    var sortOrder = 0;
-    for (final entry in hierarchicalExpenseCategories.entries) {
-      final parentKey = entry.key;
-      final childKeys = entry.value;
-
-      final parentTranslatedName = _getTranslatedParentCategoryName(parentKey, 'expense', l10n);
-      logger.info('seed_service', '创建支出父分类: key=$parentKey, name=$parentTranslatedName');
-
-      // 创建父分类
-      final parentId = await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          name: parentTranslatedName, // 使用翻译后的名称
-          kind: 'expense',
-          icon: Value(getDefaultIcon(parentKey)),
-          sortOrder: Value(sortOrder++),
-          level: const Value(1),
-          syncId: Value(deterministicCategorySyncId(
-              kind: 'expense', level: 1, key: parentKey)),
-        ),
-      );
-
-      // 创建子分类
-      for (var i = 0; i < childKeys.length; i++) {
-        final childKey = childKeys[i];
-        final childTranslatedName = _getTranslatedSubCategoryName(childKey, 'expense', l10n);
-
-        logger.info('seed_service', '创建支出子分类: key=$childKey, name=$childTranslatedName');
-
-        await db.into(db.categories).insert(
-          CategoriesCompanion.insert(
-            name: childTranslatedName, // 使用翻译后的名称
-            kind: 'expense',
-            icon: Value(getDefaultIcon(childKey)),
-            sortOrder: Value(i),
-            level: const Value(2),
-            parentId: Value(parentId),
-            syncId: Value(deterministicCategorySyncId(
-                kind: 'expense', level: 2, key: childKey)),
-          ),
-        );
-      }
-    }
-
-    // 创建收入分类
-    sortOrder = 0;
-    for (final entry in hierarchicalIncomeCategories.entries) {
-      final parentKey = entry.key;
-      final childKeys = entry.value;
-
-      final parentTranslatedName = _getTranslatedParentCategoryName(parentKey, 'income', l10n);
-      logger.info('seed_service', '创建收入父分类: key=$parentKey, name=$parentTranslatedName');
-
-      // 创建父分类
-      final parentId = await db.into(db.categories).insert(
-        CategoriesCompanion.insert(
-          name: parentTranslatedName, // 使用翻译后的名称
-          kind: 'income',
-          icon: Value(getDefaultIcon(parentKey)),
-          sortOrder: Value(sortOrder++),
-          level: const Value(1),
-          syncId: Value(deterministicCategorySyncId(
-              kind: 'income', level: 1, key: parentKey)),
-        ),
-      );
-
-      // 创建子分类
-      for (var i = 0; i < childKeys.length; i++) {
-        final childKey = childKeys[i];
-        final childTranslatedName = _getTranslatedSubCategoryName(childKey, 'income', l10n);
-
-        logger.info('seed_service', '创建收入子分类: key=$childKey, name=$childTranslatedName');
-
-        await db.into(db.categories).insert(
-          CategoriesCompanion.insert(
-            name: childTranslatedName, // 使用翻译后的名称
-            kind: 'income',
-            icon: Value(getDefaultIcon(childKey)),
-            sortOrder: Value(i),
-            level: const Value(2),
-            parentId: Value(parentId),
-            syncId: Value(deterministicCategorySyncId(
-                kind: 'income', level: 2, key: childKey)),
-          ),
-        );
-      }
-    }
-  }
-
   /// 完整的种子数据初始化
   ///
   /// [l10n] 国际化对象，用于获取翻译后的名称
@@ -1010,5 +945,31 @@ class SeedService {
     } else {
       logger.debug('seed_service', '无需迁移转账记录（已是最新）');
     }
+  }
+}
+
+class _CategorySeed {
+  _CategorySeed(this.kind, this.key, this.order, this.hierarchical, {this.parent});
+
+  final String kind;
+  final String key;
+  final int order;
+  final bool hierarchical;
+  final String? parent;
+  int get level => parent == null ? 1 : 2;
+  late final syncId = SeedService.deterministicCategorySyncId(
+      kind: kind, level: level, key: key);
+  String get icon => kind == 'transfer' ? 'swap_horiz' : SeedService.getDefaultIcon(key);
+  late final names = {
+    for (final locale in AppLocalizations.supportedLocales)
+      name(lookupAppLocalizations(locale)),
+  };
+
+  String name(AppLocalizations l10n) {
+    if (kind == 'transfer') return l10n.transferTitle;
+    if (!hierarchical) return SeedService._getTranslatedCategoryName(key, kind, l10n);
+    return parent == null
+        ? SeedService._getTranslatedParentCategoryName(key, kind, l10n)
+        : SeedService._getTranslatedSubCategoryName(key, kind, l10n);
   }
 }

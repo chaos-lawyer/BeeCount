@@ -7740,6 +7740,30 @@ abstract class AppLocalizations {
   /// **'Enter password'**
   String get cloudBeeCountCloudPasswordHint;
 
+  /// No description provided for @syncLedgerDeletedRemotely.
+  ///
+  /// In en, this message translates to:
+  /// **'The ledger was deleted from the cloud. Your local data is preserved and uploads for this ledger are paused.'**
+  String get syncLedgerDeletedRemotely;
+
+  /// No description provided for @cloudBeeCountCloudConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in and enable'**
+  String get cloudBeeCountCloudConnect;
+
+  /// No description provided for @cloudBeeCountCloudVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying…'**
+  String get cloudBeeCountCloudVerifying;
+
+  /// No description provided for @cloudBeeCountCloudInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a server address starting with http:// or https://.'**
+  String get cloudBeeCountCloudInvalidUrl;
+
   /// No description provided for @cloudBeeCountCloudLoginSuccess.
   ///
   /// In en, this message translates to:
@@ -9873,7 +9897,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudTutorialStep3Desc.
   ///
   /// In en, this message translates to:
-  /// **'In the app, pick BeeCount Cloud, enter the server URL and the account you got in step 2. First login uploads your entire local ledger; every subsequent edit is pushed in real time.'**
+  /// **'In Cloud Services, choose BeeCount Cloud and enter the server address, email and password. Select Sign in and enable. Complete two-factor authentication if prompted. Your ledgers will sync automatically.'**
   String get cloudTutorialStep3Desc;
 
   /// No description provided for @cloudTutorialStep4Title.
@@ -18948,6 +18972,30 @@ abstract class AppLocalizations {
   /// **'Home summary style'**
   String get v4HomeSummaryStyle;
 
+  /// No description provided for @ledgerSetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default ledger'**
+  String get ledgerSetDefault;
+
+  /// No description provided for @ledgerClearDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear default ledger'**
+  String get ledgerClearDefault;
+
+  /// No description provided for @ledgerSetDefaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this ledger at startup'**
+  String get ledgerSetDefaultHint;
+
+  /// No description provided for @ledgerClearDefaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the last used ledger at startup'**
+  String get ledgerClearDefaultHint;
+
   /// No description provided for @ledgerIconTitle.
   ///
   /// In en, this message translates to:
@@ -22937,18 +22985,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Excluded'**
   String get accountExcludedTag;
-
-  /// No description provided for @accountExcludedSummaryCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} account(s) excluded from net worth'**
-  String accountExcludedSummaryCount(int count);
-
-  /// No description provided for @accountGroupHasExcluded.
-  ///
-  /// In en, this message translates to:
-  /// **'Contains excluded'**
-  String get accountGroupHasExcluded;
 
   /// No description provided for @accountMoreAccountsCount.
   ///

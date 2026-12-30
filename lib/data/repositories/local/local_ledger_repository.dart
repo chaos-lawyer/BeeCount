@@ -100,16 +100,54 @@ class LocalLedgerRepository implements LedgerRepository {
     return (dayCount: parse(dayRow.data['c']), txCount: parse(txRow.data['c']));
   }
 
+  // Preserve the balance semantics of getLedgerStats, including converted
+  // transfer discounts and fees. Do not deserialize the entire journal.
+  static const _balanceSql = r'''
+    TOTAL(CASE
+          WHEN type = 'income' THEN COALESCE(native_amount, amount)
+          WHEN type = 'expense' THEN -COALESCE(native_amount, amount)
+          WHEN type = 'transfer' AND json_valid(financial_details_json)
+            THEN (COALESCE(json_extract(financial_details_json, '$.discount_minor'), 0)
+                - COALESCE(json_extract(financial_details_json, '$.fee_minor'), 0))
+                / 100.0 * COALESCE(1.0 * native_amount / NULLIF(amount, 0), 1)
+          ELSE 0 END)
+  ''';
+
+  /// Subscribe to rows and totals in one consistent database snapshot.
+  Stream<List<({Ledger ledger, int count, double balance})>> watchSummaries() {
+    return db.customSelect('''
+      SELECT l.*, COALESCE(t.n, 0) AS tx_count, COALESCE(t.balance, 0.0) AS total_balance
+      FROM ledgers l LEFT JOIN (
+        SELECT ledger_id, COUNT(*) AS n, $_balanceSql AS balance
+        FROM transactions GROUP BY ledger_id
+      ) t ON t.ledger_id = l.id ORDER BY l.id
+    ''', readsFrom: {db.ledgers, db.transactions}).watch().map((rows) => [
+      for (final row in rows)
+        (
+          ledger: db.ledgers.map(row.data),
+          count: row.read<int>('tx_count'),
+          balance: row.read<double>('total_balance'),
+        ),
+    ]);
+  }
+
   @override
   Future<({double balance, int transactionCount})> getLedgerStats({
     required int ledgerId,
     bool accountFeatureEnabled = true,
     List<Transaction>? transactions,
   }) async {
-    // 如果没有传入 transactions，则查询
-    final rows = transactions ?? await (db.select(db.transactions)
-          ..where((t) => t.ledgerId.equals(ledgerId)))
-        .get();
+    if (transactions == null) {
+      // Management and picker only need the aggregate. Keep transfer fees
+      // in base currency, exactly as in the in-memory calculation below.
+      final row = await db.customSelect('''
+        SELECT COUNT(*) AS n, $_balanceSql AS balance
+        FROM transactions WHERE ledger_id = ?1
+      ''', variables: [d.Variable.withInt(ledgerId)],
+          readsFrom: {db.transactions}).getSingle();
+      return (transactionCount: row.read<int>('n'), balance: row.read<double>('balance'));
+    }
+    final rows = transactions;
 
     // 交易数
     final transactionCount = rows.length;

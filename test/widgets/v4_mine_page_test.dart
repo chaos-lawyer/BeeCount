@@ -79,10 +79,8 @@ void main() {
         ledgerId: 1,
         type: 'income',
         amount: 100,
-        happenedAt: DateTime.now()
-            .copyWith(
-                hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0)
-            .subtract(const Duration(days: 1)));
+        happenedAt: DateTime.now().copyWith(
+            hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0));
     await repo.addTransaction(
         ledgerId: 1,
         type: 'expense',
@@ -217,19 +215,21 @@ void main() {
     }
   }
 
-  testWidgets('我的展示真实账本历史折算余额和笔数，离线同步不可点击且保留状态', (tester) async {
+  testWidgets('我的展示所选月份折算结余和账本笔数，离线同步不可点击且保留状态', (tester) async {
     final before = await repo.getTransactionsByLedger(1);
     await open(tester);
     final balance =
         tester.widget<BeeLedgerBalance>(find.byType(BeeLedgerBalance));
     expect(balance.amount, '14.8');
     expect(balance.count, '2');
-    expect(balance.days, '2');
+    expect(balance.days, '1');
     final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
     expect(balance.daysLabel, l.sharePosterUnitDay);
     expect(balance.countLabel, l.sharePosterUnitCount);
     expect(balance.currencyLabel, 'CNY');
-    expect(balance.balanceLabel, l.mineCurrentBalance);
+    final month = container.read(selectedMonthProvider);
+    expect(
+        balance.balanceLabel, '${month.year}年${month.month}月 ${l.homeBalance}');
     container.read(bottomTabIndexProvider.notifier).state = 3;
     await tester.tap(find
         .descendant(of: find.byType(BeeLedgerBalance), matching: find.text('2'))
@@ -247,6 +247,45 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+  testWidgets('我的跟随首页所选账期，排除不计收支，账本笔数仍为全部记录', (tester) async {
+    await db.customStatement(
+        "UPDATE ledgers SET month_start_day = 10 WHERE id = 1");
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 200,
+        happenedAt: DateTime(2020, 1, 9));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 60,
+        happenedAt: DateTime(2020, 1, 10));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 80,
+        happenedAt: DateTime(2020, 2, 9));
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 99,
+        excludeFromStats: true,
+        happenedAt: DateTime(2020, 2, 9));
+    container.read(selectedMonthProvider.notifier).state = DateTime(2020, 1);
+    await open(tester);
+    BeeLedgerBalance card() =>
+        tester.widget<BeeLedgerBalance>(find.byType(BeeLedgerBalance));
+    expect(card().balanceLabel, '2020.1.10-2.9 结余');
+    expect(card().amount, '20');
+    expect(card().count, '6');
+    container.read(selectedMonthProvider.notifier).state = DateTime(2019, 12);
+    await tester.pumpAndSettle();
+    expect(card().balanceLabel, '2019.12.10-1.9 结余');
+    expect(card().amount, '200');
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('余额简写设置即时更新我的账本余额且不重复币种', (tester) async {
     await repo.addTransaction(
         ledgerId: 1,
@@ -271,7 +310,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('累计结余为负时保留原语义色，币种和紧凑统计仍可见', (tester) async {
+  testWidgets('月度结余为负时保留原语义色，币种和紧凑统计仍可见', (tester) async {
     await repo.addTransaction(
         ledgerId: 1,
         type: 'expense',

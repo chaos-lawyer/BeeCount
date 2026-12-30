@@ -4118,6 +4118,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudBeeCountCloudPasswordHint => '输入密码';
 
   @override
+  String get syncLedgerDeletedRemotely => '云端账本已删除，已保留本地数据并暂停上传此账本。';
+
+  @override
+  String get cloudBeeCountCloudConnect => '登录并启用';
+
+  @override
+  String get cloudBeeCountCloudVerifying => '正在验证…';
+
+  @override
+  String get cloudBeeCountCloudInvalidUrl => '请输入包含 http:// 或 https:// 的服务器地址。';
+
+  @override
   String get cloudBeeCountCloudLoginSuccess => '登录成功';
 
   @override
@@ -5229,7 +5241,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudTutorialStep3Title => '第三步:登录并开启同步';
 
   @override
-  String get cloudTutorialStep3Desc => 'App 里选「BeeCount Cloud」,填服务器地址 + 管理员给你的账号,登录。首次会全量上传你本地所有账本数据,之后每次编辑实时推送。';
+  String get cloudTutorialStep3Desc => '在云服务中选择 BeeCount Cloud，填写服务器地址、邮箱和密码，点击「登录并启用」。如果开启了双重验证，请按提示完成验证。登录后会自动同步账本。';
 
   @override
   String get cloudTutorialStep4Title => '第四步:其他设备登录';
@@ -10102,6 +10114,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4HomeSummaryStyle => '首页汇总样式';
 
   @override
+  String get ledgerSetDefault => '设为默认账本';
+
+  @override
+  String get ledgerClearDefault => '取消默认账本';
+
+  @override
+  String get ledgerSetDefaultHint => '下次启动时优先打开此账本';
+
+  @override
+  String get ledgerClearDefaultHint => '下次启动时打开上次使用的账本';
+
+  @override
   String get ledgerIconTitle => '账本图标';
 
   @override
@@ -12329,14 +12353,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountExcludedTag => '不计入';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count 个账户不计入总资产';
-  }
-
-  @override
-  String get accountGroupHasExcluded => '含不计入';
 
   @override
   String accountMoreAccountsCount(int count) {
@@ -17724,6 +17740,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get cloudBeeCountCloudPasswordHint => '輸入密碼';
 
   @override
+  String get syncLedgerDeletedRemotely => '雲端帳本已刪除，已保留本機資料並暫停上傳此帳本。';
+
+  @override
+  String get cloudBeeCountCloudConnect => '登入並啟用';
+
+  @override
+  String get cloudBeeCountCloudVerifying => '正在驗證…';
+
+  @override
+  String get cloudBeeCountCloudInvalidUrl => '請輸入包含 http:// 或 https:// 的伺服器位址。';
+
+  @override
   String get cloudBeeCountCloudLoginSuccess => '登入成功';
 
   @override
@@ -18835,7 +18863,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get cloudTutorialStep3Title => '第三步:登入並開啟同步';
 
   @override
-  String get cloudTutorialStep3Desc => 'App 內選「BeeCount Cloud」,填伺服器位址 + 管理員給你的帳號,登入。首次會全量上傳你本機所有帳本資料,之後每次編輯即時推送。';
+  String get cloudTutorialStep3Desc => '在雲端服務中選擇 BeeCount Cloud，填寫伺服器位址、電子信箱和密碼，點選「登入並啟用」。如果開啟了雙重驗證，請依提示完成驗證。登入後會自動同步帳本。';
 
   @override
   String get cloudTutorialStep4Title => '第四步:其他裝置登入';
@@ -23708,6 +23736,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4HomeSummaryStyle => '首頁彙總樣式';
 
   @override
+  String get ledgerSetDefault => '設為預設帳本';
+
+  @override
+  String get ledgerClearDefault => '取消預設帳本';
+
+  @override
+  String get ledgerSetDefaultHint => '下次啟動時優先開啟此帳本';
+
+  @override
+  String get ledgerClearDefaultHint => '下次啟動時開啟上次使用的帳本';
+
+  @override
   String get ledgerIconTitle => '帳本圖示';
 
   @override
@@ -25935,14 +25975,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountExcludedTag => '不計入';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count 個帳戶不計入總資產';
-  }
-
-  @override
-  String get accountGroupHasExcluded => '含不計入';
 
   @override
   String accountMoreAccountsCount(int count) {

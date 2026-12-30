@@ -101,6 +101,7 @@ extension SyncEngineHealthChecks on SyncEngine {
     final localCategories = (await (db.select(db.categories)
               ..where((c) => c.syncId.isNotNull()))
             .get())
+        .where((row) => !_localOnlyCategorySeeds.contains(row.syncId))
         .length;
     final localTags =
         (await (db.select(db.tags)..where((t) => t.syncId.isNotNull())).get())
@@ -174,8 +175,13 @@ extension SyncEngineHealthChecks on SyncEngine {
   }
 
   /// 仅正常首推处理旧版迁移缺失的 ID，手动补登不生成新 ID。
-  Future<int> _registerUntrackedDictionary({required bool legacyUpload}) {
-    return db.transaction(() async {
+  Future<int> _registerUntrackedDictionary({
+    required bool legacyUpload,
+    bool initializeDefaults = false,
+    bool seedsOnly = false,
+  }) async {
+    Set<String>? remaining;
+    final count = await db.transaction(() async {
       if (!legacyUpload &&
           (_pullInFlight != null ||
               _fullPullInFlight.isNotEmpty ||
@@ -187,7 +193,8 @@ extension SyncEngineHealthChecks on SyncEngine {
       final changes = db.localChanges;
       final history = await (db.selectOnly(changes, distinct: true)
             ..addColumns([changes.entityType, changes.entitySyncId])
-            ..where(changes.entityType.isIn(['account', 'category', 'tag'])))
+            ..where(changes.entityType.isIn(
+                seedsOnly ? ['category'] : ['account', 'category', 'tag'])))
           .get();
       final known = {
         for (final row in history)
@@ -202,28 +209,32 @@ extension SyncEngineHealthChecks on SyncEngine {
           entityType: type,
           entityId: id,
           entitySyncId: syncId,
-          action: legacyUpload ? 'upsert' : 'create',
+          action: legacyUpload && !(initializeDefaults && type == 'category')
+              ? 'upsert'
+              : 'create',
         );
         backfilled++;
       }
 
-      for (final tag in await db.select(db.tags).get()) {
-        var syncId = tag.syncId;
-        if (legacyUpload && syncId == null) {
-          syncId = _uuid.v4();
-          await (db.update(db.tags)..where((row) => row.id.equals(tag.id)))
-              .write(TagsCompanion(syncId: d.Value(syncId)));
+      if (!seedsOnly) {
+        for (final tag in await db.select(db.tags).get()) {
+          var syncId = tag.syncId;
+          if (legacyUpload && syncId == null) {
+            syncId = _uuid.v4();
+            await (db.update(db.tags)..where((row) => row.id.equals(tag.id)))
+                .write(TagsCompanion(syncId: d.Value(syncId)));
+          }
+          await register('tag', tag.id, syncId);
         }
-        await register('tag', tag.id, syncId);
-      }
-      for (final account in await db.select(db.accounts).get()) {
-        var syncId = account.syncId;
-        if (legacyUpload && syncId == null) {
-          syncId = _uuid.v4();
-          await (db.update(db.accounts)..where((row) => row.id.equals(account.id)))
-              .write(AccountsCompanion(syncId: d.Value(syncId)));
+        for (final account in await db.select(db.accounts).get()) {
+          var syncId = account.syncId;
+          if (legacyUpload && syncId == null) {
+            syncId = _uuid.v4();
+            await (db.update(db.accounts)..where((row) => row.id.equals(account.id)))
+                .write(AccountsCompanion(syncId: d.Value(syncId)));
+          }
+          await register('account', account.id, syncId);
         }
-        await register('account', account.id, syncId);
       }
       final categories = await (db.select(db.categories)
             ..orderBy([
@@ -231,8 +242,24 @@ extension SyncEngineHealthChecks on SyncEngine {
               (c) => d.OrderingTerm.asc(c.id),
             ]))
           .get();
+      final skipped = <String>{};
+      if (!initializeDefaults) {
+        final old = seedsOnly ? <LocalChange>[] : await _unfinishedSeedBackfill();
+        final tracked = {
+          for (final (type, id) in known)
+            if (type == 'category') id,
+        }..removeAll(old.map((row) => row.entitySyncId));
+        skipped.addAll(await _untouchedSeeds(categories, tracked,
+            seedsOnly: seedsOnly));
+        await _cancelUnusedSeedBackfill(old, skipped);
+      }
+      remaining = skipped;
       for (final category in categories) {
         var syncId = category.syncId;
+        if (skipped.contains(syncId) ||
+            (seedsOnly && !_localOnlyCategorySeeds.contains(syncId))) {
+          continue;
+        }
         if (legacyUpload && syncId == null) {
           syncId = _uuid.v4();
           await (db.update(db.categories)..where((row) => row.id.equals(category.id)))
@@ -242,5 +269,7 @@ extension SyncEngineHealthChecks on SyncEngine {
       }
       return backfilled;
     });
+    if (remaining != null) _localOnlyCategorySeeds = remaining!;
+    return count;
   }
 }

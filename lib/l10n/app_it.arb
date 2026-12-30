@@ -3625,8 +3625,6 @@
   "accountExcludeFromTotal": "Escludi dal patrimonio totale",
   "accountExcludeFromTotalDesc": "Escluso da patrimonio netto, totale di patrimonio/passività, composizione e andamenti. Registrazioni e trasferimenti funzionano comunque.",
   "accountExcludedTag": "Escluso",
-  "accountExcludedSummaryCount": "{count} conti esclusi dal patrimonio netto",
-  "accountGroupHasExcluded": "Contiene esclusi",
   "accountMoreAccountsCount": "Altri +{count}",
   "accountGroupCollapsedHint": "Chiuso di default",
   "accountReconcileUpdateMarketValue": "Aggiorna valore",
