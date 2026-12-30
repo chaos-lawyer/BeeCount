@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:beecount/cloud/sync/sync_engine.dart' show SyncPullPageException;
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,7 +112,8 @@ Future<Json> checkSameDeviceRestore(PullServer server) async {
       BEGIN SELECT RAISE(ABORT, 'QA interrupted restore'); END
     """);
     phone.provider.pages.clear();
-    await phone.engine.replayAllChanges();
+    await expectLater(phone.engine.replayAllChanges(),
+        throwsA(isA<SyncPullPageException>()));
     final heldCursor = await phone.engine.appCursor.read();
     expect(phone.provider.pages, hasLength(2));
     expect(phone.provider.pages.first.result.changes, hasLength(500));

@@ -1131,7 +1131,8 @@ class SyncEngine implements app.SyncService {
 
       final applyStart = DateTime.now();
       await _recoverTransactionMoves();
-      final applied = await _applyPullPage(result.changes, restoring: restoring);
+      final applied = await _applyPullPage(result.changes,
+          restoring: restoring, committedCount: totalApplied);
       final applyMs = DateTime.now().difference(applyStart).inMilliseconds;
       logger.info('SyncEngine',
           'pull #$pageIndex: applied $applied/${result.changes.length} (apply ${applyMs}ms, page total ${DateTime.now().difference(pageStart).inMilliseconds}ms)');
@@ -1222,8 +1223,8 @@ class SyncEngine implements app.SyncService {
   /// 单页 apply。整页事务 try/catch:
   /// - 不可恢复异常 → rollback + 错误入 [pullErrors] + 向上报告失败，保留上次成功的游标
   /// - SQLite busy/locked → 单条 retry 2 次
-  Future<int> _applyPullPage(
-      List<BeeCountCloudSyncChange> changes, {required bool restoring}) async {
+  Future<int> _applyPullPage(List<BeeCountCloudSyncChange> changes,
+      {required bool restoring, required int committedCount}) async {
     int applied = 0;
     int skipped = 0;
     BeeCountCloudSyncChange? failingChange;
@@ -1259,9 +1260,10 @@ class SyncEngine implements app.SyncService {
         await pullErrors.record(change: ch, error: e, stackTrace: st);
       }
       // 不向界面暴露原始交易或数据库错误，避免上层继续推送并显示成功。
-      throw CloudStorageException(
-          resolveAppLocalizations(null)
-              .cloudSyncPageFailed(ch?.changeId ?? changes.first.changeId));
+      throw SyncPullPageException(
+        changeId: ch?.changeId ?? changes.first.changeId,
+        committedCount: committedCount,
+      );
     }
   }
 

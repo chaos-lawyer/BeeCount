@@ -16,6 +16,15 @@ part of 'sync_engine.dart';
 /// 这两个 store 都是数据层薄 DAO,跟主类同 library 走 part,SyncEngine 持有
 /// 它们的实例 (`appCursor` / `pullErrors` 字段),pull 路径内部用。
 
+/// 仅携带提交进度和失败的变更号，原始流水留在本地错误记录内。
+class SyncPullPageException extends CloudStorageException {
+  SyncPullPageException({required this.changeId, required this.committedCount})
+      : super(resolveAppLocalizations(null).cloudSyncPageFailed(changeId));
+
+  final int changeId;
+  final int committedCount;
+}
+
 // =====================================================================
 // AppCursorStore
 // =====================================================================

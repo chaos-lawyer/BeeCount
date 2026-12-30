@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:beecount/cloud/sync/sync_engine.dart' show SyncPullPageException;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'pull_support.dart';
@@ -156,7 +157,13 @@ Future<Json> checkDeltaPull(PullServer server, int visibleCount) async {
         BEGIN SELECT RAISE(ABORT, 'QA simulated local interruption'); END
       ''');
       try {
-        applied = await phone.engine.pull('');
+        try {
+          await phone.engine.pull('');
+          fail('Interrupted page was reported as a successful pull');
+        } on SyncPullPageException catch (error) {
+          expect(error.changeId, eventIds[lastAccount]);
+          applied = error.committedCount;
+        }
         expect(applied, 500);
         expect(phone.provider.pages.map((p) => p.result.changes.length),
             [500, 500]);
