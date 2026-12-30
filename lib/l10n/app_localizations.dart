@@ -9726,6 +9726,18 @@ abstract class AppLocalizations {
   /// **'Note: {note}'**
   String autoBillingNotifySuccessSingleBodyNote(String note);
 
+  /// No description provided for @autoBookingUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic entry undone'**
+  String get autoBookingUndone;
+
+  /// No description provided for @autoBookingUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to undo this entry'**
+  String get autoBookingUnlock;
+
   /// No description provided for @autoBillingNotifySuccessSingleBodyDefault.
   ///
   /// In en, this message translates to:

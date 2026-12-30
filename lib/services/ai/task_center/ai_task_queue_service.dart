@@ -24,6 +24,8 @@ import 'ai_task_background_bridge.dart';
 import 'ai_task_media_store.dart';
 import 'ai_task_models.dart';
 import 'ai_task_notifications.dart';
+import 'auto_booking_notifications.dart';
+import 'auto_booking_undo.dart';
 
 typedef AiTaskPostPersistCallback = Future<void> Function(
   int ledgerId, {
@@ -63,6 +65,7 @@ class AiTaskQueueService {
   final Map<String, Completer<AiTaskWithDrafts?>> _waiters = {};
   final Set<String> _waitersWantingForegroundToast = {};
   final Set<String> _cancelledIds = {};
+  final Set<String> _silentReceipts = {};
   final StreamController<AiTaskToastEvent> _toastController =
       StreamController<AiTaskToastEvent>.broadcast();
 
@@ -220,6 +223,7 @@ class AiTaskQueueService {
     required String ledgerName,
     required List<String> billingTypes,
     required bool reviewBeforeSave,
+    bool notifyOnSuccess = true,
     required bool autoAddAttachment,
     required bool keepOriginal,
   }) async {
@@ -251,6 +255,7 @@ class AiTaskQueueService {
         );
     logger.info(_tag,
         '图片任务入队: id=$id, source=$sourceType, landing=${reviewBeforeSave ? "review" : "auto_book"}');
+    if (!notifyOnSuccess) _silentReceipts.add(id);
     _kickWorker();
     return id;
   }
@@ -298,6 +303,7 @@ class AiTaskQueueService {
     required String ledgerName,
     required List<String> billingTypes,
     required bool reviewBeforeSave,
+    bool notifyOnSuccess = true,
     String sourceType = AiTaskSourceType.shortcutText,
   }) async {
     final id = _uuid.v4();
@@ -322,6 +328,7 @@ class AiTaskQueueService {
         );
     logger.info(_tag,
         '文本任务入队: id=$id, source=$sourceType, landing=${reviewBeforeSave ? "review" : "auto_book"}');
+    if (!notifyOnSuccess) _silentReceipts.add(id);
     _kickWorker();
     return id;
   }
@@ -707,22 +714,31 @@ class AiTaskQueueService {
         task.stagedMediaPath != null &&
         await File(task.stagedMediaPath!).exists();
 
+    final snapshots = <int, String>{};
     final result = await _bookkeeper.persistBills(
       bills: bills,
       ledgerId: task.targetLedgerId,
       billingTypes: billingTypes,
       l10n: l10n,
       sourceText: recognizedText,
-      onSaved: shouldAttach && _attachmentService != null
-          ? (txId, _) async {
-              await _attachmentService.saveAttachment(
-                transactionId: txId,
-                sourceFile: File(task.stagedMediaPath!),
-                index: 0,
-                urgent: AiTaskSourceType.isBackgroundTrigger(task.sourceType),
-              );
-            }
-          : null,
+      onSaved: (txId, _) async {
+        final before = await AutoBookingUndo.snapshot(_repo, txId);
+        TransactionAttachment? attached;
+        try {
+          if (shouldAttach && _attachmentService != null) {
+            attached = await _attachmentService.saveAttachment(
+              transactionId: txId,
+              sourceFile: File(task.stagedMediaPath!),
+              index: 0,
+              urgent: AiTaskSourceType.isBackgroundTrigger(task.sourceType),
+            );
+          }
+        } finally {
+          if (before != null) {
+            snapshots[txId] = AutoBookingUndo.withAttachment(before, attached);
+          }
+        }
+      },
     );
 
     final finishedAt = _now();
@@ -747,6 +763,7 @@ class AiTaskQueueService {
     await _recordAutoBookHistory(
       task: task,
       result: result,
+      snapshots: snapshots,
       recognizedText: recognizedText,
       shouldAttach: shouldAttach,
       elapsedMs: elapsedMs,
@@ -757,6 +774,7 @@ class AiTaskQueueService {
   Future<void> _recordAutoBookHistory({
     required AiRecognitionTask task,
     required BookkeepingResult result,
+    required Map<int, String> snapshots,
     required String? recognizedText,
     required bool shouldAttach,
     required int elapsedMs,
@@ -771,20 +789,22 @@ class AiTaskQueueService {
       final txId = i < result.transactionIds.length
           ? result.transactionIds[i]
           : null;
+      final saved = txId == null ? null : await _repo.getTransactionById(txId);
       await _db.into(_db.aiRecognitionDrafts).insert(
             AiRecognitionDraftsCompanion.insert(
               id: _uuid.v4(),
               taskId: task.id,
               sortIndex: Value(i),
               status: AiDraftStatus.autoBooked,
-              type: b.type?.name ?? 'expense',
-              amount: (b.amount ?? 0).abs(),
-              currencyCode: Value(b.currency),
-              happenedAt: b.time ?? finishedAt,
+              type: saved?.type ?? b.type?.name ?? 'expense',
+              amount: saved?.amount ?? (b.amount ?? 0).abs(),
+              currencyCode: Value(saved?.currencyCode ?? b.currency),
+              happenedAt: saved?.happenedAt ?? b.time ?? finishedAt,
               note: Value(b.note),
               ledgerId: task.targetLedgerId,
               categoryName: Value(b.category),
-              accountName: Value(b.account),
+              accountName: Value(b.account ?? b.fromAccount),
+              toAccountName: Value(b.toAccount),
               attachSourceImage: Value(shouldAttach),
               confirmedTransactionId: Value(txId),
               rawBillJson: Value(jsonEncode(b.toJson())),
@@ -804,6 +824,23 @@ class AiTaskQueueService {
       finishedAt: Value(finishedAt),
       updatedAt: Value(finishedAt),
     ));
+    // One sender for foreground, detached, screenshot and shortcut tasks.
+    // A waiter may suppress a toast, but must not consume the undo action.
+    if (!_silentReceipts.remove(task.id)) {
+      try {
+        await AutoBookingUndo.seal(_repo, task.id, snapshots: snapshots);
+        final saved = await getTaskWithDrafts(task.id);
+        if (saved != null) {
+          final ledger = await _repo.getLedgerById(task.targetLedgerId);
+          for (final draft in saved.drafts) {
+            await AutoBookingNotifications.show(
+                draft, _l10nResolver(), ledger?.currency ?? 'CNY');
+          }
+        }
+      } catch (_) {
+        logger.warning(_tag, '自动记账通知不可用，账单已保留');
+      }
+    }
     await _mediaStore.deleteTaskDir(task.id);
 
     if (_onAfterPersist != null) {
@@ -1340,6 +1377,7 @@ class AiTaskQueueService {
   }
 
   Future<void> _finalizeCancelled(String taskId) async {
+    _silentReceipts.remove(taskId);
     final now = _now();
     await (_db.update(_db.aiRecognitionTasks)
           ..where((t) => t.id.equals(taskId)))
@@ -1377,6 +1415,7 @@ class AiTaskQueueService {
     AiRecognitionTask task, {
     List<String> unconvertedCurrencies = const [],
   }) async {
+    _silentReceipts.remove(task.id);
     final resolved = await getTaskWithDrafts(task.id);
     final allowForegroundToast =
         _waitersWantingForegroundToast.remove(task.id);
@@ -1449,7 +1488,9 @@ class AiTaskQueueService {
       ));
     }
 
-    if (suppressBackgroundNotify) return;
+    if (suppressBackgroundNotify || task.status == AiTaskStatus.autoBooked) {
+      return;
+    }
 
     if ((!inForeground || isBackgroundTrigger) && _notifications != null) {
       late final String title;
@@ -1464,14 +1505,6 @@ class AiTaskQueueService {
                     : (firstDraft.categoryName ?? l10n.aiTaskCenterTitle),
               )
             : l10n.aiTaskNotifyTapToReview;
-      } else if (task.status == AiTaskStatus.autoBooked) {
-        title = count > 1
-            ? l10n.autoBillingNotifySuccessMultiTitle(count)
-            : l10n.autoBillingNotifySuccessSingleTitle(
-                (firstDraft?.amount ?? 0).toStringAsFixed(2));
-        body = firstDraft?.note?.isNotEmpty == true
-            ? l10n.autoBillingNotifySuccessSingleBodyNote(firstDraft!.note!)
-            : l10n.autoBillingNotifySuccessSingleBodyDefault;
       } else if (task.status == AiTaskStatus.noBill) {
         title = l10n.autoBillingNotifyNoBillTitle;
         body = l10n.autoBillingNotifyNoBillBody;

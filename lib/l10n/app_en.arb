@@ -2489,6 +2489,8 @@
       }
     }
   },
+  "autoBookingUndone": "Automatic entry undone",
+  "autoBookingUnlock": "Unlock to undo this entry",
   "autoBillingNotifySuccessSingleBodyDefault": "Record created automatically",
   "aiOcrNoLedger": "Ledger not found",
   "aiBillingRateMissingHint": "⚠️ No {currency} rate available — recorded 1:1 for now; use “Reconvert” on the stats page to fix.",

@@ -5341,6 +5341,12 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get autoBookingUndone => 'Automatic entry undone';
+
+  @override
+  String get autoBookingUnlock => 'Unlock to undo this entry';
+
+  @override
   String get autoBillingNotifySuccessSingleBodyDefault => 'Транзакция добавлена автоматически';
 
   @override

@@ -42,8 +42,12 @@ class PageRuleLedger {
   static _Map _meta(AiRecognitionDraft draft) =>
       jsonDecode(draft.rawBillJson) as _Map;
 
-  static Future<String> currentOwner() async =>
-      (await _Scope.read(await SharedPreferences.getInstance())).owner;
+  static Future<({String owner, String? user})> currentIdentity() async {
+    final scope = await _Scope.read(await SharedPreferences.getInstance());
+    return (owner: scope.owner, user: scope.user);
+  }
+
+  static Future<String> currentOwner() async => (await currentIdentity()).owner;
 
   static bool visibleTo(AiTaskWithDrafts item, String owner) {
     if (item.task.sourceType != AiTaskSourceType.pageRule) return true;

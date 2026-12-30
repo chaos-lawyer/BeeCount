@@ -292,6 +292,8 @@
             }
         }
     },
+    "autoBookingUndone": "已撤銷這筆自動記帳",
+    "autoBookingUnlock": "請解鎖後再撤銷這筆帳單",
     "autoBillingNotifySuccessSingleBodyDefault": "已自動建立記錄",
     "aiOcrNoLedger": "未找到帳本",
     "aiOcrRecognizing": "正在識別帳單...",

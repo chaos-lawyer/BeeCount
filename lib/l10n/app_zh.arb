@@ -2089,6 +2089,8 @@
       }
     }
   },
+  "autoBookingUndone": "已撤销这笔自动记账",
+  "autoBookingUnlock": "请解锁后再撤销这笔账单",
   "autoBillingNotifySuccessSingleBodyDefault": "已自动创建记录",
   "aiOcrNoLedger": "未找到账本",
   "aiBillingRateMissingHint": "⚠️ 未取到 {currency} 汇率，已按 1:1 暂记，可在统计页「补折算」修正",

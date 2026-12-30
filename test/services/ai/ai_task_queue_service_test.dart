@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +17,10 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/data/repositories/transaction_repository.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
+import 'package:beecount/providers.dart'
+    show databaseProvider, repositoryProvider;
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
+import 'package:beecount/services/ai/task_center/auto_booking_notifications.dart';
 import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount/services/ai/task_center/ai_task_background_bridge.dart';
 import 'package:beecount/services/ai/task_center/ai_task_media_store.dart';
@@ -138,6 +143,173 @@ void main() {
     await f.writeAsString(content);
     return f;
   }
+
+  group('自动入账通知', () {
+    const channel = AutoBookingNotifications.channel;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messages = <Map<String, String>>[];
+    setUp(() {
+      messages.clear();
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'show') {
+          messages.add(Map<String, String>.from(call.arguments as Map));
+        }
+        return true;
+      });
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    Future<String> enqueue({bool silent = false, bool review = false}) =>
+        service.enqueueText(
+            text: '两笔',
+            ledgerId: ledgerId,
+            ledgerName: '默认账本',
+            billingTypes: const ['ai'],
+            reviewBeforeSave: review,
+            notifyOnSuccess: !silent);
+
+    test('前台等待时逐笔送达，直接撤销只移除对应交易，拒绝换单与重放', () async {
+      engine.onText = (_) async => [
+            BillInfo(
+                amount: -17.25,
+                type: BillType.expense,
+                category: '餐饮',
+                note: '午饭',
+                time: clock),
+            BillInfo(
+                amount: -5.5,
+                type: BillType.expense,
+                category: '交通',
+                note: '地铁',
+                time: clock)
+          ];
+      final taskId = await enqueue();
+      final task = (await service.waitForTask(taskId))!;
+      expect(task.task.status, AiTaskStatus.autoBooked);
+      expect(messages, hasLength(2));
+      final first = messages.first, second = messages.last;
+      expect(first['title'], contains('17.25'));
+      expect(first['body'], contains('午饭'));
+      expect(first['undoLabel'], '撤销入账');
+      expect(first['draftId'], isNot(second['draftId']));
+      expect(first['token'], isNotEmpty);
+      expect(first['token'], isNot(second['token']));
+      final c = ProviderContainer(overrides: [
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(repo),
+      ]);
+      addTearDown(c.dispose);
+      String? opened;
+      await AutoBookingNotifications.connect(c, onOpen: (id) => opened = id);
+      addTearDown(() => channel.setMethodCallHandler(null));
+      Future<bool> action(String method, Object data) async {
+        final reply = Completer<bool>();
+        await messenger.handlePlatformMessage(channel.name,
+            channel.codec.encodeMethodCall(MethodCall(method, data)), (result) {
+          reply.complete(channel.codec.decodeEnvelope(result!) as bool);
+        });
+        return reply.future;
+      }
+
+      expect(await action('open', taskId), isTrue);
+      expect(opened, taskId);
+      expect(await action('undo', {...first, 'draftId': second['draftId']}),
+          isFalse);
+      expect(await action('undo', first), isTrue);
+      expect(await action('undo', first), isFalse);
+      expect((await db.select(db.transactions).getSingle()).amount, 5.5);
+      expect((await service.getTaskWithDrafts(taskId))!.task.status,
+          AiTaskStatus.autoBooked);
+      expect(await action('undo', second), isTrue);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect((await service.getTaskWithDrafts(taskId))!.task.status,
+          AiTaskStatus.cancelled);
+    });
+
+    for (final source in [
+      AiTaskSourceType.screenshot,
+      AiTaskSourceType.share,
+      AiTaskSourceType.image,
+      AiTaskSourceType.camera,
+      AiTaskSourceType.voice,
+    ]) {
+      test('$source 自动入账只发一条可撤销通知，包含实际账户', () async {
+        final bills = [
+          BillInfo(
+              amount: -18.6,
+              type: BillType.expense,
+              category: '餐饮',
+              account: '微信零钱',
+              note: '晚饭')
+        ];
+        engine.onImage = (_) async => bills;
+        engine.onAudio = (_) async => AudioExtractionResult(bills: bills);
+        final isAudio = AiTaskSourceType.isAudio(source);
+        final taskId = isAudio
+            ? await service.enqueueAudio(
+                audioFile: await makeTempFile('voice.wav', 'RIFF'),
+                ledgerId: ledgerId,
+                ledgerName: '默认账本',
+                billingTypes: const ['voice', 'ai'],
+                reviewBeforeSave: false)
+            : await service.enqueueImage(
+                originalFile: await makeTempFile('dinner.jpg', 'fake-jpg'),
+                sourceType: source,
+                ledgerId: ledgerId,
+                ledgerName: '默认账本',
+                billingTypes: const ['image', 'ai'],
+                reviewBeforeSave: false,
+                autoAddAttachment: true,
+                keepOriginal: true);
+        final done = (await service.waitForTask(taskId))!;
+        expect(done.task.status, AiTaskStatus.autoBooked);
+        final msg = messages.single;
+        expect(msg['title'], contains('18.60'));
+        expect(msg['body'], contains('微信零钱'));
+        expect(msg['taskId'], taskId);
+        expect(msg['draftId'], done.drafts.single.id);
+        expect(msg['token'], isNotEmpty);
+        final tx = (await db.select(db.transactions).getSingle());
+        expect(await repo.getAttachmentsByTransaction(tx.id),
+            hasLength(isAudio ? 0 : 1));
+      });
+    }
+
+    test('静默、待确认和人工确认不投递自动入账通知', () async {
+      engine.onText = (_) async => [
+            BillInfo(
+                amount: -10,
+                type: BillType.expense,
+                category: '餐饮',
+                time: clock)
+          ];
+      final first = await enqueue(silent: true);
+      expect((await service.waitForTask(first))!.task.status,
+          AiTaskStatus.autoBooked);
+      final second = await enqueue();
+      expect((await service.waitForTask(second))!.task.status,
+          AiTaskStatus.pendingReview);
+      expect(messages, isEmpty);
+      await service.confirmTask(second);
+      expect(messages, isEmpty);
+    });
+
+    test('系统拒绝通知不会触发重复写入', () async {
+      var calls = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls++;
+        throw PlatformException(code: 'denied');
+      });
+      engine.onText = (_) async =>
+          [BillInfo(amount: -12, type: BillType.expense, time: clock)];
+      final id = await enqueue();
+      expect((await service.waitForTask(id))!.task.status,
+          AiTaskStatus.autoBooked);
+      expect(calls, 1);
+      expect(await db.select(db.transactions).get(), hasLength(1));
+    });
+  });
 
   test('本地自然日使用相邻零点，接受 UTC 时间且兼容夏令时切换与跨年', () {
     for (final local in [

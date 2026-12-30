@@ -5145,6 +5145,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get autoBookingUndone => '已撤销这笔自动记账';
+
+  @override
+  String get autoBookingUnlock => '请解锁后再撤销这笔账单';
+
+  @override
   String get autoBillingNotifySuccessSingleBodyDefault => '已自动创建记录';
 
   @override
@@ -18690,6 +18696,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String autoBillingNotifySuccessSingleBodyNote(String note) {
     return '備註：$note';
   }
+
+  @override
+  String get autoBookingUndone => '已撤銷這筆自動記帳';
+
+  @override
+  String get autoBookingUnlock => '請解鎖後再撤銷這筆帳單';
 
   @override
   String get autoBillingNotifySuccessSingleBodyDefault => '已自動建立記錄';

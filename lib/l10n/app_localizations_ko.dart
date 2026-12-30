@@ -5157,6 +5157,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get autoBookingUndone => 'Automatic entry undone';
+
+  @override
+  String get autoBookingUnlock => 'Unlock to undo this entry';
+
+  @override
   String get autoBillingNotifySuccessSingleBodyDefault => '자동으로 기록이 생성되었습니다';
 
   @override
