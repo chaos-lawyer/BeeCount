@@ -105,7 +105,7 @@ mixin _CalendarActions on ConsumerState<CalendarPage> {
   }
 
   Future<void> _addTransactionForSelectedDate() async {
-    final initialDate = DateUtils.dateOnly(_selectedDay ?? DateTime.now());
+    final initialDate = recordingTimeForDay(ref, _selectedDay);
 
     await Navigator.push(
       context,

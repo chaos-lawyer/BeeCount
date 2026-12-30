@@ -3,6 +3,8 @@ import 'package:beecount_ui/paper.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/db.dart';
+import '../../../../models/financial_amounts.dart';
+import '../../../../utils/transfer_label.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
@@ -49,7 +51,8 @@ class TransactionReceipt extends StatelessWidget {
             .trim();
     final kind = switch (tx.type) {
       'income' => l.homeIncome,
-      'transfer' => l.transferTitle,
+      'transfer' => transferLabel(l, FinancialDetails.fromStorage(tx.financialDetailsJson),
+          toCreditCard: data.toAccount?.type == 'credit_card'),
       _ => l.homeExpense
     };
     BeeReceiptRow row(String label, String value) =>

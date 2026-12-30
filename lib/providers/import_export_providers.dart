@@ -9,6 +9,7 @@ class ImportProgress {
   final int fail;
   final int? ledgerId; // 关联的账本ID，用于导入完成后触发刷新
   final int skipped; // 跳过的记录数
+  final int duplicates; // 跳过的记录中已在账本内逐笔匹配的数量
   final Map<String, int> skippedTypes; // 跳过的类型及数量
 
   const ImportProgress({
@@ -19,6 +20,7 @@ class ImportProgress {
     required this.fail,
     this.ledgerId,
     this.skipped = 0,
+    this.duplicates = 0,
     this.skippedTypes = const {},
   });
 
@@ -30,6 +32,7 @@ class ImportProgress {
     int? fail,
     int? ledgerId,
     int? skipped,
+    int? duplicates,
     Map<String, int>? skippedTypes,
   }) =>
       ImportProgress(
@@ -40,6 +43,7 @@ class ImportProgress {
         fail: fail ?? this.fail,
         ledgerId: ledgerId ?? this.ledgerId,
         skipped: skipped ?? this.skipped,
+        duplicates: duplicates ?? this.duplicates,
         skippedTypes: skippedTypes ?? this.skippedTypes,
       );
 

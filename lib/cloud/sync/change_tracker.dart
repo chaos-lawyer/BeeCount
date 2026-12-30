@@ -37,6 +37,9 @@ class ChangeTracker {
 
   ChangeTracker(this.db);
 
+  /// 预取的流水与字典已在本地生效，等顺序同步追上后由引擎删除标记。
+  static const recentPullAction = 'pull_recent';
+
   /// 已知的 user-global 实体类型。recordUserGlobalChange 用白名单校验防止
   /// 调用方误用(把 transaction 之类传进来也能通过,但被 assert 拦住)。
   static const Set<String> _userGlobalEntityTypes = {
@@ -292,7 +295,7 @@ class ChangeTracker {
   /// 写入一条 `local_changes` 行,**pushedAt 设为 now**(表示"server 已有此
   /// 实体,本地不需要再推")。
   ///
-  /// 目的:fullPush 路径上 [SyncEngine._backfillLegacyUserGlobalChanges]
+  /// 目的:fullPush 路径上 字典补登
   /// 通过扫 local_changes 来识别"哪些 user-global 实体已知"。pull apply 进
   /// 来的实体如果不登记,legacy backfill 会误判为"v18→v19 老数据"并补登记 →
   /// 第二台设备同步时把 server 已有的 user-global 实体重新推一遍 → server
@@ -372,6 +375,7 @@ class ChangeTracker {
     final count = await (db.delete(db.localChanges)
           ..where((c) =>
               c.pushedAt.isNotNull() & c.pushedAt.isSmallerThanValue(cutoff) &
+              c.action.equals(recentPullAction).not() &
               const d.CustomExpression<bool>(
                   r"CASE WHEN json_valid(wire_json) THEN coalesce(json_extract(wire_json, '$.saved'), 0) != 1 ELSE 1 END")))
         .go();

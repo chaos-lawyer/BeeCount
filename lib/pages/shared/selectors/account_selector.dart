@@ -32,6 +32,10 @@ class AccountSelector extends ConsumerStatefulWidget {
   /// 待确认草稿预选非日常账户(deposit/investment/loan 等)时无条件补回并钉入候选。
   final int? pinnedAccountId;
 
+  /// Keep a preselected account visible in a narrow strip without changing
+  /// the full picker order or moving chips on subsequent taps.
+  final int? leadingAccountId;
+
   const AccountSelector({
     super.key,
     required this.selectedAccountId,
@@ -39,6 +43,7 @@ class AccountSelector extends ConsumerStatefulWidget {
     required this.ledgerId,
     this.filterCurrency,
     this.pinnedAccountId,
+    this.leadingAccountId,
     this.expandedPicker = false,
   });
 
@@ -271,20 +276,23 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     final l10n = AppLocalizations.of(context);
     final sortedAccounts = groups.expand((group) => group.accounts).toList();
     // 横滑条分层：
-    // 1. 当前选中 / 初始预选 / 历史钉住的非日常账户无条件置顶（覆盖 #757 AI 草稿与编辑态）
+    // 1. 指定的首位账户，以及当前选中 / 初始预选 / 历史钉住的非日常账户
     // 2. 所有高频日常账户（daily + credit_card）按资产页顺序展示
     // 3. 其余未露出非日常账户折叠到末尾「更多账户 +N」胶囊
-    final pinnedNonPrimaryIds = <int>[
+    final pinnedStripIds = <int>[
+      if (widget.leadingAccountId != null) widget.leadingAccountId!,
       if (widget.selectedAccountId != null) widget.selectedAccountId!,
       if (_initialSelectedAccountId != null) _initialSelectedAccountId!,
       if (widget.pinnedAccountId != null) widget.pinnedAccountId!,
     ];
     final stripAccounts = <Account>[];
     final stripIdSet = <int>{};
-    for (final pinId in pinnedNonPrimaryIds) {
+    for (final pinId in pinnedStripIds) {
       if (stripIdSet.contains(pinId)) continue;
       final acc = sortedAccounts.where((a) => a.id == pinId).firstOrNull;
-      if (acc != null && !isPrimaryRecordingType(acc.type)) {
+      if (acc != null &&
+          (acc.id == widget.leadingAccountId ||
+              !isPrimaryRecordingType(acc.type))) {
         stripAccounts.add(acc);
         stripIdSet.add(acc.id);
       }

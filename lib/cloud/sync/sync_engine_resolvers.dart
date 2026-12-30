@@ -62,8 +62,9 @@ extension _SyncEngineResolvers on SyncEngine {
     if (categoryKind != null) {
       query.where((c) => c.kind.equals(categoryKind));
     }
-    final cat = await query.getSingleOrNull();
-    return cat?.id;
+    // 旧流水可能只有分类名。同名的子分类无法可靠区分，保留流水并留空分类。
+    final matches = await (query..limit(2)).get();
+    return matches.length == 1 ? matches.single.id : null;
   }
 
   /// 根据账户名查找 accountId

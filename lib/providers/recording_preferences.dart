@@ -136,6 +136,8 @@ class OpenRecordingOnLaunch extends AsyncNotifier<bool> {
 
 final recordingFinancialDetailsAvailableProvider =
     _localOrCapability('recording_financial_details_v1');
+final transferRepaymentAvailableProvider =
+    _localOrCapability('transfer_repayment_v1');
 final reimbursementBatchesAvailableProvider =
     _localOrCapability('reimbursement_batches_v1');
 

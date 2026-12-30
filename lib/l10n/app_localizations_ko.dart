@@ -1481,6 +1481,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String importDuplicateTransactions(int count) {
+    return 'Skipped $count entries already recorded';
+  }
+
+  @override
   String importSkippedNonTransactionTypes(int count) {
     return '거래가 아닌 $count건(부채 등)을 건너뛰었습니다';
   }
@@ -5152,6 +5157,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get autoBookingUndone => 'Automatic entry undone';
+
+  @override
+  String get autoBookingUnlock => 'Unlock to undo this entry';
+
+  @override
   String get autoBillingNotifySuccessSingleBodyDefault => '자동으로 기록이 생성되었습니다';
 
   @override
@@ -7802,6 +7813,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get budgetSetupAction => '설정하기';
 
   @override
+  String get cloudSyncRestorePending => 'Uploads are paused until the cloud restore finishes. Retry sync shortly.';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return 'Sync paused at change #$changeId. Your progress was saved. Please retry.';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return 'Cloud retained its version for $count conflicting edit(s).';
   }
@@ -9419,7 +9438,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importAccountCurrencyPreview => 'Confirm account currencies';
 
   @override
-  String get importAccountCurrencyPreviewHint => 'Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.';
+  String get importAccountCurrencyPreviewHint => 'Conflicting currencies get separate accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency. Each existing entry matches one row with the same day and details, preferring the closest time.';
 
   @override
   String get importCurrencyInvalid => 'Invalid currency; correct this row:';
@@ -11522,6 +11541,42 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditStatementAllocationHelp => 'Transfers into this card after the statement count by default. Refunds do not. Enter the portion applied to this statement, excluding other cycles and overpayments. Changes stay on this device and leave transactions intact.';
 
   @override
+  String get creditStatementActual => 'Actual statement';
+
+  @override
+  String get creditStatementEstimate => 'Estimated from transactions';
+
+  @override
+  String get creditStatementEditActual => 'Enter statement total';
+
+  @override
+  String get creditStatementResetActual => 'Use estimate';
+
+  @override
+  String get creditStatementConfirmPaid => 'Mark as paid';
+
+  @override
+  String get creditStatementUndoPaid => 'Undo paid status';
+
+  @override
+  String get creditStatementConfirmedPaid => 'Marked paid';
+
+  @override
+  String get creditStatementActualRemaining => 'Still due';
+
+  @override
+  String get creditStatementAdjustmentScope => 'Applies only to this statement on this device. Transactions and balances stay unchanged.';
+
+  @override
+  String get creditStatementAmountHelp => 'Enter the original total from your bank. Payments applied to this statement are deducted automatically.';
+
+  @override
+  String get creditStatementPaidHelp => 'If you have settled this statement with your bank, set the amount still due to zero and stop reminders for this cycle. No payment will be recorded.';
+
+  @override
+  String get creditStatementInvalidAmount => 'Enter zero or more, with up to two decimal places';
+
+  @override
   String get creditStatementApplyAmount => 'Applied to statement';
 
   @override
@@ -11905,10 +11960,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
-  String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
+  String get smartBillingModeSummaryDefault => 'Foreground · Auto-save (default)\nA possible duplicate sends the whole batch for review. Tap “Background” to leave the dialog.';
 
   @override
-  String get smartBillingModeSummaryBgAuto => 'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.';
+  String get smartBillingModeSummaryBgAuto => 'Background · Auto-save\nGet notified when done. A possible duplicate sends the whole batch for review. Retry failed tasks in Task Center.';
 
   @override
   String get smartBillingModeSummaryFgReview => 'Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.';
@@ -12076,7 +12131,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiTaskRunningHintReview => 'Results will wait in Review; you can leave this page';
 
   @override
-  String get aiTaskRunningHintAuto => 'Will auto-save and notify you; you can leave this page';
+  String get aiTaskRunningHintAuto => 'You can leave this page. We’ll notify you when done. A possible duplicate sends the whole batch for review.';
 
   @override
   String get aiTaskQueueSerialHint => 'Runs serially to keep device memory safe';
@@ -12223,7 +12278,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiTaskToastQueuedReview => 'Queued in background; results will wait for review';
 
   @override
-  String get aiTaskToastQueuedAuto => 'Queued in background; will auto-save and notify you';
+  String get aiTaskToastQueuedAuto => 'Running in the background. The batch saves automatically unless a possible duplicate needs review.';
 
   @override
   String aiTaskToastConfirmedCount(int count) {
@@ -12695,6 +12750,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recordingDebtRepay => 'Repay principal';
+
+  @override
+  String get repaymentLabel => 'Repayment';
+
+  @override
+  String get markAsRepayment => 'Mark as repayment';
+
+  @override
+  String get markAsRepaymentHint => 'Selected by default for transfers to a credit card.';
 
   @override
   String get recordingDebtCollect => 'Collect principal';

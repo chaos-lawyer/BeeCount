@@ -1034,12 +1034,7 @@ class LocalRepository extends BaseRepository {
               THEN COALESCE(native_amount, amount) ELSE 0 END) AS inflow,
             SUM(CASE WHEN type = 'expense'
               THEN COALESCE(native_amount, amount) ELSE 0 END) AS outflow,
-            SUM(CASE WHEN type = 'expense' AND $valuedPostingSql
-              AND json_extract(financial_details_json, '\$.reimbursable') = 1
-              THEN COALESCE(native_amount, amount) ELSE 0 END) AS advances,
-            SUM(CASE WHEN type = 'income' AND $valuedPostingSql
-              AND json_extract(financial_details_json, '\$.settlement_kind') = 'reimbursement_receipt'
-              THEN COALESCE(native_amount, amount) ELSE 0 END) AS receipts
+            $reimbursementTotalsSql
           FROM transactions
           WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
           GROUP BY day
@@ -1224,8 +1219,42 @@ class LocalRepository extends BaseRepository {
     return rows.map((row) => db.transactions.map(row.data)).toList();
   }
 
+  Future<ReimbursementDayTotals> getReimbursementDayTotals(
+      int ledgerId, DateTime day) async {
+    final row = await db.customSelect('''
+      SELECT $reimbursementTotalsSql FROM transactions
+      WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
+    ''', variables: [
+      d.Variable.withInt(ledgerId),
+      d.Variable.withDateTime(DateTime(day.year, day.month, day.day)),
+      d.Variable.withDateTime(DateTime(day.year, day.month, day.day + 1)),
+    ], readsFrom: {db.transactions}).getSingle();
+    return (
+      advances: row.read<double>('advances'),
+      receipts: row.read<double>('receipts'),
+    );
+  }
+
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>
       _transactionRepo.watchReimbursementTransactions(ledgerId);
+
+  /// Filtered lists need all refunds, but not the associated accounts,
+  /// categories or reimbursement history. Sum each payment in original cents.
+  Stream<Map<String, int>> watchRefundTotals(int ledgerId) => db
+      .customSelect(r'''
+        SELECT json_extract(financial_details_json, '$.original_transaction_id') AS origin,
+               SUM(CAST(ROUND(amount * 100) AS INTEGER)) AS refunded
+        FROM transactions
+        WHERE ledger_id = ? AND type = 'income' AND amount > 0
+          AND json_extract(financial_details_json, '$.settlement_kind') = 'refund'
+          AND origin > ''
+        GROUP BY origin
+      ''', variables: [d.Variable.withInt(ledgerId)], readsFrom: {db.transactions})
+      .watch()
+      .map((rows) => {
+            for (final row in rows)
+              row.read<String>('origin'): row.read<int>('refunded'),
+          });
 
   Future<Transaction?> getSettlementOrigin(int ledgerId, String syncId) async {
     final rows = await (db.select(db.transactions)

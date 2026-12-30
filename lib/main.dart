@@ -32,6 +32,7 @@ import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
 import 'services/platform/app_link_service.dart';
 import 'services/ai/task_center/ai_task_providers.dart';
+import 'services/ai/task_center/auto_booking_notifications.dart';
 import 'services/system/logger_service.dart';
 import 'l10n/app_localizations.dart';
 import 'widget/widget_manager.dart';
@@ -57,6 +58,16 @@ Future<void> pageRulesBackground() async {
   final container = ProviderContainer();
   await _initializeAppMode(container);
   PageRulesRuntime.connect(container);
+}
+
+/// An Android notification action can arrive without an Activity. Reopen
+/// only the local providers needed for the receipt and its deletion outbox.
+@pragma('vm:entry-point')
+Future<void> autoBookingBackground() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final container = ProviderContainer();
+  await _initializeAppMode(container);
+  await AutoBookingNotifications.connect(container);
 }
 
 Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
@@ -172,6 +183,12 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
 
   // 启动 URL 监听（用于快捷指令/AppLink 自动记账）
   _setupUrlListener(container);
+  if (Platform.isAndroid || Platform.isIOS) {
+    unawaited(AutoBookingNotifications.connect(container, onOpen: (taskId) {
+      container.read(aiTaskNotificationPayloadHandlerProvider)?.call(
+          'beecount://open?page=ai_tasks&taskId=${Uri.encodeQueryComponent(taskId)}');
+    }));
+  }
 
   // 注册 BeeCount Cloud 2FA challenge handler。当 server 返回 requires_2fa=true,
   // service 层会调这个 handler 弹出 Login2FAChallengeDialog 让用户输码。

@@ -180,7 +180,9 @@ extension SyncEngineApplyExt on SyncEngine {
       if (categoryId == null && categorySyncIdOverride == null) {
         categoryId = await _resolveCategoryId(
           categoryName: categoryName,
-          categoryKind: categoryKind,
+          categoryKind: (categoryKind == null || categoryKind.isEmpty)
+              ? type
+              : categoryKind,
         );
       }
     }
@@ -503,7 +505,7 @@ extension SyncEngineApplyExt on SyncEngine {
       );
     }
 
-    // 登记"已从 server 拉到本地"的标记,防止 _backfillLegacyUserGlobalChanges
+    // 登记"已从 server 拉到本地"的标记,防止 字典补登
     // 误把 device B pull 来的实体当 legacy 重推。详见 [ChangeTracker.recordPulledFromServer]。
     await changeTracker.recordPulledFromServer(
       entityType: 'account',

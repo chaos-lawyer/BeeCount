@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../providers/database_providers.dart';
 import '../automation/auto_billing_service.dart';
+import '../ai/task_center/auto_booking_notifications.dart';
 import '../billing/post_processor.dart';
 import '../system/logger_service.dart';
 import '../../l10n/app_localizations.dart';
@@ -495,6 +496,15 @@ class AppLinkService {
       }
 
       logger.info('AppLink', '自动记账成功: id=$transactionId, amount=${txParams.amount}');
+
+      if (!txParams.silent) {
+        await AutoBookingNotifications.recordShortcut(
+          _container, _l10n, transactionId,
+          category: txParams.category,
+          account: txParams.account,
+          toAccount: txParams.toAccount,
+        );
+      }
 
       // 统一后处理：刷新UI + 触发云同步
       final hasTags = txParams.tags != null && txParams.tags!.isNotEmpty;

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
@@ -13,6 +15,8 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +42,8 @@ class _ControlledStatementRepo extends LocalRepository {
 }
 
 void main() {
+  const captureDir = String.fromEnvironment('BEECOUNT_CREDIT_PREVIEW_DIR');
+  final previewKey = GlobalKey();
   final fixedNow = DateTime(2026, 12, 6, 10, 0);
   late BeeDatabase db;
   late _ControlledStatementRepo repo;
@@ -180,18 +186,35 @@ void main() {
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
+    var theme = beeTheme(brightness: brightness);
+    if (captureDir.isNotEmpty) {
+      for (final font in {
+        'Preview': '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+        'MaterialIcons': 'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+      }.entries) {
+        final loader = FontLoader(font.key);
+        loader.addFont(Future.value(ByteData.sublistView(File(font.value).readAsBytesSync())));
+        await tester.runAsync(loader.load);
+      }
+      theme = theme.copyWith(
+          platform: TargetPlatform.android,
+          textTheme: theme.textTheme.apply(fontFamily: 'Preview'),
+          primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: 'Preview'));
+    }
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: beeTheme(brightness: brightness),
+          theme: theme,
           locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(scale)),
-            child: child!,
+            child: captureDir.isEmpty
+                ? child!
+                : RepaintBoundary(key: previewKey, child: child),
           ),
           home: home,
         ),
@@ -218,6 +241,106 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (captureDir.isEmpty) return;
+    // Let the account's bundled logo finish decoding before capturing.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+    await tester.pumpAndSettle();
+    final boundary = previewKey.currentContext!.findRenderObject()!
+        as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 2);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('$captureDir/$name.png');
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
+  }
+
+  testWidgets('信用卡实际出账与还清确认可分别撤销，联动资产且不伪造还款', (tester) async {
+    for (final name in ['交通卡', '现金', '备用金']) {
+      await repo.createAccount(ledgerId: 1, name: name, type: 'cash');
+    }
+    await repo.addTransaction(
+        ledgerId: 1, type: 'transfer', amount: 253.5, accountId: bankId,
+        toAccountId: cardId, happenedAt: DateTime(2026, 12, 6, 8));
+    await pumpApp(tester, const AccountsPage());
+    final banner = find.byKey(ValueKey('credit-statement-banner-$cardId'));
+    final hero = find.byKey(ValueKey('credit-statement-card-$cardId'));
+    final edit = find.byKey(const ValueKey('credit-statement-edit'));
+    final confirm = find.byKey(const ValueKey('credit-statement-confirm'));
+    final input = find.byKey(const ValueKey('credit-statement-amount'));
+    Future<void> tap(Finder target) async {
+      if (target.hitTestable().evaluate().isEmpty) {
+        await tester.ensureVisible(target);
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+    Future<void> openCard() async {
+      if (banner.evaluate().isEmpty) {
+        await waitForFinder(tester, find.text('全部账户'));
+        await tester.scrollUntilVisible(banner, 180,
+            scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+      }
+      await waitForFinder(tester, banner);
+      await tap(banner);
+      await waitForFinder(tester, hero);
+      await tap(find.byKey(const ValueKey('credit-statement-toggle')));
+    }
+    String due() => tester.widget<BeeCreditStatementHeroCard>(hero).amount;
+    await openCard();
+    expect(due(), '3,000.00');
+    await tap(edit);
+    await tester.enterText(input, '1.234');
+    await tap(find.text('保存'));
+    expect(find.text('请输入非负金额，最多两位小数'), findsOneWidget);
+    await tester.enterText(input, '3053.58');
+    await tap(find.text('保存'));
+    await waitForFinder(tester, find.textContaining('实际出账 ¥3,053.58'));
+    expect(due(), '2,800.08');
+    expect(find.textContaining('出账后已还 ¥253.50'), findsOneWidget);
+    await capture(tester, '01-actual');
+    await tap(edit);
+    await capture(tester, '02-bank-total');
+    await tap(find.text('取消'));
+    await tap(confirm);
+    await capture(tester, '03-confirm');
+    await tap(find.widgetWithText(FilledButton, '确认已还清'));
+    await waitForFinder(tester, find.text('已确认还清'));
+    expect(due(), '0.00');
+    expect(find.textContaining('出账后已还 ¥253.50'), findsOneWidget);
+    await capture(tester, '04-paid');
+    Navigator.of(tester.element(hero)).pop();
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, banner);
+    expect(tester.widget<BeeCreditStatementBanner>(banner).badgeLabel, '已确认还清');
+    expect(tester.widget<BeeCreditStatementBanner>(banner).amount, '¥0.00');
+    await tester.ensureVisible(banner);
+    await capture(tester, '05-assets');
+    await openCard();
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3,053.58'), findsNothing);
+    expect(tester.widget<TextButton>(edit).onPressed, isNull);
+    expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+    container.read(hideAmountsProvider.notifier).state = false;
+    await tester.pumpAndSettle();
+    await tap(confirm);
+    await waitForFinder(tester, find.text('确认已还清'));
+    expect(due(), '2,800.08');
+    await tap(edit);
+    await tap(find.text('恢复估算'));
+    await waitForFinder(tester, find.text('填写实际出账'));
+    expect(due(), '3,000.00');
+    expect(await repo.getAccountBalance(cardId), -4466.5);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 
   testWidgets('资产列表信用卡行展示本期应还摘要与倒计时，保留总欠款，点击直达详情展开明细', (tester) async {
     await pumpApp(tester, const AccountsPage());

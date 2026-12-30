@@ -1481,6 +1481,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String importDuplicateTransactions(int count) {
+    return '跳过 $count 条已记录的账单';
+  }
+
+  @override
   String importSkippedNonTransactionTypes(int count) {
     return '跳过 $count 条非收支记录（债务等）';
   }
@@ -5140,6 +5145,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get autoBookingUndone => '已撤销这笔自动记账';
+
+  @override
+  String get autoBookingUnlock => '请解锁后再撤销这笔账单';
+
+  @override
   String get autoBillingNotifySuccessSingleBodyDefault => '已自动创建记录';
 
   @override
@@ -7784,6 +7795,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetSetupAction => '去设置';
 
   @override
+  String get cloudSyncRestorePending => '正在恢复云端数据，已暂停上传。请稍后重试同步。';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return '同步未完成，变更 #$changeId 未能保存。已保留进度，请重试。';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return '发现 $count 项版本冲突。';
   }
@@ -7832,7 +7851,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get syncHealthHasDiff => '检测到差异，已自动同步';
+  String get syncHealthHasDiff => '本地与云端数据仍有差异';
 
   @override
   String get syncHealthInSync => '本地与云端一致';
@@ -9399,7 +9418,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importAccountCurrencyPreview => '确认账户币种';
 
   @override
-  String get importAccountCurrencyPreviewHint => '根据账单币种建立或复用账户；同名多币种及已有账户冲突会按币种拆分，不修改旧账户。缺失币种继承已有账户，否则使用可确定的账户币种或账本币种。';
+  String get importAccountCurrencyPreviewHint => '按币种建立或复用账户，同名多币种会拆分，旧账户不变。缺失币种时依次参考已有账户、可确定的账户币种和账本币种。当天明细相同的账单逐笔匹配，优先跳过时间最接近的一笔。';
 
   @override
   String get importCurrencyInvalid => '币种无效，请修正对应行：';
@@ -11448,6 +11467,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditStatementAllocationHelp => '出账后转入本卡的款项默认抵扣本期，退款默认不抵扣。可修改每笔计入本期的金额，跨期或溢缴部分填 0 或扣除后填写。仅保存在本机，不修改原账单。';
 
   @override
+  String get creditStatementActual => '实际出账';
+
+  @override
+  String get creditStatementEstimate => '流水估算';
+
+  @override
+  String get creditStatementEditActual => '填写实际出账';
+
+  @override
+  String get creditStatementResetActual => '恢复估算';
+
+  @override
+  String get creditStatementConfirmPaid => '确认已还清';
+
+  @override
+  String get creditStatementUndoPaid => '撤销还清确认';
+
+  @override
+  String get creditStatementConfirmedPaid => '已确认还清';
+
+  @override
+  String get creditStatementActualRemaining => '本期待还';
+
+  @override
+  String get creditStatementAdjustmentScope => '仅对本机本期账单生效，不修改流水或账户余额。';
+
+  @override
+  String get creditStatementAmountHelp => '请填银行出账时的总额。已归属本期的还款会自动抵扣。';
+
+  @override
+  String get creditStatementPaidHelp => '确认银行账单已结清后，本期待还将显示为 0，并停止本期提醒。不会新增还款记录。';
+
+  @override
+  String get creditStatementInvalidAmount => '请输入非负金额，最多两位小数';
+
+  @override
   String get creditStatementApplyAmount => '计入本期';
 
   @override
@@ -11831,10 +11886,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingReviewModeDesc => '关闭时按各自的记账规则处理';
 
   @override
-  String get smartBillingModeSummaryDefault => '当前生效：前台识别 · 自动入账（默认）\n提交后弹窗等待并直接写入账本；耗时较久时可点「转入后台」。';
+  String get smartBillingModeSummaryDefault => '当前生效：前台识别 · 自动入账（默认）\n识别后自动入账。如有疑似重复，整批转为待确认。等待时可点「转入后台」。';
 
   @override
-  String get smartBillingModeSummaryBgAuto => '当前生效：后台静默执行 · 自动入账\n提交后立即返回原页，后台完成自动记账并通知；异常项留存任务中心可重试。';
+  String get smartBillingModeSummaryBgAuto => '当前生效：后台静默执行 · 自动入账\n完成后通知。如有疑似重复，整批转为待确认。失败的任务可在任务中心重试。';
 
   @override
   String get smartBillingModeSummaryFgReview => '当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，统一进入任务中心待确认区核对后一键或编辑入账。';
@@ -11996,7 +12051,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskRunningHintReview => '完成后将放入待确认区，可安全离开当前页';
 
   @override
-  String get aiTaskRunningHintAuto => '完成后将自动入账并通知，可安全离开当前页';
+  String get aiTaskRunningHintAuto => '可以离开当前页。完成后自动入账并通知，如有疑似重复，整批待确认。';
 
   @override
   String get aiTaskQueueSerialHint => '串行执行，保护本机内存稳定';
@@ -12143,7 +12198,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskToastQueuedReview => '已转入后台识别，完成后将放入待确认区';
 
   @override
-  String get aiTaskToastQueuedAuto => '已转入后台识别，完成后将自动记账并通知';
+  String get aiTaskToastQueuedAuto => '已转入后台。如有疑似重复，整批待确认，否则自动入账并通知。';
 
   @override
   String aiTaskToastConfirmedCount(int count) {
@@ -12615,6 +12670,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recordingDebtRepay => '偿还本金';
+
+  @override
+  String get repaymentLabel => '还款';
+
+  @override
+  String get markAsRepayment => '标记为还款';
+
+  @override
+  String get markAsRepaymentHint => '转入信用卡时默认勾选，可取消。';
 
   @override
   String get recordingDebtCollect => '收回本金';
@@ -15020,6 +15084,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String importCompleted(Object cancelled, Object fail, Object ok) {
     return '匯入完成$cancelled：成功 $ok 條，失敗 $fail 條';
+  }
+
+  @override
+  String importDuplicateTransactions(int count) {
+    return '跳過 $count 筆已記錄的帳單';
   }
 
   @override
@@ -18682,6 +18751,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get autoBookingUndone => '已撤銷這筆自動記帳';
+
+  @override
+  String get autoBookingUnlock => '請解鎖後再撤銷這筆帳單';
+
+  @override
   String get autoBillingNotifySuccessSingleBodyDefault => '已自動建立記錄';
 
   @override
@@ -21326,6 +21401,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get budgetSetupAction => '去設置';
 
   @override
+  String get cloudSyncRestorePending => '正在還原雲端資料，已暫停上傳。請稍後重試同步。';
+
+  @override
+  String cloudSyncPageFailed(int changeId) {
+    return '同步未完成，變更 #$changeId 未能儲存。已保留進度，請重試。';
+  }
+
+  @override
   String cloudSyncPushConflicts(int count) {
     return '發現 $count 項版本衝突。';
   }
@@ -21374,7 +21457,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get syncHealthHasDiff => '偵測到差異，已自動同步';
+  String get syncHealthHasDiff => '本機與雲端資料仍有差異';
 
   @override
   String get syncHealthInSync => '本地與雲端一致';
@@ -22941,7 +23024,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get importAccountCurrencyPreview => '確認帳戶幣種';
 
   @override
-  String get importAccountCurrencyPreviewHint => '根據帳單幣種建立或複用帳戶；同名多幣種及已有帳戶衝突會按幣種拆分，不修改舊帳戶。缺失幣種繼承已有帳戶，否則使用可確定的帳戶幣種或帳本幣種。';
+  String get importAccountCurrencyPreviewHint => '按幣種建立或複用帳戶，同名多幣種會拆分，舊帳戶不變。缺失幣種時依序參考已有帳戶、可確定的帳戶幣種與帳本幣種。當天明細相同的帳單逐筆比對，優先跳過時間最接近的一筆。';
 
   @override
   String get importCurrencyInvalid => '幣種無效，請修正對應行：';
@@ -24990,6 +25073,42 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get creditStatementAllocationHelp => '出帳後轉入本卡的款項預設抵扣本期，退款預設不抵扣。可修改每筆計入本期的金額，跨期或溢繳部分填 0 或扣除後填寫。僅儲存在本機，不修改原帳單。';
 
   @override
+  String get creditStatementActual => '實際出帳';
+
+  @override
+  String get creditStatementEstimate => '流水估算';
+
+  @override
+  String get creditStatementEditActual => '填寫實際出帳';
+
+  @override
+  String get creditStatementResetActual => '恢復估算';
+
+  @override
+  String get creditStatementConfirmPaid => '確認已還清';
+
+  @override
+  String get creditStatementUndoPaid => '撤銷還清確認';
+
+  @override
+  String get creditStatementConfirmedPaid => '已確認還清';
+
+  @override
+  String get creditStatementActualRemaining => '本期待還';
+
+  @override
+  String get creditStatementAdjustmentScope => '僅對本機本期帳單生效，不修改交易或帳戶餘額。';
+
+  @override
+  String get creditStatementAmountHelp => '請填銀行出帳時的總額。已歸屬本期的還款會自動抵扣。';
+
+  @override
+  String get creditStatementPaidHelp => '確認銀行帳單已結清後，本期待還將顯示為 0，並停止本期提醒。不會新增還款紀錄。';
+
+  @override
+  String get creditStatementInvalidAmount => '請輸入非負金額，最多兩位小數';
+
+  @override
   String get creditStatementApplyAmount => '計入本期';
 
   @override
@@ -25373,10 +25492,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingReviewModeDesc => '關閉時依各自的記帳規則處理';
 
   @override
-  String get smartBillingModeSummaryDefault => '目前生效：前景辨識 · 自動入帳（預設）\n提交後彈窗等待並直接寫入帳本；耗時較久時可點「轉入背景」。';
+  String get smartBillingModeSummaryDefault => '目前生效：前景辨識 · 自動入帳（預設）\n辨識後自動入帳。如有疑似重複，整批轉為待確認。等待時可點「轉入背景」。';
 
   @override
-  String get smartBillingModeSummaryBgAuto => '目前生效：背景靜默執行 · 自動入帳\n提交後立即返回原頁，背景完成自動記帳並通知；異常項留存任務中心可重試。';
+  String get smartBillingModeSummaryBgAuto => '目前生效：背景靜默執行 · 自動入帳\n完成後通知。如有疑似重複，整批轉為待確認。失敗的任務可在任務中心重試。';
 
   @override
   String get smartBillingModeSummaryFgReview => '目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫入帳本，統一進入任務中心待確認區核對後一鍵或編輯入帳。';
@@ -25538,7 +25657,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiTaskRunningHintReview => '完成後將放入待確認區，可安全離開目前頁面';
 
   @override
-  String get aiTaskRunningHintAuto => '完成後將自動入帳並通知，可安全離開目前頁面';
+  String get aiTaskRunningHintAuto => '可以離開目前頁面。完成後自動入帳並通知，如有疑似重複，整批待確認。';
 
   @override
   String get aiTaskQueueSerialHint => '串行執行，保護本機記憶體穩定';
@@ -25685,7 +25804,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiTaskToastQueuedReview => '已轉入背景辨識，完成後將放入待確認區';
 
   @override
-  String get aiTaskToastQueuedAuto => '已轉入背景辨識，完成後將自動記帳並通知';
+  String get aiTaskToastQueuedAuto => '已轉入背景。如有疑似重複，整批待確認，否則自動入帳並通知。';
 
   @override
   String aiTaskToastConfirmedCount(int count) {
@@ -26157,6 +26276,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingDebtRepay => '償還本金';
+
+  @override
+  String get repaymentLabel => '還款';
+
+  @override
+  String get markAsRepayment => '標記為還款';
+
+  @override
+  String get markAsRepaymentHint => '轉入信用卡時預設勾選，可取消。';
 
   @override
   String get recordingDebtCollect => '收回本金';

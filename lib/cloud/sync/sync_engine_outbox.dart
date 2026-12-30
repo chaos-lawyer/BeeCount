@@ -42,7 +42,12 @@ extension _SyncEngineOutbox on SyncEngine {
               db.localChanges.entitySyncId.equals(change.entitySyncId) &
               db.localChanges.receiptScope.equals(_receiptScope) &
               db.localChanges.confirmedChangeId
-                  .isBiggerOrEqualValue(change.changeId))
+                  .isBiggerOrEqualValue(change.changeId) &
+              // Reapply the exact event once the journal catches up, so any
+              // references absent from the recent batch are now resolved.
+              (db.localChanges.action.equals(ChangeTracker.recentPullAction).not() |
+                  db.localChanges.confirmedChangeId
+                      .isBiggerThanValue(change.changeId)))
           ..limit(1))
         .getSingleOrNull();
     if (confirmed != null) return true;

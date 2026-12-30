@@ -4,11 +4,13 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/account/account_detail_page.dart';
 import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
+import 'package:beecount/pages/shared/transactions/bindings/transaction_tile.dart';
 import 'package:beecount/pages/transaction/detail/bindings/transaction_detail_controls.dart';
 import 'package:beecount/pages/transaction/detail/bindings/transaction_detail_data.dart';
 import 'package:beecount/pages/transaction/reimbursement/reimbursement_batch_page.dart';
 import 'package:beecount/pages/transaction/reimbursement/reimbursement_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/month_range.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:drift/native.dart';
@@ -22,6 +24,26 @@ void main() {
   late LocalRepository repo;
   late int original, firstReceipt, refund, purchase, bank;
   final arrival = DateTime(2026, 12, 22, 12, 30);
+
+  Future<int> receive(String origin, String id, double amount,
+          {bool isRefund = false, int ledgerId = 1, double? converted}) =>
+      repo.addTransaction(
+          ledgerId: ledgerId,
+          type: 'income',
+          accountId: ledgerId == 1 ? bank : null,
+          currencyCode: converted == null ? null : 'USD',
+          nativeAmount: converted,
+          amount: amount,
+          happenedAt:
+              isRefund ? arrival.subtract(const Duration(hours: 1)) : arrival,
+          syncId: id,
+          excludeFromStats: true,
+          excludeFromBudget: true,
+          financialDetailsJson: FinancialDetails(
+            originalTransactionId: origin,
+            settlementKind: isRefund ? 'refund' : 'reimbursement_receipt',
+            reimbursementBatchId: isRefund ? null : 'trip',
+          ).toStorage());
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'auto_sync': false});
@@ -48,23 +70,6 @@ void main() {
               FinancialDetails(reimbursable: advance).toStorage());
     }
 
-    Future<int> receive(String origin, String id, double amount,
-            {bool isRefund = false}) =>
-        repo.addTransaction(
-            ledgerId: 1,
-            type: 'income',
-            accountId: bank,
-            amount: amount,
-            happenedAt:
-                isRefund ? arrival.subtract(const Duration(hours: 1)) : arrival,
-            syncId: id,
-            excludeFromStats: true,
-            excludeFromBudget: true,
-            financialDetailsJson: FinancialDetails(
-              originalTransactionId: origin,
-              settlementKind: isRefund ? 'refund' : 'reimbursement_receipt',
-              reimbursementBatchId: isRefund ? null : 'trip',
-            ).toStorage());
     original =
         await expense('train', '交通', '去程车票', 125.80, DateTime(2026, 11, 9));
     await expense('hotel', '住宿', '研讨会酒店', 288, DateTime(2026, 11, 10));
@@ -92,7 +97,11 @@ void main() {
   }
 
   Future<void> open(WidgetTester t,
-      {bool clipped = false, bool center = false, Account? account}) async {
+      {bool clipped = false,
+      bool center = false,
+      Account? account,
+      DateRange? period,
+      Widget? list}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(390, 820);
     addTearDown(t.view.resetPhysicalSize);
@@ -119,15 +128,17 @@ void main() {
               : center
                   ? const ReimbursementPage(ledgerId: 1)
                   : Scaffold(
-                      body: TransactionList(
-                      ledgerId: 1,
-                      hideAmounts: false,
-                      transactionsWithDetails: preview.rows,
-                      sourceReady: !clipped,
-                      previewDayTotals: preview.dayTotals,
-                      previewReimbursementTotals:
-                          preview.reimbursementDayTotals,
-                    )),
+                      body: list ??
+                          TransactionList(
+                            ledgerId: 1,
+                            hideAmounts: false,
+                            transactionsWithDetails: preview.rows,
+                            sourceReady: !clipped,
+                            visiblePeriod: period,
+                            previewDayTotals: preview.dayTotals,
+                            previewReimbursementTotals:
+                                preview.reimbursementDayTotals,
+                          )),
         )));
   }
 
@@ -208,7 +219,13 @@ void main() {
     await open(t);
     final title = find.text('退款 · 图书', skipOffstage: false);
     await waitFor(t, title);
-    expect(find.text('已全额退款', skipOffstage: false), findsOneWidget);
+    expect(
+        t
+            .widget<BeeTransactionRow>(find.widgetWithText(
+                BeeTransactionRow, '已全额退款',
+                skipOffstage: false))
+            .amount,
+        '0.00');
     expect(
         t
             .widget<BeeTransactionRow>(find.widgetWithText(
@@ -237,6 +254,123 @@ void main() {
                 find.byType(TransactionDetailControls))
             .transactionId,
         refund);
+    await close(t);
+  });
+
+  testWidgets('原单跨月累计退款，报销到账仅抵待收，未退款垫付保持原额', (t) async {
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 100,
+        happenedAt: DateTime(2026, 11, 30),
+        syncId: 'trip-expense',
+        financialDetailsJson:
+            const FinancialDetails(reimbursable: true).toStorage());
+    await receive('trip-expense', 'trip-return-a', 20.50, isRefund: true);
+    await receive('trip-expense', 'trip-return-b', 5.75, isRefund: true);
+    await receive('trip-expense', 'trip-receipt', 11.25);
+    await open(t, period: periodForLabel(2026, 11, 1));
+    final adjusted = find.byWidgetPredicate(
+        (w) => w is BeeTransactionRow && w.statusLabels.contains('待收 62.50'),
+        skipOffstage: false);
+    await waitFor(t, adjusted);
+    final row = t.widget<BeeTransactionRow>(adjusted);
+    expect(row.amount, '73.75');
+    expect(row.statusLabels, ['部分到账', '待收 62.50']);
+    expect(
+        t
+            .widgetList<BeeTransactionRow>(
+                find.byType(BeeTransactionRow, skipOffstage: false))
+            .map((row) => row.amount),
+        unorderedEquals(['73.75', '35.70', '288.00', '125.80']));
+    await close(t);
+  });
+
+  testWidgets('截断预览只显示原单，跨页读取本账本退款并响应增删，超退不显示负数', (t) async {
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 10,
+        happenedAt: arrival.add(const Duration(days: 1)),
+        syncId: 'preview');
+    await receive('preview', 'local-return', 2.50, isRefund: true);
+    await receive('preview', 'another-ledger', 5, isRefund: true, ledgerId: 2);
+    await open(t, clipped: true);
+    final partial = find.text('−7.50', findRichText: true, skipOffstage: false);
+    await waitFor(t, partial);
+    expect(find.byType(BeeTransactionRow, skipOffstage: false), findsOneWidget);
+    final over = await receive('preview', 'over', 8, isRefund: true);
+    await waitFor(t, find.text('已全额退款', skipOffstage: false));
+    expect(
+        t
+            .widget<BeeTransactionRow>(
+                find.byType(BeeTransactionRow, skipOffstage: false))
+            .amount,
+        '0.00');
+    await (db.delete(db.transactions)..where((tx) => tx.id.equals(over))).go();
+    await waitFor(t, partial);
+    await close(t);
+  });
+
+  testWidgets('只读搜索结果按原币累计退款并沿用原单汇率，不重复扣优惠，隐私同时遮盖两种金额和已退额', (t) async {
+    final id = await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 12,
+        currencyCode: 'USD',
+        nativeAmount: 85.20,
+        happenedAt: DateTime(2026, 11, 3),
+        syncId: 'foreign',
+        excludeFromStats: true,
+        financialDetailsJson:
+            const FinancialDetails(discount: 200).toStorage());
+    await receive('foreign', 'a', 1.50, isRefund: true, converted: 10.70);
+    await receive('foreign', 'b', 4.50, isRefund: true, converted: 32.50);
+    final before = (await repo.getTransactionById(id))!;
+    await open(t,
+        list: TransactionTileBinding(
+            row: (t: before, category: null, account: null, toAccount: null),
+            tags: const [],
+            attachmentCount: 0,
+            allowManagement: false,
+            baseCurrency: 'CNY',
+            onReturned: () {}));
+    await waitFor(t, find.text('≈ ¥42.60'));
+    expect(find.text(r'−US$6.00', findRichText: true), findsOneWidget);
+    final row = find.byType(BeeTransactionRow);
+    expect(t.widget<BeeTransactionRow>(row).statusLabels,
+        unorderedEquals(['已退 6.00', '不计收支']));
+    final container = ProviderScope.containerOf(t.element(row), listen: false);
+    container.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(find.text('••••', findRichText: true), findsNWidgets(2));
+    expect(find.textContaining('6.00', findRichText: true), findsNothing);
+    expect(find.textContaining('42.60', findRichText: true), findsNothing);
+    expect(t.widget<BeeTransactionRow>(row).statusLabels, contains('已退款'));
+    expect(await repo.getTransactionById(id), before);
+    await close(t);
+  });
+
+  testWidgets('外币退款仅在折算净额时舍入到分，恰好半分进位，保留原快照精度', (t) async {
+    for (final snapshot in [72.35, 72.349]) {
+      final id = 'usd-$snapshot';
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 10,
+          currencyCode: 'USD',
+          nativeAmount: snapshot,
+          happenedAt: DateTime(2026, 10, 31),
+          syncId: id);
+      await receive(id, 'return-$id', 1, isRefund: true, converted: 7.25);
+    }
+    await open(t, period: periodForLabel(2026, 10, 1));
+    final rows = find.byType(BeeTransactionRow, skipOffstage: false);
+    await waitFor(t, rows);
+    final items = t.widgetList<BeeTransactionRow>(rows);
+    expect(items.map((row) => row.amount), [r'−US$9.00', r'−US$9.00']);
+    expect(items.map((row) => row.converted),
+        unorderedEquals(['≈ ¥65.12', '≈ ¥65.11']));
     await close(t);
   });
 

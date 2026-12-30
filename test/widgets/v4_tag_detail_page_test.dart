@@ -1,6 +1,7 @@
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/tag/tag_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
@@ -8,6 +9,7 @@ import 'package:beecount/pages/shared/transactions/transaction_day_card_row.dart
 import 'package:beecount/pages/tag/detail/bindings/tag_detail.dart';
 import 'package:beecount/pages/tag/detail/widgets/tag_detail_sections.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -47,6 +49,8 @@ void main() {
     cash = await repo.createAccount(ledgerId: 1, name: '现金');
     bank = await repo.createAccount(ledgerId: 1, name: '银行卡');
     container = ProviderContainer(overrides: [
+      recordingClockProvider
+          .overrideWithValue(() => DateTime(2026, 12, 30, 21, 15, 23)),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo)
     ]);
@@ -128,6 +132,64 @@ void main() {
   BeeResourceHero hero(WidgetTester t) =>
       t.widget<BeeResourceHero>(find.byType(BeeResourceHero));
 
+  testWidgets('标签日头按原始汇率区分待报销与净支出，关联到账无需同一标签', (tester) async {
+    final day = DateTime(2026, 1, 8);
+    Future<String> pay(double amount, {bool pending = false}) async {
+      final id = await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          categoryId: food,
+          amount: amount,
+          currencyCode: 'USD',
+          nativeAmount: amount * 7,
+          happenedAt: day,
+          excludeFromStats: pending,
+          financialDetailsJson:
+              FinancialDetails(reimbursable: pending).toStorage());
+      await repo.addTagToTransaction(transactionId: id, tagId: tag);
+      return (await repo.getTransactionById(id))!.syncId!;
+    }
+
+    Future<int> receive(String origin, double amount, String kind) =>
+        repo.addTransaction(
+            ledgerId: 1,
+            type: 'income',
+            amount: amount,
+            currencyCode: 'USD',
+            nativeAmount: amount * 8,
+            happenedAt: DateTime(2026, 2, 4),
+            financialDetailsJson: FinancialDetails(
+                    originalTransactionId: origin, settlementKind: kind)
+                .toStorage());
+
+    final advance = await pay(10, pending: true);
+    await receive(advance, 1, 'refund');
+    await receive(advance, 3, 'reimbursement_receipt');
+    await receive(await pay(20), 5, 'refund');
+    await open(tester, size: const Size(430, 1500));
+    DaySectionHeader header() =>
+        tester.widget<DaySectionHeader>(find.byType(DaySectionHeader));
+    expect((header().expense, header().advances), (105.0, 42.0));
+    expect((header().income, header().receipts), (0.0, 0.0));
+    expect(section(tester).stats.requireValue.expense, 140);
+    await receive(advance, 2, 'reimbursement_receipt');
+    await tester.pumpAndSettle();
+    expect(header().advances, 28);
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(header().advances, 0);
+    expect(
+        tester
+            .widget<BeeTransactionDayHeader>(
+                find.byType(BeeTransactionDayHeader))
+            .totals,
+        isEmpty);
+    await close(tester);
+    // Drain Drift stream cancellation before leaving the widget test clock.
+    container.dispose();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('按标签分日，转账与不计收支只显示明细，隐藏金额时日头不透露收支', (tester) async {
     final date = DateTime(2026, 1, 1);
     final previous = DateTime(2025, 12, 31, 23, 59);
@@ -160,7 +222,7 @@ void main() {
     final editor = tester
         .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
     expect(editor.initialTagIds, [tag]);
-    expect(editor.initialDate, DateUtils.dateOnly(previous));
+    expect(editor.initialDate, DateTime(2025, 12, 31, 21, 15, 23));
     await close(tester);
   });
 

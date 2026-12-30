@@ -137,21 +137,12 @@ class _CloudSharedSyncControlsState
       await engine.syncMyProfile();
 
       if (!active()) return;
-      var report = await engine.checkSyncHealth(ledgerId: ledgerId);
+      final report = await engine.checkSyncHealth(ledgerId: ledgerId);
       if (!active()) return;
       setState(() => _latestReport = report);
 
-      if (report.needsBackfill) {
-        final backfilled =
-            await engine.backfillUntrackedEntities(ledgerId: ledgerId);
-        logger.info('CloudSyncPage',
-            '_onRefresh: backfill 补写 $backfilled 条 sync_change');
-        if (backfilled > 0 && active()) {
-          report = await engine.checkSyncHealth(ledgerId: ledgerId);
-          if (active()) setState(() => _latestReport = report);
-        }
-      }
-
+      // 恢复尚未完成时，计数差异不能证明有本地新增。只请求常规同步，
+      // 由引擎统一决定何时可补登旧版数据。
       if (report.hasDiff && active()) {
         setState(() => _autoSyncing = true);
         try {

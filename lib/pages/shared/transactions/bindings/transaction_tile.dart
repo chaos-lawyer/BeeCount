@@ -105,9 +105,8 @@ class TransactionTileBinding extends ConsumerWidget {
         baseCurrencyCode: baseCurrency,
         alwaysShowCurrency: allLedgers,
         canDelete: allowManagement ?? canDelete,
-        title: transfer && (t.note?.isEmpty ?? true)
-            ? l.transferTitle
-            : t.note ?? '',
+        title: t.note ?? '',
+        transferToCreditCard: row.toAccount?.type == 'credit_card',
         categoryName: transfer ? null : name,
         accountName: !accountsEnabled
             ? null

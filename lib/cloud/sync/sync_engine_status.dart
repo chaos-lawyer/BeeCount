@@ -37,6 +37,22 @@ extension SyncEngineHealthChecks on SyncEngine {
     return row.read<int>('count');
   }
 
+  /// 同一条查询统计当前账本和全部账本，不把每笔交易读到 Dart。
+  /// COUNT 忽略 NULL，交易和预算因此只统计有 syncId 的行。
+  Future<(int, int)> _healthCounts(
+    d.JoinedSelectStatement query,
+    d.Expression<String> key,
+    d.Expression<bool> inLedger, {
+    bool distinct = false,
+  }) async {
+    final current = d.CaseWhenExpression<String>(
+      cases: [d.CaseWhen(inLedger, then: key)],
+    ).count(distinct: distinct);
+    final total = key.count(distinct: distinct);
+    final row = await (query..addColumns([current, total])).getSingle();
+    return (row.read(current)!, row.read(total)!);
+  }
+
   /// 云同步页下拉刷新时用:对比本地 Drift 和 server `/read/ledgers/<id>/stats`
   /// 返回的计数,如果有差异就返回 hasDiff=true,UI 据此决定是否触发一次
   /// auto sync。server 端计数来源跟 web 实际展示一致(从最新 snapshot 读),
@@ -50,50 +66,24 @@ extension SyncEngineHealthChecks on SyncEngine {
     }
     final serverLedgerId = ledger.syncId ?? ledger.id.toString();
 
-    // ---------- 本地 per-ledger ----------
-    // 只数有 syncId 的行,跟服务端口径对齐 —— 没 syncId 的行无法 push,
-    // 云端不会有对应记录,统计它们会造成永久假阳性"本地比云端多"。
-    final ledgerTxRows = await (db.select(db.transactions)
-          ..where((t) => t.ledgerId.equals(ledgerId))
-          ..where((t) => t.syncId.isNotNull()))
-        .get();
-    final localLedgerTx = ledgerTxRows.length;
-    final ledgerTxIds = ledgerTxRows.map((t) => t.id).toList();
-    // 本地交易附件:transaction_attachments 每 tx 一行 = server 端
-    // attachment_kind='transaction' 的物理文件数。分类自定义图标独立统计
-    // (见下面 localCategoryAttachments)。
-    // 多笔交易可共享同一附件:已上传的按 cloudSha256 去重(server 端同样按
-    // sha256 去重存 1 行)，未上传的按 fileName(各行独立)。避免把共享同一张图
-    // 的 N 笔交易算成 N 个附件。
-    int localLedgerAttachments = 0;
-    if (ledgerTxIds.isNotEmpty) {
-      final atts = await (db.select(db.transactionAttachments)
-            ..where((a) => a.transactionId.isIn(ledgerTxIds)))
-          .get();
-      localLedgerAttachments =
-          atts.map((a) => a.cloudSha256 ?? a.fileName).toSet().length;
-    }
-    final localLedgerBudgets = (await (db.select(db.budgets)
-              ..where((b) => b.ledgerId.equals(ledgerId))
-              ..where((b) => b.syncId.isNotNull()))
-            .get())
-        .length;
+    final tx = db.transactions;
+    final (localLedgerTx, localTotalTx) = await _healthCounts(
+        db.selectOnly(tx), tx.syncId, tx.ledgerId.equals(ledgerId));
+    final budgets = db.budgets;
+    final (localLedgerBudgets, localTotalBudgets) = await _healthCounts(
+        db.selectOnly(budgets), budgets.syncId, budgets.ledgerId.equals(ledgerId));
 
-    // ---------- 本地 全量 ----------
-    final localTotalTx = (await (db.select(db.transactions)
-              ..where((t) => t.syncId.isNotNull()))
-            .get())
-        .length;
-    // 全量交易附件 = 所有 tx 附件(分类图标不算)，同样按 cloudSha256 去重
-    final localTotalAttachments =
-        (await db.select(db.transactionAttachments).get())
-            .map((a) => a.cloudSha256 ?? a.fileName)
-            .toSet()
-            .length;
-    final localTotalBudgets = (await (db.select(db.budgets)
-              ..where((b) => b.syncId.isNotNull()))
-            .get())
-        .length;
+    // 本账本只数已分配 syncId 的交易的附件，全部账本仍包含所有附件。
+    // 已上传按 sha256 去重，未上传按文件名去重。子查询避免大量 IN 占位符。
+    final attachments = db.transactionAttachments;
+    final ledgerTxIds = _transactionIdsForLedger(ledgerId)
+      ..where(tx.syncId.isNotNull());
+    final (localLedgerAttachments, localTotalAttachments) = await _healthCounts(
+      db.selectOnly(attachments),
+      d.coalesce([attachments.cloudSha256, attachments.fileName]),
+      attachments.transactionId.isInQuery(ledgerTxIds),
+      distinct: true,
+    );
 
     // ---------- 本地 分类自定义图标 ----------
     // user-global,不分账本。跟 server attachment_kind='category_icon' 对齐。
@@ -170,91 +160,87 @@ extension SyncEngineHealthChecks on SyncEngine {
     }
   }
 
-  /// 为"绕过 changeTracker 插入"的本地 tag / account / category / budget
-  /// 补写 `create` 变更记录,让后续 push 能把它们推到云端。
-  ///
-  /// 典型场景:早期的种子代码(TagSeedService)直接 `db.into(...).insert()`,
-  /// 不经 `LocalRepository.createTag` → 这批标签永远不会被 push。
-  /// `checkSyncHealth` 检测到 `localTags > remoteTags` 且 `unpushed == 0` 时
-  /// 调这个方法 backfill 一次,再触发 sync 就能把种子标签送上云。
-  ///
-  /// 幂等:只对没有对应 sync_change 记录的实体补写 create。重复调用是安全的。
+  /// 仅修复已有同步历史、但曾绕过 ChangeTracker 创建的本地字典。
+  /// 首次注册的上传由正常同步流程负责。恢复尚未完成时，计数差异可能
+  /// 只是还没拉到远端删除记录，不能据此把本地种子登记为新增。
   Future<int> backfillUntrackedEntities({required int ledgerId}) async {
-    final allUnpushed =
-        await changeTracker.getUnpushedChangesForLedger(ledgerId);
-    final allPushedIds =
-        <String>{}; // syncId 集合 —— unpushed 的先留着,判断"从未写过 change"用的是下面的专用查询
-    for (final c in allUnpushed) {
-      allPushedIds.add(c.entitySyncId);
+    if (ledgerId <= 0 ||
+        await appCursor._readRestoreCursor() != null ||
+        await appCursor.read() == 0) {
+      return 0;
     }
-    // 用 change_tracker 的 hasAnyChangeForEntity(若有) / 直接查 local_changes 表。
-    // 这里用更稳妥的方式:对每个 entity 调 recordChange,recordChange 自身会
-    // 判断"同 entitySyncId + action 是否已经存在",不会造成重复(依赖
-    // ChangeTracker 的 upsert 语义,若没有就是直接 insert,重复的会被 unique
-    // 约束拦住 —— 重复 insert catch 住 = 无害重复)。
-    int backfilled = 0;
 
-    // Tags
-    final tags = await db.select(db.tags).get();
-    for (final tag in tags) {
-      if (tag.syncId == null || tag.syncId!.isEmpty) continue;
-      if (allPushedIds.contains(tag.syncId)) continue;
-      try {
+    return _registerUntrackedDictionary(legacyUpload: false);
+  }
+
+  /// 仅正常首推处理旧版迁移缺失的 ID，手动补登不生成新 ID。
+  Future<int> _registerUntrackedDictionary({required bool legacyUpload}) {
+    return db.transaction(() async {
+      if (!legacyUpload &&
+          (_pullInFlight != null ||
+              _fullPullInFlight.isNotEmpty ||
+              _userGlobalPushInFlight != null)) {
+        return 0;
+      }
+      // 字典属于用户。已拉取的标记、已推送的回执、旧版非零账本记录
+      // 和尚在排队的本地编辑都算已登记，不能再写一条 create。
+      final changes = db.localChanges;
+      final history = await (db.selectOnly(changes, distinct: true)
+            ..addColumns([changes.entityType, changes.entitySyncId])
+            ..where(changes.entityType.isIn(['account', 'category', 'tag'])))
+          .get();
+      final known = {
+        for (final row in history)
+          (row.read(changes.entityType)!, row.read(changes.entitySyncId)!),
+      };
+      var backfilled = 0;
+      Future<void> register(String type, int id, String? syncId) async {
+        if (syncId == null || syncId.isEmpty || !known.add((type, syncId))) {
+          return;
+        }
         await changeTracker.recordUserGlobalChange(
-          entityType: 'tag',
-          entityId: tag.id,
-          entitySyncId: tag.syncId!,
-          action: 'create',
+          entityType: type,
+          entityId: id,
+          entitySyncId: syncId,
+          action: legacyUpload ? 'upsert' : 'create',
         );
         backfilled++;
-      } catch (e) {
-        // 已存在的 change 会撞唯一约束,忽略即可。
-        logger.debug('SyncEngine', 'backfill tag ${tag.syncId} skip: $e');
       }
-    }
 
-    // Accounts
-    final accounts = await db.select(db.accounts).get();
-    for (final acc in accounts) {
-      if (acc.syncId == null || acc.syncId!.isEmpty) continue;
-      if (allPushedIds.contains(acc.syncId)) continue;
-      try {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'account',
-          entityId: acc.id,
-          entitySyncId: acc.syncId!,
-          action: 'create',
-        );
-        backfilled++;
-      } catch (e) {
-        logger.debug('SyncEngine', 'backfill account ${acc.syncId} skip: $e');
+      for (final tag in await db.select(db.tags).get()) {
+        var syncId = tag.syncId;
+        if (legacyUpload && syncId == null) {
+          syncId = _uuid.v4();
+          await (db.update(db.tags)..where((row) => row.id.equals(tag.id)))
+              .write(TagsCompanion(syncId: d.Value(syncId)));
+        }
+        await register('tag', tag.id, syncId);
       }
-    }
-
-    // Categories（按 level 升序回填，确保一级父分类先于二级子分类推送）
-    final categories = await db.select(db.categories).get()
-      ..sort((a, b) {
-        final cmp = a.level.compareTo(b.level);
-        return cmp != 0 ? cmp : a.id.compareTo(b.id);
-      });
-    for (final cat in categories) {
-      if (cat.syncId == null || cat.syncId!.isEmpty) continue;
-      if (allPushedIds.contains(cat.syncId)) continue;
-      try {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'category',
-          entityId: cat.id,
-          entitySyncId: cat.syncId!,
-          action: 'create',
-        );
-        backfilled++;
-      } catch (e) {
-        logger.debug('SyncEngine', 'backfill category ${cat.syncId} skip: $e');
+      for (final account in await db.select(db.accounts).get()) {
+        var syncId = account.syncId;
+        if (legacyUpload && syncId == null) {
+          syncId = _uuid.v4();
+          await (db.update(db.accounts)..where((row) => row.id.equals(account.id)))
+              .write(AccountsCompanion(syncId: d.Value(syncId)));
+        }
+        await register('account', account.id, syncId);
       }
-    }
-
-    logger.info('SyncEngine',
-        'backfillUntrackedEntities: 共补写 $backfilled 条 sync_change');
-    return backfilled;
+      final categories = await (db.select(db.categories)
+            ..orderBy([
+              (c) => d.OrderingTerm.asc(c.level),
+              (c) => d.OrderingTerm.asc(c.id),
+            ]))
+          .get();
+      for (final category in categories) {
+        var syncId = category.syncId;
+        if (legacyUpload && syncId == null) {
+          syncId = _uuid.v4();
+          await (db.update(db.categories)..where((row) => row.id.equals(category.id)))
+              .write(CategoriesCompanion(syncId: d.Value(syncId)));
+        }
+        await register('category', category.id, syncId);
+      }
+      return backfilled;
+    });
   }
 }

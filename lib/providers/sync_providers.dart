@@ -552,6 +552,11 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     //     回写本地 Riverpod state + SharedPreferences。
     final eventSub = engine.events.listen((event) {
       switch (event) {
+        case RecentTransactionsApplied():
+          // 先让首页读取本地交易，历史补齐前不宣布同步完成。
+          ref.read(homeSwitchToStreamProvider.notifier).state++;
+          ref.read(syncGenerationProvider.notifier).state++;
+          ref.read(calendarRefreshProvider.notifier).state++;
         case PullCompleted(:final applied):
           // pulled=0 是大量"空 sync"场景的常态:WS 重连、connectivity 恢复、
           // 自我推送回声被过滤掉、profile_change 触发的 pull、新设备首次绑定
@@ -801,8 +806,9 @@ final syncServiceProvider = Provider<SyncService>((ref) {
             if (newLedgerCount > 0) {
               ref.read(ledgerListRefreshProvider.notifier).state++;
               logger.info('SyncProvider', '从 server 拉回 $newLedgerCount 个新账本');
-              await hydrateNewLedgers(existingSyncIds);
             }
+            // 同名初始账本也会获得云端 ID，但不会计入 inserted。
+            await hydrateNewLedgers(existingSyncIds);
           } catch (e, st) {
             logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
           }
@@ -848,8 +854,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
           if (inserted > 0) {
             ref.read(ledgerListRefreshProvider.notifier).state++;
             logger.info('SyncProvider', '从 server 拉回 $inserted 个新账本');
-            await hydrateNewLedgers(existingSyncIds);
           }
+          await hydrateNewLedgers(existingSyncIds);
         } catch (e, st) {
           logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
         }

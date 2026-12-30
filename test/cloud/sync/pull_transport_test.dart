@@ -26,15 +26,25 @@ class _PullProvider extends FakeBeeCountCloudProvider {
   final BeeCountCloudStorageService transport;
   @override
   Future<BeeCountCloudPullResult> pullChanges(
-          {int? since, int limit = 1000, bool persistCursor = true}) =>
+          {int? since,
+          int limit = 1000,
+          int recentLimit = 0,
+          bool persistCursor = true}) =>
       transport.pullChanges(
-          since: since, limit: limit, persistCursor: persistCursor);
+          since: since,
+          limit: limit,
+          recentLimit: recentLimit,
+          persistCursor: persistCursor);
 
   @override
   Future<BeeCountCloudPullResult> pullRestorePage(
-          {required int since, required int limit}) =>
+          {required int since, required int limit, int recentLimit = 0}) =>
       transport.pullChanges(
-          since: since, limit: limit, restoring: true, persistCursor: false);
+          since: since,
+          limit: limit,
+          recentLimit: recentLimit,
+          restoring: true,
+          persistCursor: false);
 }
 
 Future<void> _disconnect(HttpRequest request,
@@ -74,6 +84,7 @@ void main() {
   int? partialStatus;
   var twoPages = false;
   int? emptyCursor;
+  Object? recent;
   late List<int> ports;
   Future<void> Function()? observeSecondPage;
 
@@ -84,6 +95,7 @@ void main() {
     reset = false;
     twoPages = false;
     emptyCursor = null;
+    recent = null;
     partialStatus = null;
     observeSecondPage = null;
     closedConnections = 0;
@@ -119,6 +131,7 @@ void main() {
       request.response.write(jsonEncode({
         'server_cursor': twoPages && !secondPage ? 17 : 18,
         'has_more': twoPages && !secondPage,
+        if (recent != null) 'recent_changes': recent,
         'changes': [
           {
             'change_id': twoPages && !secondPage ? 17 : 18,
@@ -138,6 +151,124 @@ void main() {
 
   Future<BeeCountCloudPullResult> pull() => storage.pullChanges(
       since: 17, limit: 500, restoring: true, persistCursor: false);
+
+  const preview = {
+    'change_id': 19500,
+    'ledger_id': 'recent-book',
+    'entity_type': 'transaction',
+    'entity_sync_id': 'recent-id',
+    'action': 'upsert',
+    'updated_by_device_id': 'other-device',
+    'updated_at': '2026-12-30T10:12:00Z',
+    'payload': {'amount': 92.10, 'note': '午饭'},
+  };
+
+  test('recent pull is opt-in on both SDK paths and never advances the cursor',
+      () async {
+    final base = 'http://127.0.0.1:${server.port}/self-hosted';
+    final auth = BeeCountCloudAuthService(baseUrl: base, apiPrefix: '/api/v1');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        auth.sessionStorageKey,
+        jsonEncode({
+          'userId': 'test-user-id',
+          'accessToken': 'qa',
+          'refreshToken': 'qa-refresh',
+          'accessTokenExpiresAt': DateTime.now()
+              .toUtc()
+              .add(const Duration(hours: 1))
+              .toIso8601String(),
+          'deviceId': 'test-device-id',
+        }));
+    auth.dispose();
+    final provider = BeeCountCloudProvider();
+    addTearDown(provider.dispose);
+    await provider.initialize({'baseUrl': base});
+
+    twoPages = true;
+    recent = [preview];
+    final first =
+        await provider.pullChanges(since: 0, limit: 500, recentLimit: 100);
+    expect(requests.single.$2.queryParameters, {
+      'since': '0',
+      'limit': '500',
+      'device_id': 'test-device-id',
+      'recent_limit': '100',
+    });
+    expect(first.serverCursor, 17);
+    expect(first.hasMore, isTrue);
+    expect(first.changes.single.changeId, 17);
+    expect(first.recentChanges.single.toJson(), preview);
+
+    final restore =
+        await provider.pullRestorePage(since: 17, limit: 80, recentLimit: 12);
+    expect(requests.last.$2.queryParameters, {
+      'since': '17',
+      'limit': '80',
+      'restore_device_id': 'test-device-id',
+      'recent_limit': '12',
+    });
+    expect(restore.serverCursor, 18);
+    expect(restore.hasMore, isFalse);
+    expect(restore.changes.single.changeId, 18);
+    expect(restore.recentChanges.single.toJson(), preview);
+
+    // Even a server that keeps sending previews must not change normal pages.
+    final next = await provider.pullChanges(recentLimit: -1);
+    expect(requests.last.$2.queryParameters, {
+      'since': '17',
+      'limit': '1000',
+      'device_id': 'test-device-id',
+    });
+    expect(next.recentChanges, isEmpty);
+    expect(next.changes.single.changeId, 18);
+    await provider.pullChanges();
+    expect(requests.last.$2.queryParameters, {
+      'since': '18',
+      'limit': '1000',
+      'device_id': 'test-device-id',
+    });
+  });
+
+  test('an older server can omit recent changes, including after retry',
+      () async {
+    closedConnections = 1;
+    final page = await storage.pullChanges(
+        since: 17, restoring: true, recentLimit: 100, persistCursor: false);
+    expect(requests, hasLength(2));
+    expect(requests.first, requests.last);
+    expect(requests.first.$2.queryParameters['recent_limit'], '100');
+    expect(page.recentChanges, isEmpty);
+    expect(page.changes.single.changeId, 18);
+    expect(page.serverCursor, 18);
+    expect(page.hasMore, isFalse);
+  });
+
+  test('invalid optional previews cannot corrupt the ordered page or peers',
+      () async {
+    Future<BeeCountCloudPullResult> fetch() async {
+      final page = await storage.pullChanges(since: 17, recentLimit: 100);
+      expect(page.changes.single.entitySyncId, 'item');
+      expect(page.serverCursor, 18);
+      expect(page.hasMore, isFalse);
+      return page;
+    }
+
+    recent = {'wrong': 'not a list'};
+    expect((await fetch()).recentChanges, isEmpty);
+    recent = [
+      null,
+      42,
+      {'change_id': 'bad-id'},
+      {...preview, 'change_id': null},
+      {...preview, 'ledger_id': 3},
+      {...preview, 'updated_at': 123},
+      preview,
+      {...preview, 'updated_by_device_id': false},
+      {...preview, 'payload': 'invalid'},
+    ];
+    expect((await fetch()).recentChanges.single.toJson(), preview);
+  });
 
   (BeeDatabase, SyncEngine) openEngine() {
     final db = BeeDatabase.forTesting(NativeDatabase.memory());
@@ -209,7 +340,11 @@ void main() {
     expect((await db.select(db.tags).get()).map((t) => t.name),
         ['first', 'second']);
     expect(observed, [17, 17, 17]);
-    expect(requests.last, requests[1]);
+    expect(requests[1], requests[2]);
+    expect(requests.map((r) => r.$2.queryParameters['recent_limit']),
+        ['100', null, null, '100']);
+    expect(requests.last.$2.queryParameters,
+        {...requests[1].$2.queryParameters, 'recent_limit': '100'});
     expect(requests.last.$2.queryParameters['restore_device_id'],
         'test-device-id');
   });
@@ -228,6 +363,7 @@ void main() {
       'since': '$finalCursor',
       'limit': '500',
       'device_id': 'test-device-id',
+      'recent_limit': '100',
     });
     expect(await engine.appCursor.read(), finalCursor);
   });

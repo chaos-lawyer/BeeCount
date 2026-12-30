@@ -139,7 +139,8 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
   final List<List<Map<String, dynamic>>> pushedBatches = [];
 
   /// 历次 pullChanges 调用记录(用于断言"几次 pull" / "since 序列")
-  final List<({int? since, int limit, bool persistCursor})> pullCalls = [];
+  final List<({int? since, int limit, int recentLimit, bool persistCursor})>
+      pullCalls = [];
 
   /// 控制 pullChanges 是否抛错(测试错误恢复路径)
   Exception Function(int? since)? pullErrorInjector;
@@ -173,16 +174,20 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
   // ====== 覆盖 SyncEngine 用到的方法 ======
 
   @override
-  Future<BeeCountCloudPullResult> pullRestorePage({required int since, required int limit}) =>
-      pullChanges(since: since, limit: limit, persistCursor: false);
+  Future<BeeCountCloudPullResult> pullRestorePage(
+          {required int since, required int limit, int recentLimit = 0}) =>
+      pullChanges(since: since, limit: limit, recentLimit: recentLimit,
+          persistCursor: false);
 
   @override
   Future<BeeCountCloudPullResult> pullChanges({
     int? since,
     int limit = 1000,
+    int recentLimit = 0,
     bool persistCursor = true,
   }) async {
-    pullCalls.add((since: since, limit: limit, persistCursor: persistCursor));
+    pullCalls.add((since: since, limit: limit, recentLimit: recentLimit,
+        persistCursor: persistCursor));
     final injector = pullErrorInjector;
     if (injector != null) {
       final err = injector(since);

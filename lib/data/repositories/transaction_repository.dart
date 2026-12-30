@@ -51,6 +51,16 @@ class BatchAttachmentData {
 /// Local calendar selection expressed as two instants with an exclusive end.
 typedef TransactionDateRange = ({DateTime start, DateTime endExclusive});
 
+/// The local calendar day containing a transaction instant. Build both
+/// boundaries from calendar fields because a day can last 23 or 25 hours.
+TransactionDateRange localTransactionDay(DateTime value) {
+  final local = value.toLocal();
+  return (
+    start: DateTime(local.year, local.month, local.day),
+    endExclusive: DateTime(local.year, local.month, local.day + 1),
+  );
+}
+
 /// 交易Repository接口
 /// 定义交易相关的所有数据操作
 abstract class TransactionRepository {

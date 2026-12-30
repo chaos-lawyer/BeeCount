@@ -692,13 +692,13 @@ class AccountCardBinding extends ConsumerWidget {
     Widget? statementBanner;
     if (account.type == 'credit_card' &&
         statement != null &&
-        statement!.hasHistory) {
+        statement!.hasStatement) {
       final stmt = statement!;
       String md(DateTime d) =>
           '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
       final dueDays = stmt.cycle.daysUntilDue;
       final (badgeLabel, badgeTone) = stmt.isPaidOff
-          ? (l.creditStatementPaidOff, BeeTone.success)
+          ? (stmt.confirmedPaid ? l.creditStatementConfirmedPaid : l.creditStatementPaidOff, BeeTone.success)
           : dueDays == null
               ? (null, BeeTone.neutral)
               : dueDays < 0
@@ -724,9 +724,11 @@ class AccountCardBinding extends ConsumerWidget {
           : '${getCurrencySymbol(account.currency)}${formatMoneyCompact(stmt.remainingDue, trimZeros: false)}';
       statementBanner = BeeCreditStatementBanner(
         key: ValueKey('credit-statement-banner-${account.id}'),
-        label: stmt.payments.isEmpty
-            ? l.creditStatementDueTitle
-            : l.creditStatementRemaining,
+        label: stmt.hasActualAmount || stmt.confirmedPaid
+            ? l.creditStatementActualRemaining
+            : stmt.payments.isEmpty
+                ? l.creditStatementDueTitle
+                : l.creditStatementRemaining,
         amount: statementAmount,
         hidden: hidden,
         badgeLabel: badgeLabel,

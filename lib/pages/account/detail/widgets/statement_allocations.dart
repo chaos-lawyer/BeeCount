@@ -93,35 +93,37 @@ class StatementAllocations extends ConsumerWidget {
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Text(
-              '${l.creditStatementIssued} ${money(statement.statementDue)} · ${l.creditStatementPaidSince} ${money(statement.paidAfterStatement)}')),
-      ExpansionTile(
-        key: PageStorageKey(
-            (statement.accountId, statement.cycle.statementDate)),
-        title: Text(l.creditStatementAllocation),
-        children: [
-          Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(l.creditStatementAllocationHelp,
-                  style: Theme.of(context).textTheme.bodySmall)),
-          for (final payment in statement.payments)
-            ListTile(
-              title: Text(
-                  '${payment.entry.type == "transfer" ? l.transferTitle : l.homeIncome} ${money(payment.entry.amount)} · ${date.format(payment.entry.happenedAt)}'),
-              subtitle: Text(
-                  '${l.creditStatementApplyAmount} ${money(payment.appliedMinor / 100)}'),
-              trailing: IconButton(
-                  tooltip: l.creditStatementRuleModify,
-                  onPressed: hidden ? null : () => _edit(context, ref, payment),
-                  icon: const Icon(Icons.edit_outlined)),
-              onTap: payment.entry.id == null
-                  ? null
-                  : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => TransactionDetailPage(
-                          transactionId: payment.entry.id!,
-                          ledgerId: payment.entry.ledgerId))),
-            ),
-        ],
-      ),
+              '${statement.hasActualAmount ? l.creditStatementActual : l.creditStatementIssued} ${money(statement.statementDue)} · ${l.creditStatementPaidSince} ${money(statement.paidAfterStatement)}')),
+      if (statement.payments.isNotEmpty)
+        ExpansionTile(
+          key: PageStorageKey(
+              (statement.accountId, statement.cycle.statementDate)),
+          title: Text(l.creditStatementAllocation),
+          children: [
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(l.creditStatementAllocationHelp,
+                    style: Theme.of(context).textTheme.bodySmall)),
+            for (final payment in statement.payments)
+              ListTile(
+                title: Text(
+                    '${payment.entry.isRepayment ? l.repaymentLabel : l.homeIncome} ${money(payment.entry.amount)} · ${date.format(payment.entry.happenedAt)}'),
+                subtitle: Text(
+                    '${l.creditStatementApplyAmount} ${money(payment.appliedMinor / 100)}'),
+                trailing: IconButton(
+                    tooltip: l.creditStatementRuleModify,
+                    onPressed:
+                        hidden ? null : () => _edit(context, ref, payment),
+                    icon: const Icon(Icons.edit_outlined)),
+                onTap: payment.entry.id == null
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => TransactionDetailPage(
+                            transactionId: payment.entry.id!,
+                            ledgerId: payment.entry.ledgerId))),
+              ),
+          ],
+        ),
     ]);
   }
 }

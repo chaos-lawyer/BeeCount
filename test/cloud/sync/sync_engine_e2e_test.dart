@@ -289,6 +289,89 @@ void main() {
       expect(cursor, 0);
     });
 
+    test('同名分类不能阻断旧版转账，也不能错配收入和支出', () async {
+      await db.into(db.ledgers).insert(
+          LedgersCompanion.insert(name: 'L', syncId: const Value('L1')));
+      for (final kind in ['expense', 'income']) {
+        provider.pushFakeChange(
+            entityType: 'category',
+            entitySyncId: 'other-$kind',
+            payload: {'name': '其它', 'kind': kind});
+      }
+      for (final type in ['transfer', 'expense', 'income']) {
+        provider.pushFakeChange(entitySyncId: type, ledgerId: 'L1', payload: {
+          'type': type,
+          'categoryName': '其它',
+          'amount': 1.0,
+        });
+      }
+      expect(await engine.pull(''), 5);
+      final byKind = {for (final c in await db.select(db.categories).get()) c.kind: c.id};
+      final rows = await db.select(db.transactions).get();
+      expect(rows, hasLength(3));
+      for (final tx in rows) {
+        expect(tx.categoryId, byKind[tx.type]);
+      }
+      provider.pushFakeChange(
+          entityType: 'category',
+          entitySyncId: 'another-expense',
+          payload: {'name': '其它', 'kind': 'expense'});
+      for (final id in ['ambiguous', 'exact']) {
+        provider.pushFakeChange(entitySyncId: id, ledgerId: 'L1', payload: {
+          'type': 'expense',
+          'categoryName': '其它',
+          if (id == 'exact') 'categoryId': 'other-expense',
+          'amount': 2.0,
+        });
+      }
+      expect(await engine.pull(''), 3);
+      final txs = {for (final t in await db.select(db.transactions).get()) t.syncId: t};
+      expect(txs['ambiguous']!.categoryId, isNull);
+      expect(txs['exact']!.categoryId, byKind['expense']);
+      expect(await engine.pullErrors.watchUnresolved().first, isEmpty);
+    });
+
+    test('恢复第二页失败时暂停上传，重启同步先补齐再提交本地修改', () async {
+      final id = await db.into(db.ledgers).insert(
+          LedgersCompanion.insert(name: 'L', syncId: const Value('ledger-one')));
+      provider.pushFakeLedgerSnapshot(ledgerId: 'ledger-one');
+      provider.pushFakeChange(
+          entityType: 'account', entitySyncId: 'card', payload: {'name': 'Old'});
+      for (var i = 1; i < 500; i++) {
+        provider.pushFakeChange(entitySyncId: 'item-$i', ledgerId: 'ledger-one',
+            payload: {'amount': 1.0, 'type': 'expense'});
+      }
+      provider.pushFakeChange(entityType: 'account', entitySyncId: 'card',
+          payload: {'name': 'Current', 'initialBalance': 32.5});
+      provider.pushFakeChange(entitySyncId: 'retry', ledgerId: 'ledger-one',
+          payload: {'amount': 1.0, 'type': 'transfer', 'note': 'sensitive'});
+      await db.customStatement(
+          "CREATE TRIGGER fail_restore BEFORE INSERT ON transactions WHEN NEW.sync_id='retry' BEGIN SELECT RAISE(ABORT,'fixture rejected'); END");
+      final first = await engine.sync(ledgerId: '$id');
+      expect(first.hasError, isTrue);
+      expect(first.error, contains('#502'));
+      expect(first.error, isNot(contains('sensitive')));
+      expect(await engine.appCursor.read(), 500);
+      expect((await db.select(db.accounts).getSingle()).name, 'Old');
+      await db.into(db.tags).insert(TagsCompanion.insert(
+          name: 'new local tag', syncId: const Value('local-tag')));
+      final restarted = SyncEngine(db: db, provider: provider, changeTracker: changeTracker, repo: repo);
+      await expectLater(restarted.pushUserGlobalEntities(), throwsA(isA<CloudStorageException>()));
+      expect(provider.pushedBatches, isEmpty);
+      expect(await changeTracker.getUnpushedChanges(), isEmpty);
+      await db.customStatement('DROP TRIGGER fail_restore');
+      final result = await restarted.sync(ledgerId: '$id');
+      expect(result.hasError, isFalse, reason: result.error);
+      expect(provider.pullCalls[2].since, 500);
+      expect(result.pulled, 2);
+      expect(await db.select(db.transactions).get(), hasLength(500));
+      final account = await db.select(db.accounts).getSingle();
+      expect(account.name, 'Current');
+      expect(account.initialBalance, 32.5);
+      expect(provider.pushedBatches.expand((batch) => batch).map((c) => c['entity_sync_id']), ['local-tag']);
+      expect(await restarted.pullErrors.watchUnresolved().first, isEmpty);
+    });
+
     test('apply 时单条 change payload 异常 → 整页 rollback + 错误入 sync_pull_errors + cursor 不推进',
         () async {
       // 推 5 条 change,第 3 条 payload 用错误类型(categoryId 传 int 而不是 string)
@@ -315,9 +398,9 @@ void main() {
         );
       }
 
-      final applied = await engine.pull('');
-      // 整页 rollback,applied=0
-      expect(applied, 0);
+      await expectLater(engine.pull(''),
+          throwsA(isA<CloudStorageException>().having(
+              (error) => error.toString(), 'change number', contains('#3'))));
 
       // 本地 transactions 表应该是空(rollback 生效,不是只插了前两条)
       final txs = await db.select(db.transactions).get();
@@ -350,7 +433,7 @@ void main() {
           'amount': 10.0,
         },
       );
-      await engine.pull('');
+      await expectLater(engine.pull(''), throwsA(isA<CloudStorageException>()));
       expect((await engine.pullErrors.watchUnresolved().first), hasLength(1));
 
       // 通过 markResolved 模拟"server 修了 + app 拉到新版本":

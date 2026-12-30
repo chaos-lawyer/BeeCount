@@ -59,6 +59,9 @@ Future<void> _seedFixture(RichLedgerFixture f, BeeDatabase db) async {
           amount: r['amount'],
           accountId: accounts[r['accountId']],
           toAccountId: accounts[r['toAccountId']],
+          financialDetailsJson: r['isRepayment'] == null
+              ? null
+              : jsonEncode({'is_repayment': r['isRepayment']}),
           categoryId: cats[r['categoryId']],
           happenedAt: DateTime.parse(r['happenedAt']),
           note: r['note'],
@@ -152,6 +155,9 @@ Future<void> _checkLocal(RichLedgerFixture f, BeeDatabase db,
               'categoryId': catKeys[t.categoryId],
               'accountId': accKeys[t.accountId],
               'toAccountId': accKeys[t.toAccountId],
+              'isRepayment': t.financialDetailsJson == null
+                  ? null
+                  : jsonDecode(t.financialDetailsJson!)['is_repayment'],
               'excludeFromStats': t.excludeFromStats,
               'excludeFromBudget': t.excludeFromBudget,
               'tagIds': (tagsByTx[t.id] ?? <String>[])..sort(),

@@ -6,6 +6,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/home_transaction_preview.dart';
 import 'package:beecount/pages/main/home/bindings/home_transaction_feed.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/services/system/logger_service.dart';
 import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
@@ -63,6 +64,7 @@ void main() {
   late GlobalKey<TransactionListState> listKey;
   late FlutterListViewController controller;
   final day = DateTime(2026, 10, 26, 12);
+  var now = DateTime(2026, 12, 30, 9, 15, 23);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -104,6 +106,7 @@ void main() {
         happenedAt: day,
         note: 'Second ledger');
     container = ProviderContainer(overrides: [
+      recordingClockProvider.overrideWithValue(() => now),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo)
     ]);
@@ -215,13 +218,14 @@ void main() {
     final initialScrollSignal = container.read(homeScrollToTopProvider);
     final before = await db.select(db.transactions).get();
     for (final left in [true, false]) {
+      now = DateTime(2026, 12, 30, left ? 9 : 21, 15, 23, 456);
       final box = tester.getRect(header);
       await tester
           .tapAt(Offset(left ? box.left + 10 : box.right - 10, box.center.dy));
       await flush(tester, 30);
       final editor = tester
           .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
-      expect(editor.initialDate, DateUtils.dateOnly(day));
+      expect(editor.initialDate, DateTime(2026, 10, 26, left ? 9 : 21, 15, 23));
       expect(editor.editingTransactionId, isNull);
       if (left) {
         Navigator.pop(tester.element(find.byType(TransactionEditorPage)));
@@ -245,7 +249,7 @@ void main() {
     expect(after, hasLength(before.length + 1));
     final added = after.singleWhere((row) => row.amount == 8);
     expect(added.ledgerId, 1);
-    expect(DateUtils.isSameDay(added.happenedAt.toLocal(), day), isTrue);
+    expect(added.happenedAt.toLocal(), DateTime(2026, 10, 26, 21, 15, 23));
     expect(container.read(homeScrollToTopProvider), initialScrollSignal);
     await tester.pump(const Duration(seconds: 3));
     expect(tester.takeException(), isNull);

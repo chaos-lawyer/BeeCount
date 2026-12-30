@@ -272,6 +272,7 @@ class AutoBillingService {
           TagSeedService.billingTypeAi,
         ],
         reviewBeforeSave: reviewMode,
+        notifyOnSuccess: showNotification,
         autoAddAttachment: autoAddAttachment,
         keepOriginal: keepOriginal,
       );
@@ -341,23 +342,6 @@ class AutoBillingService {
       final firstTxId =
           drafts.isNotEmpty ? drafts.first.confirmedTransactionId : null;
 
-      if (showNotification) {
-        final firstNote = drafts.isNotEmpty ? drafts.first.note : null;
-        await _container.read(aiTaskNotificationsProvider).showResult(
-              l10n: l10n,
-              title: drafts.length > 1
-                  ? l10n.autoBillingNotifySuccessMultiTitle(drafts.length)
-                  : l10n.autoBillingNotifySuccessSingleTitle(
-                      total.toStringAsFixed(2)),
-              body: drafts.length > 1
-                  ? l10n.autoBillingNotifySuccessMultiBody(
-                      total.toStringAsFixed(2))
-                  : (firstNote != null && firstNote.isNotEmpty
-                      ? l10n.autoBillingNotifySuccessSingleBodyNote(firstNote)
-                      : l10n.autoBillingNotifySuccessSingleBodyDefault),
-              taskId: taskId,
-            );
-      }
       logger.info('AutoBilling', '自动记账成功',
           'firstTxId=$firstTxId, 笔数=${drafts.length}, 总金额=$total');
       return firstTxId;
@@ -457,6 +441,7 @@ class AutoBillingService {
           TagSeedService.billingTypeAi,
         ],
         reviewBeforeSave: reviewMode,
+        notifyOnSuccess: showNotification,
         sourceType: AiTaskSourceType.shortcutText,
       );
       final done = await queue.waitForTask(
@@ -511,26 +496,8 @@ class AutoBillingService {
       }
 
       final drafts = done.drafts;
-      final total = drafts.fold<double>(0, (s, d) => s + d.amount.abs());
       final firstTxId =
           drafts.isNotEmpty ? drafts.first.confirmedTransactionId : null;
-      if (showNotification) {
-        final firstNote = drafts.isNotEmpty ? drafts.first.note : null;
-        await _container.read(aiTaskNotificationsProvider).showResult(
-              l10n: l10n,
-              title: drafts.length > 1
-                  ? l10n.autoBillingNotifySuccessMultiTitle(drafts.length)
-                  : l10n.autoBillingNotifySuccessSingleTitle(
-                      total.toStringAsFixed(2)),
-              body: drafts.length > 1
-                  ? l10n.autoBillingNotifySuccessMultiBody(
-                      total.toStringAsFixed(2))
-                  : (firstNote != null && firstNote.isNotEmpty
-                      ? l10n.autoBillingNotifySuccessSingleBodyNote(firstNote)
-                      : l10n.autoBillingNotifySuccessSingleBodyDefault),
-              taskId: taskId,
-            );
-      }
       return firstTxId;
     } catch (e) {
       logger.error('AutoBilling', '文本处理失败', e);

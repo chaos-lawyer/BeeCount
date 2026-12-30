@@ -522,10 +522,15 @@ class TransactionListState extends ConsumerState<TransactionList> {
         _needsLedgerCurrency = true;
       }
       final tx = item.t;
-      if (tx.type == 'income' && tx.financialDetailsJson != null) {
+      if (!_publishedIsPreview &&
+          tx.type == 'income' &&
+          tx.amount > 0 &&
+          tx.financialDetailsJson != null) {
         final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
         final origin = details.originalTransactionId;
-        if (details.settlementKind == 'refund' && origin != null) {
+        if (details.settlementKind == 'refund' &&
+            origin != null &&
+            origin.isNotEmpty) {
           final key = (tx.ledgerId, origin);
           _refunded[key] = (_refunded[key] ?? 0) + (tx.amount * 100).round();
         }
@@ -665,18 +670,15 @@ class TransactionListState extends ConsumerState<TransactionList> {
                     ReportingPostings.missingRate(it.t, baseCurrency)) {
                   continue;
                 }
-                final amount = it.t.nativeAmount ?? it.t.amount;
-                final financial =
-                    FinancialDetails.fromStorage(it.t.financialDetailsJson);
                 if (it.t.type == 'income') {
                   dayIncome += _postings.net(it.t);
-                  if (financial.settlementKind == 'reimbursement_receipt') {
-                    receipts += amount;
-                  }
+                  receipts += ReportingPostings.native(
+                      it.t, _postings.reimbursementReceipt(it.t));
                 }
                 if (it.t.type == 'expense' || it.t.type == 'transfer') {
                   dayExpense += _postings.net(it.t);
-                  if (financial.reimbursable) advances += amount;
+                  advances += ReportingPostings.native(
+                      it.t, _postings.pendingReimbursement(it.t));
                 }
               }
             }
@@ -794,10 +796,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
                           .toList();
 
                       // 转账账户信息
-                      final transferAccountInfo =
-                          (accountName != null && toAccountName != null)
-                              ? '$accountName → $toAccountName'
-                              : null;
+                      final transferAccountInfo = accountName != null && toAccountName != null
+                          ? '$accountName → $toAccountName'
+                          : accountName ?? toAccountName;
 
                       // 获取附件数量（优先使用预加载数据）
                       final attachmentCount =
@@ -806,8 +807,11 @@ class TransactionListState extends ConsumerState<TransactionList> {
                       return TransactionListItem(
                         journal: journal,
                         gestureTransaction: it.t,
-                        refundedMinor: isExpense && it.t.syncId != null
-                            ? _refunded[(it.t.ledgerId, it.t.syncId!)] : null,
+                        // Only the full snapshot has every cross-period refund.
+                        // A preview uses the shared ledger activity instead.
+                        refundedMinor: !_publishedIsPreview && isExpense
+                            ? _refunded[(it.t.ledgerId, it.t.syncId)] ?? 0
+                            : null,
                         beforeGestureAction: switchToStreamMode,
                         // Flat lists inherit the frame's gutter. Standalone
                         // cards start at 17px, so add 4px to match the 21px header.
@@ -816,11 +820,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         icon: getCategoryIconData(
                             category: it.category, categoryName: categoryName),
                         category: it.category,
-                        title: isTransfer
-                            ? (subtitle.isNotEmpty
-                                ? subtitle
-                                : AppLocalizations.of(context).transferTitle)
-                            : subtitle,
+                        title: subtitle,
+                        transferToCreditCard: it.toAccount?.type == 'credit_card',
                         categoryName: isTransfer ? null : categoryName,
                         amount: it.t.amount,
                         currencyCode: it.t.currencyCode,

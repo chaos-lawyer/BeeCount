@@ -9,11 +9,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../providers/theme_providers.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/transfer_label.dart';
 import '../../../../providers/database_providers.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../services/billing/post_processor.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../shared/selectors/account_selector.dart';
+import '../../reimbursement/settlement_defaults.dart';
 import 'transaction_detail_data.dart';
 
 bool supportsExpenseSettlement(Transaction? transaction) =>
@@ -43,15 +45,6 @@ Future<void> showTransactionRefund(
   await recordTransactionSettlement(context, ref, repo, data, 'refund');
 }
 
-String? transactionDebtLabel(AppLocalizations l, String? kind) =>
-    switch (kind) {
-      'borrow' => l.recordingDebtBorrow,
-      'lend' => l.recordingDebtLend,
-      'repay' => l.recordingDebtRepay,
-      'collect' => l.recordingDebtCollect,
-      _ => null,
-    };
-
 Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
     LocalRepository repo, TransactionDetailData data, String kind) async {
   final l = AppLocalizations.of(context);
@@ -64,53 +57,60 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
   final principalRemaining = (tx.amount * 100).round() -
       data.debtPayments
           .fold<int>(0, (sum, row) => sum + (row.amount * 100).round());
-  final refunded = data.settlementReceipts
-      .where((row) =>
-          FinancialDetails.fromStorage(row.financialDetailsJson)
-              .settlementKind ==
-          'refund')
-      .fold<int>(0, (sum, row) => sum + (row.amount * 100).round());
-  final remaining = settleAmount((tx.amount * 100).round(), refunded).remaining;
+  final refund = kind == 'refund';
+  final reimbursement = kind == 'reimbursement_receipt';
+  final remaining = debtPayment
+      ? 0
+      : settlementSuggestion(tx, data.settlementReceipts, refund: refund);
+  final preference = reimbursement
+      ? ReimbursementAccountPreference(data.ledger, data.currency,
+          await ref.read(reimbursementUserProvider.future))
+      : null;
+  final initial = refund
+      ? await refundAccount(repo, tx, data.ledger, data.currency)
+      : await preference?.read(repo);
+  if (!context.mounted) return;
   final hidden = ref.read(hideAmountsProvider);
   var input = '';
   int? accountId = debtPayment
       ? (kind == 'repay' ? data.row.toAccount : data.row.account)?.id
-      : null;
+      : initial?.id;
   var date = DateTime.now();
   final draft = await showDialog<({int amount, int accountId, DateTime date})>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) {
-        final amount = RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(input)
-            ? (((double.tryParse(input.replaceAll(',', '.')) ?? 0) * 100)
-                    .clamp(0, 999999999999))
-                .round()
-            : 0;
+        final amount = debtPayment
+            ? _debtAmount(input.trim())
+            : settlementInputMinor(input, remaining);
         return AlertDialog(
           title: Text(transactionDebtLabel(l, kind) ??
-              (kind == 'refund'
-                  ? l.recordingRefund
-                  : l.recordingReimbursementReceipt)),
+              (refund ? l.recordingRefund : l.recordingReimbursementReceipt)),
           content: SizedBox(
             width: 360,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (kind == 'refund')
+                if (refund) ...[
                   Text(
                       '${l.settlementRefundable} ${hidden ? "•••" : formatMoneyCompact(remaining / 100, trimZeros: false)} ${data.currency}'),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   autofocus: true,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                      labelText: l.importFieldAmount,
-                      suffixText: data.currency),
-                  onChanged: (value) =>
-                      setDialogState(() => input = value.trim()),
+                  obscureText: hidden && !debtPayment,
+                  decoration: settlementDecoration(context,
+                          label: l.importFieldAmount,
+                          suggestion: remaining,
+                          hidden: hidden)
+                      .copyWith(suffixText: data.currency),
+                  onChanged: (value) => setDialogState(() => input = value),
                 ),
                 const SizedBox(height: 12),
                 AccountSelector(
                   selectedAccountId: accountId,
+                  leadingAccountId: initial?.id,
                   ledgerId: tx.ledgerId,
                   filterCurrency: data.currency,
                   onAccountSelected: (id) =>
@@ -156,39 +156,65 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
   if (draft == null || !context.mounted) return;
   // Separate receipts can share the same second and account. Keep a distinct
   // identity even when a reimbursement currently contains just one advance.
-  final batchId = kind == 'reimbursement_receipt' &&
+  final batchId = reimbursement &&
           await ref.read(reimbursementBatchesAvailableProvider.future)
       ? const Uuid().v4()
       : null;
   if (!context.mounted) return;
+  if (!identical(repo, ref.read(repositoryProvider)) ||
+      (preference != null &&
+          preference.user !=
+              ref.read(reimbursementUserProvider).asData?.value)) {
+    throw StateError(l.transactionMoveChanged);
+  }
   final id = draft.accountId;
-  final shared = id < 0 && data.ledger.syncId != null
-      ? await repo.db
-          .findAccountBySyntheticId(id, ledgerSyncId: data.ledger.syncId)
-      : null;
-  if (!context.mounted) return;
-  if (id < 0 && shared?.syncId == null) throw StateError(l.accountNone);
-  final cash = (local: id > 0 ? id : null, override: shared?.syncId);
+  if (id < 0 && (data.ledger.syncId?.isEmpty ?? true)) {
+    throw StateError(l.accountNone);
+  }
   final debt = (
     local: debtAccount != null && debtAccount.id > 0 ? debtAccount.id : null,
     override:
         debtAccount != null && debtAccount.id < 0 ? debtAccount.syncId : null,
   );
-  final from = kind == 'collect' ? debt : cash;
-  final to = kind == 'repay' ? debt : cash;
-  Future<void> save() async {
-    if (kind == 'refund') {
+  Future<Account?> save() async {
+    if (!debtPayment) {
       final original = await repo.getTransactionById(tx.id);
       final ledger = await repo.getLedgerById(tx.ledgerId);
-      if (original?.ledgerId != tx.ledgerId ||
-          original?.syncId != syncId ||
-          !supportsExpenseSettlement(original) ||
+      if (original != tx ||
           ledger == null ||
-          (ledger.isShared &&
-              !const {'owner', 'editor'}.contains(ledger.myRole))) {
-        throw StateError(l.commonFailed);
+          ledger.syncId != data.ledger.syncId ||
+          ledger.currency != data.ledger.currency ||
+          ledger.myRole != data.ledger.myRole ||
+          ledger.isShared != data.ledger.isShared ||
+          !canRecordInLedger(ledger)) {
+        throw StateError(l.transactionMoveChanged);
+      }
+      // A second receipt or edit during the dialog must not turn an
+      // untouched suggestion into an accidental overpayment.
+      if (input.isEmpty) {
+        final receipts = await repo.getSettlementReceipts(tx);
+        if (settlementSuggestion(tx, receipts, refund: refund) !=
+            draft.amount) {
+          throw StateError(l.transactionMoveChanged);
+        }
       }
     }
+    final account = !debtPayment || id < 0
+        ? await repo.db
+            .findAccountBySyntheticId(id, ledgerSyncId: data.ledger.syncId)
+        : null;
+    if ((id < 0 && account?.syncId == null) ||
+        (!debtPayment &&
+            (account == null ||
+                !settlementAccountAvailable(
+                    account, data.ledger, data.currency) ||
+                (id == initial?.id && account.syncId != initial?.syncId)))) {
+      throw StateError(l.accountNone);
+    }
+    final cash =
+        (local: id > 0 ? id : null, override: id < 0 ? account?.syncId : null);
+    final from = kind == 'collect' ? debt : cash;
+    final to = kind == 'repay' ? debt : cash;
     await repo.addTransaction(
       ledgerId: tx.ledgerId,
       type: debtPayment ? 'transfer' : 'income',
@@ -209,12 +235,17 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
                   reimbursementBatchId: batchId))
           .toStorage(),
     );
+    return account;
   }
 
-  if (kind == 'refund') {
-    await repo.db.transaction(save);
-  } else {
-    await save();
-  }
+  final account = debtPayment ? await save() : await repo.db.transaction(save);
+  if (account != null) await preference?.remember(account);
   if (context.mounted) await PostProcessor.run(ref, ledgerId: tx.ledgerId);
 }
+
+int _debtAmount(String input) =>
+    RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(input)
+        ? (((double.tryParse(input.replaceAll(',', '.')) ?? 0) * 100)
+                .clamp(0, 999999999999))
+            .round()
+        : 0;

@@ -7,7 +7,7 @@ import '../../../../providers/credit_card_reminder_providers.dart';
 import '../../../../providers/local_day_provider.dart';
 import '../../../../utils/credit_card_statement.dart';
 
-/// 同一张卡只展示一条提醒。金额供预填，转入还款后无须对平账面余额。
+/// 同一张卡只展示一条提醒，按本期待还预填还款金额。
 typedef CreditCardNotice = ({Account card, DateTime due, double amount});
 
 CreditCardNotice? creditCardNotice({
@@ -24,11 +24,9 @@ CreditCardNotice? creditCardNotice({
       card.type != 'credit_card') {
     return null;
   }
-  if (statement?.hasRepaymentSinceStatement == true) return null;
-
-  // 批量账单不会为尚无流水的卡生成摘要，首次还款仍可用初始欠款。
+  // 既无流水也未填写实际出账的卡，首次还款仍可用初始欠款。
   final amount = statement?.remainingDue ?? -card.initialBalance;
-  if (amount <= .005) return null;
+  final skipCurrent = statement?.skipReminder == true || amount <= .005;
   final cycle = statement?.cycle ??
       resolveLatestCreditBillingCycle(
           billingDay: billingDay,
@@ -38,10 +36,13 @@ CreditCardNotice? creditCardNotice({
   final due = cycle.dueDate;
   if (due == null) return null;
   if (!today.isBefore(DateTime(due.year, due.month, due.day - daysBefore))) {
+    if (skipCurrent) return null;
     return (card: card, due: due, amount: amount);
   }
 
-  // 已跨出账日但新一期尚未到提醒时间，只跟进未记还款的上期结转。
+  // 新一期尚未到提醒时间，上期有银行金额或还清标记时优先使用。
+  final adjusted = statement?.previousAdjustedRemaining;
+  if (adjusted == null && skipCurrent) return null;
   final previous = resolveLatestCreditBillingCycle(
       billingDay: billingDay,
       paymentDueDay: dueDay,
@@ -50,6 +51,10 @@ CreditCardNotice? creditCardNotice({
           cycle.statementDate.day - 1));
   final lastPayment = statement?.lastRepaymentAt;
   final previousDue = previous.dueDate!;
+  if (adjusted != null) {
+    if (adjusted <= .005 || statement!.hasRepaymentSinceStatement) return null;
+    return (card: card, due: previousDue, amount: adjusted);
+  }
   if ((lastPayment != null && !lastPayment.isBefore(previous.statementDate)) ||
       (card.createdAt != null &&
           !card.createdAt!.isBefore(DateTime(

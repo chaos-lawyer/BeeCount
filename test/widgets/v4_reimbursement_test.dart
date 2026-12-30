@@ -3,6 +3,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/models/reimbursement_activity.dart';
+import 'package:beecount/models/reporting_postings.dart';
 import 'package:beecount/pages/main/home_page.dart';
 import 'package:beecount/pages/transaction/reimbursement/reimbursement_page.dart';
 import 'package:beecount/providers.dart';
@@ -114,7 +115,11 @@ void main() {
     final preview = await repo.getHomeTransactionPreview(ledgerId: 1, limit: 1);
     expect(preview.dayTotals['2026-12-18'], (income: 50.0, expense: 60.0));
     expect(preview.reimbursementDayTotals['2026-12-18'],
-        (advances: 60.0, receipts: 30.0));
+        (advances: 0.0, receipts: 30.0));
+    expect(
+        preview.reportedDayTotals['2026-12-18'], (income: 0.0, expense: 60.0));
+    expect(await repo.getReimbursementDayTotals(1, originDate),
+        (advances: 50.0, receipts: 0.0));
 
     final updated = repo
         .watchReimbursementTransactions(1)
@@ -123,6 +128,36 @@ void main() {
             (activity) => activity.balances[advance.t.id]?.closed == true);
     await addReceipt('advance', 'receipt-2', 'reimbursement_receipt', 50);
     expect((await updated).outstanding('CNY'), isEmpty);
+    expect(await repo.getReimbursementDayTotals(1, originDate),
+        (advances: 0.0, receipts: 0.0));
+  });
+
+  test('跨月退款和报销减少待报销，手动结清后只统计自付，超收不重复计入到账', () async {
+    Future<void> check(
+        double pending, double expense, double receipts, double excess) async {
+      final snapshot = await repo.getHomeTransactionPreview(ledgerId: 1);
+      final rows = snapshot.rows.map((r) => r.t);
+      final index = ReportingPostings(rows);
+      final tx = rows.singleWhere((tx) => tx.syncId == 'advance');
+      expect(index.pendingReimbursement(tx), pending);
+      expect(index.net(tx), expense);
+      expect(snapshot.reimbursementDayTotals['2026-11-28']?.advances, pending);
+      expect(snapshot.reportedDayTotals['2026-11-28']?.expense, expense);
+      final incoming = rows.where((tx) => tx.type == 'income');
+      expect(
+          incoming.fold<double>(0, (v, t) => v + index.reimbursementReceipt(t)),
+          receipts);
+      expect(snapshot.reimbursementDayTotals['2026-12-18']?.receipts, receipts);
+      expect(snapshot.reportedDayTotals['2026-12-18']?.income, excess);
+    }
+
+    await check(50, 0, 30, 0);
+    final advance = await repo.getSettlementOrigin(1, 'advance');
+    await repo.setReimbursementClosed(advance!.id, true);
+    await check(0, 50, 30, 0);
+    await repo.setReimbursementClosed(advance.id, false);
+    await addReceipt('advance', 'z-extra', 'reimbursement_receipt', 55);
+    await check(0, 0, 80, 5);
   });
 
   testWidgets('Android home opens the center and shows advances and receipts',
@@ -220,11 +255,10 @@ void main() {
     expectCategory('TrainFront', blue);
     expect(tester.widget<Text>(find.text('部分到账')).style!.color, blue);
     expect(tester.widget<Text>(find.text('待收 50.00')).style!.color, blue);
-    expect(
-        tester
-            .widget<BeeTransactionRow>(find.byType(BeeTransactionRow))
-            .amountColor,
-        blue);
+    final advance =
+        tester.widget<BeeTransactionRow>(find.byType(BeeTransactionRow));
+    expect(advance.amountColor, blue);
+    expect(advance.amount, '80.00');
 
     await tester.tap(find.widgetWithText(ChoiceChip, '已结清'));
     await tester.pumpAndSettle();

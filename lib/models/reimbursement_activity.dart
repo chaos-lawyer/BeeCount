@@ -1,6 +1,7 @@
 import 'financial_amounts.dart';
 import 'home_transaction_preview.dart';
 import 'reimbursement_batch.dart';
+import 'reporting_postings.dart';
 
 typedef ReimbursementBalance = ({
   int received,
@@ -9,10 +10,10 @@ typedef ReimbursementBalance = ({
 });
 
 class ReimbursementActivity {
-  ReimbursementActivity(List<TransactionRowData> rows) {
+  ReimbursementActivity(this._rows) {
     final receivedByOrigin = <String, int>{};
     final reimbursedByOrigin = <String, int>{};
-    for (final row in rows) {
+    for (final row in _rows) {
       final details = FinancialDetails.fromStorage(row.t.financialDetailsJson);
       if (details.settlementKind == 'reimbursement_receipt') {
         receipts.add(row);
@@ -47,6 +48,12 @@ class ReimbursementActivity {
       );
     }
   }
+
+  // Filtered transaction lists need the original and all of its receipts,
+  // even when they cross a page, account, tag or month boundary.
+  final List<TransactionRowData> _rows;
+  late final ReportingPostings postings =
+      ReportingPostings(_rows.map((row) => row.t));
 
   final refunds = <({String origin, DateTime at})>[];
 

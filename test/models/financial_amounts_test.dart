@@ -2,6 +2,33 @@ import 'package:beecount/models/financial_amounts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('还款标记区分缺省和明确取消，复制财务字段不会丢失选择', () {
+    const legacy = FinancialDetails();
+    expect(legacy.toStorage(), isNull);
+    expect(legacy.repaymentFor(toCreditCard: true), isTrue);
+    expect(legacy.repaymentFor(toCreditCard: false), isFalse);
+    for (final value in [false, true]) {
+      final details = legacy.copyWith(isRepayment: value);
+      final json = details.toStorage();
+      expect(json, contains('"is_repayment":$value'));
+      final stored = FinancialDetails.fromStorage(json);
+      expect(stored.repaymentFor(toCreditCard: true), value);
+      expect(stored.repaymentFor(toCreditCard: false), value);
+      expect(stored.copyWith(fee: 127).isRepayment, value);
+      expect(stored.copyWith(clearRepayment: true).toStorage(), isNull);
+      final debt = stored.copyWith(debtKind: 'repay');
+      expect(debt.isRepayment, isNull);
+      expect(debt.repaymentFor(toCreditCard: true), isFalse);
+      for (final kind in ['expense', 'income']) {
+        expect(() => stored.validateAllocations(kind, 123), throwsArgumentError);
+      }
+    }
+    expect(
+        () => const FinancialDetails(debtKind: 'collect', isRepayment: true)
+            .validateAllocations('transfer', 123),
+        throwsArgumentError);
+  });
+
   test('post actual spending after the coupon', () {
     expect(expensePaid(10000, discount: 100), 9900);
     expect(expensePaid(100, discount: 100), 0);

@@ -22,7 +22,7 @@ class CreditCardReminderService {
         .toSet();
   }
 
-  /// 本期已记过还款就跳过本期提醒，不要求账面余额归零。
+  /// 实际出账按剩余金额提醒，未校准时沿用记过还款即跳过本期的规则。
   /// 先确定实际还款日（含短月），再按日历计算提前日期。
   static DateTime nextReminderDate({
     required int paymentDueDay,
@@ -51,10 +51,7 @@ class CreditCardReminderService {
   }) {
     final due = statement?.cycle.dueDate;
     final anchor = due ?? now;
-    var offset = due != null &&
-            (statement!.isPaidOff || statement.hasRepaymentSinceStatement)
-        ? 1
-        : 0;
+    var offset = due != null && statement!.skipReminder ? 1 : 0;
     while (true) {
       final date = clampCreditCalendarDay(
           anchor.year, anchor.month + offset, paymentDueDay);

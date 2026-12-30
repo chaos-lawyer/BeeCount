@@ -19,6 +19,7 @@ import '../../../utils/format_money.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../shared/selectors/account_selector.dart';
+import 'settlement_defaults.dart';
 
 typedef PendingReimbursement = ({TransactionRowData row, int remainingMinor});
 
@@ -32,14 +33,6 @@ String reimbursementOriginTitle(BuildContext context, TransactionRowData row) {
 String formatPendingAmount(int cents, String currency, bool hidden) => hidden
     ? '•••'
     : '${getDistinctCurrencySymbol(currency)}${formatMoneyCompact(cents / 100, trimZeros: false)}';
-
-int _parseMinor(String value) {
-  final match =
-      RegExp(r'^(\d{1,10})(?:[.,](\d{1,2}))?$').firstMatch(value.trim());
-  if (match == null) return 0;
-  return int.parse(match[1]!) * 100 +
-      int.parse((match[2] ?? '').padRight(2, '0'));
-}
 
 /// The user's selected originals stay frozen while editing. A successful
 /// receipt returns true, stale selections return false and back returns null.
@@ -57,19 +50,53 @@ class ReimbursementBatchEntry extends ConsumerStatefulWidget {
 
 class _ReimbursementBatchEntryState
     extends ConsumerState<ReimbursementBatchEntry> {
-  late final _inputs = [
-    for (final entry in widget.pending)
-      (entry.remainingMinor / 100).toStringAsFixed(2)
-  ];
+  late final _inputs = List.filled(widget.pending.length, '');
+  int _amount(int index) => settlementInputMinor(
+      _inputs[index], widget.pending[index].remainingMinor);
   late final _currency =
       (widget.pending.first.row.t.currencyCode ?? widget.ledger.currency)
           .toUpperCase();
   DateTime _date = DateTime.now();
   db.Account? _account;
   int? _selectedId;
+  int? _restoredId;
   bool _saving = false;
+  bool _accountTouched = false;
+  late final Future<ReimbursementAccountPreference> _preference;
+
+  @override
+  void initState() {
+    super.initState();
+    final ledger = widget.ledger;
+    final currency = _currency;
+    _preference = ref
+        .read(reimbursementUserProvider.future)
+        .then((user) => ReimbursementAccountPreference(ledger, currency, user));
+    unawaited(_restoreAccount());
+  }
+
+  Future<void> _restoreAccount() async {
+    final repo = ref.read(repositoryProvider);
+    if (repo is! LocalRepository) return;
+    final preference = await _preference;
+    if (!mounted || _accountTouched) return;
+    final account = await preference.read(repo);
+    if (!mounted ||
+        _accountTouched ||
+        account == null ||
+        !identical(repo, ref.read(repositoryProvider)) ||
+        preference.user != ref.read(reimbursementUserProvider).asData?.value) {
+      return;
+    }
+    setState(() {
+      _account = account;
+      _selectedId = account.id;
+      _restoredId = account.id;
+    });
+  }
 
   Future<void> _selectAccount(int? id) async {
+    _accountTouched = true;
     setState(() {
       _selectedId = id;
       _account = null;
@@ -115,20 +142,23 @@ class _ReimbursementBatchEntryState
         (
           original: entry.row.t,
           remainingMinor: entry.remainingMinor,
-          amountMinor: _parseMinor(_inputs[index])
+          amountMinor: _amount(index)
         )
     ];
     setState(() => _saving = true);
     try {
       final available =
           await ref.read(reimbursementBatchesAvailableProvider.future);
+      final preference = await _preference;
       if (!mounted) return;
       if (!available) {
         showBeeToast(context, l.reimbursementBatchUnavailable,
             tone: BeeTone.error);
         return;
       }
-      if (!identical(repo, ref.read(repositoryProvider))) {
+      if (!identical(repo, ref.read(repositoryProvider)) ||
+          preference.user !=
+              ref.read(reimbursementUserProvider).asData?.value) {
         throw ReimbursementBatchIssue.stale;
       }
       await repo.recordReimbursementBatch(
@@ -136,6 +166,7 @@ class _ReimbursementBatchEntryState
           account: account,
           happenedAt: _date,
           allocations: entries);
+      await preference.remember(account);
     } on ReimbursementBatchIssue catch (issue) {
       if (!mounted) return;
       final stale = issue == ReimbursementBatchIssue.stale;
@@ -158,7 +189,7 @@ class _ReimbursementBatchEntryState
   Widget _receipt(int index, bool hidden) {
     final entry = widget.pending[index];
     final l = AppLocalizations.of(context);
-    final minor = _parseMinor(_inputs[index]);
+    final minor = _amount(index);
     final extra = minor - entry.remainingMinor;
     return Material(
       color: BeeCardTheme.of(context).surface,
@@ -202,8 +233,12 @@ class _ReimbursementBatchEntryState
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (value) => setState(() => _inputs[index] = value),
-              decoration: InputDecoration(
-                labelText: l.reimbursementBatchAmount,
+              decoration: settlementDecoration(
+                context,
+                label: l.reimbursementBatchAmount,
+                suggestion: entry.remainingMinor,
+                hidden: hidden,
+              ).copyWith(
                 isDense: true,
                 errorText: minor > 0 ? null : l.v4AmountInvalid,
                 errorMaxLines: 2,
@@ -232,6 +267,7 @@ class _ReimbursementBatchEntryState
             ledgerId: widget.ledger.id,
             filterCurrency: _currency,
             selectedAccountId: _selectedId,
+            leadingAccountId: _restoredId,
             onAccountSelected: _selectAccount,
           ),
           const SizedBox(height: 8),
@@ -257,7 +293,7 @@ class _ReimbursementBatchEntryState
   Widget build(BuildContext context) {
     final hidden = ref.watch(hideAmountsProvider);
     final l = AppLocalizations.of(context);
-    final amounts = _inputs.map(_parseMinor).toList();
+    final amounts = List.generate(_inputs.length, _amount);
     final valid = !amounts.contains(0);
     final total = amounts.fold<int>(0, (sum, value) => sum + value);
     return PopScope(

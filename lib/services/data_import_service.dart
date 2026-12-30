@@ -1,10 +1,18 @@
+import 'dart:collection' show SplayTreeMap;
+import 'dart:convert';
+
+import 'package:collection/collection.dart'
+    show IterableComparableExtension, IterableExtension;
 import 'package:drift/drift.dart' as d;
 import '../data/db.dart';
 import '../data/repositories/base_repository.dart';
 import '../data/repositories/local/local_repository.dart';
-import '../data/repositories/transaction_repository.dart' show BatchAttachmentData;
+import '../data/repositories/transaction_repository.dart'
+    show BatchAttachmentData, localTransactionDay;
 import 'currency/rate_math.dart';
 import 'system/logger_service.dart';
+
+part 'import/file_transaction_matches.dart';
 
 /// 统一的数据导入服务
 ///
@@ -154,10 +162,12 @@ class ImportData {
 class ImportResult {
   final int inserted;
   final int failed;
+  final int duplicates;
 
   const ImportResult({
     required this.inserted,
     required this.failed,
+    this.duplicates = 0,
   });
 }
 
@@ -179,6 +189,7 @@ class DataImportService {
   /// [data] - 导入数据
   /// [defaultCurrency] - 默认货币（用于创建账户）
   /// [onProgress] - 进度回调 (done, total)
+  /// [matchRecordedByDay] - 仅外部表格导入开启，恢复备份仍按原有同步标识写入。
   /// [recordChanges] - 默认 true,会调 repo.insertTransactionsBatch 时登记
   ///   changeTracker。FullPull 路径传 false,避免"从云端拉下来的数据又反向推
   ///   回去"。
@@ -188,6 +199,7 @@ class DataImportService {
     ImportData data, {
     String defaultCurrency = 'CNY',
     void Function(int done, int total)? onProgress,
+    bool matchRecordedByDay = false,
     bool recordChanges = true,
   }) async {
     // 1. 更新账本信息（如果提供）
@@ -224,6 +236,7 @@ class DataImportService {
       categoryCache: categoryCache,
       tagNameToId: tagNameToId,
       onProgress: onProgress,
+      matchRecordedByDay: matchRecordedByDay,
       recordChanges: recordChanges,
     );
 
@@ -458,6 +471,7 @@ class DataImportService {
     required Map<String, int> categoryCache,
     required Map<String, int> tagNameToId,
     void Function(int done, int total)? onProgress,
+    bool matchRecordedByDay = false,
     bool recordChanges = true,
   }) async {
     int inserted = 0;
@@ -479,6 +493,19 @@ class DataImportService {
       for (final a in await repo.getAllAccounts())
         a.id: (a.currency.isNotEmpty ? a.currency : ledgerBase).toUpperCase(),
     };
+    // Take one snapshot before the first write. Rows inserted by earlier
+    // batches of this file must never consume later rows of the same file.
+    final duplicates = matchRecordedByDay
+        ? await _recordedFileRows(repo, ledgerId, transactions,
+            ledgerBase: ledgerBase,
+            accountCurrencyById: accountCurrencyById,
+            accountNameToId: accountNameToId,
+            categoryCache: categoryCache)
+        : const <int>{};
+    if (duplicates.isNotEmpty) {
+      processed = duplicates.length;
+      onProgress?.call(processed, total);
+    }
     Map<String, EffectiveRate> importRates = const {};
     try {
       final autos = await repo.getLatestAutoRates(ledgerBase);
@@ -531,7 +558,8 @@ class DataImportService {
       if (onProgress != null) onProgress(processed, total);
     }
 
-    for (final tx in transactions) {
+    for (final (row, tx) in transactions.indexed) {
+      if (duplicates.contains(row)) continue;
       // 解析分类ID
       int? categoryId;
       if (tx.categoryId != null) {
@@ -659,8 +687,9 @@ class DataImportService {
     await flush();
 
     logger.info('TxImport',
-        '交易导入完成: 总数=$total 成功=$inserted 失败=$failed 总耗时=${overallSw.elapsedMilliseconds}ms');
-    return ImportResult(inserted: inserted, failed: failed);
+        '交易导入完成: 总数=$total 成功=$inserted 失败=$failed 已记录=${duplicates.length} 总耗时=${overallSw.elapsedMilliseconds}ms');
+    return ImportResult(
+        inserted: inserted, failed: failed, duplicates: duplicates.length);
   }
 }
 

@@ -3,14 +3,19 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/financial_amounts.dart';
+import 'package:beecount/providers/account_groups_provider.dart';
 import 'package:beecount/providers/reimbursement_provider.dart';
 import 'package:beecount/pages/transaction/reimbursement/reimbursement_page.dart';
 import 'package:beecount/pages/transaction/reimbursement/reimbursement_batch_page.dart';
+import 'package:beecount/pages/transaction/reimbursement/settlement_defaults.dart';
+import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/recording_preferences.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
+    show CloudBackendType, CloudServiceConfig;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -94,7 +99,14 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> choose(WidgetTester t) async {
+  TextField field(WidgetTester t, int id) =>
+      t.widget<TextField>(find.descendant(
+          of: key('batch-amount-$id'), matching: find.byType(TextField)));
+  Future<Account?> remembered() async => ReimbursementAccountPreference(
+          (await repo.getLedgerById(1))!, 'CNY', 'local')
+      .read(repo);
+
+  Future<void> choose(WidgetTester t, {bool restored = false}) async {
     await tap(t, key('batch-reimburse'));
     await tap(t, key('batch-select-$first'));
     expect(t.widget<CheckboxListTile>(key('batch-select-$foreign')).onChanged,
@@ -104,8 +116,16 @@ void main() {
     expect(find.text('已选择 2 笔'), findsOneWidget);
     await tap(t, key('batch-next'));
     expect(find.text('100.50'), findsOneWidget);
+    expect(field(t, first).controller!.text, isEmpty);
+    expect(field(t, first).decoration!.hintText, '100.50');
+    expect(field(t, second).controller!.text, isEmpty);
+    expect(field(t, second).decoration!.hintText, '18.00');
     expect(find.textContaining('合计 ¥118.50'), findsOneWidget);
     expect(find.text('美元卡'), findsNothing);
+    if (restored) {
+      expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNotNull);
+      return;
+    }
     expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNull);
     await tap(t, find.text('收款卡'));
     await t.pump(const Duration(seconds: 2)); // account preference debounce
@@ -136,6 +156,7 @@ void main() {
     expect(activity.balances[first]!.closed, isTrue);
     expect(activity.balances[second]!.closed, isTrue);
     expect(activity.balances[foreign]!.closed, isFalse);
+    expect((await remembered())?.name, '收款卡');
     await t.enterText(find.byType(TextField), '寄送样品');
     await t.pumpAndSettle();
     expect(find.byType(ReimbursementBatchTile), findsOneWidget);
@@ -158,6 +179,7 @@ void main() {
     expect(find.text('已选择 2 笔'), findsOneWidget);
     await tap(t, find.byType(CloseButton));
     expect(key('batch-reimburse'), findsOneWidget);
+    expect(await remembered(), isNull);
     expect(
         ProviderScope.containerOf(t.element(find.byType(ReimbursementPage)),
                 listen: false)
@@ -167,6 +189,124 @@ void main() {
         isEmpty);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
+  });
+
+  testWidgets('批量到账恢复收款账户和清空后的默认金额，隐私模式遮盖提示', (t) async {
+    final ledger = (await repo.getLedgerById(1))!;
+    final account = (await repo.getAccount(1))!;
+    await ReimbursementAccountPreference(ledger, 'CNY', 'local')
+        .remember(account);
+    await mount(t);
+    await choose(t, restored: true);
+    await t.enterText(key('batch-amount-$first'), '25.');
+    await t.pumpAndSettle();
+    expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNull);
+    await t.enterText(key('batch-amount-$first'), '');
+    await t.pumpAndSettle();
+    expect(find.textContaining('合计 ¥118.50'), findsOneWidget);
+    final container = ProviderScope.containerOf(t.element(key('batch-confirm')),
+        listen: false);
+    container.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(field(t, first).obscureText, isTrue);
+    expect(field(t, first).decoration!.hintText, '•••');
+    expect(find.textContaining('118.50'), findsNothing);
+    await tap(t, key('batch-confirm'));
+    final activity =
+        container.read(reimbursementActivityProvider(1)).requireValue;
+    expect(activity.batches.values.toSet().single.totalMinor, 11850);
+    expect(activity.receipts.every((r) => r.t.accountId == account.id), isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('收款账户失效时批量提交失败，不覆盖之前成功到账的偏好', (t) async {
+    final ledger = (await repo.getLedgerById(1))!;
+    final account = (await repo.getAccount(1))!;
+    final replacementId = await repo.createAccount(ledgerId: 1, name: '另一张卡');
+    await ReimbursementAccountPreference(ledger, 'CNY', 'local')
+        .remember(account);
+    await mount(t);
+    await choose(t, restored: true);
+    await tap(t, find.text('另一张卡'));
+    await t.pump(const Duration(seconds: 2));
+    await repo.setAccountHidden(replacementId, true);
+    await tap(t, key('batch-confirm'));
+    expect((await remembered())?.id, account.id);
+    expect(
+        await repo
+            .getSettlementReceipts((await repo.getTransactionById(second))!),
+        isEmpty);
+    await t.pump(const Duration(seconds: 4));
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpAndSettle();
+  });
+
+  test('切换登录用户时更新偏好作用域，未登录不读取离线本地偏好', () async {
+    final profile = StateProvider<String?>((_) => 'alice');
+    final container = ProviderContainer(overrides: [
+      activeCloudConfigProvider.overrideWith((_) async =>
+          const CloudServiceConfig(
+              type: CloudBackendType.beecountCloud, name: 'QA')),
+      accountGroupSessionProvider.overrideWith((ref) {
+        final user = ref.watch(profile);
+        if (user == null) return null;
+        return AccountGroupSession(user, (_) => throw UnimplementedError(),
+            () => throw UnimplementedError());
+      }),
+    ]);
+    addTearDown(container.dispose);
+    expect(await container.read(reimbursementUserProvider.future), 'alice');
+    container.read(profile.notifier).state = 'bob';
+    expect(await container.read(reimbursementUserProvider.future), 'bob');
+    container.read(profile.notifier).state = null;
+    expect(await container.read(reimbursementUserProvider.future), isNull);
+  });
+
+  test('收款偏好按用户、账本和币种独立，账户改名可用，隐藏或被替换则留空', () async {
+    final ledger = (await repo.getLedgerById(1))!;
+    final other =
+        (await repo.getLedgerById(await repo.createLedger(name: '其他')))!;
+    final account = (await repo.getAccount(1))!;
+    final preference = ReimbursementAccountPreference(ledger, 'CNY', 'alice');
+    await preference.remember(account);
+    for (final scope in [
+      ReimbursementAccountPreference(other, 'CNY', 'alice'),
+      ReimbursementAccountPreference(ledger, 'USD', 'alice'),
+      ReimbursementAccountPreference(ledger, 'CNY', 'bob'),
+      ReimbursementAccountPreference(ledger, 'CNY', null),
+    ]) {
+      expect(await scope.read(repo), isNull);
+    }
+    await db.customStatement("UPDATE accounts SET name='新名称' WHERE id=1");
+    expect((await preference.read(repo))?.name, '新名称');
+    await repo.setAccountHidden(1, true);
+    expect(await preference.read(repo), isNull);
+    await db.customStatement(
+        "UPDATE accounts SET hidden=0, sync_id='replacement' WHERE id=1");
+    expect(await preference.read(repo), isNull);
+  });
+
+  test('共享账本编辑者仅能恢复本账本可用的共享账户', () async {
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1, my_role='editor', sync_id='shared'");
+    final ledger = (await repo.getLedgerById(1))!;
+    final preference = ReimbursementAccountPreference(ledger, 'CNY', 'alice');
+    await preference.remember((await repo.getAccount(1))!);
+    expect(await preference.read(repo), isNull);
+    await db.customStatement(
+        "INSERT INTO shared_ledger_accounts(ledger_sync_id,sync_id,name,account_type,currency,updated_at) VALUES('shared','card','共享卡','cash','CNY',1)");
+    final account = (await db.findAccountBySyntheticId(
+        syntheticIdForSyncId('card'),
+        ledgerSyncId: 'shared'))!;
+    await preference.remember(account);
+    expect((await preference.read(repo))?.syncId, 'card');
+    await db.customStatement(
+        'UPDATE shared_ledger_accounts SET exclude_from_total=1');
+    expect(await preference.read(repo), isNull);
+    await db.customStatement(
+        "UPDATE shared_ledger_accounts SET exclude_from_total=0,ledger_sync_id='other'");
+    expect(await preference.read(repo), isNull);
   });
 
   testWidgets('older cloud does not offer a batch write', (t) async {

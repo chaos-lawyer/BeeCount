@@ -29,6 +29,57 @@ void main() {
 
   tearDown(() async => db.close());
 
+  test('普通转入只改变余额，不触发已还提醒、账单归属或自动抵扣', () async {
+    final card = await repo.createAccount(
+        ledgerId: 1, name: '花呗', type: 'credit_card',
+        billingDay: 5, paymentDueDay: 23, initialBalance: -500);
+    final bank = await repo.createAccount(
+        ledgerId: 1, name: '银行卡', type: 'bank_card', initialBalance: 1000);
+    Future<int> transfer(DateTime day, double amount, FinancialDetails details) =>
+        repo.addTransaction(
+            ledgerId: 1, type: 'transfer', accountId: bank, toAccountId: card,
+            amount: amount, happenedAt: day, financialDetailsJson: details.toStorage());
+    const ordinary = FinancialDetails(isRepayment: false);
+    const marked = FinancialDetails(isRepayment: true, fee: 100, discount: 20);
+    final now = DateTime(2026, 12, 20);
+    await transfer(DateTime(2026, 10, 31), 20, ordinary);
+    await transfer(DateTime(2026, 11, 20), 30, ordinary);
+    await transfer(DateTime(2026, 12, 10), 40, ordinary);
+    await transfer(DateTime(2026, 12, 12), 10,
+        const FinancialDetails(debtKind: 'repay'));
+    final first = (await repo.getCreditCardStatement(card, now: now))!;
+    expect(first.openingBalance, -480);
+    expect(first.repayment, 0);
+    expect(first.remainingDue, 480);
+    expect(first.payments, isEmpty);
+    expect(first.lastRepaymentAt, isNull);
+    expect(first.hasRepaymentSinceStatement, isFalse);
+    expect(await repo.getAccountBalance(card), -400);
+    expect(await repo.getAccountBalance(bank), 900);
+    await transfer(DateTime(2026, 12, 2), 50, marked);
+    final id = await transfer(DateTime(2026, 12, 11), 100, marked);
+    final batch = (await repo.getAllCreditCardStatements(now: now))[card]!;
+    expect(batch.repayment, 50);
+    expect(batch.statementDue, 430);
+    expect(batch.payments.single.entry.id, id);
+    expect(batch.paidAfterStatement, 100);
+    expect(batch.remainingDue, 330);
+    expect(batch.lastRepaymentAt, DateTime(2026, 12, 11));
+    expect(batch.hasRepaymentSinceStatement, isTrue);
+    expect(await repo.getAccountBalance(card), -250);
+    expect(await repo.getAccountBalance(bank), closeTo(748.40, 0.001));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(batch.payments.single.key, 5000);
+    await repo.updateTransaction(id: id, type: 'transfer', amount: 100,
+        happenedAt: DateTime(2026, 12, 11), writeFinancialDetails: true,
+        financialDetailsJson: marked.copyWith(isRepayment: false).toStorage());
+    final unmarked = (await repo.getCreditCardStatement(card, now: now))!;
+    expect(unmarked.payments, isEmpty);
+    expect(unmarked.remainingDue, 430);
+    expect(unmarked.hasRepaymentSinceStatement, isFalse);
+    expect(await repo.getAccountBalance(card), -250);
+  });
+
   test('转出扣手续费，转入仅计本金，退款手动归属，逾期不滚动到下期', () async {
     final card = await repo.createAccount(
         ledgerId: 1,

@@ -91,6 +91,10 @@ class RichLedgerFixture {
         'accountId': accountId,
         'toAccountId':
             transfer ? f.id(account == 'cash' ? 'bank' : 'cash') : null,
+        // Exercise both explicit choices. Generated transfers remain legacy
+        // rows, so a serializer that coerces false to missing cannot pass.
+        if (alias == 'transfer-to-bank' || alias == 'transfer-to-cash')
+          'isRepayment': alias == 'transfer-to-bank',
         'categoryId': transfer
             ? null
             : f.id(_children[categoryIndex == 11 ? 10 : categoryIndex].$1),

@@ -344,6 +344,19 @@ void main() {
     expect(await engine.changeTracker.getUnpushedChanges(), isEmpty);
   });
 
+  test('a matching local seed still hydrates when no ledger was inserted',
+      () async {
+    await db.into(db.ledgers).insert(
+        LedgersCompanion.insert(name: 'adopt-seed'));
+    await remoteLedger('adopt-seed');
+    await start();
+    await normalSyncFinished();
+    expect(cloud.snapshots.downloads, ['adopt-seed']);
+    expect((await db.select(db.transactions).get()).map((row) => row.syncId),
+        contains('adopt-seed-tx'));
+    expect(await engine.appCursor.read(), 77);
+  });
+
   test('bootstrap with no new ledger preserves normal sync and never hydrates',
       () async {
     await start();

@@ -15,6 +15,16 @@ import '../transaction_repository.dart';
 import 'financial_reporting_sql.dart';
 import '../../../services/system/logger_service.dart';
 
+/// Match a calendar day using the indexed time column, without truncating
+/// stored timestamps or applying a conversion function to every SQLite row.
+extension LocalTransactionDayFilter on d.Expression<DateTime> {
+  d.Expression<bool> onTransactionDay(DateTime value) {
+    final day = localTransactionDay(value);
+    return isBiggerOrEqualValue(day.start) &
+        isSmallerThanValue(day.endExclusive);
+  }
+}
+
 typedef _TransactionRow = ({
   Transaction t,
   Category? category,

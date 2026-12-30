@@ -23,15 +23,22 @@ class _InviteProvider extends FakeBeeCountCloudProvider {
   Future<BeeCountCloudPullResult> pullChanges({
     int? since,
     int limit = 1000,
+    int recentLimit = 0,
     bool persistCursor = true,
   }) async {
-    final page = await super
-        .pullChanges(since: since, limit: limit, persistCursor: persistCursor);
+    final page = await super.pullChanges(
+        since: since,
+        limit: limit,
+        recentLimit: recentLimit,
+        persistCursor: persistCursor);
     final changes = page.changes
         .where((c) => c.updatedByDeviceId != 'test-device-id')
         .toList();
     return BeeCountCloudPullResult(
         changes: changes,
+        recentChanges: page.recentChanges
+            .where((c) => c.updatedByDeviceId != 'test-device-id')
+            .toList(),
         serverCursor: changes.isEmpty ? (since ?? 0) : changes.last.changeId,
         hasMore: page.hasMore);
   }

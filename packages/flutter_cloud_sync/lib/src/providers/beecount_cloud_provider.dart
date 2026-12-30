@@ -385,18 +385,24 @@ class BeeCountCloudProvider implements CloudProvider {
   Future<BeeCountCloudPullResult> pullChanges({
     int? since,
     int limit = 1000,
+    int recentLimit = 0,
     bool persistCursor = true,
-  }) => _readChanges(since, limit, persistCursor: persistCursor);
+  }) => _readChanges(since, limit,
+      recentLimit: recentLimit, persistCursor: persistCursor);
 
   /// Rebuild a local database from all visible changes, including this device's.
   /// The caller checkpoints each page only after its local transaction commits.
   Future<BeeCountCloudPullResult> pullRestorePage({
     required int since,
     required int limit,
-  }) => _readChanges(since, limit, persistCursor: false, restoring: true);
+    int recentLimit = 0,
+  }) => _readChanges(since, limit,
+      recentLimit: recentLimit, persistCursor: false, restoring: true);
 
   Future<BeeCountCloudPullResult> _readChanges(int? since, int limit,
-      {required bool persistCursor, bool restoring = false}) async {
+      {required int recentLimit,
+      required bool persistCursor,
+      bool restoring = false}) async {
     final storage = _storage;
     if (storage == null) {
       throw CloudConfigurationException(
@@ -405,6 +411,7 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.pullChanges(
       since: since,
       limit: limit,
+      recentLimit: recentLimit,
       persistCursor: persistCursor,
       restoring: restoring,
     );
@@ -2314,6 +2321,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
   Future<BeeCountCloudPullResult> pullChanges({
     int? since,
     int limit = 1000,
+    int recentLimit = 0,
     bool persistCursor = true,
     bool restoring = false,
   }) async {
@@ -2321,6 +2329,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
     final query = <String, String>{
       'since': '$currentCursor',
       'limit': '$limit',
+      if (recentLimit > 0) 'recent_limit': '$recentLimit',
     };
     final deviceId = auth.currentDeviceId;
     if (deviceId != null && deviceId.isNotEmpty) {
@@ -2384,9 +2393,28 @@ class BeeCountCloudStorageService implements CloudStorageService {
     }
     return BeeCountCloudPullResult(
       changes: changes,
+      recentChanges: recentLimit > 0
+          ? _readRecentChanges(payload['recent_changes'])
+          : const [],
       serverCursor: nextCursor,
       hasMore: hasMore,
     );
+  }
+
+  // Optional previews are independent of the ordered page and its cursor.
+  // A malformed preview must not block this page or discard valid siblings.
+  static List<BeeCountCloudSyncChange> _readRecentChanges(Object? raw) {
+    if (raw is! List) return const [];
+    final recent = <BeeCountCloudSyncChange>[];
+    for (final row in raw) {
+      if (row is! Map<String, dynamic>) continue;
+      try {
+        recent.add(BeeCountCloudSyncChange.fromJson(row));
+      } on TypeError {
+        continue;
+      }
+    }
+    return recent;
   }
 
   /// 推送增量变更（个体实体级别，非 ledger_snapshot 包装）
@@ -4031,11 +4059,14 @@ class BeeCountCloudPushResult {
 class BeeCountCloudPullResult {
   const BeeCountCloudPullResult({
     required this.changes,
+    this.recentChanges = const [],
     required this.serverCursor,
     required this.hasMore,
   });
 
   final List<BeeCountCloudSyncChange> changes;
+  /// Optional out-of-order data. Never use its IDs to advance the cursor.
+  final List<BeeCountCloudSyncChange> recentChanges;
   final int serverCursor;
   final bool hasMore;
 }

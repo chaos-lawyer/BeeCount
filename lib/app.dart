@@ -366,7 +366,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
           final pulled = await engine.pull('');
           logger.info('AppStart', 'Phase1: pull(用户级) applied=$pulled');
         } catch (e, st) {
-          logger.error('AppStart', 'Phase1: pull 失败', e, st);
+          logger.error('AppStart', 'Phase1: pull 失败，暂停本轮上传', e, st);
+          if (mounted) {
+            ref.read(sp.lastSyncErrorProvider.notifier).state = e.toString();
+          }
+          return;
         }
 
         // d) 推 user-global change(account / category / tag)。

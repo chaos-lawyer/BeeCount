@@ -51,6 +51,32 @@ class ReportingPostings {
 
   int excess(Transaction tx) => _excess[tx.id] ?? 0;
 
+  double _unsettled(Transaction tx) {
+    final applied = _received[(tx.ledgerId, tx.syncId)] ?? 0;
+    if (applied == 0) return tx.amount;
+    return ((tx.amount * 100).round() - applied) / 100;
+  }
+
+  /// Outstanding principal on the advance date, in the original currency.
+  /// Excluding a payment from income/expense does not cancel the receivable.
+  double pendingReimbursement(Transaction tx) {
+    if (tx.type != 'expense') return 0;
+    final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+    return details.reimbursable && !details.reimbursementClosed
+        ? _unsettled(tx)
+        : 0;
+  }
+
+  /// Only the applied part belongs here. Excess is already ordinary income.
+  double reimbursementReceipt(Transaction tx) {
+    if (tx.type != 'income' ||
+        FinancialDetails.fromStorage(tx.financialDetailsJson).settlementKind !=
+            'reimbursement_receipt') {
+      return 0;
+    }
+    return ((tx.amount * 100).round() - excess(tx)) / 100;
+  }
+
   /// Returns the original-currency amount contributing to the report.
   /// null means that the row is out of scope. Zero is a fully settled cost.
   double? amount(Transaction tx) {
@@ -65,9 +91,7 @@ class ReportingPostings {
       return details.fee > 0 ? details.fee / 100 : null;
     }
     if (details.reimbursable && !details.reimbursementClosed) return null;
-    final applied = _received[(tx.ledgerId, tx.syncId)] ?? 0;
-    if (applied == 0) return tx.amount;
-    return ((tx.amount * 100).round() - applied) / 100;
+    return _unsettled(tx);
   }
 
   static double native(Transaction tx, double amount) =>

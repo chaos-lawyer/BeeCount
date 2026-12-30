@@ -6,10 +6,12 @@ import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/calendar/calendar_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/calendar/widgets/calendar_month_view.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/providers/calendar_providers.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -60,6 +62,8 @@ void main() {
       (1,'income',12000,NULL,'CNY',NULL,${at + 10800},'工资',0,0),
       (1,'transfer',500,NULL,'CNY',NULL,${at + 14400},'转账',0,0)''');
     c = ProviderContainer(overrides: [
+      recordingClockProvider
+          .overrideWithValue(() => DateTime(2026, 12, 30, 21, 15, 23)),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
       currentLedgerIdProvider.overrideWith((ref) => 1),
@@ -281,6 +285,26 @@ void main() {
     expect(t.takeException(), isNull);
     await close(t);
   });
+  testWidgets('日历选中日单列待报销，不混入支出，隐藏后不显示金额', (t) async {
+    await t.runAsync(() => repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 13.60,
+          happenedAt: day,
+          financialDetailsJson:
+              const FinancialDetails(reimbursable: true).toStorage(),
+        ));
+    await open(t);
+    await select15(t);
+    await ready(t, find.textContaining('净支出 95.20 · 待报销 13.60'));
+    c.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(find.textContaining('待报销 13.60'), findsNothing);
+    await close(t);
+    c.dispose();
+    await t.pumpAndSettle();
+  });
+
   testWidgets('在该日记账进入正式编辑器，使用所选自然日，取消不写', (t) async {
     await open(t);
     await select15(t);
@@ -289,7 +313,7 @@ void main() {
     await t.pumpAndSettle();
     final editor =
         t.widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
-    expect(editor.initialDate, DateUtils.dateOnly(day));
+    expect(editor.initialDate, day.copyWith(hour: 21, minute: 15, second: 23));
     expect(editor.initialKind, 'expense');
     expect(editor.quickAdd, true);
     Navigator.of(t.element(find.byType(TransactionEditorPage))).pop();

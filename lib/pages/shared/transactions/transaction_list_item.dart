@@ -1,6 +1,7 @@
 import '../../../models/financial_amounts.dart';
 import '../../../providers/reimbursement_provider.dart';
 import '../../../styles/tokens.dart';
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db.dart' as db;
@@ -13,6 +14,7 @@ import '../../../utils/category_utils.dart';
 import '../../../providers/database_providers.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../utils/format_money.dart';
+import '../../../utils/transfer_label.dart';
 import 'bindings/transaction_row_labels.dart';
 import 'bindings/transaction_gesture_labels.dart';
 import '../../../providers/transaction_gesture_preferences.dart';
@@ -48,6 +50,8 @@ class TransactionListItem extends ConsumerWidget {
   final String? baseCurrencyCode;
   final bool alwaysShowCurrency;
   final int? reimbursementCount;
+
+  /// Complete refund total, or null when the visible list is filtered/paged.
   final int? refundedMinor;
 
   /// v30 多币种:折账本本位币快照。外币交易在金额右下角显示 ≈ 折算小字(反馈13)。
@@ -58,6 +62,7 @@ class TransactionListItem extends ConsumerWidget {
   final bool isTransfer; // 是否为转账（转账不显示正负号）
   /// Account history: -1 out, 1 in, 0 same account. Other lists stay neutral.
   final int? transferDirection;
+  final bool transferToCreditCard;
   final bool? hide; // 改为可选,null时使用全局状态
   final VoidCallback? onTap;
   final db.Transaction? gestureTransaction, reimbursementTransaction;
@@ -105,6 +110,7 @@ class TransactionListItem extends ConsumerWidget {
     required this.isExpense,
     this.isTransfer = false,
     this.transferDirection,
+    this.transferToCreditCard = false,
     this.hide,
     this.onTap,
     this.gestureTransaction,
@@ -181,6 +187,27 @@ class TransactionListItem extends ConsumerWidget {
     );
   }
 
+  int _refundTotal(WidgetRef ref, db.Transaction? transaction) {
+    if (!isExpense || isTransfer || amount <= 0) return 0;
+    final known = refundedMinor;
+    if (known != null) return known;
+    final id = transaction?.syncId;
+    if (transaction == null || id == null || id.isEmpty) return 0;
+    return ref.watch(refundTotalsProvider(transaction.ledgerId)
+        .select((totals) => totals.valueOrNull?[id] ?? 0));
+  }
+
+  double _convertedAfterRefund(double snapshot, int remainingMinor) {
+    if (remainingMinor == 0) return 0;
+    // Keep all decimals in the original FX snapshot, rounding only the net
+    // amount. Binary doubles can otherwise round e.g. 65.115 down by a cent.
+    final originalMinor = (amount * 100).round();
+    final nativeMinor = Decimal.parse(snapshot.toString()).shift(2);
+    final netMinor = nativeMinor * Decimal.fromInt(remainingMinor) /
+        Decimal.fromInt(originalMinor);
+    return netMinor.round().toDouble() / 100;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -207,7 +234,16 @@ class TransactionListItem extends ConsumerWidget {
                 .select((activity) => activity.valueOrNull
                     ?.origins[financial.originalTransactionId]?.category?.name))
         : null;
-    final refunded = advance ? null : refundedMinor;
+    final refunded = _refundTotal(ref, financialTransaction);
+    // The stored payment already includes any discount. Keep it intact for
+    // editing and only change the row's two display amounts.
+    final remaining = refunded > 0
+        ? settleAmount((amount * 100).round(), refunded).remaining
+        : null;
+    final displayAmount = remaining == null ? amount : remaining / 100;
+    final converted = !foreign || remaining == null || nativeAmount == null
+        ? nativeAmount
+        : _convertedAfterRefund(nativeAmount!, remaining);
     final balance = advance
         ? ref.watch(
             reimbursementActivityProvider(financialTransaction!.ledgerId)
@@ -240,27 +276,27 @@ class TransactionListItem extends ConsumerWidget {
         reimbursementStatuses[outstanding] = reimbursementColor;
       }
     }
-    if (refunded != null && refunded > 0) {
-      final label = refunded >= (amount * 100).round()
+    // An advance keeps its existing status and outstanding amount. A third
+    // status would crowd out the date in the reimbursement list.
+    if (remaining != null && !advance) {
+      final label = remaining == 0
           ? l10n.settlementFullyRefunded
           : hidden
               ? l10n.tagDefaultRefunded
               : '${l10n.settlementRefunded} ${formatMoneyCompact(refunded / 100, trimZeros: false)}';
       reimbursementStatuses[label] = BeeTokens.textSecondary(context);
-      final remaining = (amount * 100).round() - refunded;
-      if (!advance && !hidden && remaining > 0) {
-        final actual = formatMoneyCompact(remaining / 100, trimZeros: false);
-        reimbursementStatuses['${l10n.settlementActualExpense} $actual'] =
-            BeeTokens.textSecondary(context);
-      }
     }
+    // Keep the transfer kind visible even when a note is present.
+    final labeledTransfer = isTransfer && financialTransaction != null;
     final composed = composeTransactionRowTitle(
-        mode: ref.watch(noteDisplayModeProvider),
-        categoryName: categoryName,
+        mode: labeledTransfer ? 'category' : ref.watch(noteDisplayModeProvider),
+        categoryName: labeledTransfer
+            ? transferLabel(l10n, financial, toCreditCard: transferToCreditCard)
+            : categoryName,
         title: title);
     final value = isTransfer
         ? (transferDirection == -1 ? -amount : amount)
-        : (isExpense ? -amount : amount);
+        : (isExpense ? -displayAmount : amount);
     final sign = advance
         ? ''
         : value < 0
@@ -270,7 +306,7 @@ class TransactionListItem extends ConsumerWidget {
         '${foreign || alwaysShowCurrency ? getDistinctCurrencySymbol(currencyCode?.isNotEmpty == true ? currencyCode! : base) : ''}'
         '${formatMoneyCompact(value.abs(), trimZeros: false)}';
     final hasConversion =
-        foreign && nativeAmount != null && nativeAmount != amount;
+        foreign && converted != null && nativeAmount != amount;
     final transaction = gestureTransaction;
     final preferences = transaction == null || isSelectionMode
         ? null
@@ -421,7 +457,7 @@ class TransactionListItem extends ConsumerWidget {
       hidden: hidden,
       incomeIsRed: incomeIsRed,
       converted: hasConversion
-          ? '≈ ${getDistinctCurrencySymbol(base)}${formatMoneyCompact(nativeAmount!, trimZeros: false)}'
+          ? '≈ ${getDistinctCurrencySymbol(base)}${formatMoneyCompact(converted, trimZeros: false)}'
           : null,
       icon: Container(
           width: 34,

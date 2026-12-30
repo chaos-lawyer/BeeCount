@@ -169,8 +169,14 @@ void main() {
     await tester.pumpAndSettle();
     final dialog = find.widgetWithText(AlertDialog, l.recordingRefund);
     expect(dialog, findsOneWidget);
-    await tester.enterText(
-        find.descendant(of: dialog, matching: find.byType(TextField)), '3.5');
+    final input = find.descendant(of: dialog, matching: find.byType(TextField));
+    expect(tester.widget<TextField>(input).decoration!.hintText, '10.00');
+    expect(
+        tester
+            .widget<AccountSelector>(find.byType(AccountSelector))
+            .selectedAccountId,
+        isNull);
+    await tester.enterText(input, '3.5');
     tester
         .widget<AccountSelector>(find.byType(AccountSelector))
         .onAccountSelected(account);

@@ -1,4 +1,5 @@
 import 'statement_allocations.dart';
+import 'statement_controls.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -439,7 +440,7 @@ class _CreditAccountDetailSummaryState
     final isStatementError = statementAsync != null &&
         statementAsync.hasError &&
         !statementAsync.hasValue;
-    final hasStatement = stmt != null && stmt.hasHistory;
+    final hasStatement = stmt != null && stmt.hasStatement;
 
     Widget buildHeroCard() {
       if (isStatementLoading) {
@@ -476,7 +477,7 @@ class _CreditAccountDetailSummaryState
       if (hasStatement) {
         final dueDays = stmt.cycle.daysUntilDue;
         final (badgeLabel, badgeTone) = stmt.isPaidOff
-            ? (l.creditStatementPaidOff, BeeTone.success)
+            ? (stmt.confirmedPaid ? l.creditStatementConfirmedPaid : l.creditStatementPaidOff, BeeTone.success)
             : dueDays == null
                 ? (null, BeeTone.neutral)
                 : dueDays < 0
@@ -556,9 +557,11 @@ class _CreditAccountDetailSummaryState
                 title: account.name,
                 subtitle: subtitle,
                 icon: AccountTypeIcon.forAccount(account, size: 44),
-                heroLabel: stmt.payments.isEmpty
-                    ? l.creditStatementDueTitle
-                    : l.creditStatementRemaining,
+                heroLabel: stmt.hasActualAmount || stmt.confirmedPaid
+                    ? l.creditStatementActualRemaining
+                    : stmt.payments.isEmpty
+                        ? l.creditStatementDueTitle
+                        : l.creditStatementRemaining,
                 amount: number(stmt.remainingDue),
                 prefix: widget.hidden ? '' : widget.symbol,
                 hidden: widget.hidden,
@@ -587,10 +590,12 @@ class _CreditAccountDetailSummaryState
                   refundRow,
                   repaymentRow,
                 ],
-                totalLabel: stmt.payments.isEmpty
-                    ? l.creditStatementTotalDue
-                    : l.creditStatementIssued,
-                totalValue: money(stmt.statementDue),
+                totalLabel: stmt.hasActualAmount
+                    ? l.creditStatementEstimate
+                    : stmt.payments.isEmpty && !stmt.confirmedPaid
+                        ? l.creditStatementTotalDue
+                        : l.creditStatementIssued,
+                totalValue: money(stmt.estimatedDue),
                 reconcileRows: reconcileRows,
                 ruleSummaryLabel: l.creditStatementRuleSummaryPrefix,
                 ruleSummaryValue: stmt.rule == CreditBillingDayRule.nextCycle
@@ -609,9 +614,11 @@ class _CreditAccountDetailSummaryState
                     : null,
                 fallbackActionLabel: l.creditDetailSetBillingDayAction,
                 onFallbackAction: widget.onEditCreditRule,
-                disclaimer: l.creditDetailStatementFootnote,
+                disclaimer: stmt.adjustment != noStatementAdjustment
+                    ? l.creditStatementAdjustmentScope
+                    : l.creditDetailStatementFootnote,
               ),
-              if (stmt.payments.isNotEmpty)
+              if (stmt.payments.isNotEmpty || stmt.adjustment != noStatementAdjustment)
                 StatementAllocations(
                     statement: stmt, money: money, hidden: widget.hidden),
             ]);
@@ -695,6 +702,9 @@ class _CreditAccountDetailSummaryState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         buildHeroCard(),
+        if (account.billingDay != null && !isStatementLoading && !isStatementError)
+          StatementControls(
+              account: account, statement: stmt, money: money, hidden: widget.hidden),
         if (widget.actions != null) ...[
           const SizedBox(height: 12),
           widget.actions!,
@@ -722,9 +732,11 @@ class _CreditAccountDetailSummaryState
           detailRows: detailRows,
           conversion: widget.conversion,
           properties: widget.properties,
-          footnote: account.creditLimit != null || hasStatement
-              ? l.creditDetailEstimateFootnote
-              : null,
+          footnote: stmt != null && stmt.adjustment != noStatementAdjustment
+              ? l.creditStatementAdjustmentScope
+              : account.creditLimit != null || hasStatement
+                  ? l.creditDetailEstimateFootnote
+                  : null,
         ),
       ],
     );
