@@ -127,6 +127,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('分类总额、均值、细分与进度条跟随收支色，隐藏时移除颜色', (tester) async {
+    await open(tester);
+    final hero = find.byType(BeeResourceHero);
+    final breakdown = find.byType(BeeResourceBreakdown);
+    for (final incomeIsRed in [true, false]) {
+      container.read(incomeExpenseColorSchemeProvider.notifier).state =
+          incomeIsRed;
+      await tester.pumpAndSettle();
+      final color = beeTransactionColor(
+          tester.element(hero), BeeTransactionKind.expense,
+          incomeIsRed: incomeIsRed);
+      final summary = tester.widget<BeeResourceHero>(hero);
+      expect(summary.amountColor, color);
+      expect(summary.metrics[1].color, color);
+      expect(summary.metrics[0].color, isNull);
+      expect(
+          tester
+              .widget<LinearProgressIndicator>(find
+                  .descendant(
+                      of: breakdown,
+                      matching: find.byType(LinearProgressIndicator))
+                  .first)
+              .color,
+          color);
+    }
+    container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeResourceHero>(hero).amountColor, isNull);
+    expect(tester.widget<BeeResourceBreakdown>(breakdown).amountColor, isNull);
+    await close(tester);
+  });
+
   testWidgets('分类按时间双向分卡，金额排序保留全局排名和逐笔日期', (tester) async {
     await repo.addTransaction(
         ledgerId: 1,

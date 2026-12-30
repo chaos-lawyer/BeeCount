@@ -197,16 +197,14 @@ void main() {
 
   testWidgets('原编辑弹窗取消，修改名称与周期保存不改变账单和原币', (tester) async {
     await open(tester);
-    await menu(tester);
-    await tester.tap(find.text('编辑账本').last);
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑账本').first);
+    await ready(tester, find.byType(BeeLedgerEditorForm));
     await tester.enterText(find.byType(TextFormField), '放弃草稿');
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect((await repo.getLedgerById(1))!.name, '生活');
-    await menu(tester);
-    await tester.tap(find.text('编辑账本').last);
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑账本').first);
+    await ready(tester, find.byType(BeeLedgerEditorForm));
     await tester.enterText(find.byType(TextFormField), '新的生活');
     await tester.tap(find.text('每月起始日'));
     await tester.pumpAndSettle();
@@ -222,9 +220,8 @@ void main() {
 
   testWidgets('更改本位币必须二次确认，取消不改原折算快照', (tester) async {
     await open(tester);
-    await menu(tester);
-    await tester.tap(find.text('编辑账本').last);
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑账本').first);
+    await ready(tester, find.byType(BeeLedgerEditorForm));
     await tester.tap(find.text('主币种'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'USD');
@@ -250,13 +247,13 @@ void main() {
     await repo.createAttachment(transactionId: 3, fileName: 'shared.png');
     await open(tester);
     await menu(tester);
-    await tester.tap(find.text('清空账本'));
+    await tester.tap(find.text('清空账单'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect((await db.select(db.transactions).get()).length, 3);
     await menu(tester);
-    await tester.tap(find.text('清空账本'));
+    await tester.tap(find.text('清空账单'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('确定'));
     await finishIo(tester);
@@ -266,10 +263,26 @@ void main() {
     expect(File('${directory.path}/owned.png').existsSync(), isFalse);
   });
 
-  testWidgets('账本菜单修改非当前账本图标，不切换账本或改变流水', (tester) async {
+  testWidgets('编辑非当前账本的图标，不切换账本或改变流水', (tester) async {
     await db.customStatement("UPDATE ledgers SET sync_id='travel-2026' WHERE id=2");
     await open(tester);
-    await menu(tester, name: '旅游');
+    final edit = find.text('编辑账本').last;
+    await tester.tap(edit);
+    await ready(tester, find.byType(BeeLedgerEditorForm));
+    await tester.tap(find.text('账本背景图'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeSummaryCard>(find.byType(BeeSummaryCard)).hidden, isTrue);
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('账本图标'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-icon-gift')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await ready(tester, find.byType(BeeLedgerEditorForm));
+    expect(find.descendant(of: find.byKey(const ValueKey('ledger-appearance-icon')), matching: find.byType(BeeLineIcon)), findsWidgets);
     await tester.tap(find.text('账本图标'));
     final editor = find.byKey(const ValueKey('account-icon-emoji'));
     await ready(tester, editor);
@@ -277,6 +290,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('account-icon-emoji-confirm')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await finishIo(tester);
     final cards = find.byType(BeeLedgerCard);
     expect(find.descendant(of: cards.first, matching: find.text('🌊')), findsNothing);
     expect(find.descendant(of: cards.last, matching: find.text('🌊')), findsOneWidget);
@@ -288,18 +303,27 @@ void main() {
     await db.customStatement(
         "UPDATE ledgers SET my_role='editor',is_shared=1,member_count=2 WHERE id=1");
     await open(tester);
+    await tester.tap(find.text('账本外观'));
+    await ready(tester, find.text('账本图标'));
+    expect(find.text('账本背景图'), findsOneWidget);
+    expect(find.byType(BeeLedgerEditorForm), findsNothing);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
     await menu(tester);
     final menuWidget =
         tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions));
     expect(menuWidget.actions.map((a) => a.id),
-        ['icon', 'budget', 'deleteLocal']);
+        ['deleteLocal']);
     expect(find.text('成员管理'), findsNothing);
   });
 
   testWidgets('真实仅删除本地当前账本后选剩余，其他账单保持', (tester) async {
+    await db.customStatement('UPDATE ledgers SET is_shared=1 WHERE id=1');
     await open(tester);
     await menu(tester);
-    await tester.tap(find.text('仅删除本地账本'));
+    expect(tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions)).actions.map((a) => a.id),
+        ['clear', 'deleteLocal', 'delete']);
+    await tester.tap(find.text('仅移除本机副本'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('确定'));
     await finishIo(tester);
@@ -311,12 +335,16 @@ void main() {
   testWidgets('完整删除取消和确认，未选中账本不影响当前账本', (tester) async {
     await open(tester);
     await menu(tester, name: '旅游');
+    expect(tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions)).actions.map((a) => a.id),
+        ['clear', 'delete']);
     await tester.tap(find.text('删除账本').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect((await repo.getAllLedgers()).length, 2);
     await menu(tester, name: '旅游');
+    expect(tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions)).actions.map((a) => a.id),
+        ['clear', 'delete']);
     await tester.tap(find.text('删除账本').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('确定'));
@@ -404,7 +432,10 @@ void main() {
 
     await fillAndSave();
     expect((await repo.getAllLedgers()).length, 2);
-    await tester.tap(find.byTooltip('创建'));
+    await tester.pumpAndSettle();
+    final retry = find.widgetWithText(BeeButton, '新建账本');
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     await fillAndSave();
     expect(

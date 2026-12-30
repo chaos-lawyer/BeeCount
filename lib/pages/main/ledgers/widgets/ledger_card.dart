@@ -27,7 +27,7 @@ class LedgerCard extends ConsumerWidget {
   /// 必须有一个可见的等价入口。
   final VoidCallback? onMore;
   final bool selected;
-  final VoidCallback? onBudget, onEdit, onMembers;
+  final VoidCallback? onBudget, onEdit;
 
   const LedgerCard({
     super.key,
@@ -38,7 +38,6 @@ class LedgerCard extends ConsumerWidget {
     this.selected = false,
     this.onBudget,
     this.onEdit,
-    this.onMembers,
   });
 
   @override
@@ -103,6 +102,11 @@ class LedgerCard extends ConsumerWidget {
       expenseLabel: l10n.v4HomeMonthExpense,
       incomeLabel: l10n.v4HomeMonthIncome,
       expense: totals == null ? '—' : money(totals.$2),
+      expenseColor: hidden || totals == null
+          ? null
+          : BeeTokens.expenseColor(context, ref),
+      incomeColor:
+          hidden || totals == null ? null : BeeTokens.incomeColor(context, ref),
       income: totals == null ? '—' : money(totals.$1),
       onSelect: onTap ?? () {},
       onMenu: onMore ?? onLongPress ?? () {},
@@ -132,16 +136,11 @@ class LedgerCard extends ConsumerWidget {
               kind: BeeButtonKind.secondary,
               compact: true,
               onPressed: onBudget),
-        if (onMembers != null)
+        if (onEdit != null)
           BeeButton(
-              label: l10n.sharedMembersPageTitle,
-              icon: const BeeLineIcon('Users', size: 14),
-              kind: BeeButtonKind.secondary,
-              compact: true,
-              onPressed: onMembers)
-        else if (onEdit != null)
-          BeeButton(
-              label: l10n.ledgersEdit,
+              label: ledger.myRole == 'owner'
+                  ? l10n.ledgersEdit
+                  : l10n.ledgerAppearanceTitle,
               icon: const BeeLineIcon('Settings2', size: 14),
               kind: BeeButtonKind.secondary,
               compact: true,

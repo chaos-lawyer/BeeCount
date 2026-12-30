@@ -92,6 +92,16 @@ class AiTaskWithDrafts {
   final AiRecognitionTask task;
   final List<AiRecognitionDraft> drafts;
 
+  // PageRuleLedger stores one draft per receipt. Use the same eligibility
+  // on the home page and in the dedicated review list.
+  bool isPendingPageRuleFor(int ledgerId) =>
+      task.sourceType == AiTaskSourceType.pageRule &&
+      task.status == AiTaskStatus.pendingReview &&
+      task.targetLedgerId == ledgerId &&
+      drafts.length == 1 &&
+      drafts.single.ledgerId == ledgerId &&
+      drafts.single.status == AiDraftStatus.pending;
+
   List<AiRecognitionDraft> get pendingDrafts =>
       drafts.where((d) => d.status == AiDraftStatus.pending).toList();
 

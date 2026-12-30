@@ -187,14 +187,35 @@ class LocalLedgerRepository implements LedgerRepository {
 
   @override
   Future<void> deleteLedger(int id) async {
-    // 先删除该账本下的所有交易与周期规则，再删除账本本身（防止残留孤儿周期规则）
     await db.transaction(() async {
-      await (db.delete(db.transactions)..where((t) => t.ledgerId.equals(id)))
-          .go();
+      final syncId = (await getLedgerById(id))?.syncId;
+      await clearLedgerTransactions(id);
       await (db.delete(db.recurringTransactions)
             ..where((r) => r.ledgerId.equals(id)))
           .go();
+      await (db.delete(db.budgets)..where((b) => b.ledgerId.equals(id))).go();
       await (db.delete(db.ledgers)..where((tbl) => tbl.id.equals(id))).go();
+
+      // 共享镜像按云端 ID 存储。历史重复账本仍在用时不能清理；
+      // 主表账户、分类、标签始终属于用户，不能按账本删除。
+      if (syncId == null || syncId.isEmpty) return;
+      final sameLedger = await (db.select(db.ledgers)
+            ..where((l) => l.syncId.equals(syncId))
+            ..limit(1))
+          .getSingleOrNull();
+      if (sameLedger != null) return;
+      await (db.delete(db.ledgerMembers)
+            ..where((m) => m.ledgerSyncId.equals(syncId)))
+          .go();
+      await (db.delete(db.sharedLedgerAccounts)
+            ..where((a) => a.ledgerSyncId.equals(syncId)))
+          .go();
+      await (db.delete(db.sharedLedgerCategories)
+            ..where((c) => c.ledgerSyncId.equals(syncId)))
+          .go();
+      await (db.delete(db.sharedLedgerTags)
+            ..where((t) => t.ledgerSyncId.equals(syncId)))
+          .go();
     });
   }
 
@@ -256,31 +277,33 @@ class LocalLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Future<int> clearLedgerTransactions(int ledgerId) async {
-    // 先查询该账本所有交易ID
-    final txIds = await (db.select(db.transactions)
-          ..where((t) => t.ledgerId.equals(ledgerId)))
-        .map((t) => t.id)
-        .get();
-
-    if (txIds.isNotEmpty) {
-      // 删除关联的 transaction_tags
-      await (db.delete(db.transactionTags)
-            ..where((tt) => tt.transactionId.isIn(txIds)))
-          .go();
-
-      // 删除关联的 transaction_attachments
-      await (db.delete(db.transactionAttachments)
-            ..where((a) => a.transactionId.isIn(txIds)))
-          .go();
-    }
-
-    // 删除 transactions
-    final count = await (db.delete(db.transactions)
-          ..where((t) => t.ledgerId.equals(ledgerId)))
-        .go();
-    return count;
-  }
+  Future<int> clearLedgerTransactions(int ledgerId) =>
+      db.transaction(() async {
+        // 关联表没有外键级联。用子查询限定本账本，避免大账本超过 SQLite 参数上限。
+        final tx = db.transactions;
+        final ids = db.selectOnly(tx)
+          ..addColumns([tx.id])
+          ..where(tx.ledgerId.equals(ledgerId));
+        final syncIds = db.selectOnly(tx)
+          ..addColumns([tx.syncId])
+          ..where(tx.ledgerId.equals(ledgerId) & tx.syncId.equals('').not());
+        await (db.delete(db.transactionTags)
+              ..where((t) => t.transactionId.isInQuery(ids)))
+            .go();
+        await (db.delete(db.transactionAttachments)
+              ..where((a) => a.transactionId.isInQuery(ids)))
+            .go();
+        // 历史数据可能存在重复的同步 ID，同步标签仍被其他账本引用时保留。
+        await (db.delete(db.transactionTagOverrides)
+              ..where((t) =>
+                  t.transactionSyncId.isInQuery(syncIds) &
+                  d.notExistsQuery(db.selectOnly(tx)
+                    ..addColumns([tx.id])
+                    ..where(tx.syncId.equalsExp(t.transactionSyncId) &
+                        tx.ledgerId.equals(ledgerId).not()))))
+            .go();
+        return (db.delete(tx)..where((t) => t.ledgerId.equals(ledgerId))).go();
+      });
 
   @override
   Future<double> getTotalInitialBalance(int ledgerId) async {

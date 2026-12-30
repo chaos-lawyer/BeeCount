@@ -20,9 +20,7 @@ class AccountDetailSummary extends ConsumerWidget {
       required this.account,
       required this.stats,
       required this.onRetry,
-      required this.onRepay,
-      required this.onValue,
-      this.ledgerCount = 0,
+      required this.ledgerCount,
       this.onLedgers,
       this.onInfo,
       this.onEditCreditRule,
@@ -30,8 +28,8 @@ class AccountDetailSummary extends ConsumerWidget {
       this.actions});
   final db.Account account;
   final AsyncValue<({double balance, double income, double expense})> stats;
-  final VoidCallback onRetry, onRepay, onValue;
-  final int ledgerCount;
+  final VoidCallback onRetry;
+  final int? ledgerCount;
   final VoidCallback? onLedgers, onInfo, onEditCreditRule;
   final bool initialExpandStatement;
   final Widget? actions;
@@ -107,7 +105,9 @@ class AccountDetailSummary extends ConsumerWidget {
                   onPressed: onInfo),
               BeeAccountProperty(
                   label: l.v4AccountLinkedBooks,
-                  value: l.v4AccountLedgerCount(ledgerCount),
+                  value: ledgerCount == null
+                      ? '—'
+                      : l.v4AccountLedgerCount(ledgerCount!),
                   onPressed: onLedgers),
             ];
             if (credit) {

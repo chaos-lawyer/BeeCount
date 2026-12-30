@@ -829,6 +829,7 @@ class BeeCountCloudProvider implements CloudProvider {
     required String ledgerName,
     String currency = 'CNY',
     int? monthStartDay,
+    Map<String, dynamic>? categoryPreferences,
     String? idempotencyKey,
   }) async {
     final storage = _storage;
@@ -841,6 +842,7 @@ class BeeCountCloudProvider implements CloudProvider {
       ledgerName: ledgerName,
       currency: currency,
       monthStartDay: monthStartDay,
+      categoryPreferences: categoryPreferences,
       idempotencyKey: idempotencyKey,
     );
   }
@@ -3204,12 +3206,14 @@ class BeeCountCloudStorageService implements CloudStorageService {
     required String ledgerName,
     String currency = 'CNY',
     int? monthStartDay,
+    Map<String, dynamic>? categoryPreferences,
     String? idempotencyKey,
   }) async {
     final body = <String, dynamic>{
       'ledger_name': ledgerName,
       'currency': currency,
       if (monthStartDay != null) 'month_start_day': monthStartDay,
+      if (categoryPreferences != null) 'category_preferences': categoryPreferences,
       if (ledgerId != null && ledgerId.trim().isNotEmpty)
         'ledger_id': ledgerId.trim(),
     };
@@ -4153,6 +4157,7 @@ class BeeCountCloudReadLedger {
     this.isShared = false,
     this.memberCount = 1,
     this.monthStartDay,
+    this.categoryPreferences,
     this.exportedAt,
     this.updatedAt,
   });
@@ -4171,6 +4176,7 @@ class BeeCountCloudReadLedger {
   /// server ReadLedgerOut.month_start_day;null = 老 server 未返回该字段
   /// (调用方应保持本地值不动,勿当 1 处理 —— 防版本偏斜时覆盖用户设置)。
   final int? monthStartDay;
+  final Map<String, dynamic>? categoryPreferences;
 
   final DateTime? exportedAt;
   final DateTime? updatedAt;
@@ -4188,6 +4194,7 @@ class BeeCountCloudReadLedger {
       isShared: json['is_shared'] as bool? ?? false,
       memberCount: (json['member_count'] as num?)?.toInt() ?? 1,
       monthStartDay: (json['month_start_day'] as num?)?.toInt(),
+      categoryPreferences: json['category_preferences'] as Map<String, dynamic>?,
       exportedAt: DateTime.tryParse(json['exported_at'] as String? ?? ''),
       updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
     );
@@ -4382,6 +4389,7 @@ class BeeCountCloudReadLedgerDetail extends BeeCountCloudReadLedger {
     required super.memberCount,
     required this.sourceChangeId,
     super.monthStartDay,
+    super.categoryPreferences,
     super.exportedAt,
     super.updatedAt,
   });
@@ -4402,6 +4410,7 @@ class BeeCountCloudReadLedgerDetail extends BeeCountCloudReadLedger {
       isShared: base.isShared,
       memberCount: base.memberCount,
       monthStartDay: base.monthStartDay,
+      categoryPreferences: base.categoryPreferences,
       exportedAt: base.exportedAt,
       updatedAt: base.updatedAt,
       sourceChangeId: (json['source_change_id'] as num?)?.toInt() ?? 0,

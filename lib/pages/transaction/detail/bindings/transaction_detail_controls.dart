@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../services/billing/post_processor.dart';
@@ -282,11 +283,10 @@ class _TransactionDetailControlsState
               '${DateFormat('yyyy.MM.dd').format(row.happenedAt.toLocal())} · '
               '${hidden ? '•••' : formatMoneyCompact(row.amount, trimZeros: false)}'),
         ]);
-    String splitLabel(ExpenseSplit split) =>
-        CategoryUtils.getDisplayName(
-            data.splitCategoryNames[split.categoryId] ?? split.categoryName,
-            context,
-            kind: 'expense');
+    String splitLabel(ExpenseSplit split) => CategoryUtils.getDisplayName(
+        data.splitCategoryNames[split.categoryId] ?? split.categoryName,
+        context,
+        kind: 'expense');
     Widget allocationAmounts(Iterable<(String, int)> entries) =>
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (final (name, amount) in entries)
@@ -514,6 +514,11 @@ class _TransactionDetailControlsState
               ? const BeeLineIcon('Shapes', size: 26)
               : RecordingCategoryIcon(category: category, size: 26),
       incomeIsRed: ref.watch(incomeExpenseColorSchemeProvider),
+      amountColor: BeeTokens.settlementColor(context,
+          refund: financial.settlementKind == 'refund',
+          receipt: financial.settlementKind == 'reimbursement_receipt',
+          advance: tx.type == 'expense' && financial.reimbursable,
+          closed: financial.reimbursementClosed || settlement.remaining == 0),
       onCategory: categoryAction,
       items: items,
       snapshotLabel: data.foreign ? l.v4TransactionDetailSnapshot : null,

@@ -163,6 +163,7 @@ class RecordingCompactBar extends StatelessWidget {
     super.key,
     required this.note,
     required this.amount,
+    this.amountColor,
     required this.symbol,
     required this.date,
     required this.tools,
@@ -177,6 +178,7 @@ class RecordingCompactBar extends StatelessWidget {
   });
 
   final String amount, symbol;
+  final Color? amountColor;
   final String? categoryLabel;
   final bool compact;
   final String? hint;
@@ -184,7 +186,7 @@ class RecordingCompactBar extends StatelessWidget {
   final Widget? currency, account, conversion, categoryAction;
 
   Widget _input(BuildContext context, BoxConstraints constraints) {
-    final style = Theme.of(context).textTheme.titleLarge;
+    final style = Theme.of(context).textTheme.titleLarge?.copyWith(color: amountColor);
     return Row(children: [
       Expanded(child: note),
       const SizedBox(width: 6),
@@ -325,6 +327,7 @@ class RecordingAmountCard extends StatelessWidget {
       required this.currency,
       required this.ledger,
       required this.amount,
+      this.amountColor,
       this.categoryLabel,
       this.hint,
       required this.symbol,
@@ -335,6 +338,7 @@ class RecordingAmountCard extends StatelessWidget {
   final Widget currency;
   final Widget ledger;
   final String amount;
+  final Color? amountColor;
   final String? categoryLabel;
   final String? hint;
   final String symbol;
@@ -356,13 +360,14 @@ class RecordingAmountCard extends StatelessWidget {
                   Theme.of(context).platform != TargetPlatform.android)
                 _SelectedCategory(categoryLabel!),
               if (!compact) ...[
-                Text(symbol, style: const TextStyle(fontSize: 21)),
+                Text(symbol, style: TextStyle(fontSize: 21, color: amountColor)),
                 const SizedBox(width: 6),
               ],
               Text(amount,
                   key: const ValueKey('recording-amount'),
                   maxLines: 1,
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      color: amountColor,
                       fontSize: compact ? 28 : 33,
                       fontWeight: FontWeight.w600)),
             ]));

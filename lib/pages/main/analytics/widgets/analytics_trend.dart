@@ -13,9 +13,11 @@ class AnalyticsTrend extends StatefulWidget {
       required this.averageLabel,
       required this.formatValue,
       required this.onAverage,
+      this.seriesColor,
       this.onPrevious,
       this.onNext});
   final AnalyticsResult data;
+  final Color? seriesColor;
   final String scope, title, unit, averageLabel;
   final String Function(double) formatValue;
   final VoidCallback onAverage;
@@ -129,6 +131,7 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
             const SizedBox(height: 15),
             BeeChartLayer(
                 child: BeeColumnChart(
+                    seriesColor: widget.seriesColor,
                     values: widget.data.values,
                     labels: labels,
                     valueLabels:

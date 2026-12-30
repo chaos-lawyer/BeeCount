@@ -6,8 +6,8 @@ enum PosterType {
   /// 年度账单总结
   yearSummary,
 
-  /// 月度账单总结
-  monthSummary,
+  /// 自定义区间总结
+  customRange,
 
   /// 账本总结
   ledgerSummary,
@@ -25,8 +25,8 @@ extension PosterTypeExtension on PosterType {
     switch (this) {
       case PosterType.yearSummary:
         return '年度总结';
-      case PosterType.monthSummary:
-        return '月度总结';
+      case PosterType.customRange:
+        return '自定义区间总结';
       case PosterType.ledgerSummary:
         return '账本总结';
       case PosterType.appPromo:
@@ -40,8 +40,8 @@ extension PosterTypeExtension on PosterType {
     switch (this) {
       case PosterType.yearSummary:
         return '分享你的年度记账成就';
-      case PosterType.monthSummary:
-        return '分享你的月度财务报告';
+      case PosterType.customRange:
+        return '分享你的自定义区间收支总结';
       case PosterType.ledgerSummary:
         return '分享你的账本统计';
       case PosterType.appPromo:
@@ -106,13 +106,10 @@ class YearSummaryPosterData {
   });
 }
 
-/// 月度总结海报数据
-class MonthSummaryPosterData {
-  /// 年份
-  final int year;
-
-  /// 月份 (1-12)
-  final int month;
+/// 自定义区间总结海报数据
+class CustomRangePosterData {
+  /// 自定义时间区间标题
+  final String customTitle;
 
   /// 记账笔数
   final int recordCount;
@@ -135,15 +132,8 @@ class MonthSummaryPosterData {
   /// 结余
   final double balance;
 
-  /// 同比上月支出变化率 (-1.0 到 1.0,如 0.1 表示增长10%)
-  final double? expenseChangeRate;
-
-  /// 自定义时间区间标题（非空时以自定义区间模式展示）
-  final String? customTitle;
-
-  const MonthSummaryPosterData({
-    required this.year,
-    required this.month,
+  const CustomRangePosterData({
+    required this.customTitle,
     required this.recordCount,
     required this.totalIncome,
     required this.totalExpense,
@@ -151,8 +141,6 @@ class MonthSummaryPosterData {
     required this.topIncomeCategories,
     required this.avgDailyExpense,
     required this.balance,
-    this.expenseChangeRate,
-    this.customTitle,
   });
 }
 

@@ -16,13 +16,12 @@ class ShareCardDialog extends StatelessWidget {
   const ShareCardDialog(
       {super.key,
       this.year,
-      this.month,
       this.ledgerId,
       this.type,
       this.customStart,
       this.customEnd,
       this.imageBytes});
-  final int? year, month, ledgerId;
+  final int? year, ledgerId;
   final String? type;
   final DateTime? customStart, customEnd;
   final Uint8List? imageBytes;
@@ -40,7 +39,6 @@ class ShareCardDialog extends StatelessWidget {
                 height: MediaQuery.sizeOf(context).height * .85,
                 child: ShareCardControls(
                     year: year,
-                    month: month,
                     ledgerId: ledgerId,
                     type: type,
                     customStart: customStart,
@@ -54,14 +52,13 @@ class ShareCardControls extends ConsumerStatefulWidget {
   const ShareCardControls(
       {super.key,
       this.year,
-      this.month,
       this.ledgerId,
       this.type,
       this.customStart,
       this.customEnd,
       this.imageBytes,
       this.previewOnly = false});
-  final int? year, month, ledgerId;
+  final int? year, ledgerId;
   final String? type;
   final DateTime? customStart, customEnd;
   final Uint8List? imageBytes;
@@ -77,16 +74,14 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
           ? [
               switch (widget.type) {
                 'year' => PosterType.yearSummary,
-                'month' || 'custom' => PosterType.monthSummary,
+                'custom' => PosterType.customRange,
                 'ledger' => PosterType.ledgerSummary,
                 _ => PosterType.appPromo,
               }
             ]
-          : widget.month != null
-              ? [PosterType.monthSummary]
-              : widget.year != null
-                  ? [PosterType.yearSummary]
-                  : [PosterType.userProfile, PosterType.appPromo];
+          : widget.year != null
+              ? [PosterType.yearSummary]
+              : [PosterType.userProfile, PosterType.appPromo];
   final _cache = <(PosterType, bool), Uint8List>{};
   int _index = 0, _generation = 0;
   bool _hideIncome = false,
@@ -129,7 +124,7 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
     if (_image != null) return;
     try {
       if (widget.type != null &&
-          !{'year', 'month', 'ledger', 'app', 'custom'}.contains(widget.type)) {
+          !{'year', 'ledger', 'app', 'custom'}.contains(widget.type)) {
         throw StateError('Unsupported poster type');
       }
       final ledgerId =
@@ -143,7 +138,6 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
           hideIncome: _hideIncome,
           ledgerId: ledgerId,
           year: widget.year,
-          month: widget.month,
           customStart: widget.customStart,
           customEnd: widget.customEnd);
       if (!mounted || token != _generation) return;
@@ -206,7 +200,7 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
   String _label(AppLocalizations l, PosterType type) => switch (type) {
         PosterType.userProfile => l.v4ShareCardProfile,
         PosterType.appPromo => l.mineShareApp,
-        PosterType.monthSummary => l.sharePosterMonthTitle,
+        PosterType.customRange => l.v4InsightsCustomRangeTitle,
         PosterType.yearSummary => l.sharePosterYearTitle,
         PosterType.ledgerSummary => l.sharePosterLedgerTitle,
       };

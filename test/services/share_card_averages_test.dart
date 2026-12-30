@@ -31,89 +31,49 @@ void main() {
         ]);
   }
 
-  for (final c
-      in <({String name, DateTime now, int year, int month, int sd, int days})>[
+  for (final c in <({String name, DateTime start, DateTime end, int days})>[
     (
-      name: 'current month includes today',
-      now: DateTime(2026, 10, 25, 23, 59),
-      year: 2026,
-      month: 10,
-      sd: 1,
-      days: 25
-    ),
-    (
-      name: 'finished month full days',
-      now: DateTime(2026, 10, 25),
-      year: 2026,
-      month: 9,
-      sd: 1,
-      days: 30
-    ),
-    (
-      name: 'period first day',
-      now: DateTime(2026, 10, 10),
-      year: 2026,
-      month: 10,
-      sd: 10,
+      name: 'single day',
+      start: DateTime(2026, 10, 25),
+      end: DateTime(2026, 10, 25),
       days: 1
     ),
     (
-      name: 'custom current period',
-      now: DateTime(2026, 11, 5),
-      year: 2026,
-      month: 10,
-      sd: 10,
-      days: 27
+      name: 'crosses month boundary',
+      start: DateTime(2026, 9, 28),
+      end: DateTime(2026, 10, 2),
+      days: 5
     ),
     (
-      name: 'custom ended period',
-      now: DateTime(2026, 11, 10),
-      year: 2026,
-      month: 10,
-      sd: 10,
-      days: 31
+      name: 'includes leap day',
+      start: DateTime(2024, 2, 28),
+      end: DateTime(2024, 3, 1),
+      days: 3
     ),
     (
-      name: 'natural month end',
-      now: DateTime(2026, 10, 31),
-      year: 2026,
-      month: 10,
-      sd: 1,
-      days: 31
-    ),
-    (
-      name: 'leap February',
-      now: DateTime(2024, 3, 1),
-      year: 2024,
-      month: 2,
-      sd: 1,
-      days: 29
-    ),
-    (
-      name: 'future period finite zero',
-      now: DateTime(2026, 10, 25),
-      year: 2026,
-      month: 11,
-      sd: 10,
-      days: 0
+      name: 'future end capped at today',
+      start: DateTime(2026, 10, 20),
+      end: DateTime(2026, 11, 1),
+      days: 6
     ),
   ]) {
-    test(c.name, () async {
-      await db.customStatement(
-          'UPDATE ledgers SET month_start_day=? WHERE id=1', [c.sd]);
-      final start = DateTime(c.year, c.month, c.sd);
-      await tx(start, 10, native: 310);
-      await tx(start, 10, type: 'income', native: 620);
-      await tx(start, 1000, excluded: true);
-      await tx(DateTime(c.year, c.month + 1, c.sd), 999);
-      final data = await SharePosterDataService(repo, clock: () => c.now)
-          .calculateMonthSummary(ledgerId: 1, year: c.year, month: c.month);
+    test('custom range: ${c.name}', () async {
+      final now = DateTime(2026, 10, 25, 23, 59);
+      final end = c.end.isAfter(now) ? now : c.end;
+      await tx(c.start.subtract(const Duration(days: 1)), 999);
+      await tx(c.start, 10, native: 310);
+      await tx(DateTime(end.year, end.month, end.day, 23, 59), 10,
+          type: 'income', native: 620);
+      await tx(c.start, 1000, excluded: true);
+      await tx(DateTime(end.year, end.month, end.day + 1), 999);
+      final data = await SharePosterDataService(repo, clock: () => now)
+          .calculateCustomRangeSummary(
+              ledgerId: 1, start: c.start, endInclusive: c.end, title: c.name);
+      expect(data.customTitle, c.name);
       expect(data.totalExpense, 310);
       expect(data.totalIncome, 620);
       expect(data.balance, 310);
-      expect(
-          data.avgDailyExpense, c.days == 0 ? 0 : closeTo(310 / c.days, 1e-8));
-      expect(data.avgDailyExpense.isFinite, isTrue);
+      expect(data.avgDailyExpense, closeTo(310 / c.days, 1e-8));
       expect(data.topExpenseCategories.single.total, 310);
     });
   }

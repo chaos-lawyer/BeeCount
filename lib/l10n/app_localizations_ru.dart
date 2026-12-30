@@ -659,12 +659,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeNoRecordsSubtext => 'Нажмите на плюс внизу, чтобы добавить транзакцию';
 
   @override
-  String get homeLastMonthReportSubtitle => 'Посмотрите отчёт о расходах за прошлый месяц и поделитесь им';
-
-  @override
-  String get homeLastMonthReportView => 'Посмотреть';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return 'Годовой отчёт за $year готов';
   }
@@ -978,6 +972,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get analyticsYear => 'Год';
 
   @override
+  String get insightsDefaultScope => 'Default Insights view';
+
+  @override
+  String get insightsSwipeYear => 'Swipe up for the next year or down for the previous year';
+
+  @override
   String get analyticsAll => 'Всё';
 
   @override
@@ -1231,6 +1231,33 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get categoryTitle => 'Управление категориями';
+
+  @override
+  String get categoryGlobalLibrary => 'Global categories';
+
+  @override
+  String get ledgerCategoriesTitle => 'Ledger categories';
+
+  @override
+  String get ledgerCategoriesEntry => 'Choose and order categories for each ledger';
+
+  @override
+  String get ledgerCategoriesHint => 'Disabled categories stay in past transactions. Drag to set the custom order. By count and Recent sort automatically.';
+
+  @override
+  String get ledgerCategoriesReset => 'Use global defaults';
+
+  @override
+  String get ledgerCategoriesOwnerOnly => 'Only the owner can change categories for this ledger.';
+
+  @override
+  String get ledgerCategoriesDiscard => 'Discard changes?';
+
+  @override
+  String get ledgerCategoriesDiscardHint => 'Your unsaved category choices and order for this ledger will be lost.';
+
+  @override
+  String get ledgerCategoriesConflict => 'These settings changed on another device. Save your changes over the latest settings?';
 
   @override
   String get categoryIconGroupBasic => 'Основные';
@@ -2046,12 +2073,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sharePosterYearSubtitle => 'Цифры помогают понять прошлое и спланировать будущее';
 
   @override
-  String get sharePosterMonthTitle => 'Отчёт по транзакциям за месяц';
-
-  @override
-  String get sharePosterMonthSubtitle => 'Планируйте бюджет, тратьте с умом';
-
-  @override
   String get sharePosterLedgerTitle => 'Отчёт по ведомости';
 
   @override
@@ -2073,9 +2094,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sharePosterYearDeficit => 'Дефицит за год';
 
   @override
-  String get sharePosterMonthBalance => 'Остаток за месяц';
-
-  @override
   String get sharePosterBalance => 'Общий остаток';
 
   @override
@@ -2092,18 +2110,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => 'Топ-3 расходов';
-
-  @override
-  String get sharePosterCompareLastMonth => 'К прошлому месяцу';
-
-  @override
-  String get sharePosterIncreaseRate => 'Рост';
-
-  @override
-  String get sharePosterDecreaseRate => 'Снижение';
-
-  @override
-  String get sharePosterSavedMoneyTitle => 'Поздравляем! Вы потратили меньше, чем в прошлом месяце';
 
   @override
   String get sharePosterLedgerName => 'Название ведомости';
@@ -9921,15 +9927,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4HomeBatch => 'Выбрать';
 
   @override
-  String get v4HomeMonthShare => 'Поделиться итогами месяца';
-
-  @override
-  String get v4HomeBrandShow => 'Показать логотип BeeCount';
-
-  @override
-  String get v4HomeBrandHide => 'Скрыть логотип BeeCount';
-
-  @override
   String get v4HomeMonthExpense => 'Расходы за месяц';
 
   @override
@@ -10058,6 +10055,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String v4DetailRecord(String name) {
     return 'Добавить транзакцию · $name';
   }
+
+  @override
+  String get minePreferences => 'Preferences';
+
+  @override
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
 
   @override
   String get v4MineCloudGroup => 'Облако и синхронизация';
@@ -10539,10 +10560,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4HomeUseStandardSummary => 'Показать полную сводку';
 
   @override
-  String get v4HomeSummaryStyle => 'Summary style';
+  String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
   String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get homeDefaultBrandIcon => 'Show default home icon';
+
+  @override
+  String get ledgerAppearanceTitle => 'Appearance';
+
+  @override
+  String get ledgerClearHint => 'Delete all transactions and keep the ledger.';
+
+  @override
+  String get ledgerRemoveDeviceHint => 'Keep the cloud copy. Unsynced changes will be lost.';
+
+  @override
+  String get ledgerDeleteHint => 'Delete the ledger and all its transactions.';
+
+  @override
+  String get ledgerDeleteCloudHint => 'Delete the ledger and transactions here and in the cloud.';
 
   @override
   String get ledgerCoverTitle => 'Ledger cover';
@@ -10557,10 +10596,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeReleaseSearch => 'Release to search';
 
   @override
-  String get homeJournalTools => 'Transaction options';
+  String get homeJournalTools => 'Home actions';
 
   @override
-  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+  String get ledgerCoverHint => 'This image stays on this device and only appears on this ledger’s home summary.';
 
   @override
   String get ledgerCoverPick => 'Choose photo';
@@ -12320,10 +12359,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
 
   @override
-  String get smartBillingGroupExecution => 'Recognition & Saving';
+  String get smartBillingGroupExecution => 'Recognition and saving';
 
   @override
-  String get smartBillingGroupAutomation => 'System Automation';
+  String get smartBillingGroupAutomation => 'Automatic entry';
 
   @override
   String get smartBillingGroupPreferences => 'Bookkeeping Preferences';
@@ -12338,16 +12377,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartBillingGuideAccordionSubtitle => 'Long-press the bottom \"Add\" button for camera, gallery, or voice';
 
   @override
-  String get smartBillingBackgroundModeTitle => 'Run silently in background';
+  String get smartBillingBackgroundModeTitle => 'Background recognition';
 
   @override
-  String get smartBillingBackgroundModeDesc => 'Return immediately after picking media or speaking; get notified when done';
+  String get smartBillingBackgroundModeDesc => 'Get notified when recognition finishes.';
 
   @override
   String get smartBillingReviewModeTitle => 'Review before saving';
 
   @override
-  String get smartBillingReviewModeDesc => 'Auto-save is on by default; enable to hold AI results in the Task Center for review';
+  String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
   String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
@@ -12360,6 +12399,42 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
+
+  @override
+  String get smartBillingNoTasks => 'All caught up';
+
+  @override
+  String smartBillingIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues',
+      one: '1 issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => 'Permission needed';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return 'Daily at $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => 'You can leave after submitting. We’ll notify you when it’s ready.';
+
+  @override
+  String get smartBillingReviewEnabled => 'Check entries in Task Center before saving.';
+
+  @override
+  String get smartBillingReviewPageRules => 'Automatic entries from page rules will also wait for review.';
 
   @override
   String get smartBillingAiStatusEnabled => 'Enabled';
@@ -12608,13 +12683,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiTaskEmptyPendingDescReview => 'Recognized AI drafts will appear here for quick confirmation or editing.';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => 'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.';
+  String get aiTaskEmptyPendingDescAuto => 'Enable “Review before saving” in Smart Billing to check entries here.';
 
   @override
   String get aiTaskEmptyRunningTitle => 'No active recognition tasks';
 
   @override
-  String get aiTaskEmptyRunningDesc => 'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.';
+  String get aiTaskEmptyRunningDesc => 'Enable “Background recognition” to queue image and voice tasks here.';
 
   @override
   String get aiTaskEmptyAnomalyTitle => 'No issues';
@@ -13210,7 +13285,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transactionGesturesTitle => 'Transaction gestures';
 
   @override
-  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+  String get transactionGesturesSubtitle => 'Set tap actions and adjust horizontal and vertical swipe distances.';
+
+  @override
+  String get swipeDistancesTitle => 'Swipe distances';
+
+  @override
+  String get swipeDistanceShort => 'Short swipe';
+
+  @override
+  String get swipeDistanceLong => 'Long swipe';
+
+  @override
+  String get swipeDistanceVertical => 'Date and account swipes';
+
+  @override
+  String get swipeDistancesReset => 'Reset';
 
   @override
   String get transactionGestureTap => 'Tap';
@@ -13805,7 +13895,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pageRulesCheckAgain => 'Test another receipt';
 
   @override
-  String get pageRulesGlobalReview => 'Smart billing requires review. Automatic entries will be saved as drafts.';
+  String get pageRulesGlobalReview => 'Smart Billing requires review before saving. Automatic entries will be saved as drafts.';
 
   @override
   String get pageRulesInvalid => 'Capture a page, then check the required fields, ledger and category.';

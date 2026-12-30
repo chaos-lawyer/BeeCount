@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -189,15 +190,15 @@ class LedgerTabBar extends ConsumerWidget {
         selected: selected,
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
+          child: _TabInk(
+            modern: modern,
             onTap: onTabTap == null
                 ? null
                 : () {
                     HapticFeedback.selectionClick();
                     onTabTap!(index);
                   },
-            child: Center(
+            builder: (context, press) => Center(
               child: Builder(
                   builder: (context) => TweenAnimationBuilder<double>(
                         duration:
@@ -237,6 +238,7 @@ class LedgerTabBar extends ConsumerWidget {
                                             alpha: color.a * t)),
                                 ]);
                           if (modern) {
+                            final colors = Theme.of(context).colorScheme;
                             return Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -245,10 +247,11 @@ class LedgerTabBar extends ConsumerWidget {
                                   height: 30,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primaryContainer
-                                        .withValues(alpha: t),
+                                    color: Color.alphaBlend(
+                                        colors.onSurface
+                                            .withValues(alpha: .10 * press),
+                                        colors.primaryContainer
+                                            .withValues(alpha: t)),
                                     borderRadius: BorderRadius.circular(18),
                                   ),
                                   child: dotAnchor == null
@@ -319,15 +322,15 @@ class LedgerTabBar extends ConsumerWidget {
     return Expanded(
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+        child: _TabInk(
+          modern: modern,
           onTap: onCenterTap == null
               ? null
               : () {
                   HapticFeedback.selectionClick();
                   onCenterTap!();
                 },
-          child: Listener(
+          builder: (context, press) => Listener(
             onPointerCancel: (_) => onCenterCancel?.call(),
             child: GestureDetector(
               key: centerButtonKey,
@@ -349,7 +352,12 @@ class LedgerTabBar extends ConsumerWidget {
                           width: 58,
                           height: 51,
                           decoration: BoxDecoration(
-                            color: primaryColor,
+                            color: Color.alphaBlend(
+                                Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary
+                                    .withValues(alpha: .10 * press),
+                                primaryColor),
                             borderRadius: BorderRadius.circular(18),
                           ),
                           child: Builder(
@@ -385,6 +393,67 @@ class LedgerTabBar extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Keep the entire destination interactive. On Android, only the existing
+/// indicator takes a press tint. InkWell still owns activation, focus and hover.
+class _TabInk extends StatefulWidget {
+  const _TabInk(
+      {required this.modern, required this.onTap, required this.builder});
+
+  final bool modern;
+  final VoidCallback? onTap;
+  final Widget Function(BuildContext, double) builder;
+
+  @override
+  State<_TabInk> createState() => _TabInkState();
+}
+
+class _TabInkState extends State<_TabInk> {
+  int? _pointer;
+
+  void _release(PointerEvent event) {
+    if (event.pointer == _pointer) setState(() => _pointer = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final local =
+        widget.modern && Theme.of(context).platform == TargetPlatform.android;
+    return InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: widget.onTap,
+      splashFactory: local ? NoSplash.splashFactory : null,
+      highlightColor: local ? Colors.transparent : null,
+      child: !local || widget.onTap == null
+          ? widget.builder(context, 0)
+          : Listener(
+              behavior: HitTestBehavior.opaque,
+              // InkWell waits for gesture recognition. A pointer down should
+              // respond immediately without competing with quick-record drags.
+              onPointerDown: (event) {
+                if (_pointer == null && event.buttons == kPrimaryButton) {
+                  setState(() => _pointer = event.pointer);
+                }
+              },
+              onPointerMove: (event) {
+                if (!context.size!.contains(event.localPosition)) {
+                  _release(event);
+                }
+              },
+              onPointerUp: _release,
+              onPointerCancel: _release,
+              child: TweenAnimationBuilder<double>(
+                duration: _pointer == null
+                    ? BeeMotion.duration(context, BeeMotion.release)
+                    : Duration.zero,
+                curve: BeeMotion.curve,
+                tween: Tween(end: _pointer == null ? 0 : 1),
+                builder: (context, press, _) => widget.builder(context, press),
+              ),
+            ),
     );
   }
 }

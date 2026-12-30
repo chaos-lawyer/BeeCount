@@ -18,7 +18,6 @@ import 'package:beecount/services/export/share_poster_types.dart';
 import 'package:beecount/pages/shared/sharing/bindings/year_summary_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/user_profile_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/app_promo_poster.dart';
-import 'package:beecount/pages/shared/sharing/bindings/month_summary_poster.dart';
 import 'package:beecount_business_ui/share_card.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -33,7 +32,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 final _png = File('assets/v4_gallery/attachment-payment.png').readAsBytesSync();
 
 class _Renderer extends ShareCardRenderer {
-  final calls = <(PosterType, bool, int, int?, int?)>[];
+  final calls = <(PosterType, bool, int, int?, DateTime?, DateTime?)>[];
   Completer<Uint8List?>? gate;
   bool fail = false;
   @override
@@ -42,10 +41,9 @@ class _Renderer extends ShareCardRenderer {
       required bool hideIncome,
       required int ledgerId,
       int? year,
-      int? month,
       DateTime? customStart,
       DateTime? customEnd}) async {
-    calls.add((type, hideIncome, ledgerId, year, month));
+    calls.add((type, hideIncome, ledgerId, year, customStart, customEnd));
     if (gate != null) return gate!.future;
     if (fail) throw StateError('QA generation failure');
     return _png;
@@ -190,7 +188,7 @@ void main() {
       (t) async {
     await host(t, const ShareCardDialog(type: 'app'), ledger: 0);
     await t.pumpAndSettle();
-    expect(renderer.calls, [(PosterType.appPromo, false, 0, null, null)]);
+    expect(renderer.calls, [(PosterType.appPromo, false, 0, null, null, null)]);
     expect(find.byKey(const ValueKey('share-card-save')), findsOneWidget);
     expect(find.text(AppLocalizationsEn().sharePosterGenerateFailed),
         findsNothing);
@@ -218,7 +216,16 @@ void main() {
     await t.pumpAndSettle();
     expect(renderer.calls.length, 2);
   });
-  for (final type in ['month', 'year', 'ledger']) {
+  final start = DateTime(2026, 9, 26), end = DateTime(2026, 10, 20);
+  for (final entry in const {
+    'custom': PosterType.customRange,
+    'year': PosterType.yearSummary,
+    'ledger': PosterType.ledgerSummary,
+  }.entries) {
+    final type = entry.key;
+    final year = type == 'year' ? 2026 : null;
+    final customStart = type == 'custom' ? start : null;
+    final customEnd = type == 'custom' ? end : null;
     check('production dynamic $type keeps IDs and privacy regeneration',
         (t) async {
       await host(
@@ -229,29 +236,44 @@ void main() {
                       context, ref,
                       type: type,
                       ledgerId: 1,
-                      year: 2026,
-                      month: type == 'month' ? 10 : null),
+                      year: year,
+                      customStart: customStart,
+                      customEnd: customEnd),
                   child: const Text('open'))));
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
-      expect(renderer.calls.single.$3, 1);
-      expect(renderer.calls.single.$4, 2026);
+      expect(renderer.calls.single,
+          (entry.value, false, 1, year, customStart, customEnd));
       await t.tap(find.byKey(const ValueKey('share-card-privacy')));
       await t.pumpAndSettle();
-      expect(renderer.calls.last.$2, isTrue);
+      expect(renderer.calls.last,
+          (entry.value, true, 1, year, customStart, customEnd));
       await t.tap(find.byKey(const ValueKey('share-card-privacy')));
       await t.pumpAndSettle();
       expect(renderer.calls.length, 2);
     });
   }
-  check('year/month carousel APIs select original single template', (t) async {
-    await host(t, const ShareCardControls(year: 2024, month: 2));
+  check('year carousel selects the annual template', (t) async {
+    await host(t, const ShareCardControls(year: 2025));
     await t.pumpAndSettle();
-    expect(renderer.calls.single, (PosterType.monthSummary, false, 1, 2024, 2));
-    await host(t, const ShareCardControls(key: ValueKey('year'), year: 2025));
+    expect(renderer.calls.single,
+        (PosterType.yearSummary, false, 1, 2025, null, null));
+  });
+  check('retired month type cannot generate another poster', (t) async {
+    await host(t, const ShareCardDialog(type: 'month', ledgerId: 1));
     await t.pumpAndSettle();
-    expect(renderer.calls.last.$1, PosterType.yearSummary);
+    expect(renderer.calls, isEmpty);
+    expect(find.text(l.sharePosterGenerateFailed), findsOneWidget);
+  });
+  check('incomplete custom dates do not fall back to another period',
+      (t) async {
+    final capture = _CaptureRenderer();
+    await host(t, ShareCardControls(type: 'custom', customStart: start),
+        useRenderer: capture);
+    await t.pumpAndSettle();
+    expect(capture.started, isFalse);
+    expect(find.text(l.sharePosterGenerateFailed), findsOneWidget);
   });
   check('static PNG preview uses same body without template/privacy switches',
       (t) async {
@@ -383,30 +405,31 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
   check('thin page reopens with same original request parameters', (t) async {
-    await host(t,
-        const ShareCardPage(type: 'month', ledgerId: 1, year: 2024, month: 2));
+    await host(
+        t,
+        ShareCardPage(
+            type: 'custom', ledgerId: 1, customStart: start, customEnd: end));
     await t.pumpAndSettle();
-    expect(renderer.calls.single, (PosterType.monthSummary, false, 1, 2024, 2));
+    expect(renderer.calls.single,
+        (PosterType.customRange, false, 1, null, start, end));
     await host(t, const SizedBox.shrink());
-    await host(t,
-        const ShareCardPage(type: 'month', ledgerId: 1, year: 2024, month: 2));
+    await host(
+        t,
+        ShareCardPage(
+            type: 'custom', ledgerId: 1, customStart: start, customEnd: end));
     await t.pumpAndSettle();
     expect(renderer.calls.last, renderer.calls.first);
   });
-  for (final locale in [const Locale('en'), const Locale('zh')]) {
-    check('${locale.languageCode} 320 140% dark error and sample fit',
+  for (final locale in const [Locale('en'), Locale('zh'), Locale('zh', 'TW')]) {
+    check('${locale.toLanguageTag()} 320 140% dark error and sample fit',
         (t) async {
       t.view.physicalSize = const Size(320, 568);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
       await host(
-          t,
-          const ShareCardDialog(
-              type: 'month', ledgerId: 1, year: 2026, month: 10),
-          scale: 1.4,
-          brightness: Brightness.dark,
-          locale: locale);
+          t, const ShareCardDialog(type: 'year', ledgerId: 1, year: 2026),
+          scale: 1.4, brightness: Brightness.dark, locale: locale);
       await t.pumpAndSettle();
       platform.result = SavePosterResult.accessDenied;
       await t.tap(find.byKey(const ValueKey('share-card-save')));
@@ -415,6 +438,17 @@ void main() {
       await host(t, const SingleChildScrollView(child: ShareCardSample()),
           scale: 1.4, brightness: Brightness.dark, locale: locale);
       await t.pumpAndSettle();
+      final card = t.widget<BeeShareCard>(find.byType(BeeShareCard));
+      expect(card.templates.map((item) => item.id),
+          ['profile', 'app', 'custom', 'year', 'ledger']);
+      await t.tap(find.byKey(const ValueKey('share-card-template-custom')));
+      await t.pumpAndSettle();
+      expect(find.text('09.26 - 10.20'), findsOneWidget);
+      final privacy = find.byKey(const ValueKey('share-card-privacy'));
+      await t.ensureVisible(privacy);
+      await t.tap(privacy);
+      await t.pumpAndSettle();
+      expect(find.text('**'), findsNWidgets(2));
       expect(t.takeException(), isNull);
     });
   }
@@ -427,13 +461,15 @@ void main() {
     expect(platform.saves, 0);
     expect(platform.shares, 0);
   });
-  for (final type in ['month', 'year', 'ledger', 'profile', 'app']) {
+  for (final type in ['custom', 'year', 'ledger', 'profile', 'app']) {
     check('real SQLite $type original template renders PNG', (t) async {
       final capture = _CaptureRenderer();
       await host(
           t,
           ShareCardControls(
-              type: ['month', 'year', 'ledger'].contains(type) ? type : null),
+              type: ['custom', 'year', 'ledger'].contains(type) ? type : null,
+              customStart: type == 'custom' ? start : null,
+              customEnd: type == 'custom' ? end : null),
           useRenderer: capture,
           scale: 1.4,
           brightness: Brightness.dark);
@@ -622,8 +658,7 @@ void main() {
             builder: (context) => TextButton(
                 onPressed: () => SharePosterService.showPosterCarouselPreview(
                     context,
-                    year: 2026,
-                    month: 10),
+                    year: 2026),
                 child: const Text('open'))),
         useRenderer: capture);
     await t.tap(find.text('open'));
@@ -640,7 +675,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 550)));
     await t.pumpAndSettle();
     expect(find.byType(BeeShareCard), findsNothing);
-    expect(find.byType(MonthSummaryPoster), findsNothing);
+    expect(find.byType(YearSummaryPoster), findsNothing);
     expect(t.takeException(), isNull);
   });
   for (final long in [false, true]) {

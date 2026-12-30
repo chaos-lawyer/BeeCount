@@ -319,6 +319,9 @@ void main() {
       final content =
           t.widget<AnalyticsContent>(find.byType(AnalyticsContent));
       expect(content.scope, 'custom');
+      expect(find.byKey(const ValueKey('analytics-period-stepper')), findsNothing);
+      expect(find.text('生成分享海报'), findsNothing);
+      expect(find.text('年度账单'), findsNothing);
       expect(content.onPrevious, isNull);
       expect(content.onNext, isNull);
       expect(content.onPeriod, isNotNull);

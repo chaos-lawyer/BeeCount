@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import '../shared/money.dart';
+import '../shared/row_press.dart';
 
 /// Asset-only controlled layout; original summaries keep their default layout.
 class BeeAssetOverviewCard extends StatelessWidget {
@@ -368,7 +369,9 @@ class BeeCompactAccountRow extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Semantics(
           onLongPress: onEdit,
-          child: InkWell(
+          child: BeeRowPress(
+              immediate: theme.platform == TargetPlatform.android,
+              feedbackKey: const ValueKey('account-row-press'),
               onTap: onTap,
               onLongPress: onEdit,
               borderRadius: BorderRadius.circular(12),

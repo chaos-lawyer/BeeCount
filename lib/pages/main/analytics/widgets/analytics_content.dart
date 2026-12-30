@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_manage_page.dart';
 import '../../../../providers.dart';
+import '../../../../styles/tokens.dart';
+import '../../../../providers/transaction_gesture_preferences.dart';
 import '../../../../utils/format_money.dart';
 import '../../../../utils/currencies.dart';
 import '../bindings/analytics_data.dart';
@@ -22,8 +24,7 @@ class AnalyticsContent extends ConsumerWidget {
       required this.type,
       required this.month,
       required this.onTypeChanged,
-      required this.onAnnual,
-      required this.onShare,
+      this.changingPeriod = false,
       required this.onRecalculate,
       this.onPeriod,
       this.onPrevious,
@@ -33,7 +34,7 @@ class AnalyticsContent extends ConsumerWidget {
   final DateTime month;
   final ValueChanged<String> onTypeChanged;
   final ValueChanged<int> onRecalculate;
-  final VoidCallback onAnnual, onShare;
+  final bool changingPeriod;
   final VoidCallback? onPeriod, onPrevious, onNext;
 
   @override
@@ -47,6 +48,15 @@ class AnalyticsContent extends ConsumerWidget {
             ref.watch(ledgerUnconvertedForeignTxCountProvider).valueOrNull ?? 0,
         foreign = ref.watch(ledgerForeignTxCountProvider).valueOrNull ?? 0;
     final android = theme.platform == TargetPlatform.android;
+    final incomeColor = BeeTokens.incomeColor(context, ref);
+    final expenseColor = BeeTokens.expenseColor(context, ref);
+    final amountColor = hide || changingPeriod
+        ? null
+        : switch (type) {
+            'expense' => expenseColor,
+            'income' => incomeColor,
+            _ => null,
+          };
     final customEndInclusive =
         DateTime(data.end.year, data.end.month, data.end.day - 1);
     final period = scope == 'all'
@@ -113,7 +123,8 @@ class AnalyticsContent extends ConsumerWidget {
                               '${money(avgTotal)} ÷ $avgDenom '
                               '$avgUnit'
                               ' = ${money(data.average)}',
-                              style: const TextStyle(fontSize: 14))),
+                              style:
+                                  TextStyle(fontSize: 14, color: amountColor))),
                       const SizedBox(height: 14),
                       Text(
                           scope == 'custom'
@@ -149,12 +160,15 @@ class AnalyticsContent extends ConsumerWidget {
           child
         ]));
     final ranking = AnalyticsRanking(
+        amountColor: amountColor,
         key: ValueKey((scope, month, type, data.total)),
         data: data,
         scope: scope,
         month: month);
-    final pie =
-        AnalyticsPie(key: ValueKey((scope, month, type, data)), data: data);
+    final pie = AnalyticsPie(
+        amountColor: amountColor,
+        key: ValueKey((scope, month, type, data)),
+        data: data);
     final manage = TextButton(
         style: TextButton.styleFrom(
             padding: EdgeInsets.zero,
@@ -202,10 +216,17 @@ class AnalyticsContent extends ConsumerWidget {
                   child: Text(l.v4AnalyticsRecalculate))
             ])),
       BeeAnalyticsSummary(
+          amountColor: amountColor,
           period: period,
+          onPeriodStep: android && (scope == 'month' || scope == 'year')
+              ? (step) => (step > 0 ? onNext : onPrevious)?.call()
+              : null,
+          periodStepHint:
+              scope == 'year' ? l.insightsSwipeYear : l.homeSwipeMonth,
+          periodStepDistance: ref.watch(verticalSwipeDistanceProvider),
           viewLabel: label,
           onPeriod: onPeriod,
-          onTotal: type != 'balance'
+          onTotal: !changingPeriod && type != 'balance'
               ? () => openSpendingReport(context,
                   ref.read(currentLedgerIdProvider), data.start, data.end,
                   income: type == 'income')
@@ -221,29 +242,35 @@ class AnalyticsContent extends ConsumerWidget {
               .analyticsTotal(label)
               .trim()
               .replaceAll(RegExp(r'[:：]\s*$'), ''),
-          ledgerLabel: scope == 'custom' && data.elapsedDays > 0
-              ? [
-                  if (ledger?.name.isNotEmpty ?? false) ledger!.name,
-                  l.v4InsightsCustomSpanDays(data.elapsedDays),
-                ].join(' · ')
-              : rangeLabel == null
-                  ? ledger?.name
-                  : [
-                      rangeLabel,
-                      if (ledger?.name.isNotEmpty == true) ledger!.name
-                    ].join(' · '),
-          total: summaryMoney(data.total),
+          ledgerLabel: changingPeriod
+              ? ledger?.name
+              : scope == 'custom' && data.elapsedDays > 0
+                  ? [
+                      if (ledger?.name.isNotEmpty ?? false) ledger!.name,
+                      l.v4InsightsCustomSpanDays(data.elapsedDays),
+                    ].join(' · ')
+                  : rangeLabel == null
+                      ? ledger?.name
+                      : [
+                          rangeLabel,
+                          if (ledger?.name.isNotEmpty == true) ledger!.name
+                        ].join(' · '),
+          total: changingPeriod ? '—' : summaryMoney(data.total),
           countLabel: l.sharePosterRecordCount,
-          count: '${data.count}',
+          count: changingPeriod ? '—' : '${data.count}',
           averageLabel: Localizations.localeOf(context).languageCode == 'zh'
               ? '$averageLabel$label'
               : averageLabel,
-          average: summaryMoney(data.average),
-          onAverage: average),
+          average: changingPeriod ? '—' : summaryMoney(data.average),
+          onAverage: changingPeriod ? null : average),
       if (foreign > 0)
         Text(l.statsConvertedFootnote(base),
             style: TextStyle(fontSize: 10, color: theme.hintColor)),
-      if (data.empty)
+      if (changingPeriod)
+        Semantics(
+            label: l.sharedMembersStatsLoading,
+            child: const Center(child: BeeActivityIndicator(size: 20)))
+      else if (data.empty)
         BeeSurface(
             child: BeeEmptyState(
                 title: l.commonEmpty,
@@ -261,6 +288,7 @@ class AnalyticsContent extends ConsumerWidget {
                             : 'expense'))))
       else ...[
         AnalyticsTrend(
+            seriesColor: amountColor ?? theme.colorScheme.onSurfaceVariant,
             key: ValueKey((scope, month, type, data)),
             data: data,
             scope: scope,
@@ -280,6 +308,8 @@ class AnalyticsContent extends ConsumerWidget {
               l.v4InsightsBalanceComposition,
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 BeeAnalyticsComposition(
+                    incomeColor: hide ? null : incomeColor,
+                    expenseColor: hide ? null : expenseColor,
                     incomeLabel: l.homeIncome,
                     expenseLabel: l.homeExpense,
                     income: money(data.incomeTotal),
@@ -305,29 +335,6 @@ class AnalyticsContent extends ConsumerWidget {
         ],
         if (android) CategoryChangesPanel(type: type, scope: scope, data: data),
       ],
-      BeeSurface(
-          padding: EdgeInsets.zero,
-          child: Column(children: [
-            ListTile(
-                leading: const BeeLineIcon('ChartNoAxesCombined', size: 20),
-                title: Text(l.annualReportTitle,
-                    style: TextStyle(fontSize: android ? 14 : 12)),
-                subtitle: Text(l.annualReportEntrySubtitle,
-                    style: TextStyle(fontSize: android ? 12 : 10)),
-                trailing: const BeeLineIcon('ChevronRight', size: 14),
-                onTap: onAnnual),
-            Divider(
-                height: 1,
-                indent: 17,
-                endIndent: 17,
-                color: BeeCardTheme.of(context).divider),
-            ListTile(
-                leading: const BeeLineIcon('Image', size: 20),
-                title: Text(l.annualReportShareButton,
-                    style: TextStyle(fontSize: android ? 14 : 12)),
-                trailing: const BeeLineIcon('ChevronRight', size: 14),
-                onTap: onShare)
-          ]))
     ];
     return LayoutBuilder(
         builder: (context, bounds) => SingleChildScrollView(

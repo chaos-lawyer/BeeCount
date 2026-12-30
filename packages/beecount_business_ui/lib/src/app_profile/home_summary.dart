@@ -15,6 +15,8 @@ class BeeSummaryCard extends StatelessWidget {
       required this.expenseLabel,
       required this.expense,
       this.amountLabel,
+      this.amountColor,
+      this.incomeColor,
       this.currencyLabel,
       this.prefix,
       this.budget,
@@ -26,16 +28,19 @@ class BeeSummaryCard extends StatelessWidget {
       this.onContextTap,
       this.onMonthStep,
       this.monthStepHint = '',
+      this.monthStepDistance = BeeVerticalStepper.defaultThreshold,
       this.onAmountTap,
       this.onPrivacyTap,
       this.privacyLabel});
   final String title, amount, incomeLabel, income, expenseLabel, expense;
+  final Color? amountColor, incomeColor;
   final String? amountLabel, currencyLabel, prefix, privacyLabel;
   final Widget? budget, background, budgetIndicator;
   final BeeHomeSummaryStyle style;
   final bool hidden, prominent;
   final ValueChanged<int>? onMonthStep;
   final String monthStepHint;
+  final double monthStepDistance;
 
   Widget _monthControl(Widget child) => onMonthStep == null
       ? child
@@ -43,6 +48,8 @@ class BeeSummaryCard extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: BeeVerticalStepper(
             key: const ValueKey('home-month-stepper'),
+            value: title,
+            threshold: monthStepDistance,
             onStep: onMonthStep!,
             hint: monthStepHint,
             child: child,
@@ -250,13 +257,18 @@ class BeeSummaryCard extends StatelessWidget {
                     amount: amount,
                     prefix: prefix,
                     hidden: hidden,
+                    color: amountColor,
                     size: 36,
                     lineHeight: 1.3))),
         const SizedBox(height: 17),
         Row(children: [
           Expanded(
               child: SummaryMetric(incomeLabel, hidden ? '••••' : income,
-                  size: 15, labelSize: 11, gap: 4, lineHeight: 1.5)),
+                  color: incomeColor,
+                  size: 15,
+                  labelSize: 11,
+                  gap: 4,
+                  lineHeight: 1.5)),
           const SizedBox(width: 10),
           Expanded(
               child: SummaryMetric(expenseLabel, hidden ? '••••' : expense,
@@ -343,6 +355,7 @@ class BeeSummaryCard extends StatelessWidget {
                         amount: amount,
                         prefix: prefix,
                         hidden: hidden,
+                        color: amountColor,
                         size: 34,
                         prefixSize: 16,
                         lineHeight: 1.3,
@@ -358,6 +371,7 @@ class BeeSummaryCard extends StatelessWidget {
         Row(children: [
           Expanded(
               child: SummaryMetric(incomeLabel, hidden ? '••••' : income,
+                  color: incomeColor,
                   size: 18,
                   labelSize: 11,
                   gap: 5,
@@ -408,9 +422,13 @@ class _SlidingSummaryState extends State<_SlidingSummary> {
   Widget build(BuildContext context) {
     final card = widget.card;
     final metrics = [
-      (label: card.amountLabel ?? '', amount: card.amount),
-      (label: card.incomeLabel, amount: card.income),
-      (label: card.expenseLabel, amount: card.expense),
+      (
+        label: card.amountLabel ?? '',
+        amount: card.amount,
+        color: card.amountColor
+      ),
+      (label: card.incomeLabel, amount: card.income, color: card.incomeColor),
+      (label: card.expenseLabel, amount: card.expense, color: null),
     ];
     final theme = Theme.of(context);
     final scale = MediaQuery.textScalerOf(context);
@@ -446,6 +464,7 @@ class _SlidingSummaryState extends State<_SlidingSummary> {
                                   : null,
                               child: BeeMoney(
                                   amount: metric.amount,
+                                  color: metric.color,
                                   prefix: card.prefix,
                                   hidden: card.hidden,
                                   size: size,

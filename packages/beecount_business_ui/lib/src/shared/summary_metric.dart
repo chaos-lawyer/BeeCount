@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 class SummaryMetric extends StatelessWidget {
   const SummaryMetric(this.label, this.value,
       {super.key,
+      this.color,
       this.size = 12,
       this.labelSize = 10,
       this.gap = 3,
@@ -11,6 +12,7 @@ class SummaryMetric extends StatelessWidget {
       this.fitValue = false,
       this.alignEnd = false});
   final String label, value;
+  final Color? color;
   final double size, labelSize, gap;
   final double? lineHeight;
   final bool alignEnd, fitValue;
@@ -39,5 +41,8 @@ class SummaryMetric extends StatelessWidget {
   Widget _value() => Text(value,
       textAlign: alignEnd ? TextAlign.end : TextAlign.start,
       style: TextStyle(
-          fontSize: size, height: lineHeight, fontWeight: FontWeight.w600));
+          color: color,
+          fontSize: size,
+          height: lineHeight,
+          fontWeight: FontWeight.w600));
 }

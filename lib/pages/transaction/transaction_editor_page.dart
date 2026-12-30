@@ -323,7 +323,16 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     final transferPrefill = _resetTransferPrefill ? null : widget;
     final categoryDraft =
         (ledgerId: _cardLedgerId, kind: kind, session: _cardEditorKey);
-    final category = _cardCategory ??
+    final initial = _cardCategory;
+    // An existing transaction keeps its original category even if the owner
+    // later disabled it. Copies, shortcuts and new drafts must use live choices.
+    final keepOriginal = widget.editingTransactionId != null &&
+        initial?.id == widget.initialCategoryId && kind == widget.initialKind;
+    final category = initial != null && !keepOriginal
+        ? ref.watch(recordingCategoriesProvider((ledgerId: _cardLedgerId, kind: kind))
+            .select((value) => value.valueOrNull
+                ?.where((entry) => entry.id == initial.id).firstOrNull))
+        : initial ??
         (_cardReady && kind != 'transfer' && _useDefaultCategory
             ? ref.watch(firstRecordingCategoryProvider(categoryDraft))
             : null);

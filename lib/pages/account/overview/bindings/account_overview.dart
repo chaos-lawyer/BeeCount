@@ -972,10 +972,16 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     db.Account account, {
     bool expandStatement = false,
   }) {
+    // The list already owns this local snapshot. Push immediately without
+    // waiting for a fresh query or reading a potentially disposed ref later.
+    final initialStats = Theme.of(context).platform == TargetPlatform.android
+        ? (ref.read(allAccountStatsProvider).valueOrNull?[account.id])
+        : null;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => AccountDetailPage(
           account: account,
+          initialStats: initialStats,
           initialExpandStatement: expandStatement,
         ),
       ),

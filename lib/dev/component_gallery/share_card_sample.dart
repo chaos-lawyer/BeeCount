@@ -6,7 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/export/share_poster_types.dart';
 import '../../pages/shared/sharing/bindings/app_promo_poster.dart';
 import '../../pages/shared/sharing/bindings/ledger_summary_poster.dart';
-import '../../pages/shared/sharing/bindings/month_summary_poster.dart';
+import '../../pages/shared/sharing/bindings/custom_range_poster.dart';
 import '../../pages/shared/sharing/bindings/user_profile_poster.dart';
 import '../../pages/shared/sharing/bindings/year_summary_poster.dart';
 
@@ -27,12 +27,11 @@ class _ShareCardSampleState extends State<ShareCardSample> {
         color = Theme.of(context).colorScheme.primary;
     final Widget art = switch (selected) {
       'app' => AppPromoPoster(l10n: l, primaryColor: color),
-      'month' => MonthSummaryPoster(
+      'custom' => CustomRangePoster(
           primaryColor: color,
           hideIncome: hidden,
-          data: const MonthSummaryPosterData(
-              year: 2026,
-              month: 10,
+          data: const CustomRangePosterData(
+              customTitle: '09.26 - 10.20',
               recordCount: 48,
               totalIncome: 6200,
               totalExpense: 3100,
@@ -90,7 +89,7 @@ class _ShareCardSampleState extends State<ShareCardSample> {
             templates: [
               BeeShareCardTemplate('profile', l.v4ShareCardProfile),
               BeeShareCardTemplate('app', l.mineShareApp),
-              BeeShareCardTemplate('month', l.analyticsMonth),
+              BeeShareCardTemplate('custom', l.v4InsightsCustomRangeTitle),
               BeeShareCardTemplate('year', l.analyticsYear),
               BeeShareCardTemplate('ledger', l.sharePosterLedgerName)
             ],
@@ -104,7 +103,7 @@ class _ShareCardSampleState extends State<ShareCardSample> {
                         padding: EdgeInsets.zero),
                     child: art)),
             hideIncome: hidden,
-            privacyLabel: ['month', 'year', 'ledger'].contains(selected)
+            privacyLabel: ['custom', 'year', 'ledger'].contains(selected)
                 ? (hidden ? l.sharePosterShowIncome : l.sharePosterHideIncome)
                 : null,
             onPrivacy: () => setState(() => hidden = !hidden),

@@ -194,6 +194,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
     final category = await showCategorySelector(context,
         type: kinds.single,
+        forRecording: true,
         includeParentCategories: true,
         showTransactionCount: true,
         ledgerId: c.ledgerId);

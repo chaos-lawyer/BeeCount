@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/db.dart';
+import '../../data/ledger_category_preferences.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../providers/credit_card_statement_providers.dart';
@@ -626,7 +627,8 @@ class SyncEngine implements app.SyncService {
             final metadata = _remoteLedgerMetadata(localEdits,
                 name: r.ledgerName,
                 currency: r.currency,
-                monthStartDay: r.monthStartDay);
+                monthStartDay: r.monthStartDay,
+                categoryPreferences: r.categoryPreferences);
             await (db.update(db.ledgers)..where((l) => l.id.equals(existing.id)))
                 .write(metadata.copyWith(
               myRole: d.Value(r.role),
@@ -662,6 +664,7 @@ class SyncEngine implements app.SyncService {
               myRole: d.Value(r.role),
               isShared: d.Value(r.isShared),
               memberCount: d.Value(r.memberCount),
+              categoryPreferences: _categoryPreferencesValue(r.categoryPreferences),
               monthStartDay: r.monthStartDay != null
                   ? d.Value(r.monthStartDay!.clamp(1, 28))
                   : const d.Value.absent(),
@@ -677,6 +680,7 @@ class SyncEngine implements app.SyncService {
                 myRole: d.Value(r.role),
                 isShared: d.Value(r.isShared),
                 memberCount: d.Value(r.memberCount),
+                categoryPreferences: _categoryPreferencesValue(r.categoryPreferences),
                 monthStartDay: r.monthStartDay != null
                     ? d.Value(r.monthStartDay!.clamp(1, 28))
                     : const d.Value.absent(),
@@ -753,8 +757,13 @@ class SyncEngine implements app.SyncService {
     return query.get();
   }
 
+  d.Value<String?> _categoryPreferencesValue(Object? raw) {
+    final parsed = LedgerCategoryPreferences.parse(raw);
+    return parsed == null ? const d.Value.absent() : d.Value(parsed.stored);
+  }
+
   LedgersCompanion _remoteLedgerMetadata(Iterable<LocalChange> edits,
-      {String? name, String? currency, int? monthStartDay}) {
+      {String? name, String? currency, int? monthStartDay, Object? categoryPreferences}) {
     final dirty = <String>{};
     for (final change in edits) {
       final payload = change.payloadJson;
@@ -775,6 +784,9 @@ class SyncEngine implements app.SyncService {
       currency: currency != null && !dirty.contains('currency')
           ? d.Value(currency)
           : const d.Value.absent(),
+      categoryPreferences: dirty.contains('categoryPreferences')
+          ? const d.Value.absent()
+          : _categoryPreferencesValue(categoryPreferences),
       monthStartDay: monthStartDay != null && !dirty.contains('monthStartDay')
           ? d.Value(monthStartDay.clamp(1, 28))
           : const d.Value.absent(),

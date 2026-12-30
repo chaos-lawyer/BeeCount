@@ -12,7 +12,7 @@ import '../../../../services/export/share_poster_types.dart';
 import '../../../main/analytics/bindings/analytics_data.dart';
 import '../../../shared/sharing/bindings/app_promo_poster.dart';
 import '../../../shared/sharing/bindings/ledger_summary_poster.dart';
-import '../../../shared/sharing/bindings/month_summary_poster.dart';
+import '../../../shared/sharing/bindings/custom_range_poster.dart';
 import '../../../shared/sharing/bindings/user_profile_poster.dart';
 import '../../../shared/sharing/bindings/year_summary_poster.dart';
 
@@ -30,7 +30,6 @@ class ShareCardRenderer {
     required bool hideIncome,
     required int ledgerId,
     int? year,
-    int? month,
     DateTime? customStart,
     DateTime? customEnd,
   }) async {
@@ -56,18 +55,14 @@ class ShareCardRenderer {
                 (await ref.read(repositoryProvider).getLedgerById(ledgerId))
                         ?.currency ??
                     'CNY');
-      case PosterType.monthSummary:
-        final value = customStart != null && customEnd != null
-            ? await data.calculateCustomRangeSummary(
-                ledgerId: ledgerId,
-                start: customStart,
-                endInclusive: customEnd,
-                title: formatCustomRangeLabel(customStart, customEnd, now: now))
-            : await data.calculateMonthSummary(
-                ledgerId: ledgerId,
-                year: year ?? now.year,
-                month: month ?? now.month);
-        poster = MonthSummaryPoster(
+      case PosterType.customRange:
+        if (customStart == null || customEnd == null) return null;
+        final value = await data.calculateCustomRangeSummary(
+            ledgerId: ledgerId,
+            start: customStart,
+            endInclusive: customEnd,
+            title: formatCustomRangeLabel(customStart, customEnd, now: now));
+        poster = CustomRangePoster(
             data: value,
             primaryColor: color,
             hideIncome: hideIncome,

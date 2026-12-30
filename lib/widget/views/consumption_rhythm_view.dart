@@ -11,6 +11,8 @@ class ConsumptionRhythmView extends StatelessWidget {
   final List<DailyWidgetActivity> activity;
   final Color themeColor;
   final bool dark;
+  final bool redForIncome;
+  Color get _expense => widgetExpenseColor(redForIncome, dark: dark);
   final String titleLabel;
   final String rangeLabel;
   final String stableLabel;
@@ -25,6 +27,7 @@ class ConsumptionRhythmView extends StatelessWidget {
   const ConsumptionRhythmView({
     super.key,
     required this.activity,
+    this.redForIncome = true,
     required this.themeColor,
     required this.dark,
     required this.titleLabel,
@@ -78,7 +81,7 @@ class ConsumptionRhythmView extends StatelessWidget {
               child: _HeatMap(
                 days: days,
                 maxExpense: maxExpense,
-                color: themeColor,
+                color: _expense,
                 dark: dark,
               ),
             ),
@@ -121,12 +124,12 @@ class ConsumptionRhythmView extends StatelessWidget {
       _RhythmTrend.decrease => (
           Icons.south_east_rounded,
           decreaseLabel,
-          widgetIncomeColor(false, dark: dark),
+          _expense,
         ),
       _RhythmTrend.increase => (
           Icons.north_east_rounded,
           increaseLabel,
-          widgetExpenseColor(false, dark: dark),
+          _expense,
         ),
       _RhythmTrend.stable => (
           Icons.horizontal_rule_rounded,
@@ -160,12 +163,12 @@ class ConsumptionRhythmView extends StatelessWidget {
   Widget _legend() {
     final emptyCell =
         dark ? const Color(0xFF2B323B) : const Color(0xFFF1F3F6);
-    final warmBase = dark ? const Color(0xFF2B313A) : const Color(0xFFFEF9E7);
+    final warmBase = widgetCardBackground(dark);
     final swatches = [
       emptyCell,
-      Color.lerp(warmBase, themeColor, 0.30)!,
-      Color.lerp(warmBase, themeColor, 0.65)!,
-      themeColor,
+      Color.lerp(warmBase, _expense, 0.30)!,
+      Color.lerp(warmBase, _expense, 0.65)!,
+      _expense,
     ];
     final labelStyle = TextStyle(
       color: widgetTextSecondary(dark),
@@ -249,7 +252,7 @@ class _HeatMap extends StatelessWidget {
         day == null || maxExpense == 0 ? 0.0 : day.expenseTotal / maxExpense;
     final emptyCell =
         dark ? const Color(0xFF2B323B) : const Color(0xFFF1F3F6);
-    final warmBase = dark ? const Color(0xFF2B313A) : const Color(0xFFFEF9E7);
+    final warmBase = widgetCardBackground(dark);
     final fill = ratio <= 0
         ? emptyCell
         : Color.lerp(warmBase, color, 0.22 + 0.78 * ratio)!;

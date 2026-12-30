@@ -8,7 +8,7 @@ import '../../pages/shared/branding/bee_artwork.dart';
 import '../../pages/report/annual/bindings/annual_poster_projection.dart';
 import '../../pages/shared/sharing/bindings/app_promo_poster.dart';
 import '../../pages/shared/sharing/bindings/ledger_summary_poster.dart';
-import '../../pages/shared/sharing/bindings/month_summary_poster.dart';
+import '../../pages/shared/sharing/bindings/custom_range_poster.dart';
 import '../../pages/shared/sharing/bindings/user_profile_poster.dart';
 import '../../pages/shared/sharing/bindings/year_summary_poster.dart';
 
@@ -26,9 +26,8 @@ class _PosterCatalogSampleState extends State<PosterCatalogSample> {
   Widget build(BuildContext context) {
     final l = resolveAppLocalizations(Localizations.localeOf(context)),
         color = Theme.of(context).colorScheme.primary;
-    const month = MonthSummaryPosterData(
-        year: 2026,
-        month: 10,
+    const range = CustomRangePosterData(
+        customTitle: '09.26 - 10.20',
         recordCount: 48,
         totalIncome: 6200,
         totalExpense: 3100,
@@ -61,8 +60,8 @@ class _PosterCatalogSampleState extends State<PosterCatalogSample> {
               ledgerCount: 2,
               ledgerName: 'QA ledger')),
       '应用分享': AppPromoPoster(l10n: l, primaryColor: color),
-      '月度总结': MonthSummaryPoster(
-          primaryColor: color, hideIncome: hidden, data: month),
+      '自定义区间总结': CustomRangePoster(
+          primaryColor: color, hideIncome: hidden, data: range),
       '年度总结': YearSummaryPoster(
           primaryColor: color, hideIncome: hidden, data: year),
       '账本总结': LedgerSummaryPoster(

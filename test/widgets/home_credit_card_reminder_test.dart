@@ -63,7 +63,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
                 body: HomeReminders(
-                    onMonthly: (_) {}, onAnnual: (_) {}, onBudget: () {})))));
+                    onAnnual: (_) {}, onBudget: () {})))));
     await tester.pumpAndSettle();
   }
 

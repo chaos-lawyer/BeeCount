@@ -2,6 +2,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import '../detail/resource_components.dart';
 import '../../shared/money.dart';
+import '../../transactions/transaction_presentation.dart';
 
 class BeeAccountProperty {
   const BeeAccountProperty(
@@ -139,6 +140,8 @@ class BeeAccountCashflowCard extends StatelessWidget {
       required this.expense,
       required this.netLabel,
       required this.net,
+      this.incomeIsRed = true,
+      this.hidden = false,
       required this.detailLabel,
       required this.onDetail,
       this.note,
@@ -152,6 +155,7 @@ class BeeAccountCashflowCard extends StatelessWidget {
       netLabel,
       net,
       detailLabel;
+  final bool incomeIsRed, hidden;
   final VoidCallback onDetail;
   final String? note;
   final VoidCallback? onNote;
@@ -185,9 +189,21 @@ class BeeAccountCashflowCard extends StatelessWidget {
                     style: TextStyle(fontSize: 10, color: muted)))
           ]),
           Row(children: [
-            metric(incomeLabel, income, const Color(0xffbd5d50)),
+            metric(
+                incomeLabel,
+                income,
+                hidden
+                    ? null
+                    : beeTransactionColor(context, BeeTransactionKind.income,
+                        incomeIsRed: incomeIsRed)),
             const SizedBox(width: 7),
-            metric(expenseLabel, expense, const Color(0xff25856d)),
+            metric(
+                expenseLabel,
+                expense,
+                hidden
+                    ? null
+                    : beeTransactionColor(context, BeeTransactionKind.expense,
+                        incomeIsRed: incomeIsRed)),
             const SizedBox(width: 7),
             metric(netLabel, net, null)
           ]),

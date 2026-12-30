@@ -635,12 +635,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNoRecordsSubtext => 'Tap the plus button at the bottom to add a record';
 
   @override
-  String get homeLastMonthReportSubtitle => 'View and share last month\'s report';
-
-  @override
-  String get homeLastMonthReportView => 'View';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return 'Your $year Annual Report is ready';
   }
@@ -930,6 +924,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get analyticsYear => 'Year';
 
   @override
+  String get insightsDefaultScope => 'Default Insights view';
+
+  @override
+  String get insightsSwipeYear => 'Swipe up for the next year or down for the previous year';
+
+  @override
   String get analyticsAll => 'All';
 
   @override
@@ -1010,7 +1010,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ledgersNew => 'New Ledger';
 
   @override
-  String get ledgersClear => 'Clear Ledger';
+  String get ledgersClear => 'Clear transactions';
 
   @override
   String ledgersClearMessage(Object name) {
@@ -1039,24 +1039,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ledgersDeleteFailed => 'Delete Failed';
 
   @override
-  String get ledgersClearTitle => 'Clear Ledger';
+  String get ledgersClearTitle => 'Clear transactions';
 
   @override
   String get ledgersClearSuccess => 'Ledger cleared';
 
   @override
-  String get ledgersDeleteLocal => 'Delete Local Ledger Only';
+  String get ledgersDeleteLocal => 'Remove from this device';
 
   @override
-  String get ledgersDeleteLocalTitle => 'Delete Local Ledger';
+  String get ledgersDeleteLocalTitle => 'Remove from this device';
 
   @override
   String ledgersDeleteLocalMessage(Object name) {
-    return 'Are you sure to delete local ledger \"$name\"?\\nCloud backup will be kept and you can restore it anytime.';
+    return 'Remove “$name” from this device? Cloud data stays intact. Unsynced changes will be lost. This ledger may reappear after syncing.';
   }
 
   @override
-  String get ledgersDeleteLocalSuccess => 'Local ledger deleted';
+  String get ledgersDeleteLocalSuccess => 'Ledger removed from this device';
 
   @override
   String get ledgersName => 'Name';
@@ -1091,7 +1091,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ledgersCreate => 'Create';
 
   @override
-  String get ledgersActions => 'Actions';
+  String get ledgersActions => 'Ledger actions';
 
   @override
   String ledgersRecords(String count) {
@@ -1183,6 +1183,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get categoryTitle => 'Category Management';
+
+  @override
+  String get categoryGlobalLibrary => 'Global categories';
+
+  @override
+  String get ledgerCategoriesTitle => 'Ledger categories';
+
+  @override
+  String get ledgerCategoriesEntry => 'Choose and order categories for each ledger';
+
+  @override
+  String get ledgerCategoriesHint => 'Disabled categories stay in past transactions. Drag to set the custom order. By count and Recent sort automatically.';
+
+  @override
+  String get ledgerCategoriesReset => 'Use global defaults';
+
+  @override
+  String get ledgerCategoriesOwnerOnly => 'Only the owner can change categories for this ledger.';
+
+  @override
+  String get ledgerCategoriesDiscard => 'Discard changes?';
+
+  @override
+  String get ledgerCategoriesDiscardHint => 'Your unsaved category choices and order for this ledger will be lost.';
+
+  @override
+  String get ledgerCategoriesConflict => 'These settings changed on another device. Save your changes over the latest settings?';
 
   @override
   String get categoryIconGroupBasic => 'Basics';
@@ -1958,12 +1985,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharePosterYearSubtitle => 'Record life with data, plan future with reason';
 
   @override
-  String get sharePosterMonthTitle => 'Monthly Bill Report';
-
-  @override
-  String get sharePosterMonthSubtitle => 'Budget Wisely, Spend Rationally';
-
-  @override
   String get sharePosterLedgerTitle => 'Ledger Statistics Report';
 
   @override
@@ -1985,9 +2006,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharePosterYearDeficit => 'Annual Deficit';
 
   @override
-  String get sharePosterMonthBalance => 'Monthly Balance';
-
-  @override
   String get sharePosterBalance => 'Total Balance';
 
   @override
@@ -2004,18 +2022,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => 'TOP 3 Expenses';
-
-  @override
-  String get sharePosterCompareLastMonth => 'vs Last Month';
-
-  @override
-  String get sharePosterIncreaseRate => 'Increase';
-
-  @override
-  String get sharePosterDecreaseRate => 'Decrease';
-
-  @override
-  String get sharePosterSavedMoneyTitle => 'Congrats! You saved this month';
 
   @override
   String get sharePosterLedgerName => 'Ledger Name';
@@ -4999,7 +5005,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get iosAutoManualConfigDesc => 'If one-tap import isn\'t available, follow these steps to create the shortcut manually.';
 
   @override
-  String get aiSettingsTitle => 'AI Assistant';
+  String get aiSettingsTitle => 'AI service settings';
 
   @override
   String get aiSettingsSubtitle => 'Manage AI providers and capability bindings';
@@ -5076,7 +5082,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiOcrNoAmount => 'No valid amount recognized, please add manually';
 
   @override
-  String get aiNotConfiguredHint => 'AI service not configured. Go to \"Me → AI Settings\" to set up.';
+  String get aiNotConfiguredHint => 'AI service not configured. Go to \"Mine → Smart Billing → AI service settings\" to set up.';
 
   @override
   String get aiOcrCheckLog => 'Recognition failed. Check logs for details.';
@@ -5304,7 +5310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataManagement => 'Data Management';
 
   @override
-  String get dataManagementDesc => 'Import, export, categories and accounts';
+  String get dataManagementDesc => 'Import, export, categories, tags and attachments';
 
   @override
   String get dataManagementPageTitle => 'Data Management';
@@ -5319,7 +5325,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBilling => 'Smart Billing';
 
   @override
-  String get smartBillingDesc => 'AI Assistant, smart recognition, auto billing';
+  String get smartBillingDesc => 'AI, automatic entries, recurring bills and reminders';
 
   @override
   String get smartBillingPageTitle => 'Smart Billing';
@@ -5328,40 +5334,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingPageSubtitle => 'AI and automation billing features';
 
   @override
-  String get smartBillingGuideHint => 'Long press the + button at the bottom center of the home page to quickly access these features';
+  String get smartBillingGuideHint => 'Long-press the + button at the bottom of Home to choose a method.';
 
   @override
   String get smartBillingImageBilling => 'Image Billing';
 
   @override
-  String get smartBillingImageBillingDesc => 'Select payment screenshots from gallery for recognition';
+  String get smartBillingImageBillingDesc => 'Long-press Add and choose a screenshot from the gallery.';
 
   @override
-  String get smartBillingImageBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the screenshot.';
+  String get smartBillingImageBillingGuide => 'Choose Gallery and select a payment screenshot. AI will read the amount, merchant, and time.';
 
   @override
-  String get smartBillingVisionAIRequired => 'Image recognition requires an AI vision service. Set it up in \"Me → AI Settings\" first.';
+  String get smartBillingVisionAIRequired => 'Set up image recognition in Mine → Smart Billing → AI service settings.';
 
   @override
   String get smartBillingCameraBilling => 'Camera Billing';
 
   @override
-  String get smartBillingCameraBillingDesc => 'Capture payment screenshots for recognition';
+  String get smartBillingCameraBillingDesc => 'Long-press Add and use the camera to photograph a receipt.';
 
   @override
-  String get smartBillingCameraBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the photo.';
+  String get smartBillingCameraBillingGuide => 'Choose Camera and photograph the receipt. Keep the amount, merchant, and time legible for recognition.';
 
   @override
   String get smartBillingVoiceBilling => 'Voice Billing';
 
   @override
-  String get smartBillingVoiceBillingDesc => 'Quick billing through voice input';
+  String get smartBillingVoiceBillingDesc => 'Long-press Add, choose Voice, then say the amount and purpose.';
 
   @override
-  String get smartBillingVoiceBillingGuide => 'Long press the + button at the bottom center of the home page and select \'Voice\' to use voice billing. Voice billing requires AI to convert speech to text and extract bill information.';
+  String get smartBillingVoiceBillingGuide => 'Choose Voice and say the amount and purpose, such as “Spent 28 dollars on lunch.” AI transcribes your voice and extracts the details.';
 
   @override
-  String get smartBillingAIRequired => 'Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.';
+  String get smartBillingAIRequired => 'Set up speech recognition in Mine → Smart Billing → AI service settings.';
 
   @override
   String get smartBillingAutoTags => 'Auto-associate Tags';
@@ -5370,13 +5376,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAutoTagsDesc => 'Automatically associate frequently used tags based on category';
 
   @override
-  String get smartBillingAutoAttachment => 'Auto-add Attachment';
+  String get smartBillingAutoAttachment => 'Attach images to photo entries';
 
   @override
   String get smartBillingAutoAttachmentDesc => 'Automatically add original image as attachment for photo billing';
 
   @override
-  String get autoScreenshotBillingIosTitle => 'Auto Billing';
+  String get autoScreenshotBillingIosTitle => 'Billing via Shortcuts';
 
   @override
   String get autoScreenshotBillingIosDesc => 'Auto-recognize payments via Shortcuts';
@@ -5394,28 +5400,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareBillingActionHint => 'Recognized automatically in the background after sharing — no need to open BeeCount';
 
   @override
-  String get automation => 'Automation';
+  String get automation => 'Recurring bills and reminders';
 
   @override
   String get automationDesc => 'Recurring transactions and reminders';
 
   @override
-  String get automationPageTitle => 'Automation';
+  String get automationPageTitle => 'Recurring bills and reminders';
 
   @override
   String get automationPageSubtitle => 'Recurring transactions and reminder settings';
 
   @override
-  String get appearanceSettings => 'Personalization';
+  String get appearanceSettings => 'Appearance and themes';
 
   @override
-  String get appearanceSettingsDesc => 'Theme, text size, language, app lock, etc.';
+  String get appearanceSettingsDesc => 'Theme color, display size and dark mode';
 
   @override
-  String get appearanceSettingsPageTitle => 'Personalization';
+  String get appearanceSettingsPageTitle => 'Appearance and themes';
 
   @override
-  String get appearanceSettingsPageSubtitle => 'Appearance, display, security and other app preferences';
+  String get appearanceSettingsPageSubtitle => 'Theme, colors and display size';
 
   @override
   String get about => 'About';
@@ -9015,7 +9021,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachmentKeepOriginal => 'Keep Original Attachments';
 
   @override
-  String get attachmentKeepOriginalDesc => 'Uses more storage and sync data';
+  String get attachmentKeepOriginalDesc => 'Originals use more storage and data when syncing.';
 
   @override
   String get transactionCopyAction => 'Copy as new transaction';
@@ -9555,15 +9561,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4HomeBatch => 'Batch';
 
   @override
-  String get v4HomeMonthShare => 'Share monthly summary';
-
-  @override
-  String get v4HomeBrandShow => 'Show BeeCount branding';
-
-  @override
-  String get v4HomeBrandHide => 'Hide BeeCount branding';
-
-  @override
   String get v4HomeMonthExpense => 'Monthly expenses';
 
   @override
@@ -9670,10 +9667,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get v4MineCloudGroup => 'Cloud and sync';
+  String get minePreferences => 'Preferences';
 
   @override
-  String get v4MineFeaturesGroup => 'Features';
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
+
+  @override
+  String get v4MineCloudGroup => 'Data and sync';
+
+  @override
+  String get v4MineFeaturesGroup => 'Bookkeeping tools';
 
   @override
   String get v4MineHelpGroup => 'App information';
@@ -10109,10 +10130,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4HomeUseStandardSummary => 'Use full summary';
 
   @override
-  String get v4HomeSummaryStyle => 'Summary style';
+  String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
   String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get homeDefaultBrandIcon => 'Show default home icon';
+
+  @override
+  String get ledgerAppearanceTitle => 'Appearance';
+
+  @override
+  String get ledgerClearHint => 'Delete all transactions and keep the ledger.';
+
+  @override
+  String get ledgerRemoveDeviceHint => 'Keep the cloud copy. Unsynced changes will be lost.';
+
+  @override
+  String get ledgerDeleteHint => 'Delete the ledger and all its transactions.';
+
+  @override
+  String get ledgerDeleteCloudHint => 'Delete the ledger and transactions here and in the cloud.';
 
   @override
   String get ledgerCoverTitle => 'Ledger cover';
@@ -10127,10 +10166,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeReleaseSearch => 'Release to search';
 
   @override
-  String get homeJournalTools => 'Transaction options';
+  String get homeJournalTools => 'Home actions';
 
   @override
-  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+  String get ledgerCoverHint => 'This image stays on this device and only appears on this ledger’s home summary.';
 
   @override
   String get ledgerCoverPick => 'Choose photo';
@@ -11866,10 +11905,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
 
   @override
-  String get smartBillingGroupExecution => 'Recognition & Saving';
+  String get smartBillingGroupExecution => 'Recognition and saving';
 
   @override
-  String get smartBillingGroupAutomation => 'System Automation';
+  String get smartBillingGroupAutomation => 'Automatic entry';
 
   @override
   String get smartBillingGroupPreferences => 'Bookkeeping Preferences';
@@ -11884,16 +11923,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingGuideAccordionSubtitle => 'Long-press the bottom \"Add\" button for camera, gallery, or voice';
 
   @override
-  String get smartBillingBackgroundModeTitle => 'Run silently in background';
+  String get smartBillingBackgroundModeTitle => 'Background recognition';
 
   @override
-  String get smartBillingBackgroundModeDesc => 'Return immediately after picking media or speaking; get notified when done';
+  String get smartBillingBackgroundModeDesc => 'Get notified when recognition finishes.';
 
   @override
   String get smartBillingReviewModeTitle => 'Review before saving';
 
   @override
-  String get smartBillingReviewModeDesc => 'Auto-save is on by default; enable to hold AI results in the Task Center for review';
+  String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
   String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
@@ -11906,6 +11945,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
+
+  @override
+  String get smartBillingNoTasks => 'All caught up';
+
+  @override
+  String smartBillingIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues',
+      one: '1 issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => 'Permission needed';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return 'Daily at $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => 'You can leave after submitting. We’ll notify you when it’s ready.';
+
+  @override
+  String get smartBillingReviewEnabled => 'Check entries in Task Center before saving.';
+
+  @override
+  String get smartBillingReviewPageRules => 'Automatic entries from page rules will also wait for review.';
 
   @override
   String get smartBillingAiStatusEnabled => 'Enabled';
@@ -12154,13 +12229,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiTaskEmptyPendingDescReview => 'Recognized AI drafts will appear here for quick confirmation or editing.';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => 'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.';
+  String get aiTaskEmptyPendingDescAuto => 'Enable “Review before saving” in Smart Billing to check entries here.';
 
   @override
   String get aiTaskEmptyRunningTitle => 'No active recognition tasks';
 
   @override
-  String get aiTaskEmptyRunningDesc => 'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.';
+  String get aiTaskEmptyRunningDesc => 'Enable “Background recognition” to queue image and voice tasks here.';
 
   @override
   String get aiTaskEmptyAnomalyTitle => 'No issues';
@@ -12756,7 +12831,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionGesturesTitle => 'Transaction gestures';
 
   @override
-  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+  String get transactionGesturesSubtitle => 'Set tap actions and adjust horizontal and vertical swipe distances.';
+
+  @override
+  String get swipeDistancesTitle => 'Swipe distances';
+
+  @override
+  String get swipeDistanceShort => 'Short swipe';
+
+  @override
+  String get swipeDistanceLong => 'Long swipe';
+
+  @override
+  String get swipeDistanceVertical => 'Date and account swipes';
+
+  @override
+  String get swipeDistancesReset => 'Reset';
 
   @override
   String get transactionGestureTap => 'Tap';
@@ -13351,7 +13441,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageRulesCheckAgain => 'Test another receipt';
 
   @override
-  String get pageRulesGlobalReview => 'Smart billing requires review. Automatic entries will be saved as drafts.';
+  String get pageRulesGlobalReview => 'Smart Billing requires review before saving. Automatic entries will be saved as drafts.';
 
   @override
   String get pageRulesInvalid => 'Capture a page, then check the required fields, ledger and category.';

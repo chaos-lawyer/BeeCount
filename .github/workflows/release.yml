@@ -251,13 +251,21 @@ jobs:
           grep "^version:" pubspec.yaml
 
       - name: Build APK (release)
+        id: apk
+        env:
+          CI_VERSION: ${{ steps.meta.outputs.tag_name }}
+          GIT_COMMIT: ${{ github.sha }}
+          BUILD_TIME: ${{ github.run_id }}
         run: |
-          export CI_VERSION='${{ steps.meta.outputs.tag_name }}'
-          export GIT_COMMIT='${{ github.sha }}'
-          export BUILD_TIME='${{ github.run_id }}'
-          echo "Debug: CI_VERSION=$CI_VERSION"
-          echo "Debug: TAG_NAME=${{ steps.meta.outputs.tag_name }}"
-          BEECOUNT_LOCAL_AI=1 flutter build apk --release --flavor prod \
+          set -euo pipefail
+          flavor=prod
+          if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
+            flavor=rules
+            # Keep the private upgrade's package ID, without enabling rules for store builds.
+            export BEECOUNT_PAGE_RULES=1 BEECOUNT_SELF_USE_APK=1
+          fi
+          echo "flavor=$flavor" >> "$GITHUB_OUTPUT"
+          BEECOUNT_LOCAL_AI=1 flutter build apk --release --flavor "$flavor" \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
             --dart-define=BUILD_TIME="$BUILD_TIME" \
@@ -313,38 +321,36 @@ jobs:
           ls -R build/app/outputs/bundle || true
 
       - name: Rename Android artifacts with version
+        env:
+          VERSION: ${{ steps.meta.outputs.tag_name }}
+          BUILD_NUMBER: ${{ needs.check-branch.outputs.build_number }}
+          FLAVOR: ${{ steps.apk.outputs.flavor }}
         run: |
-          VERSION="${{ steps.meta.outputs.tag_name }}"
-          APK_DIR="build/app/outputs/apk/prod/release"
-          # AGP splits.abi 产出 4 个 APK,gradle 内 outputFileName 已经按 ABI 分名:
-          #   - app-prod-release-vX.apk              主分发(arm64-v8a)
-          #   - app-prod-armeabi-v7a-release-vX.apk  armv7 老设备兼容
-          #   - app-prod-x86_64-release-vX.apk       Intel/Win/Linux 模拟器
-          #   - app-prod-universal-release-vX.apk    三 ABI 兜底
-          # 全部重命名成 beecount-<VERSION>-[<abi>].apk 上 Release。
-          for src in "$APK_DIR"/app-prod-*.apk; do
-            [ -f "$src" ] || continue
-            name="$(basename "$src")"
-            case "$name" in
-              app-prod-release-v*.apk)
-                dest="$APK_DIR/beecount-${VERSION}.apk"
-                ;;
-              app-prod-armeabi-v7a-release-v*.apk)
-                dest="$APK_DIR/beecount-${VERSION}-armeabi-v7a.apk"
-                ;;
-              app-prod-x86_64-release-v*.apk)
-                dest="$APK_DIR/beecount-${VERSION}-x86_64.apk"
-                ;;
-              app-prod-universal-release-v*.apk)
-                dest="$APK_DIR/beecount-${VERSION}-universal.apk"
-                ;;
-              *)
-                echo "Unknown APK pattern, skipping: $name"
-                continue
-                ;;
-            esac
-            mv "$src" "$dest"
-            echo "Renamed: $name → $(basename "$dest")"
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}"
+          aapt="$sdk_root/build-tools/35.0.0/aapt"
+          APK_DIR="build/app/outputs/apk/$FLAVOR/release"
+          DIST="build/app/outputs/apk/distribution"
+          mkdir "$DIST"
+          # arm64-v8a retains the unsuffixed filename. Never publish stale prod outputs.
+          for suffix in "" -armeabi-v7a -x86_64 -universal; do
+            src="$APK_DIR/app-$FLAVOR${suffix}-release-v${VERSION#v}(${BUILD_NUMBER}).apk"
+            info=$("$aapt" dump badging "$src")
+            if [[ "$info" != "package: name='com.tntlikely.beecount' versionCode='${BUILD_NUMBER}' versionName='${VERSION#v}'"* ]]; then
+              echo "::error::Unexpected package ID or version in $src"
+              exit 1
+            fi
+            manifest=$("$aapt" dump xmltree "$src" AndroidManifest.xml)
+            if [[ "$FLAVOR" == rules ]]; then
+              if [[ "$manifest" != *com.tntlikely.beecount.probe.PageRulesService* || "$manifest" != *android.permission.BIND_ACCESSIBILITY_SERVICE* ]]; then
+                echo "::error::Missing page rules service in $src"
+                exit 1
+              fi
+            elif [[ "$FLAVOR" != prod || "$manifest" == *android.permission.BIND_ACCESSIBILITY_SERVICE* ]]; then
+              echo "::error::Unexpected Android flavor or accessibility service in $src"
+              exit 1
+            fi
+            mv "$src" "$DIST/beecount-${VERSION}${suffix}.apk"
           done
           # 重命名 AAB(AAB 不按 ABI 拆,Google Play 按设备分发)
           if [ -f build/app/outputs/bundle/prodRelease/app-prod-release.aab ]; then
@@ -358,15 +364,16 @@ jobs:
       - name: Verify self-use APK signing certificate
         if: github.ref == 'refs/heads/feat/financial-operations'
         env:
+          FLAVOR: ${{ steps.apk.outputs.flavor }}
           EXPECTED_CERT_SHA256: 9e727a1454524984d42a5ad90478070c50c3f3ea97a87bfed99a9b3c8ac51ed7
         run: |
           set -euo pipefail
           apksigner=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           test -x "$apksigner"
           shopt -s nullglob
-          apks=(build/app/outputs/apk/prod/release/beecount-*.apk)
-          if (( ${#apks[@]} == 0 )); then
-            echo "::error::No self-use APKs to verify"
+          apks=(build/app/outputs/apk/distribution/beecount-*.apk)
+          if [[ "$FLAVOR" != rules || ${#apks[@]} != 4 ]]; then
+            echo "::error::Expected four page rules APKs for self-use"
             exit 1
           fi
           for apk in "${apks[@]}"; do
@@ -385,7 +392,7 @@ jobs:
           name: android
           retention-days: 1
           if-no-files-found: error
-          path: build/app/outputs/apk/prod/release/beecount-*.apk
+          path: build/app/outputs/apk/distribution/beecount-*.apk
 
       - name: Upload AAB to Google Play Console
         if: false

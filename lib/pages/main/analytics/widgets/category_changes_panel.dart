@@ -6,6 +6,7 @@ import '../../../../data/repositories/local/financial_reporting_sql.dart'
     show transferFeeCategoryId;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/format_money.dart';
 import '../../../../utils/month_range.dart';
@@ -57,6 +58,13 @@ class CategoryChangesPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
         hide = ref.watch(hideAmountsProvider);
+    final income = BeeTokens.incomeColor(context, ref);
+    final expense = BeeTokens.expenseColor(context, ref);
+    Color? categoryColor(CategoryChange row) => hide
+        ? null
+        : row.type == 'income'
+            ? income
+            : expense;
     final ledger = ref.watch(currentLedgerIdProvider),
         base = ref.watch(currentLedgerCurrencyProvider);
     final provider = _changes((type: type, scope: scope, data: data));
@@ -112,9 +120,13 @@ class CategoryChangesPanel extends ConsumerWidget {
                         ? '${row.type == "income" ? l.homeIncome : l.reportNetExpense} · ${name(row)}'
                         : name(row)),
                     subtitle: Text(
-                        '${amount(row.previous)} → ${amount(row.current)}'),
+                        '${amount(row.previous)} → ${amount(row.current)}',
+                        style: TextStyle(color: categoryColor(row))),
                     trailing: Text(amount(row.contribution, signed: true),
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                        style: TextStyle(
+                            color:
+                                type == 'balance' ? null : categoryColor(row),
+                            fontWeight: FontWeight.w600)),
                     onTap: () async {
                       final selected = await showBeeSheet<DateRange>(context,
                           title: name(row),
@@ -126,7 +138,9 @@ class CategoryChangesPanel extends ConsumerWidget {
                             ])
                               ListTile(
                                   title: Text(label(period.$1)),
-                                  subtitle: Text(amount(period.$2)),
+                                  subtitle: Text(amount(period.$2),
+                                      style:
+                                          TextStyle(color: categoryColor(row))),
                                   onTap: () =>
                                       Navigator.pop(context, period.$1)),
                           ]));

@@ -79,7 +79,6 @@ void main() {
         child: _wrap(
           HomeReminders(
             now: DateTime(2026, 11, 2),
-            onMonthly: (_) {},
             onAnnual: (_) {},
             onBudget: () {},
             onCloudVersion: () {},
@@ -89,7 +88,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('查看'), findsOneWidget); // Monthly reminder remains.
+    expect(find.text('查看'), findsNothing); // No retired monthly share prompt.
     expect(find.byType(CloudVersionNoticeCard), findsNothing);
     expect(find.byKey(const ValueKey('home-update-banner')), findsNothing);
     expect(find.textContaining('9.9.9'), findsNothing);
@@ -118,7 +117,6 @@ void main() {
         child: _wrap(
           HomeReminders(
             now: DateTime(2026, 11, 20),
-            onMonthly: (_) {},
             onAnnual: (_) {},
             onBudget: () {},
             onCloudVersion: () => openedSync = true,

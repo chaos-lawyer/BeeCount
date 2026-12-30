@@ -73,11 +73,13 @@ void main() {
               name == 'save'
                   ? theme.colorScheme.onSurface
                   : theme.colorScheme.onPrimary);
+          final android = theme.platform == TargetPlatform.android;
           expect(
               (button.style!.shape!.resolve({})! as RoundedRectangleBorder)
                   .borderRadius,
-              BorderRadius.circular(15));
-          expect(tester.getSize(finder).height, greaterThanOrEqualTo(44));
+              BorderRadius.circular(android ? 12 : 15));
+          expect(tester.getSize(finder).height,
+              greaterThanOrEqualTo(android ? 48 : 44));
           await tester.tap(finder);
         }
         expect([saving, sharing], [1, 1]);

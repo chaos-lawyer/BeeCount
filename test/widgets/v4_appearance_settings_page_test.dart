@@ -56,7 +56,10 @@ void main() {
     await db.close();
   });
   Future<void> mount(WidgetTester t,
-      {bool compact = false, Widget? child, Locale? locale}) async {
+      {bool compact = false,
+      Widget? child,
+      Locale? locale,
+      PreferenceSection section = PreferenceSection.recording}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = compact ? const Size(320, 568) : const Size(398, 844);
     addTearDown(t.view.resetDevicePixelRatio);
@@ -75,7 +78,7 @@ void main() {
                     data: MediaQuery.of(c).copyWith(
                         textScaler: TextScaler.linear(compact ? 1.4 : 1)),
                     child: child!),
-                home: child ?? const AppearanceSettingsPage()))));
+                home: child ?? AppearanceSettingsPage(section: section)))));
     await t.pumpAndSettle();
   }
 
@@ -102,7 +105,7 @@ void main() {
     expect(find.byType(BeeDialog), findsNothing);
   }
 
-  testWidgets('Android 个性化页的退出确认和同分类账户开关默认开启、分别保存并可恢复', (t) async {
+  testWidgets('Android 记账设置页的退出确认和同分类账户开关默认开启、分别保存并可恢复', (t) async {
     await mount(t);
     final s = l(t);
     await reveal(t, s.recordingToolbarTitle);
@@ -147,7 +150,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('Android 多币种记账默认关闭，开关即时生效并从本机恢复', (t) async {
-    await mount(t);
+    await mount(t, section: PreferenceSection.currency);
     final s = l(t);
     final setting = recordingMultiCurrencyEnabledProvider;
     await reveal(t, s.recordingMultiCurrency);
@@ -317,10 +320,15 @@ void main() {
     expect(find.text(s.recordingOpenOnLaunch), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('原设置与新增材质入口保持四组、紧凑间距和即时偏好', (t) async {
-    await mount(t);
+  testWidgets('主题、首页和皮肤选项独立成组，保留紧凑间距和即时偏好', (t) async {
+    await mount(t, section: PreferenceSection.appearance);
+    expect(find.byType(BeeSurface), findsNWidgets(3));
+    final homeGroup = find.byType(BeeSurface).at(1);
+    for (final title in [l(t).v4HomeSummaryStyle, l(t).homeDefaultBrandIcon]) {
+      expect(find.descendant(of: homeGroup, matching: find.text(title)), findsOneWidget);
+    }
     expect(t.getSize(find.byType(BeeSurface).first).height, lessThan(360),
-        reason: '新增材质入口后的六行组仍用紧凑分隔，不能混入24px分组间距');
+        reason: '外观设置保持紧凑间距');
     final s = l(t);
     final adjustment =
         skinAdjustmentTitle(t.element(find.byType(AppearanceSettingsPage)));
@@ -340,6 +348,12 @@ void main() {
         Brightness.dark);
     await choose(t, s.appearanceThemeMode, s.appearanceThemeModeLight);
     await choose(t, s.appearanceThemeMode, s.appearanceThemeModeSystem);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('账单页金额、备注、收支颜色与时间的显示偏好即时生效', (t) async {
+    await mount(t, section: PreferenceSection.journal);
+    final s = l(t);
     await choose(t, s.appearanceAmountFormat, s.appearanceAmountFormatCompact);
     expect(container.read(compactAmountProvider), true);
     expect(prefs.getBool('compactAmount'), true);
@@ -422,38 +436,50 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
-  testWidgets('保留七条原生产目的页与返回的Provider作用域', (t) async {
-    await mount(t);
-    final s = l(t);
-    final routes = <String, Type>{
-      s.personalizeTitle: PersonalizePage,
-      s.headerSkinTitle: HeaderSkinPage,
-      s.mineDisplayScale: FontSettingsPage,
-      s.exchangeRatePageTitle: ExchangeRatePage,
-      s.mineLanguageSettings: LanguageSettingsPage,
-      s.widgetManagement: WidgetManagementPage,
-      s.appLockTitle: AppLockSettingsPage
-    };
-    for (final route in routes.entries) {
-      await reveal(t, route.key);
-      await t.tap(find.text(route.key));
-      await t.pump(const Duration(milliseconds: 500));
-      await t.pump(const Duration(milliseconds: 500));
-      expect(find.byType(route.value), findsOneWidget, reason: route.key);
-      Navigator.of(t.element(find.byType(route.value))).pop();
-      await t.pumpAndSettle();
-      expect(find.byType(AppearanceSettingsPage), findsOneWidget);
-    }
-    expect(await db.customSelect('SELECT * FROM ledgers').get(), hasLength(1));
-    expect(t.takeException(), isNull);
-  });
+  for (final section in [
+    PreferenceSection.appearance,
+    PreferenceSection.currency,
+    PreferenceSection.general
+  ]) {
+    testWidgets('保留原生产目的页与返回的Provider作用域 $section', (t) async {
+      await mount(t, section: section);
+      final s = l(t);
+      final routes = <String, Type>{
+        if (section == PreferenceSection.appearance) ...{
+          s.personalizeTitle: PersonalizePage,
+          s.headerSkinTitle: HeaderSkinPage,
+          s.mineDisplayScale: FontSettingsPage,
+        },
+        if (section == PreferenceSection.currency)
+          s.exchangeRatePageTitle: ExchangeRatePage,
+        if (section == PreferenceSection.general) ...{
+          s.mineLanguageSettings: LanguageSettingsPage,
+          s.widgetManagement: WidgetManagementPage,
+          s.appLockTitle: AppLockSettingsPage,
+        },
+      };
+      for (final route in routes.entries) {
+        await reveal(t, route.key);
+        await t.tap(find.text(route.key));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        expect(find.byType(route.value), findsOneWidget, reason: route.key);
+        Navigator.of(t.element(find.byType(route.value))).pop();
+        await t.pumpAndSettle();
+        expect(find.byType(AppearanceSettingsPage), findsOneWidget);
+      }
+      expect(
+          await db.customSelect('SELECT * FROM ledgers').get(), hasLength(1));
+      expect(t.takeException(), isNull);
+    });
+  }
   testWidgets('真实只读预览与生产配置共享偏好，关闭后更新', (t) async {
     await mount(t,
         child: const Scaffold(
             body: SingleChildScrollView(child: LiveNoteHistoryPreview())));
     expect(find.byType(TextFormField), findsOneWidget);
     expect(t.widget<TextFormField>(find.byType(TextFormField)).enabled, false);
-    await t.tap(find.text('打开真实显示与外观设置'));
+    await t.tap(find.text('打开真实记账设置'));
     await t.pumpAndSettle();
     final s = l(t);
     await reveal(t, s.appearanceNoteHistory);

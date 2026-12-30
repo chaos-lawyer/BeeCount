@@ -928,6 +928,7 @@ extension SyncEngineApplyExt on SyncEngine {
             currency: d.Value(currency ?? 'CNY'),
             syncId: d.Value(syncId),
             monthStartDay: d.Value(monthStartDay ?? 1),
+            categoryPreferences: _categoryPreferencesValue(payload['categoryPreferences']),
           ));
       logger.info('SyncEngine',
           'pull: 新增账本 syncId=$syncId name=$name currency=${currency ?? "CNY"}');
@@ -951,7 +952,8 @@ extension SyncEngineApplyExt on SyncEngine {
     }
 
     final comp = _remoteLedgerMetadata(localEdits,
-        name: name, currency: currency, monthStartDay: monthStartDay);
+        name: name, currency: currency, monthStartDay: monthStartDay,
+        categoryPreferences: payload['categoryPreferences']);
     await (db.update(db.ledgers)..where((l) => l.id.equals(ledger.id)))
         .write(comp);
     logger.debug(

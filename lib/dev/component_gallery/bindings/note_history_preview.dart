@@ -14,10 +14,11 @@ class LiveNoteHistoryPreview extends StatelessWidget {
         const NoteHistoryPreferencesView(readOnly: true),
         const SizedBox(height: 8),
         BeeButton(
-            label: '打开真实显示与外观设置',
+            label: '打开真实记账设置',
             onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
-                    builder: (_) => const AppearanceSettingsPage()))),
+                    builder: (_) => const AppearanceSettingsPage(
+                        section: PreferenceSection.recording)))),
       ]);
 }

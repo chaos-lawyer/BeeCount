@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../providers/local_day_provider.dart';
 import '../../../../providers/theme_providers.dart';
 import '../../../../utils/format_money.dart';
@@ -64,6 +65,28 @@ class DaySectionHeader extends ConsumerWidget {
     final day = DateTime.tryParse(dateText);
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(homeTodayProvider);
+    final totals = <(String, Color)>[
+      if (shouldHide == false && fmt(expense).isNotEmpty)
+        (
+          '${expenseLabel ?? l10n.reportNetExpense} ${fmt(expense)}',
+          BeeTokens.expenseColor(context, ref)
+        ),
+      if (shouldHide == false && fmt(income).isNotEmpty)
+        (
+          '${l10n.homeIncome} ${fmt(income)}',
+          BeeTokens.incomeColor(context, ref)
+        ),
+      if (shouldHide == false && fmt(advances).isNotEmpty)
+        (
+          '${l10n.reimbursementAdvance} ${fmt(advances)}',
+          beeAdvanceInk(BeeTokens.isDark(context))
+        ),
+      if (shouldHide == false && fmt(receipts).isNotEmpty)
+        (
+          '${l10n.recordingReimbursementReceipt} ${fmt(receipts)}',
+          BeeTokens.reimbursementReceipt(context)
+        ),
+    ];
     final header = Padding(
         padding: EdgeInsets.symmetric(horizontal: flatSurface ? 0 : 21),
         child: BeeTransactionDayHeader(
@@ -72,16 +95,8 @@ class DaySectionHeader extends ConsumerWidget {
             date: prominent && day != null && day.year == today.year
                 ? DateFormat.MMMd(l10n.localeName).format(day)
                 : dateText,
-            totals: [
-              if (shouldHide == false && fmt(expense).isNotEmpty)
-                '${expenseLabel ?? l10n.reportNetExpense} ${fmt(expense)}',
-              if (shouldHide == false && fmt(income).isNotEmpty)
-                '${l10n.homeIncome} ${fmt(income)}',
-              if (shouldHide == false && fmt(advances).isNotEmpty)
-                '${l10n.reimbursementAdvance} ${fmt(advances)}',
-              if (shouldHide == false && fmt(receipts).isNotEmpty)
-                '${l10n.recordingReimbursementReceipt} ${fmt(receipts)}',
-            ]));
+            totals: [for (final entry in totals) entry.$1],
+            totalColors: [for (final entry in totals) entry.$2]));
     final content = ConstrainedBox(
       constraints: BoxConstraints(minHeight: prominent ? 48 : 44),
       child: Align(alignment: Alignment.centerLeft, child: header),

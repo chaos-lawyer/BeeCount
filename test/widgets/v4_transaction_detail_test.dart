@@ -15,6 +15,7 @@ import 'package:beecount/dev/component_gallery/bindings/transaction_detail_previ
 import 'package:beecount/pages/shared/transactions/bindings/transaction_tile.dart';
 import 'package:beecount/dev/component_gallery/transaction_detail_sample.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/styles/tokens.dart';
 import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
@@ -345,6 +346,28 @@ void main() {
         matching: find.byWidgetPredicate((w) => w is Icon || w is BeeLineIcon));
     expect(icons, enabled ? findsOneWidget : findsNothing, reason: label);
     if (enabled) expect(t.widget<BeeLineIcon>(icons).name, 'ChevronRight');
+  }
+
+  for (final kind in ['refund', 'reimbursement_receipt']) {
+    scenario('到账详情及折算金额保留专用颜色 $kind', (t) async {
+      await seed(type: 'income');
+      await db.customStatement(
+          'UPDATE transactions SET financial_details_json = ? WHERE id = 1',
+          ['{"settlement_kind":"$kind","original_transaction_id":"original"}']);
+      await open(t);
+      final context = t.element(find.byType(BeeTransactionDetail));
+      final expected = kind == 'refund'
+          ? BeeTokens.textSecondary(context)
+          : BeeTokens.reimbursementReceipt(context);
+      expect(detail(t).amountColor, expected);
+      expect(
+          t
+              .widget<Text>(
+                  find.byKey(const ValueKey('transaction-detail-snapshot')))
+              .style
+              ?.color,
+          expected);
+    });
   }
 
   for (final closed in [false, true]) {

@@ -192,6 +192,35 @@ void main() {
     }
   });
 
+  testWidgets('消费热力图与图例跟随收支方案而非皮肤色', (tester) async {
+    for (final dark in [true, false]) {
+      for (final redForIncome in [true, false]) {
+        final builder = WidgetCardBuilder(
+          spec: WidgetSpec.consumptionRhythmMedium,
+          canvas: size,
+          l: lookupAppLocalizations(const Locale('zh')),
+          dark: dark,
+          color: const Color(0xFFF5A623),
+          redForIncome: redForIncome,
+          today: DateTime(2026, 8, 30),
+        );
+        await tester.pumpWidget(renderHarness(builder.rhythm(activity())));
+        final cells = find.descendant(
+            of: find.byKey(const ValueKey('widget-rhythm-grid')),
+            matching: find.byType(DecoratedBox));
+        final fill = (tester.widget<DecoratedBox>(cells.at(3)).decoration
+                as BoxDecoration)
+            .color;
+        expect(fill, widgetExpenseColor(redForIncome, dark: dark));
+        final legend = find.byWidgetPredicate((w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == fill);
+        expect(legend.evaluate().length, greaterThan(7));
+      }
+    }
+  });
+
   testWidgets('WidgetCardBuilder.rhythm 在简中/繁中/英文与明暗模式下均无溢出', (tester) async {
     for (final locale in [
       const Locale('zh'),

@@ -2,8 +2,8 @@
     <string name="rule_app_name">BeeCount Personal</string>
     <string name="rule_service_name">BeeCount · Page billing</string>
     <string name="rule_tile">Page billing</string>
-    <string name="rule_description">Read matching WeChat and Alipay receipts on this device using your enabled rules. Pause or withdraw consent under Me.</string>
-    <string name="rule_setup">Set up a rule or start sampling in Me → Page rules</string>
+    <string name="rule_description">Read matching WeChat and Alipay receipts on this device using your enabled rules. Pause or withdraw consent in Smart Billing.</string>
+    <string name="rule_setup">Set up a rule or start sampling in Mine → Smart Billing → Page rules</string>
     <string name="rule_miss">No matching receipt. Return to the app for details.</string>
     <string name="rule_captured">Captured. Return to BeeCount to select fields.</string>
     <string name="rule_pending">Payment to review</string>

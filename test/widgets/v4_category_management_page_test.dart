@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/ledger_category_preferences.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/category/category_edit_page.dart';
@@ -171,6 +172,157 @@ void main() {
         find.descendant(of: find.byType(BeeDialog), matching: find.text(text)));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('账本分类设置独立拖动父子顺序、保留停用状态、跨收支保存及恢复全局', (tester) async {
+    final other = await repo.createLedger(name: '工作');
+    final food =
+        await repo.createCategory(name: '餐费', kind: 'expense', sortOrder: 0);
+    final travel =
+        await repo.createCategory(name: '差旅', kind: 'expense', sortOrder: 1);
+    final breakfast = await repo.createCategory(
+        name: '早饭', kind: 'expense', level: 2, parentId: food, sortOrder: 0);
+    final lunch = await repo.createCategory(
+        name: '午饭', kind: 'expense', level: 2, parentId: food, sortOrder: 1);
+    final salary = await repo.createCategory(name: '月薪', kind: 'income');
+    await open(tester);
+    final l = strings(tester);
+    final all = await repo.getAllCategories();
+    String id(int localId) => all.singleWhere((e) => e.id == localId).syncId!;
+    Finder control(String action, int localId) =>
+        find.byKey(ValueKey('ledger-category-$action-$localId'));
+    BeeToggleRow toggle(int localId) =>
+        tester.widget(control('toggle', localId));
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> move(int localId) async {
+      final handle = control('drag', localId);
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      for (var i = 0; i < 8; i++) {
+        await drag.moveBy(const Offset(0, 10));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text(l.categoryGlobalLibrary), findsOneWidget);
+    await tap(find.text(l.ledgerCategoriesTitle));
+    await ready(tester, control('toggle', food));
+    expect(find.text('生活'), findsOneWidget);
+    await move(food);
+    expect(tester.getTopLeft(find.text('差旅')).dy,
+        lessThan(tester.getTopLeft(find.text('餐费')).dy));
+    await tap(control('expand', food));
+    await move(breakfast);
+    expect(tester.getTopLeft(find.text('午饭')).dy,
+        lessThan(tester.getTopLeft(find.text('早饭')).dy));
+    await tap(find.text('早饭'));
+    await tap(find.text('餐费'));
+    expect(toggle(breakfast).onChanged, isNull);
+    expect(toggle(lunch).value, isFalse);
+    await tap(find.text('餐费'));
+    expect(toggle(breakfast).value, isFalse);
+    expect(toggle(lunch).value, isTrue);
+    await tap(find.text(l.categoryIncome));
+    await tap(find.text('月薪'));
+    expect((await repo.getLedgerById(1))!.categoryPreferences, isNull);
+    await tap(find.text(l.commonSave));
+    await ready(tester, find.text(l.commonSaved));
+    final prefs =
+        LedgerCategoryPreferences.fromLedger((await repo.getLedgerById(1))!);
+    expect(prefs.disabled, unorderedEquals([id(breakfast), id(salary)]));
+    expect(prefs.order, [id(travel), id(food), id(lunch), id(breakfast)]);
+    expect((await repo.getLedgerById(other))!.categoryPreferences, isNull);
+    expect(await repo.getAllCategories(), all);
+    await tap(find.text(l.ledgerCategoriesReset));
+    expect(toggle(salary).value, isTrue);
+    await tap(find.text(l.commonSave));
+    await tester.pump(const Duration(seconds: 3));
+    expect((await repo.getLedgerById(1))!.categoryPreferences, isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('账本分类切换与退出保护草稿，只有所有者可保存，当前记账账本不改变', (tester) async {
+    final other = await repo.createLedger(name: '旅行');
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,my_role,is_shared) VALUES(99,'朋友的账本','CNY','editor',1)");
+    final category = await repo.createCategory(name: '出租车', kind: 'expense');
+    final control = find.byKey(ValueKey('ledger-category-toggle-$category'));
+    final picker = find.byKey(const ValueKey('ledger-category-picker'));
+    await open(tester,
+        size: const Size(320, 568),
+        brightness: Brightness.dark,
+        textScale: 1.4);
+    final l = strings(tester);
+    await tester.tap(find.text(l.ledgerCategoriesTitle));
+    await ready(tester, control);
+    await tester.ensureVisible(control);
+    await tester.tap(find.text('出租车'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await ready(tester, find.text(l.ledgerCategoriesDiscard));
+    await choose(tester, l.commonCancel);
+    expect(tester.widget<BeeToggleRow>(control).value, isFalse);
+    await tester.tap(picker);
+    await ready(tester, find.text('旅行'));
+    expect(find.text(l.ledgerCategoriesOwnerOnly), findsOneWidget);
+    await tester.tap(find.text('朋友的账本'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeDialog), findsOneWidget);
+    await choose(tester, '旅行');
+    await ready(tester, find.text(l.ledgerCategoriesDiscard));
+    await choose(tester, l.commonConfirm);
+    expect(tester.widget<BeeToggleRow>(control).value, isTrue);
+    expect(container.read(currentLedgerIdProvider), 1);
+    await tester.ensureVisible(control);
+    await tester.tap(find.text('出租车'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonSave));
+    await ready(tester, find.text(l.commonSaved));
+    expect((await repo.getLedgerById(1))!.categoryPreferences, isNull);
+    expect((await repo.getLedgerById(other))!.categoryPreferences, isNotNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('账本分类收到同步时不覆盖草稿，取消保存保留远端设置，权限变化后不可写入', (tester) async {
+    final local = await repo.createCategory(name: '通勤', kind: 'expense');
+    final remote = await repo.createCategory(name: '住宿', kind: 'expense');
+    final categories = await repo.getAllCategories();
+    final remoteId = categories.singleWhere((e) => e.id == remote).syncId!;
+    await open(tester);
+    final l = strings(tester);
+    await tester.tap(find.text(l.ledgerCategoriesTitle));
+    final toggle = find.byKey(ValueKey('ledger-category-toggle-$local'));
+    await ready(tester, toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('通勤'));
+    await tester.pumpAndSettle();
+    await saveLedgerCategoryPreferences(
+        repo, 1, LedgerCategoryPreferences(disabled: [remoteId]));
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeToggleRow>(toggle).value, isFalse);
+    await tester.tap(find.text(l.commonSave));
+    await ready(tester, find.text(l.ledgerCategoriesConflict));
+    await choose(tester, l.commonCancel);
+    final saved =
+        LedgerCategoryPreferences.fromLedger((await repo.getLedgerById(1))!);
+    expect(saved.disabled, [remoteId]);
+    expect(tester.widget<BeeToggleRow>(toggle).value, isFalse);
+    await db.customUpdate(
+        "UPDATE ledgers SET my_role='editor', is_shared=1 WHERE id=1",
+        updates: {db.ledgers});
+    await ready(tester, find.text(l.ledgerCategoriesOwnerOnly));
+    expect(toggle, findsNothing);
+    final saveButton = find.widgetWithText(BeeButton, l.commonSave);
+    expect(tester.widget<BeeButton>(saveButton).onPressed, isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 
   testWidgets('空态保留转账设置和工具，工具五项与原字段在规范弹窗内', (tester) async {
     await open(tester);

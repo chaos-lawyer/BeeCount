@@ -1218,18 +1218,6 @@ abstract class AppLocalizations {
   /// **'Tap the plus button at the bottom to add a record'**
   String get homeNoRecordsSubtext;
 
-  /// No description provided for @homeLastMonthReportSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'View and share last month\'s report'**
-  String get homeLastMonthReportSubtitle;
-
-  /// No description provided for @homeLastMonthReportView.
-  ///
-  /// In en, this message translates to:
-  /// **'View'**
-  String get homeLastMonthReportView;
-
   /// No description provided for @homeAnnualReportReminder.
   ///
   /// In en, this message translates to:
@@ -1752,6 +1740,18 @@ abstract class AppLocalizations {
   /// **'Year'**
   String get analyticsYear;
 
+  /// No description provided for @insightsDefaultScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Insights view'**
+  String get insightsDefaultScope;
+
+  /// No description provided for @insightsSwipeYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for the next year or down for the previous year'**
+  String get insightsSwipeYear;
+
   /// No description provided for @analyticsAll.
   ///
   /// In en, this message translates to:
@@ -1911,7 +1911,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersClear.
   ///
   /// In en, this message translates to:
-  /// **'Clear Ledger'**
+  /// **'Clear transactions'**
   String get ledgersClear;
 
   /// No description provided for @ledgersClearMessage.
@@ -1965,7 +1965,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersClearTitle.
   ///
   /// In en, this message translates to:
-  /// **'Clear Ledger'**
+  /// **'Clear transactions'**
   String get ledgersClearTitle;
 
   /// No description provided for @ledgersClearSuccess.
@@ -1977,25 +1977,25 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersDeleteLocal.
   ///
   /// In en, this message translates to:
-  /// **'Delete Local Ledger Only'**
+  /// **'Remove from this device'**
   String get ledgersDeleteLocal;
 
   /// No description provided for @ledgersDeleteLocalTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete Local Ledger'**
+  /// **'Remove from this device'**
   String get ledgersDeleteLocalTitle;
 
   /// No description provided for @ledgersDeleteLocalMessage.
   ///
   /// In en, this message translates to:
-  /// **'Are you sure to delete local ledger \"{name}\"?\\nCloud backup will be kept and you can restore it anytime.'**
+  /// **'Remove “{name}” from this device? Cloud data stays intact. Unsynced changes will be lost. This ledger may reappear after syncing.'**
   String ledgersDeleteLocalMessage(Object name);
 
   /// No description provided for @ledgersDeleteLocalSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Local ledger deleted'**
+  /// **'Ledger removed from this device'**
   String get ledgersDeleteLocalSuccess;
 
   /// No description provided for @ledgersName.
@@ -2061,7 +2061,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgersActions.
   ///
   /// In en, this message translates to:
-  /// **'Actions'**
+  /// **'Ledger actions'**
   String get ledgersActions;
 
   /// No description provided for @ledgersRecords.
@@ -2213,6 +2213,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Category Management'**
   String get categoryTitle;
+
+  /// No description provided for @categoryGlobalLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Global categories'**
+  String get categoryGlobalLibrary;
+
+  /// No description provided for @ledgerCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger categories'**
+  String get ledgerCategoriesTitle;
+
+  /// No description provided for @ledgerCategoriesEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose and order categories for each ledger'**
+  String get ledgerCategoriesEntry;
+
+  /// No description provided for @ledgerCategoriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled categories stay in past transactions. Drag to set the custom order. By count and Recent sort automatically.'**
+  String get ledgerCategoriesHint;
+
+  /// No description provided for @ledgerCategoriesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use global defaults'**
+  String get ledgerCategoriesReset;
+
+  /// No description provided for @ledgerCategoriesOwnerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the owner can change categories for this ledger.'**
+  String get ledgerCategoriesOwnerOnly;
+
+  /// No description provided for @ledgerCategoriesDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get ledgerCategoriesDiscard;
+
+  /// No description provided for @ledgerCategoriesDiscardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved category choices and order for this ledger will be lost.'**
+  String get ledgerCategoriesDiscardHint;
+
+  /// No description provided for @ledgerCategoriesConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings changed on another device. Save your changes over the latest settings?'**
+  String get ledgerCategoriesConflict;
 
   /// No description provided for @categoryIconGroupBasic.
   ///
@@ -3672,18 +3726,6 @@ abstract class AppLocalizations {
   /// **'Record life with data, plan future with reason'**
   String get sharePosterYearSubtitle;
 
-  /// No description provided for @sharePosterMonthTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Monthly Bill Report'**
-  String get sharePosterMonthTitle;
-
-  /// No description provided for @sharePosterMonthSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Budget Wisely, Spend Rationally'**
-  String get sharePosterMonthSubtitle;
-
   /// No description provided for @sharePosterLedgerTitle.
   ///
   /// In en, this message translates to:
@@ -3726,12 +3768,6 @@ abstract class AppLocalizations {
   /// **'Annual Deficit'**
   String get sharePosterYearDeficit;
 
-  /// No description provided for @sharePosterMonthBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Monthly Balance'**
-  String get sharePosterMonthBalance;
-
   /// No description provided for @sharePosterBalance.
   ///
   /// In en, this message translates to:
@@ -3767,30 +3803,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TOP 3 Expenses'**
   String get sharePosterTopExpense;
-
-  /// No description provided for @sharePosterCompareLastMonth.
-  ///
-  /// In en, this message translates to:
-  /// **'vs Last Month'**
-  String get sharePosterCompareLastMonth;
-
-  /// No description provided for @sharePosterIncreaseRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Increase'**
-  String get sharePosterIncreaseRate;
-
-  /// No description provided for @sharePosterDecreaseRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Decrease'**
-  String get sharePosterDecreaseRate;
-
-  /// No description provided for @sharePosterSavedMoneyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Congrats! You saved this month'**
-  String get sharePosterSavedMoneyTitle;
 
   /// No description provided for @sharePosterLedgerName.
   ///
@@ -9441,7 +9453,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'AI Assistant'**
+  /// **'AI service settings'**
   String get aiSettingsTitle;
 
   /// No description provided for @aiSettingsSubtitle.
@@ -9591,7 +9603,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiNotConfiguredHint.
   ///
   /// In en, this message translates to:
-  /// **'AI service not configured. Go to \"Me → AI Settings\" to set up.'**
+  /// **'AI service not configured. Go to \"Mine → Smart Billing → AI service settings\" to set up.'**
   String get aiNotConfiguredHint;
 
   /// No description provided for @aiOcrCheckLog.
@@ -9999,7 +10011,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataManagementDesc.
   ///
   /// In en, this message translates to:
-  /// **'Import, export, categories and accounts'**
+  /// **'Import, export, categories, tags and attachments'**
   String get dataManagementDesc;
 
   /// No description provided for @dataManagementPageTitle.
@@ -10029,7 +10041,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingDesc.
   ///
   /// In en, this message translates to:
-  /// **'AI Assistant, smart recognition, auto billing'**
+  /// **'AI, automatic entries, recurring bills and reminders'**
   String get smartBillingDesc;
 
   /// No description provided for @smartBillingPageTitle.
@@ -10047,7 +10059,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingGuideHint.
   ///
   /// In en, this message translates to:
-  /// **'Long press the + button at the bottom center of the home page to quickly access these features'**
+  /// **'Long-press the + button at the bottom of Home to choose a method.'**
   String get smartBillingGuideHint;
 
   /// No description provided for @smartBillingImageBilling.
@@ -10059,19 +10071,19 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingImageBillingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Select payment screenshots from gallery for recognition'**
+  /// **'Long-press Add and choose a screenshot from the gallery.'**
   String get smartBillingImageBillingDesc;
 
   /// No description provided for @smartBillingImageBillingGuide.
   ///
   /// In en, this message translates to:
-  /// **'Long press the + button at the bottom center of the home page and select \'Gallery\' to use image billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the screenshot.'**
+  /// **'Choose Gallery and select a payment screenshot. AI will read the amount, merchant, and time.'**
   String get smartBillingImageBillingGuide;
 
   /// No description provided for @smartBillingVisionAIRequired.
   ///
   /// In en, this message translates to:
-  /// **'Image recognition requires an AI vision service. Set it up in \"Me → AI Settings\" first.'**
+  /// **'Set up image recognition in Mine → Smart Billing → AI service settings.'**
   String get smartBillingVisionAIRequired;
 
   /// No description provided for @smartBillingCameraBilling.
@@ -10083,13 +10095,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingCameraBillingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Capture payment screenshots for recognition'**
+  /// **'Long-press Add and use the camera to photograph a receipt.'**
   String get smartBillingCameraBillingDesc;
 
   /// No description provided for @smartBillingCameraBillingGuide.
   ///
   /// In en, this message translates to:
-  /// **'Long press the + button at the bottom center of the home page and select \'Camera\' to use camera billing. Requires AI service configured under \"Me → AI Settings\"; the vision model will extract amount, merchant, time, etc. from the photo.'**
+  /// **'Choose Camera and photograph the receipt. Keep the amount, merchant, and time legible for recognition.'**
   String get smartBillingCameraBillingGuide;
 
   /// No description provided for @smartBillingVoiceBilling.
@@ -10101,19 +10113,19 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingVoiceBillingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Quick billing through voice input'**
+  /// **'Long-press Add, choose Voice, then say the amount and purpose.'**
   String get smartBillingVoiceBillingDesc;
 
   /// No description provided for @smartBillingVoiceBillingGuide.
   ///
   /// In en, this message translates to:
-  /// **'Long press the + button at the bottom center of the home page and select \'Voice\' to use voice billing. Voice billing requires AI to convert speech to text and extract bill information.'**
+  /// **'Choose Voice and say the amount and purpose, such as “Spent 28 dollars on lunch.” AI transcribes your voice and extracts the details.'**
   String get smartBillingVoiceBillingGuide;
 
   /// No description provided for @smartBillingAIRequired.
   ///
   /// In en, this message translates to:
-  /// **'Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.'**
+  /// **'Set up speech recognition in Mine → Smart Billing → AI service settings.'**
   String get smartBillingAIRequired;
 
   /// No description provided for @smartBillingAutoTags.
@@ -10131,7 +10143,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingAutoAttachment.
   ///
   /// In en, this message translates to:
-  /// **'Auto-add Attachment'**
+  /// **'Attach images to photo entries'**
   String get smartBillingAutoAttachment;
 
   /// No description provided for @smartBillingAutoAttachmentDesc.
@@ -10143,7 +10155,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoScreenshotBillingIosTitle.
   ///
   /// In en, this message translates to:
-  /// **'Auto Billing'**
+  /// **'Billing via Shortcuts'**
   String get autoScreenshotBillingIosTitle;
 
   /// No description provided for @autoScreenshotBillingIosDesc.
@@ -10179,7 +10191,7 @@ abstract class AppLocalizations {
   /// No description provided for @automation.
   ///
   /// In en, this message translates to:
-  /// **'Automation'**
+  /// **'Recurring bills and reminders'**
   String get automation;
 
   /// No description provided for @automationDesc.
@@ -10191,7 +10203,7 @@ abstract class AppLocalizations {
   /// No description provided for @automationPageTitle.
   ///
   /// In en, this message translates to:
-  /// **'Automation'**
+  /// **'Recurring bills and reminders'**
   String get automationPageTitle;
 
   /// No description provided for @automationPageSubtitle.
@@ -10203,25 +10215,25 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceSettings.
   ///
   /// In en, this message translates to:
-  /// **'Personalization'**
+  /// **'Appearance and themes'**
   String get appearanceSettings;
 
   /// No description provided for @appearanceSettingsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, text size, language, app lock, etc.'**
+  /// **'Theme color, display size and dark mode'**
   String get appearanceSettingsDesc;
 
   /// No description provided for @appearanceSettingsPageTitle.
   ///
   /// In en, this message translates to:
-  /// **'Personalization'**
+  /// **'Appearance and themes'**
   String get appearanceSettingsPageTitle;
 
   /// No description provided for @appearanceSettingsPageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Appearance, display, security and other app preferences'**
+  /// **'Theme, colors and display size'**
   String get appearanceSettingsPageSubtitle;
 
   /// No description provided for @about.
@@ -16977,7 +16989,7 @@ abstract class AppLocalizations {
   /// No description provided for @attachmentKeepOriginalDesc.
   ///
   /// In en, this message translates to:
-  /// **'Uses more storage and sync data'**
+  /// **'Originals use more storage and data when syncing.'**
   String get attachmentKeepOriginalDesc;
 
   /// No description provided for @transactionCopyAction.
@@ -17886,24 +17898,6 @@ abstract class AppLocalizations {
   /// **'Batch'**
   String get v4HomeBatch;
 
-  /// No description provided for @v4HomeMonthShare.
-  ///
-  /// In en, this message translates to:
-  /// **'Share monthly summary'**
-  String get v4HomeMonthShare;
-
-  /// No description provided for @v4HomeBrandShow.
-  ///
-  /// In en, this message translates to:
-  /// **'Show BeeCount branding'**
-  String get v4HomeBrandShow;
-
-  /// No description provided for @v4HomeBrandHide.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide BeeCount branding'**
-  String get v4HomeBrandHide;
-
   /// No description provided for @v4HomeMonthExpense.
   ///
   /// In en, this message translates to:
@@ -18096,16 +18090,64 @@ abstract class AppLocalizations {
   /// **'Record in {name}'**
   String v4DetailRecord(String name);
 
+  /// No description provided for @minePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get minePreferences;
+
+  /// No description provided for @mineRecordingSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction entry'**
+  String get mineRecordingSettings;
+
+  /// No description provided for @mineRecordingSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Toolbar, keypad and entry defaults'**
+  String get mineRecordingSettingsDesc;
+
+  /// No description provided for @mineJournalSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction display and gestures'**
+  String get mineJournalSettings;
+
+  /// No description provided for @mineJournalSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts, notes, time and swipe actions'**
+  String get mineJournalSettingsDesc;
+
+  /// No description provided for @mineCurrencySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Currencies and exchange rates'**
+  String get mineCurrencySettings;
+
+  /// No description provided for @mineGeneralSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'General and security'**
+  String get mineGeneralSettings;
+
+  /// No description provided for @mineGeneralSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, widgets and app lock'**
+  String get mineGeneralSettingsDesc;
+
   /// No description provided for @v4MineCloudGroup.
   ///
   /// In en, this message translates to:
-  /// **'Cloud and sync'**
+  /// **'Data and sync'**
   String get v4MineCloudGroup;
 
   /// No description provided for @v4MineFeaturesGroup.
   ///
   /// In en, this message translates to:
-  /// **'Features'**
+  /// **'Bookkeeping tools'**
   String get v4MineFeaturesGroup;
 
   /// No description provided for @v4MineHelpGroup.
@@ -18933,7 +18975,7 @@ abstract class AppLocalizations {
   /// No description provided for @v4HomeSummaryStyle.
   ///
   /// In en, this message translates to:
-  /// **'Summary style'**
+  /// **'Home summary style'**
   String get v4HomeSummaryStyle;
 
   /// No description provided for @ledgerIconTitle.
@@ -18941,6 +18983,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ledger icon'**
   String get ledgerIconTitle;
+
+  /// No description provided for @homeDefaultBrandIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Show default home icon'**
+  String get homeDefaultBrandIcon;
+
+  /// No description provided for @ledgerAppearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get ledgerAppearanceTitle;
+
+  /// No description provided for @ledgerClearHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all transactions and keep the ledger.'**
+  String get ledgerClearHint;
+
+  /// No description provided for @ledgerRemoveDeviceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the cloud copy. Unsynced changes will be lost.'**
+  String get ledgerRemoveDeviceHint;
+
+  /// No description provided for @ledgerDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the ledger and all its transactions.'**
+  String get ledgerDeleteHint;
+
+  /// No description provided for @ledgerDeleteCloudHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the ledger and transactions here and in the cloud.'**
+  String get ledgerDeleteCloudHint;
 
   /// No description provided for @ledgerCoverTitle.
   ///
@@ -18969,13 +19047,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeJournalTools.
   ///
   /// In en, this message translates to:
-  /// **'Transaction options'**
+  /// **'Home actions'**
   String get homeJournalTools;
 
   /// No description provided for @ledgerCoverHint.
   ///
   /// In en, this message translates to:
-  /// **'Saved on this device for this ledger’s home summary only.'**
+  /// **'This image stays on this device and only appears on this ledger’s home summary.'**
   String get ledgerCoverHint;
 
   /// No description provided for @ledgerCoverPick.
@@ -21975,13 +22053,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingGroupExecution.
   ///
   /// In en, this message translates to:
-  /// **'Recognition & Saving'**
+  /// **'Recognition and saving'**
   String get smartBillingGroupExecution;
 
   /// No description provided for @smartBillingGroupAutomation.
   ///
   /// In en, this message translates to:
-  /// **'System Automation'**
+  /// **'Automatic entry'**
   String get smartBillingGroupAutomation;
 
   /// No description provided for @smartBillingGroupPreferences.
@@ -22011,13 +22089,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingBackgroundModeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Run silently in background'**
+  /// **'Background recognition'**
   String get smartBillingBackgroundModeTitle;
 
   /// No description provided for @smartBillingBackgroundModeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Return immediately after picking media or speaking; get notified when done'**
+  /// **'Get notified when recognition finishes.'**
   String get smartBillingBackgroundModeDesc;
 
   /// No description provided for @smartBillingReviewModeTitle.
@@ -22029,7 +22107,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingReviewModeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Auto-save is on by default; enable to hold AI results in the Task Center for review'**
+  /// **'When off, each method follows its own rules.'**
   String get smartBillingReviewModeDesc;
 
   /// No description provided for @smartBillingModeSummaryDefault.
@@ -22055,6 +22133,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.'**
   String get smartBillingModeSummaryBgReview;
+
+  /// No description provided for @smartBillingNoTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'All caught up'**
+  String get smartBillingNoTasks;
+
+  /// No description provided for @smartBillingIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 issue} other{{count} issues}}'**
+  String smartBillingIssues(int count);
+
+  /// No description provided for @smartBillingPermissionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission needed'**
+  String get smartBillingPermissionMissing;
+
+  /// No description provided for @smartBillingRecurringActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active'**
+  String smartBillingRecurringActiveCount(int count);
+
+  /// No description provided for @smartBillingReminderDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily at {time}'**
+  String smartBillingReminderDaily(String time);
+
+  /// No description provided for @smartBillingBackgroundEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave after submitting. We’ll notify you when it’s ready.'**
+  String get smartBillingBackgroundEnabled;
+
+  /// No description provided for @smartBillingReviewEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Check entries in Task Center before saving.'**
+  String get smartBillingReviewEnabled;
+
+  /// No description provided for @smartBillingReviewPageRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic entries from page rules will also wait for review.'**
+  String get smartBillingReviewPageRules;
 
   /// No description provided for @smartBillingAiStatusEnabled.
   ///
@@ -22503,7 +22629,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiTaskEmptyPendingDescAuto.
   ///
   /// In en, this message translates to:
-  /// **'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.'**
+  /// **'Enable “Review before saving” in Smart Billing to check entries here.'**
   String get aiTaskEmptyPendingDescAuto;
 
   /// No description provided for @aiTaskEmptyRunningTitle.
@@ -22515,7 +22641,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiTaskEmptyRunningDesc.
   ///
   /// In en, this message translates to:
-  /// **'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.'**
+  /// **'Enable “Background recognition” to queue image and voice tasks here.'**
   String get aiTaskEmptyRunningDesc;
 
   /// No description provided for @aiTaskEmptyAnomalyTitle.
@@ -23571,8 +23697,38 @@ abstract class AppLocalizations {
   /// No description provided for @transactionGesturesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Set what happens when you tap or swipe a transaction.'**
+  /// **'Set tap actions and adjust horizontal and vertical swipe distances.'**
   String get transactionGesturesSubtitle;
+
+  /// No description provided for @swipeDistancesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe distances'**
+  String get swipeDistancesTitle;
+
+  /// No description provided for @swipeDistanceShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short swipe'**
+  String get swipeDistanceShort;
+
+  /// No description provided for @swipeDistanceLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Long swipe'**
+  String get swipeDistanceLong;
+
+  /// No description provided for @swipeDistanceVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and account swipes'**
+  String get swipeDistanceVertical;
+
+  /// No description provided for @swipeDistancesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get swipeDistancesReset;
 
   /// No description provided for @transactionGestureTap.
   ///
@@ -24741,7 +24897,7 @@ abstract class AppLocalizations {
   /// No description provided for @pageRulesGlobalReview.
   ///
   /// In en, this message translates to:
-  /// **'Smart billing requires review. Automatic entries will be saved as drafts.'**
+  /// **'Smart Billing requires review before saving. Automatic entries will be saved as drafts.'**
   String get pageRulesGlobalReview;
 
   /// No description provided for @pageRulesInvalid.

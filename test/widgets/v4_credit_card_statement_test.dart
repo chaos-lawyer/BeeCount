@@ -250,7 +250,16 @@ void main() {
 
     // 点击本期应还摘要条进入详情页并默认展开本期明细
     await tester.ensureVisible(banner);
-    await tester.tap(banner);
+    final feedback = find.byKey(const ValueKey('credit-statement-press'));
+    Color? fill() => (tester.widget<DecoratedBox>(feedback).decoration
+            as BoxDecoration)
+        .color;
+    final touch = await tester.startGesture(tester.getCenter(banner));
+    await tester.pump(const Duration(milliseconds: 8));
+    expect(fill(), isNot(Colors.transparent));
+    await touch.up();
+    await tester.pump();
+    expect(fill(), Colors.transparent);
     await tester.pumpAndSettle();
     await waitForFinder(tester, find.byKey(ValueKey('credit-statement-card-$cardId')));
 

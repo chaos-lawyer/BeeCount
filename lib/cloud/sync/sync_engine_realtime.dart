@@ -926,7 +926,8 @@ extension SyncEngineRealtime on SyncEngine {
               payload: {
                 'ledgerName': name,
                 'currency': currency,
-                'monthStartDay': monthStartDay
+                'monthStartDay': monthStartDay,
+                'categoryPreferences': decoded['categoryPreferences'],
               }));
         }
         if (current.myRole == 'owner') {

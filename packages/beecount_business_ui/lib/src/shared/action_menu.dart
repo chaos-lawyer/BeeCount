@@ -6,9 +6,11 @@ class BeeAction {
       {required this.id,
       required this.label,
       required this.icon,
+      this.subtitle,
       this.danger = false});
   final String id, label;
   final Widget icon;
+  final String? subtitle;
   final bool danger;
 }
 
@@ -23,6 +25,7 @@ class BeeActionMenu extends StatelessWidget {
       children: actions
           .map((a) => BeeMenuRow(
               title: a.label,
+              subtitle: a.subtitle,
               leading: a.icon,
               danger: a.danger,
               onTap: () => onSelected(a.id)))

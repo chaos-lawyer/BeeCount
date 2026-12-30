@@ -635,12 +635,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeNoRecordsSubtext => '하단의 플러스 버튼을 눌러 기록을 추가하세요';
 
   @override
-  String get homeLastMonthReportSubtitle => '지난달 리포트를 보고 공유하세요';
-
-  @override
-  String get homeLastMonthReportView => '보기';
-
-  @override
   String homeAnnualReportReminder(int year) {
     return '$year년 연간 리포트가 준비되었습니다';
   }
@@ -930,6 +924,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get analyticsYear => '년';
 
   @override
+  String get insightsDefaultScope => 'Default Insights view';
+
+  @override
+  String get insightsSwipeYear => 'Swipe up for the next year or down for the previous year';
+
+  @override
   String get analyticsAll => '전체';
 
   @override
@@ -1183,6 +1183,33 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get categoryTitle => '카테고리 관리';
+
+  @override
+  String get categoryGlobalLibrary => 'Global categories';
+
+  @override
+  String get ledgerCategoriesTitle => 'Ledger categories';
+
+  @override
+  String get ledgerCategoriesEntry => 'Choose and order categories for each ledger';
+
+  @override
+  String get ledgerCategoriesHint => 'Disabled categories stay in past transactions. Drag to set the custom order. By count and Recent sort automatically.';
+
+  @override
+  String get ledgerCategoriesReset => 'Use global defaults';
+
+  @override
+  String get ledgerCategoriesOwnerOnly => 'Only the owner can change categories for this ledger.';
+
+  @override
+  String get ledgerCategoriesDiscard => 'Discard changes?';
+
+  @override
+  String get ledgerCategoriesDiscardHint => 'Your unsaved category choices and order for this ledger will be lost.';
+
+  @override
+  String get ledgerCategoriesConflict => 'These settings changed on another device. Save your changes over the latest settings?';
 
   @override
   String get categoryIconGroupBasic => 'Basics';
@@ -1958,12 +1985,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterYearSubtitle => '데이터로 삶을 기록하고, 이성적으로 미래를 계획하세요';
 
   @override
-  String get sharePosterMonthTitle => '월간 명세서 리포트';
-
-  @override
-  String get sharePosterMonthSubtitle => '현명한 예산, 합리적인 지출';
-
-  @override
   String get sharePosterLedgerTitle => '가계부 통계 리포트';
 
   @override
@@ -1985,9 +2006,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterYearDeficit => '연간 적자';
 
   @override
-  String get sharePosterMonthBalance => '월간 잔액';
-
-  @override
   String get sharePosterBalance => '총 잔액';
 
   @override
@@ -2004,18 +2022,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sharePosterTopExpense => '지출 TOP 3';
-
-  @override
-  String get sharePosterCompareLastMonth => '지난달 대비';
-
-  @override
-  String get sharePosterIncreaseRate => '증가';
-
-  @override
-  String get sharePosterDecreaseRate => '감소';
-
-  @override
-  String get sharePosterSavedMoneyTitle => '축하합니다! 이번 달 저축에 성공했어요';
 
   @override
   String get sharePosterLedgerName => '가계부 이름';
@@ -9015,7 +9021,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get attachmentKeepOriginal => 'Keep Original Attachments';
 
   @override
-  String get attachmentKeepOriginalDesc => 'Uses more storage and sync data';
+  String get attachmentKeepOriginalDesc => 'Originals use more storage and data when syncing.';
 
   @override
   String get transactionCopyAction => 'Copy as new transaction';
@@ -9555,15 +9561,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeBatch => 'Batch';
 
   @override
-  String get v4HomeMonthShare => 'Share monthly summary';
-
-  @override
-  String get v4HomeBrandShow => 'Show BeeCount branding';
-
-  @override
-  String get v4HomeBrandHide => 'Hide BeeCount branding';
-
-  @override
   String get v4HomeMonthExpense => 'Monthly expenses';
 
   @override
@@ -9670,10 +9667,34 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4MineCloudGroup => 'Cloud and sync';
+  String get minePreferences => 'Preferences';
 
   @override
-  String get v4MineFeaturesGroup => 'Features';
+  String get mineRecordingSettings => 'Transaction entry';
+
+  @override
+  String get mineRecordingSettingsDesc => 'Toolbar, keypad and entry defaults';
+
+  @override
+  String get mineJournalSettings => 'Transaction display and gestures';
+
+  @override
+  String get mineJournalSettingsDesc => 'Amounts, notes, time and swipe actions';
+
+  @override
+  String get mineCurrencySettings => 'Currencies and exchange rates';
+
+  @override
+  String get mineGeneralSettings => 'General and security';
+
+  @override
+  String get mineGeneralSettingsDesc => 'Language, widgets and app lock';
+
+  @override
+  String get v4MineCloudGroup => 'Data and sync';
+
+  @override
+  String get v4MineFeaturesGroup => 'Bookkeeping tools';
 
   @override
   String get v4MineHelpGroup => 'App information';
@@ -10109,10 +10130,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeUseStandardSummary => 'Use full summary';
 
   @override
-  String get v4HomeSummaryStyle => 'Summary style';
+  String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
   String get ledgerIconTitle => 'Ledger icon';
+
+  @override
+  String get homeDefaultBrandIcon => 'Show default home icon';
+
+  @override
+  String get ledgerAppearanceTitle => 'Appearance';
+
+  @override
+  String get ledgerClearHint => 'Delete all transactions and keep the ledger.';
+
+  @override
+  String get ledgerRemoveDeviceHint => 'Keep the cloud copy. Unsynced changes will be lost.';
+
+  @override
+  String get ledgerDeleteHint => 'Delete the ledger and all its transactions.';
+
+  @override
+  String get ledgerDeleteCloudHint => 'Delete the ledger and transactions here and in the cloud.';
 
   @override
   String get ledgerCoverTitle => 'Ledger cover';
@@ -10127,10 +10166,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeReleaseSearch => 'Release to search';
 
   @override
-  String get homeJournalTools => 'Transaction options';
+  String get homeJournalTools => 'Home actions';
 
   @override
-  String get ledgerCoverHint => 'Saved on this device for this ledger’s home summary only.';
+  String get ledgerCoverHint => 'This image stays on this device and only appears on this ledger’s home summary.';
 
   @override
   String get ledgerCoverPick => 'Choose photo';
@@ -11866,10 +11905,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
 
   @override
-  String get smartBillingGroupExecution => 'Recognition & Saving';
+  String get smartBillingGroupExecution => 'Recognition and saving';
 
   @override
-  String get smartBillingGroupAutomation => 'System Automation';
+  String get smartBillingGroupAutomation => 'Automatic entry';
 
   @override
   String get smartBillingGroupPreferences => 'Bookkeeping Preferences';
@@ -11884,16 +11923,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingGuideAccordionSubtitle => 'Long-press the bottom \"Add\" button for camera, gallery, or voice';
 
   @override
-  String get smartBillingBackgroundModeTitle => 'Run silently in background';
+  String get smartBillingBackgroundModeTitle => 'Background recognition';
 
   @override
-  String get smartBillingBackgroundModeDesc => 'Return immediately after picking media or speaking; get notified when done';
+  String get smartBillingBackgroundModeDesc => 'Get notified when recognition finishes.';
 
   @override
   String get smartBillingReviewModeTitle => 'Review before saving';
 
   @override
-  String get smartBillingReviewModeDesc => 'Auto-save is on by default; enable to hold AI results in the Task Center for review';
+  String get smartBillingReviewModeDesc => 'When off, each method follows its own rules.';
 
   @override
   String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
@@ -11906,6 +11945,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
+
+  @override
+  String get smartBillingNoTasks => 'All caught up';
+
+  @override
+  String smartBillingIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues',
+      one: '1 issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smartBillingPermissionMissing => 'Permission needed';
+
+  @override
+  String smartBillingRecurringActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String smartBillingReminderDaily(String time) {
+    return 'Daily at $time';
+  }
+
+  @override
+  String get smartBillingBackgroundEnabled => 'You can leave after submitting. We’ll notify you when it’s ready.';
+
+  @override
+  String get smartBillingReviewEnabled => 'Check entries in Task Center before saving.';
+
+  @override
+  String get smartBillingReviewPageRules => 'Automatic entries from page rules will also wait for review.';
 
   @override
   String get smartBillingAiStatusEnabled => 'Enabled';
@@ -12154,13 +12229,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiTaskEmptyPendingDescReview => 'Recognized AI drafts will appear here for quick confirmation or editing.';
 
   @override
-  String get aiTaskEmptyPendingDescAuto => 'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.';
+  String get aiTaskEmptyPendingDescAuto => 'Enable “Review before saving” in Smart Billing to check entries here.';
 
   @override
   String get aiTaskEmptyRunningTitle => 'No active recognition tasks';
 
   @override
-  String get aiTaskEmptyRunningDesc => 'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.';
+  String get aiTaskEmptyRunningDesc => 'Enable “Background recognition” to queue image and voice tasks here.';
 
   @override
   String get aiTaskEmptyAnomalyTitle => 'No issues';
@@ -12756,7 +12831,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionGesturesTitle => 'Transaction gestures';
 
   @override
-  String get transactionGesturesSubtitle => 'Set what happens when you tap or swipe a transaction.';
+  String get transactionGesturesSubtitle => 'Set tap actions and adjust horizontal and vertical swipe distances.';
+
+  @override
+  String get swipeDistancesTitle => 'Swipe distances';
+
+  @override
+  String get swipeDistanceShort => 'Short swipe';
+
+  @override
+  String get swipeDistanceLong => 'Long swipe';
+
+  @override
+  String get swipeDistanceVertical => 'Date and account swipes';
+
+  @override
+  String get swipeDistancesReset => 'Reset';
 
   @override
   String get transactionGestureTap => 'Tap';
@@ -13351,7 +13441,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pageRulesCheckAgain => 'Test another receipt';
 
   @override
-  String get pageRulesGlobalReview => 'Smart billing requires review. Automatic entries will be saved as drafts.';
+  String get pageRulesGlobalReview => 'Smart Billing requires review before saving. Automatic entries will be saved as drafts.';
 
   @override
   String get pageRulesInvalid => 'Capture a page, then check the required fields, ledger and category.';

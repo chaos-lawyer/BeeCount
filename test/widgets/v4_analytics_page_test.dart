@@ -1,3 +1,4 @@
+import 'package:beecount/styles/tokens.dart';
 import 'package:beecount/pages/main/analytics/widgets/category_changes_panel.dart';
 import 'package:beecount/pages/main/analytics/bindings/category_changes.dart';
 import 'package:beecount/pages/transaction/category_detail_page.dart';
@@ -12,6 +13,8 @@ import 'package:beecount/pages/main/analytics/widgets/analytics_content.dart';
 import 'package:beecount/pages/main/analytics/bindings/analytics_data.dart';
 import 'package:beecount/pages/main/analytics/widgets/analytics_ranking.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/insights_preferences.dart';
+import 'package:beecount/providers/transaction_gesture_preferences.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -178,6 +181,111 @@ void main() {
     await close(t);
   });
 
+  for (final dark in [false, true]) {
+    testWidgets('洞察明细与首页共用两套收支颜色，结余保持中性 dark=$dark', (t) async {
+      await open(t, narrow: dark);
+      final summaryFinder = find.byType(BeeAnalyticsSummary);
+      final context = t.element(summaryFinder);
+      expect(Theme.of(context).brightness,
+          dark ? Brightness.dark : Brightness.light);
+      for (final incomeIsRed in [true, false]) {
+        c.read(incomeExpenseColorSchemeProvider.notifier).state = incomeIsRed;
+        await t.pumpAndSettle();
+        final income = beeTransactionColor(context, BeeTransactionKind.income,
+            incomeIsRed: incomeIsRed);
+        final expense = beeTransactionColor(context, BeeTransactionKind.expense,
+            incomeIsRed: incomeIsRed);
+        final summary = t.widget<BeeAnalyticsSummary>(summaryFinder);
+        expect(summary.amountColor, expense);
+        expect(
+            t.widget<BeeColumnChart>(find.byType(BeeColumnChart)).seriesColor,
+            expense);
+        final ranking = t.widget<BeeAnalyticsRankingList>(
+            find.byType(BeeAnalyticsRankingList));
+        expect(ranking.amountColor, expense);
+        expect(
+            t
+                .widget<Text>(find.descendant(
+                    of: summaryFinder, matching: find.text(summary.average)))
+                .style
+                ?.color,
+            expense);
+        expect(
+            t
+                .widget<Text>(find.descendant(
+                    of: summaryFinder, matching: find.text(summary.count)))
+                .style
+                ?.color,
+            isNull);
+        for (final view in ['income', 'balance', 'expense']) {
+          t.widget<BeeAnalyticsSummary>(summaryFinder).onViewChanged!(view);
+          await t.pumpAndSettle();
+          expect(
+              t.widget<BeeAnalyticsSummary>(summaryFinder).amountColor,
+              view == 'balance'
+                  ? isNull
+                  : view == 'income'
+                      ? income
+                      : expense);
+          if (view == 'balance') {
+            final composition = t.widget<BeeAnalyticsComposition>(
+                find.byType(BeeAnalyticsComposition));
+            expect(composition.incomeColor, income);
+            expect(composition.expenseColor, expense);
+          }
+        }
+      }
+      await close(t);
+    });
+  }
+
+  testWidgets('净支出与资金流水同一笔账符号相反但颜色相同，退报转账独立', (t) async {
+    final at =
+        DateTime(now.year, now.month, 1, 14).millisecondsSinceEpoch ~/ 1000;
+    await db.customStatement("UPDATE transactions SET sync_id = 'qa-' || id");
+    await db.customStatement(
+        """INSERT INTO transactions(ledger_id,type,amount,currency_code,happened_at,note,financial_details_json,exclude_from_stats,exclude_from_budget) VALUES
+      (1,'income',2,'CNY',$at,'退回测试','{"settlement_kind":"refund","original_transaction_id":"qa-1"}',0,0),
+      (1,'income',1,'CNY',$at,'到账测试','{"settlement_kind":"reimbursement_receipt","original_transaction_id":"qa-3"}',0,0)""");
+    await db.customStatement(
+        """UPDATE transactions SET financial_details_json = '{"fee_minor":58}' WHERE type='transfer'""");
+    await open(t);
+    t.widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary)).onTotal!();
+    await ready(t, find.text('资金流水'));
+    final context = t.element(find.text('资金流水'));
+    Text amount(String note) => t
+        .widget<ListTile>(find
+            .ancestor(
+                of: find.textContaining(note), matching: find.byType(ListTile))
+            .first)
+        .trailing! as Text;
+    final expense = beeTransactionColor(context, BeeTransactionKind.expense);
+    final income = beeTransactionColor(context, BeeTransactionKind.income);
+    expect(amount('原币快照').data, startsWith('+'));
+    expect(amount('原币快照').style?.color, expense);
+    await t.tap(find.text('资金流水'));
+    await t.pumpAndSettle();
+    expect(amount('原币快照').data, startsWith('−'));
+    expect(amount('原币快照').style?.color, expense);
+    expect(amount('收入 · 收入').style?.color, income);
+    expect(amount('退回测试').style?.color, BeeTokens.textSecondary(context));
+    expect(
+        amount('到账测试').style?.color, BeeTokens.reimbursementReceipt(context));
+    expect(amount('手续费').style?.color, expense);
+    expect(amount('转账 · 转账').style?.color,
+        Theme.of(context).colorScheme.onSurfaceVariant);
+    c.read(incomeExpenseColorSchemeProvider.notifier).state = false;
+    await t.pumpAndSettle();
+    expect(amount('原币快照').style?.color, income);
+    expect(amount('收入 · 收入').style?.color, expense);
+    expect(amount('退回测试').style?.color, BeeTokens.textSecondary(context));
+    c.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(amount('原币快照').data, '••••');
+    expect(amount('原币快照').style?.color, isNull);
+    await close(t);
+  });
+
   testWidgets('总额可切资金流水，转账本金单列，点付款行可达原单', (t) async {
     await open(t);
     final summary =
@@ -301,12 +409,130 @@ void main() {
     await t.pumpAndSettle();
     await close(t);
   });
+  final period = find.byKey(const ValueKey('analytics-period-stepper'));
+  final loaded = find.byWidgetPredicate(
+      (widget) => widget is AnalyticsContent && !widget.changingPeriod);
+
+  testWidgets('按年偏好只决定初始视图，临时查看月份不改默认，设置变更立即生效', (t) async {
+    SharedPreferences.setMockInitialValues({'insights.defaultScope': 'year'});
+    await open(t);
+    String scope() => t.widget<AnalyticsContent>(loaded).scope;
+    expect(scope(), 'year');
+    expect(repo.countReads, greaterThan(0));
+    await t.tap(find.text('月'));
+    await ready(t, loaded);
+    expect(scope(), 'month');
+    expect(c.read(insightsDefaultScopeProvider).requireValue, 'year');
+    await close(t);
+    await open(t);
+    expect(scope(), 'year');
+    await c.read(insightsDefaultScopeProvider.notifier).setScope('month');
+    await ready(t, loaded);
+    expect(scope(), 'month');
+    expect(c.read(selectedMonthProvider), month);
+    await close(t);
+  });
+
+  testWidgets('月年标题上下滑共用距离，跨年、回拉、取消和边界不误触', (t) async {
+    await c
+        .read(swipeDistancesProvider.notifier)
+        .save(const SwipeDistances(vertical: 64));
+    c.read(selectedMonthProvider.notifier).state = DateTime(2024);
+    await open(t);
+    DateTime current() => c.read(selectedMonthProvider);
+    Future<void> step(double dy, DateTime target) async {
+      await t.drag(period, Offset(0, dy));
+      await ready(t, loaded);
+      expect(current(), target);
+      expect(t.widget<AnalyticsContent>(loaded).month, target);
+    }
+
+    expect(t.widget<BeeVerticalStepper>(period).threshold, 64);
+    await step(55, DateTime(2024));
+    final finger = await t.startGesture(t.getCenter(period));
+    await finger.moveBy(const Offset(0, 92));
+    await t.pump();
+    await finger.cancel();
+    await t.pumpAndSettle();
+    expect(current(), DateTime(2024));
+    await step(120, DateTime(2023, 12));
+    await step(-80, DateTime(2024));
+    await t.tap(find.text('年'));
+    await ready(t, loaded);
+    expect(t.widget<AnalyticsContent>(loaded).scope, 'year');
+    await step(120, DateTime(2023));
+    await step(-82, DateTime(2024));
+    await step(35, DateTime(2024));
+    c.read(selectedMonthProvider.notifier).state = DateTime(2000);
+    await ready(t, loaded);
+    await step(88, DateTime(2000));
+    c.read(selectedMonthProvider.notifier).state = month;
+    await ready(t, loaded);
+    await step(-88, month);
+    await t.tap(find.text('月'));
+    await ready(t, loaded);
+    await step(-88, month);
+    await t.tap(period);
+    await t.pumpAndSettle();
+    expect(find.byType(BeeDateWheels), findsOneWidget);
+    await t.tap(find.byType(CloseButton).last);
+    await t.pumpAndSettle();
+    expect(current(), month);
+    await close(t);
+  });
+
+  testWidgets('连续换月保持标题跟手，查询期间不显示上期金额或可点击的旧明细', (t) async {
+    await open(t);
+    final element = t.element(period);
+    final control =
+        find.descendant(of: period, matching: find.byType(TextButton));
+    final before = t.getCenter(control).dy;
+    repo.gate = Completer<void>();
+    final finger = await t.startGesture(t.getCenter(period));
+    await finger.moveBy(const Offset(0, 76));
+    await t.pump();
+    expect(t.getCenter(control).dy, greaterThan(before));
+    expect(c.read(selectedMonthProvider), month);
+    await finger.up();
+    await t.pump();
+    expect(t.getCenter(control).dy, lessThan(before));
+    expect(t.element(period), same(element));
+    final summary =
+        t.widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary));
+    expect(summary.total, '—');
+    expect(summary.onTotal, isNull);
+    expect(summary.onAverage, isNull);
+    expect(find.byType(AnalyticsRanking), findsNothing);
+    await t.drag(period, const Offset(0, 92));
+    await t.pump();
+    final target = DateTime(month.year, month.month - 2);
+    expect(c.read(selectedMonthProvider), target);
+    repo.gate!.complete();
+    await ready(t, loaded);
+    final result = t.widget<AnalyticsContent>(loaded);
+    expect(result.data.start, target);
+    expect(result.data.count, 0);
+    expect(t.element(period), same(element));
+    await close(t);
+  });
+
   testWidgets('月年全部切换、原年月滚轮取消与不允许未来', (t) async {
     await open(t);
+    final l = AppLocalizations.of(t.element(find.byType(AnalyticsContent)));
+    void noFooter() {
+      expect(find.text(l.annualReportTitle), findsNothing);
+      expect(find.text(l.annualReportShareButton), findsNothing);
+    }
+
+    noFooter();
+    expect(find.byTooltip(l.sharePosterShare), findsNothing);
+    expect(find.text(l.annualReportShareButton), findsNothing);
     await t.tap(find.text('年'));
     await ready(t, find.byType(BeeAnalyticsSummary));
     expect(t.widget<AnalyticsContent>(find.byType(AnalyticsContent)).scope,
         'year');
+    noFooter();
+    expect(find.byTooltip(l.sharePosterShare), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, '${now.year}年'));
     await t.pumpAndSettle();
     await t.tap(find.byType(CloseButton).last);
@@ -314,6 +540,8 @@ void main() {
     expect(c.read(selectedMonthProvider), month);
     await t.tap(find.text('全部'));
     await ready(t, find.byType(BeeAnalyticsSummary));
+    noFooter();
+    expect(period, findsNothing);
     expect(
         t
             .widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary))
@@ -517,8 +745,6 @@ void main() {
                     type: 'expense',
                     month: month,
                     onTypeChanged: (_) {},
-                    onAnnual: () {},
-                    onShare: () {},
                     onRecalculate: (_) {})))));
     await t.pump();
     await t.tap(find.byKey(const ValueKey('column-average-label')));

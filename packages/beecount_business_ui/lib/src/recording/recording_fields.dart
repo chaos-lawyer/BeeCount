@@ -134,7 +134,7 @@ class RecordingMetaControl extends StatelessWidget {
                   color: BeeCardTheme.of(context).surface,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: content,
+                child: BeeVerticalStepper.content(context, content),
               )
             : content,
       ),

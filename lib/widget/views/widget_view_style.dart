@@ -4,23 +4,20 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:beecount_business_ui/beecount_business_ui.dart' show beeFinancialInk;
 import 'package:flutter/material.dart';
 
 import '../../services/data/category_service.dart' show CategoryService;
 import '../../theme.dart' show BeeTheme;
 
 const Color kWidgetHoney = BeeTheme.honeyGold;
-const Color kWidgetExpenseRed = Color(0xFFC94035);
-const Color kWidgetIncomeGreen = Color(0xFF167C55);
 const kWidgetTabularFeature = FontFeature.tabularFigures();
 
 Color widgetExpenseColor(bool redForIncome, {bool dark = false}) =>
     widgetIncomeColor(!redForIncome, dark: dark);
 
-Color widgetIncomeColor(bool redForIncome, {bool dark = false}) {
-  if (redForIncome) return dark ? const Color(0xFFFF9C93) : kWidgetExpenseRed;
-  return dark ? const Color(0xFF6EE2B3) : kWidgetIncomeGreen;
-}
+Color widgetIncomeColor(bool redForIncome, {bool dark = false}) =>
+    beeFinancialInk(red: redForIncome, dark: dark);
 
 Color widgetExpenseSoft(bool redForIncome, {bool dark = false}) =>
     widgetIncomeSoft(!redForIncome, dark: dark);

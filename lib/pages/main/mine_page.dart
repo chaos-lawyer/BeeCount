@@ -15,8 +15,6 @@ import '../settings/data_management_page.dart';
 import '../settings/appearance_settings_page.dart';
 import '../settings/smart_billing_page.dart';
 import '../automation/android/page_probe_page.dart';
-import '../automation/android/page_rules_page.dart';
-import '../settings/automation_page.dart';
 import '../settings/about_page.dart';
 import '../report/annual_report_page.dart';
 
@@ -96,16 +94,17 @@ class MinePage extends ConsumerWidget {
       );
     }
 
+    Widget preference(
+            PreferenceSection section, String icon, String subtitle) =>
+        row(section.title(l), subtitle, icon,
+            () => open(AppearanceSettingsPage(section: section)),
+            highlight: section == PreferenceSection.appearance);
+
     return V4PageScaffold(
         profileHeaderSkin: true,
         backgroundColor: BeeCardTheme.of(context).canvas,
         body: Column(children: [
-          BeePageHeader(title: l.mineTitle, actions: [
-            BeeIconButton(
-                label: l.commonSettings,
-                icon: const BeeLineIcon('Settings2'),
-                onPressed: () => open(const AppearanceSettingsPage()))
-          ]),
+          BeePageHeader(title: l.mineTitle),
           Expanded(
               child: ListView(
                   // extendBody publishes the actual floating navigation height
@@ -115,33 +114,45 @@ class MinePage extends ConsumerWidget {
                       17, 0, 17, MediaQuery.paddingOf(context).bottom + 16),
                   children: [
                 const MineProfileBinding(),
-                group(l.v4MineCloudGroup, [const MineCloudBinding()]),
                 group(l.v4MineFeaturesGroup, [
                   smartBillingRow(),
-                  if (appFlavor == 'rules' && Platform.isAndroid)
-                    row(l.pageRulesTitle, l.pageRulesSubtitle,
-                        'ScanLine', () => open(const PageRulesPage())),
                   if (appFlavor == 'probe' && Platform.isAndroid)
                     row(l.pageProbeTitle, l.pageProbeSubtitle,
                         'MousePointerClick', () => open(const PageProbePage())),
+                ]),
+                group(l.minePreferences, [
+                  preference(
+                      PreferenceSection.recording,
+                      'Keyboard',
+                      Platform.isAndroid
+                          ? l.mineRecordingSettingsDesc
+                          : l.appearanceNoteHistory),
+                  preference(PreferenceSection.journal, 'ReceiptText',
+                      l.mineJournalSettingsDesc),
+                  preference(
+                      PreferenceSection.currency,
+                      'Coins',
+                      Platform.isAndroid
+                          ? l.recordingMultiCurrency
+                          : l.exchangeRateEntrySubtitle),
+                  preference(PreferenceSection.appearance, 'Palette',
+                      l.appearanceSettingsDesc),
+                  preference(PreferenceSection.general, 'ShieldCheck',
+                      l.mineGeneralSettingsDesc),
+                ]),
+                group(l.v4MineCloudGroup, [
                   row(l.dataManagement, l.dataManagementDesc, 'Database',
                       () => open(const DataManagementPage())),
-                  row(l.automation, l.automationDesc, 'Clock',
-                      () => open(const AutomationPage())),
-                  row(l.appearanceSettings, l.appearanceSettingsDesc, 'Palette',
-                      () => open(const AppearanceSettingsPage()),
-                      highlight: true)
+                  const MineCloudBinding(),
                 ]),
-                group(l.v4MineHelpGroup, [
-                  row(l.about, l.aboutDesc, 'Info',
-                      () => open(const AboutPage())),
-                ]),
-                group(l.v4MineSupportGroup, [
+                group(l.commonMore, [
                   row(
                       l.annualReportTitle,
                       l.annualReportEntrySubtitle,
                       'ChartNoAxesCombined',
                       () => open(const AnnualReportPage())),
+                  row(l.about, l.aboutDesc, 'Info',
+                      () => open(const AboutPage())),
                   row(
                       l.mineShareApp,
                       l.mineShareWithFriends,

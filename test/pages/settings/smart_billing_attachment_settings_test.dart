@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/settings/smart_billing_page.dart';
+import 'package:beecount/pages/settings/smart_billing/bindings/schedule_status.dart';
+import 'package:beecount/services/ai/task_center/ai_task_models.dart';
+import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount/providers/attachment_settings_providers.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 
@@ -16,8 +19,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(
-      child: MaterialApp(
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        recurringBillingStatusProvider.overrideWithValue(const AsyncLoading()),
+        aiTaskSummaryProvider.overrideWithValue(AiTaskSummaryCounts.empty),
+      ],
+      child: const MaterialApp(
         locale: Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -29,8 +36,8 @@ void main() {
     final title = find.text('附件保存原图');
     await tester.scrollUntilVisible(title, 100);
     expect(tester.getTopLeft(title).dy,
-        greaterThan(tester.getTopLeft(find.text('自动添加附件')).dy));
-    expect(find.text('保留原图，增加存储和同步流量'), findsOneWidget);
+        greaterThan(tester.getTopLeft(find.text('图片记账添加附件')).dy));
+    expect(find.text('原图占用更多存储空间和同步流量'), findsOneWidget);
     final tile = find.ancestor(of: title, matching: find.byType(BeeToggleRow));
     final toggle = find.descendant(of: tile, matching: find.byType(Switch));
     expect(tester.widget<Switch>(toggle).value, isFalse);

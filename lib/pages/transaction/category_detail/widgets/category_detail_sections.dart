@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart' show Category;
 import '../../../../l10n/app_localizations.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
@@ -49,6 +50,13 @@ class CategoryDetailSections extends ConsumerWidget {
     final currency = c.summaryCurrency ?? current?.currency ?? '—',
         symbol = getDistinctCurrencySymbol(currency);
     final complete = c.summaryComplete;
+    final amountColor = hide || !complete
+        ? null
+        : switch (category.kind) {
+            'income' => BeeTokens.incomeColor(context, ref),
+            'expense' => BeeTokens.expenseColor(context, ref),
+            _ => null,
+          };
     String number(double value) => hide
         ? '••••'
         : complete
@@ -124,12 +132,15 @@ class CategoryDetailSections extends ConsumerWidget {
           amountLabel: l.v4DetailAmountLabel(period, kind),
           prefix: hide || !complete ? '' : symbol,
           amount: number(c.amount),
+          amountColor: amountColor,
           metrics: [
             BeeResourceMetric(
                 label: l.categoryDetailTotalCount,
                 value: l.tagTransactionCount(c.count)),
             BeeResourceMetric(
-                label: l.categoryDetailAverageAmount, value: money(c.average)),
+                label: l.categoryDetailAverageAmount,
+                color: amountColor,
+                value: money(c.average)),
             BeeResourceMetric(
                 label: l.v4DetailShare,
                 value: hide
@@ -156,6 +167,7 @@ class CategoryDetailSections extends ConsumerWidget {
                       fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               BeeResourceBreakdown(
+                  amountColor: amountColor,
                   items: [
                     for (final child in c.children)
                       breakdownItem(
@@ -276,7 +288,10 @@ class CategoryDetailSections extends ConsumerWidget {
                       alignment: Alignment.centerRight,
                       child: Text(
                           '${l.reportNetExpense} · ${name(category)} ${money(c.currencyProjection!.amounts[row.t.id] ?? 0)}',
-                          style: Theme.of(context).textTheme.bodySmall)),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: amountColor))),
                 TransactionTileBinding(
                     key: ValueKey('category-transaction-${row.t.id}'),
                     row: row,

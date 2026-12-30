@@ -38,6 +38,7 @@ class _CreateEchoProvider extends FakeBeeCountCloudProvider {
           'ledgerName': body['ledger_name'],
           'currency': body['currency'],
           'monthStartDay': day,
+          'categoryPreferences': body['category_preferences'] ?? {},
         },
       );
       return http.Response(
@@ -65,6 +66,7 @@ class _CreateEchoProvider extends FakeBeeCountCloudProvider {
     required String ledgerName,
     String currency = 'CNY',
     int? monthStartDay,
+    Map<String, dynamic>? categoryPreferences,
     String? idempotencyKey,
   }) =>
       sdk.writeCreateLedger(
@@ -72,6 +74,7 @@ class _CreateEchoProvider extends FakeBeeCountCloudProvider {
           ledgerName: ledgerName,
           currency: currency,
           monthStartDay: monthStartDay,
+          categoryPreferences: categoryPreferences,
           idempotencyKey: idempotencyKey);
 }
 
@@ -113,6 +116,21 @@ void main() {
   tearDown(() async {
     provider.sdk.dispose();
     await db.close();
+  });
+
+  test('local category choices survive initial creation and its echo', () async {
+    final prefs = {'disabled': ['train'], 'order': ['food', 'train']};
+    await (db.update(db.ledgers)..where((l) => l.id.equals(4))).write(
+        LedgersCompanion(categoryPreferences: Value(jsonEncode(prefs))));
+    await engine.fullPush(ledgerId: 4);
+    expect(provider.createBodies.single['category_preferences'], prefs);
+    final snapshot = jsonDecode(
+        (await provider.storage.download(path: 'qa-period-eight'))!);
+    expect(snapshot['categoryPreferences'], prefs);
+    await engine.pull('4');
+    final row = await (db.select(db.ledgers)..where((l) => l.id.equals(4)))
+        .getSingle();
+    expect(jsonDecode(row.categoryPreferences!), prefs);
   });
 
   test('fullPush real SDK create body carries the local period eight',

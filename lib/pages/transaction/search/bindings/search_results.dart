@@ -5,6 +5,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../styles/tokens.dart';
 import '../../../../providers.dart';
 import '../../../../utils/currencies.dart';
 import '../../../../utils/format_money.dart';
@@ -80,8 +81,10 @@ class SearchResults extends ConsumerWidget {
                 '${l.searchResultsCount(c.results.length)} · ${l.reportCashFlow}',
             expenseLabel: l.searchSummaryExpense,
             expense: money(c.expense),
+            expenseColor: hidden ? null : BeeTokens.expenseColor(context, ref),
             incomeLabel: l.searchSummaryIncome,
             income: money(c.income),
+            incomeColor: hidden ? null : BeeTokens.incomeColor(context, ref),
             actionLabel: l.searchBatchMode,
             onAction: c.results.isEmpty
                 ? null

@@ -5,8 +5,15 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-// Google Play 自动保护要求 AAB 至少 API 24；APK 继续支持 API 23。
+// Google Play 自动保护与页面规则都要求 API 24，普通 APK 继续支持 API 23。
 def buildingAppBundle = gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
+// Only the privately signed upgrade APK uses the rules flavor with the
+// installed app's identity. Standalone rule trials keep their own sandbox.
+def withRules = System.getenv('BEECOUNT_PAGE_RULES') == '1'
+def selfUseApk = System.getenv('BEECOUNT_SELF_USE_APK') == '1'
+if (selfUseApk && (!withRules || buildingAppBundle)) {
+    throw new GradleException('BEECOUNT_SELF_USE_APK requires BEECOUNT_PAGE_RULES=1 and an APK build')
+}
 // Explicit APK-only switch used by the audited Beta/local wrapper. Normal
 // release builds retain the established multi-ABI outputs.
 def requestedApkAbi = System.getenv('BEECOUNT_APK_ABI') ?: ''
@@ -79,17 +86,18 @@ android {
     }
 
     flavorDimensions += ["env"]
-    def withRules = System.getenv('BEECOUNT_PAGE_RULES') == '1'
     def withProbe = System.getenv('BEECOUNT_PAGE_PROBE') == '1'
     productFlavors {
         if (withRules) {
             create("rules") {
                 dimension "env"
                 minSdk = 24
-                applicationIdSuffix ".rules"
                 missingDimensionStrategy "env", "rules"
-                versionNameSuffix "-rules"
-                manifestPlaceholders += [appName: "@string/rule_app_name"]
+                if (!selfUseApk) {
+                    applicationIdSuffix ".rules"
+                    versionNameSuffix "-rules"
+                    manifestPlaceholders += [appName: "@string/rule_app_name"]
+                }
             }
         }
         dev {

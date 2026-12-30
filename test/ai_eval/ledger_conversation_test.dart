@@ -494,7 +494,7 @@ void main() {
     final recurring = await tools['get_recurring_transactions']!
         .execute(core.AgentToolCall(name: 'get_recurring_transactions'));
     expect(recurring['settingsPath'],
-        [labels.tabMine, labels.automation, labels.mineRecurringTransactions]);
+        [labels.tabMine, labels.smartBilling, labels.mineRecurringTransactions]);
     final budget = await tools['get_budget_status']!
         .execute(core.AgentToolCall(name: 'get_budget_status'));
     expect(budget['settingsPath'],

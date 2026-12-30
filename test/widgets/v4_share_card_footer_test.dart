@@ -79,9 +79,10 @@ void main() {
                   ? theme.colorScheme.onSurface
                   : theme.colorScheme.onPrimary);
           final shape = style.shape!.resolve({})! as RoundedRectangleBorder;
-          expect(shape.borderRadius, BorderRadius.circular(15));
+          final android = theme.platform == TargetPlatform.android;
+          expect(shape.borderRadius, BorderRadius.circular(android ? 12 : 15));
           expect(
-              tester.getSize(find.byKey(key)).height, greaterThanOrEqualTo(44));
+              tester.getSize(find.byKey(key)).height, greaterThanOrEqualTo(android ? 48 : 44));
         }
         final saveRect = tester.getRect(find.byKey(_save));
         final shareRect = tester.getRect(find.byKey(_share));

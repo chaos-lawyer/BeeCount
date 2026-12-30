@@ -15,6 +15,8 @@ class BeeLedgerCard extends StatelessWidget {
       required this.currentLabel,
       required this.onSelect,
       required this.onMenu,
+      this.expenseColor,
+      this.incomeColor,
       this.current = false,
       this.status,
       this.footer,
@@ -26,6 +28,7 @@ class BeeLedgerCard extends StatelessWidget {
       incomeLabel,
       expenseLabel,
       currentLabel;
+  final Color? expenseColor, incomeColor;
   final Widget icon;
   final Widget? status, footer;
   final bool current;
@@ -160,6 +163,7 @@ class BeeLedgerCard extends StatelessWidget {
                                   Expanded(
                                       child: SummaryMetric(
                                           expenseLabel, expense,
+                                          color: expenseColor,
                                           size: 15, labelSize: 11)),
                                   Container(
                                       width: 1,
@@ -169,6 +173,7 @@ class BeeLedgerCard extends StatelessWidget {
                                       color: colors.divider),
                                   Expanded(
                                       child: SummaryMetric(incomeLabel, income,
+                                          color: incomeColor,
                                           size: 15, labelSize: 11))
                                 ])),
                             if (footer != null) ...[

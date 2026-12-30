@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
+import '../../../pages/main/analytics/bindings/analytics_data.dart';
 import '../../../pages/report/share/bindings/share_card_controls.dart';
 
-/// Production month data and original artwork, with native exports disabled.
+/// Production custom range data and original artwork, with native exports disabled.
 class ShareCardPreview extends StatelessWidget {
   const ShareCardPreview({super.key});
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final range = defaultCustomRange();
     return SizedBox(
         height: 680,
         child: ShareCardControls(
-          year: now.year,
-          month: now.month,
+          type: 'custom',
+          customStart: range.start,
+          customEnd: range.end,
           previewOnly: true,
         ));
   }

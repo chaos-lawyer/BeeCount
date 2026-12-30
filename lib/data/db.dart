@@ -39,6 +39,9 @@ class Ledgers extends Table {
   // 1=自然月。随 sync 跨设备(payload key `monthStartDay`,server 列
   // ledgers.month_start_day)。见 .docs/period-start-date/design.md。
   IntColumn get monthStartDay => integer().withDefault(const Constant(1))();
+
+  // v44: 账本记账分类偏好。只引用分类 syncId，空值沿用全局分类库。
+  TextColumn get categoryPreferences => text().nullable()();
 }
 
 class Accounts extends Table {
@@ -652,7 +655,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 43;
+  int get schemaVersion => 44;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1501,6 +1504,10 @@ class BeeDatabase extends _$BeeDatabase {
                 await migrator.addColumn(recurringTransactions, column);
               }
             }
+          }
+          if (from < 44) {
+            await _addColumnIfMissing('ledgers', 'category_preferences',
+                'ALTER TABLE ledgers ADD COLUMN category_preferences TEXT');
           }
         },
         onCreate: (m) async {

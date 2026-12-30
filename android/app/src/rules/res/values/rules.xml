@@ -2,8 +2,8 @@
     <string name="rule_app_name">蜜蜂记账自用版</string>
     <string name="rule_service_name">蜜蜂记账 · 页面记账</string>
     <string name="rule_tile">页面记账</string>
-    <string name="rule_description">按照你开启的规则在本机识别微信和支付宝的支付回单，生成待确认账单或记账。可在「我的」暂停或撤回同意。</string>
-    <string name="rule_setup">请先在「我的 → 页面规则记账」中设置规则或开始采集</string>
+    <string name="rule_description">按照你开启的规则在本机识别微信和支付宝的支付回单，生成待确认账单或记账。可在「智能记账」中暂停或撤回同意。</string>
+    <string name="rule_setup">请先在「我的 → 智能记账 → 页面规则记账」中设置规则或开始采集</string>
     <string name="rule_miss">未找到可用回单，请返回查看</string>
     <string name="rule_captured">已采集，返回蜜蜂记账选择字段</string>
     <string name="rule_pending">有一笔支付待确认</string>

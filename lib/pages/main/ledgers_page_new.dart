@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers.dart';
+import '../../data/db.dart' show Ledger;
+import '../shared/selectors/ledger_appearance.dart';
 import '../../models/ledger_display_item.dart';
 import '../../cloud/transactions_sync_manager.dart';
 import '../../cloud/sync_service.dart';
@@ -71,10 +73,6 @@ class _LedgersPageNewState extends ConsumerState<LedgersPageNew>
           title: l.ledgersTitle,
           leading: const BackButton(),
           actions: [
-            BeeIconButton(
-                label: l.ledgersCreate,
-                icon: const BeeLineIcon('Plus'),
-                onPressed: () => _showCreateLedgerDialog(context)),
             BeeIconButton(
                 label: MaterialLocalizations.of(context)
                     .refreshIndicatorSemanticLabel,

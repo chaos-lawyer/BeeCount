@@ -1,5 +1,5 @@
 import 'package:beecount_business_ui/beecount_business_ui.dart'
-    show RecordingKeypad, RecordingKeypadAction;
+    show BeeHomeSummaryStyle, RecordingKeypad, RecordingKeypadAction;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../providers/android_palette_provider.dart';
+import '../../providers/insights_preferences.dart';
 import '../../providers/recording_preferences.dart';
 import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
@@ -27,9 +28,27 @@ import 'widget_management_page.dart';
 import 'transaction_gesture_settings.dart';
 import 'recording_toolbar_settings.dart';
 
-/// Original preference providers and routes; only presentation is replaced.
+enum PreferenceSection {
+  recording,
+  journal,
+  currency,
+  appearance,
+  general;
+
+  String title(AppLocalizations l) => switch (this) {
+        recording => l.mineRecordingSettings,
+        journal => l.mineJournalSettings,
+        currency => l.mineCurrencySettings,
+        appearance => l.appearanceSettings,
+        general => l.mineGeneralSettings,
+      };
+}
+
+/// Each destination builds and observes only its own preferences.
 class AppearanceSettingsPage extends ConsumerStatefulWidget {
-  const AppearanceSettingsPage({super.key});
+  const AppearanceSettingsPage(
+      {super.key, this.section = PreferenceSection.appearance});
+  final PreferenceSection section;
   @override
   ConsumerState<AppearanceSettingsPage> createState() =>
       _AppearanceSettingsPageState();
@@ -42,7 +61,9 @@ class _AppearanceSettingsPageState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) markAnchorVisited(ref, 'personalize');
+      if (mounted && widget.section == PreferenceSection.appearance) {
+        markAnchorVisited(ref, 'personalize');
+      }
     });
   }
 
@@ -54,9 +75,323 @@ class _AppearanceSettingsPageState
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context),
-        language = ref.watch(languageProvider),
-        mode = ref.watch(themeModeProvider),
+    final l = AppLocalizations.of(context);
+    final groups = switch (widget.section) {
+      PreferenceSection.recording => _recording(l),
+      PreferenceSection.journal => _journal(l),
+      PreferenceSection.currency => _currency(l),
+      PreferenceSection.appearance => _appearance(l),
+      PreferenceSection.general => _general(l),
+    };
+    return V4PageScaffold(
+        body: Column(children: [
+      BeePageHeader(
+          title: widget.section.title(l), leading: const BackButton()),
+      Expanded(
+          child: ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(17, 8, 17, 24),
+        children: [
+          for (final (index, rows) in groups.indexed) ...[
+            if (index > 0) const SizedBox(height: 16),
+            group(rows),
+          ],
+        ],
+      )),
+    ]));
+  }
+
+  bool get _android =>
+      !kIsWeb && Theme.of(context).platform == TargetPlatform.android;
+
+  void open(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  Widget entry(String icon, String title, String subtitle, VoidCallback action,
+          {bool dot = false}) =>
+      BeeMenuRow(
+          title: title,
+          subtitle: subtitle,
+          leading: dot
+              ? FeatureDot(anchor: 'header_skin', child: BeeLineIcon(icon))
+              : BeeLineIcon(icon),
+          onTap: action);
+  Widget group(List<Widget> rows) => BeeSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(children: [
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) const BeeDivider(inset: 12, height: .6),
+          rows[i]
+        ]
+      ]));
+  Future<void> choose<T>(
+      String title,
+      T selected,
+      List<({T value, String title, String? subtitle, String icon})> options,
+      ValueChanged<T> save) async {
+    final value = await showAppearanceChoice<T>(context,
+        title: title, selected: selected, options: options);
+    if (mounted && value != null) save(value);
+  }
+
+  List<List<Widget>> _recording(AppLocalizations l) {
+    Widget recordingSwitch(
+        AsyncNotifierProvider<RecordingSwitch, bool> provider,
+        String key,
+        String title,
+        String hint,
+        String icon) {
+      final value = ref.watch(provider);
+      return BeeToggleRow(
+          key: ValueKey(key),
+          title: title,
+          leading: BeeLineIcon(icon),
+          subtitle: hint,
+          value: value.valueOrNull ?? true,
+          onChanged: value.isLoading
+              ? null
+              : (enabled) async {
+                  try {
+                    await ref.read(provider.notifier).setEnabled(enabled);
+                  } catch (_) {
+                    if (mounted) {
+                      showBeeToast(context, l.v4RecordingSaveFailed,
+                          tone: BeeTone.error);
+                    }
+                  }
+                });
+    }
+
+    return [
+      [
+        if (!_android)
+          BeeToggleRow(
+              title: l.recordingHideTags,
+              leading: const BeeLineIcon('Tag'),
+              value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
+              onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden)
+        else ...[
+          BeeMenuRow(
+              key: const ValueKey('recording-toolbar-settings'),
+              title: l.recordingToolbarTitle,
+              leading: const BeeLineIcon('SlidersHorizontal'),
+              onTap: () => showRecordingToolbarSettings(context)),
+          _keypadHeightRow(l),
+        ],
+        entry('History', l.appearanceNoteHistory, noteHistorySummary(ref, l),
+            () => showNoteHistoryPreferences(context)),
+      ],
+      [
+        BeeToggleRow(
+            title: l.recordingOpenOnLaunch,
+            subtitle: l.recordingOpenOnLaunchDesc,
+            leading: const BeeLineIcon('Plus'),
+            value:
+                ref.watch(openRecordingOnLaunchProvider).valueOrNull ?? false,
+            onChanged:
+                ref.read(openRecordingOnLaunchProvider.notifier).setEnabled),
+        if (_android) ...[
+          recordingSwitch(
+              confirmRecordingExitProvider,
+              'recording-confirm-exit',
+              l.recordingConfirmExit,
+              l.recordingConfirmExitHint,
+              'ShieldCheck'),
+          recordingSwitch(
+              preferCategoryAccountProvider,
+              'recording-prefer-category-account',
+              l.recordingUseRecentAccount,
+              l.recordingUseRecentAccountHint,
+              'Wallet'),
+        ],
+      ],
+    ];
+  }
+
+  List<List<Widget>> _journal(AppLocalizations l) => [
+        [
+          BeeToggleRow(
+              title: l.appearanceShowTransactionTime,
+              leading: const BeeLineIcon('Clock'),
+              subtitle: l.appearanceShowTransactionTimeDesc,
+              value: ref.watch(showTransactionTimeProvider),
+              onChanged: (v) =>
+                  ref.read(showTransactionTimeProvider.notifier).state = v),
+          entry(
+              'PencilLine',
+              l.appearanceNoteDisplay,
+              ref.watch(noteDisplayModeProvider) == 'note'
+                  ? l.appearanceNoteDisplayNote
+                  : l.appearanceNoteDisplayCategory,
+              () => choose(
+                  l.appearanceNoteDisplay,
+                  ref.read(noteDisplayModeProvider),
+                  [
+                    (
+                      value: 'category',
+                      title: l.appearanceNoteDisplayCategory,
+                      subtitle: l.appearanceNoteDisplayCategoryDesc,
+                      icon: 'Tag'
+                    ),
+                    (
+                      value: 'note',
+                      title: l.appearanceNoteDisplayNote,
+                      subtitle: l.appearanceNoteDisplayNoteDesc,
+                      icon: 'PencilLine'
+                    )
+                  ],
+                  (v) => ref.read(noteDisplayModeProvider.notifier).state = v)),
+          entry(
+              'Banknote',
+              l.appearanceAmountFormat,
+              ref.watch(compactAmountProvider)
+                  ? l.appearanceAmountFormatCompact
+                  : l.appearanceAmountFormatFull,
+              () => choose(
+                  l.appearanceAmountFormat,
+                  ref.read(compactAmountProvider),
+                  [
+                    (
+                      value: false,
+                      title: l.appearanceAmountFormatFull,
+                      subtitle: l.appearanceAmountFormatFullDesc,
+                      icon: 'List'
+                    ),
+                    (
+                      value: true,
+                      title: l.appearanceAmountFormatCompact,
+                      subtitle: l.appearanceAmountFormatCompactDesc,
+                      icon: 'Minimize'
+                    )
+                  ],
+                  (v) => ref.read(compactAmountProvider.notifier).state = v)),
+          entry(
+              'Palette',
+              l.appearanceColorScheme,
+              ref.watch(incomeExpenseColorSchemeProvider)
+                  ? l.appearanceColorSchemeOn
+                  : l.appearanceColorSchemeOff,
+              () => choose(
+                  l.appearanceColorScheme,
+                  ref.read(incomeExpenseColorSchemeProvider),
+                  [
+                    (
+                      value: true,
+                      title: l.appearanceColorSchemeOn,
+                      subtitle: l.appearanceColorSchemeOnDesc,
+                      icon: 'TrendingUp'
+                    ),
+                    (
+                      value: false,
+                      title: l.appearanceColorSchemeOff,
+                      subtitle: l.appearanceColorSchemeOffDesc,
+                      icon: 'TrendingDown'
+                    )
+                  ],
+                  (v) => ref
+                      .read(incomeExpenseColorSchemeProvider.notifier)
+                      .state = v)),
+          if (_android) _insightsDefaultScopeRow(l),
+        ],
+        [
+          entry(
+              'Hand',
+              l.transactionGesturesTitle,
+              l.transactionGesturesSubtitle,
+              () => showTransactionGestureSettings(context)),
+        ],
+      ];
+
+  Widget _insightsDefaultScopeRow(AppLocalizations l) {
+    final scope = ref.watch(insightsDefaultScopeProvider).valueOrNull;
+    return BeeMenuRow(
+        title: l.insightsDefaultScope,
+        leading: const BeeLineIcon('ChartColumn'),
+        subtitle: switch (scope) {
+          'year' => l.v4InsightsBucketYear,
+          'month' => l.v4InsightsBucketMonth,
+          _ => '—',
+        },
+        onTap: scope == null
+            ? null
+            : () => choose(l.insightsDefaultScope, scope, [
+                  (
+                    value: 'month',
+                    title: l.v4InsightsBucketMonth,
+                    subtitle: null,
+                    icon: 'CalendarDays'
+                  ),
+                  (
+                    value: 'year',
+                    title: l.v4InsightsBucketYear,
+                    subtitle: null,
+                    icon: 'Calendar'
+                  ),
+                ], (value) async {
+                  try {
+                    await ref
+                        .read(insightsDefaultScopeProvider.notifier)
+                        .setScope(value);
+                  } catch (_) {
+                    if (mounted) {
+                      showBeeToast(context, l.commonError, tone: BeeTone.error);
+                    }
+                  }
+                }));
+  }
+
+  List<List<Widget>> _currency(AppLocalizations l) => [
+        [
+          if (_android)
+            BeeToggleRow(
+                title: l.recordingMultiCurrency,
+                subtitle: l.recordingMultiCurrencyDesc,
+                leading: const BeeLineIcon('Coins'),
+                value: ref
+                        .watch(recordingMultiCurrencyEnabledProvider)
+                        .valueOrNull ??
+                    false,
+                onChanged: ref
+                    .read(recordingMultiCurrencyEnabledProvider.notifier)
+                    .setEnabled),
+          entry(
+              'CircleDollarSign',
+              l.baseCurrencyLabel,
+              displayCurrency(
+                  ref.watch(baseCurrencyProvider).toUpperCase(), context),
+              _pickCurrency),
+          entry(
+              'ArrowLeftRight',
+              l.exchangeRatePageTitle,
+              l.exchangeRateEntrySubtitle,
+              () => open(const ExchangeRatePage())),
+        ],
+      ];
+
+  List<List<Widget>> _appearance(AppLocalizations l) {
+    ref.watch(homeBrandPreferenceInitProvider);
+    ref.watch(homeSummaryPreferenceInitProvider);
+    final summary = ref.watch(homeSummaryStyleProvider);
+    final styles = [
+      (
+        value: BeeHomeSummaryStyle.full,
+        title: l.v4HomeSummaryFull,
+        subtitle: l.v4HomeSummaryFullDescription,
+        icon: 'PanelsTopLeft'
+      ),
+      (
+        value: BeeHomeSummaryStyle.compact,
+        title: l.v4HomeSummaryCompact,
+        subtitle: l.v4HomeSummaryCompactDescription,
+        icon: 'ChartPie'
+      ),
+      (
+        value: BeeHomeSummaryStyle.sliding,
+        title: l.v4HomeSummarySliding,
+        subtitle: l.v4HomeSummarySlidingDescription,
+        icon: 'ArrowLeftRight'
+      ),
+    ];
+    final mode = ref.watch(themeModeProvider),
         skinId = ref.watch(headerSkinProvider);
     final paid = ref.watch(premiumSkinsProvider);
     final paidSkin = paid.selectedSkin;
@@ -66,304 +401,117 @@ class _AppearanceSettingsPageState
       l.appearanceThemeModeLight,
       l.appearanceThemeModeDark
     ];
-    final languageName = language == null
-        ? l.languageSystemDefault
-        : switch (language.languageCode) {
-            'zh' => l.languageChinese,
-            'en' => l.languageEnglish,
-            'ko' => '한국어',
-            'ru' => 'Русский',
-            'it' => 'Italiano',
-            _ => language.languageCode,
-          };
-    void open(Widget page) => Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => page));
-    Widget entry(
-            String icon, String title, String subtitle, VoidCallback action,
-            {bool dot = false}) =>
+
+    return [
+      [
+        entry(
+            'SunMoon',
+            l.appearanceThemeMode,
+            modeNames[mode.index],
+            () => choose(
+                l.appearanceThemeMode,
+                mode,
+                [
+                  for (final value in ThemeMode.values)
+                    (
+                      value: value,
+                      title: modeNames[value.index],
+                      subtitle: null,
+                      icon: ['Settings2', 'Sun', 'Moon'][value.index]
+                    )
+                ],
+                (v) => ref.read(themeModeProvider.notifier).state = v)),
+        if (_android &&
+            ref.watch(androidPaletteSeedProvider).valueOrNull != null)
+          BeeToggleRow(
+              title: l.appearanceSystemPalette,
+              subtitle: l.appearanceSystemPaletteDescription,
+              leading: const BeeLineIcon('Brush'),
+              value:
+                  ref.watch(followAndroidPaletteProvider).valueOrNull ?? false,
+              onChanged:
+                  ref.read(followAndroidPaletteProvider.notifier).setEnabled),
+        entry('Palette', l.personalizeTitle, l.personalizeSubtitle,
+            () => open(const PersonalizePage())),
+        entry('Maximize', l.mineDisplayScale, l.mineDisplayScaleSubtitle,
+            () => open(const FontSettingsPage())),
+      ],
+      [
         BeeMenuRow(
-            title: title,
-            subtitle: subtitle,
-            leading: dot
-                ? FeatureDot(anchor: 'header_skin', child: BeeLineIcon(icon))
-                : BeeLineIcon(icon),
-            onTap: action);
-    Widget group(List<Widget> rows) => BeeSurface(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const BeeDivider(inset: 12, height: .6),
-            rows[i]
-          ]
-        ]));
-    Future<void> choose<T>(
-        String title,
-        T selected,
-        List<({T value, String title, String? subtitle, String icon})> options,
-        ValueChanged<T> save) async {
-      final value = await showAppearanceChoice<T>(context,
-          title: title, selected: selected, options: options);
-      if (mounted && value != null) save(value);
-    }
-
-    Widget recordingSwitch(AsyncNotifierProvider<RecordingSwitch, bool> provider,
-        String key, String title, String hint, String icon) {
-      final value = ref.watch(provider);
-      return BeeToggleRow(
-          key: ValueKey(key),
-          title: title,
-          leading: BeeLineIcon(icon),
-          subtitle: hint,
-          value: value.valueOrNull ?? true,
-          onChanged: value.isLoading ? null : (enabled) async {
-            try {
-              await ref.read(provider.notifier).setEnabled(enabled);
-            } catch (_) {
-              if (context.mounted) {
-                showBeeToast(context, l.v4RecordingSaveFailed, tone: BeeTone.error);
-              }
-            }
-          });
-    }
-
-    return V4PageScaffold(
-        body: Column(children: [
-      BeePageHeader(
-          title: l.appearanceSettingsPageTitle, leading: const BackButton()),
-      Expanded(
-          child: ListView(
-              controller: scroll,
-              padding: const EdgeInsets.all(17),
-              children: [
-            Text(l.appearanceSettingsPageSubtitle,
-                style: TextStyle(
-                    fontSize: 12, color: Theme.of(context).hintColor)),
-            const SizedBox(height: 12),
-            group([
-              entry(
-                  'SunMoon',
-                  l.appearanceThemeMode,
-                  modeNames[mode.index],
-                  () => choose(
-                      l.appearanceThemeMode,
-                      mode,
-                      [
-                        for (final value in ThemeMode.values)
-                          (
-                            value: value,
-                            title: modeNames[value.index],
-                            subtitle: null,
-                            icon: ['Settings2', 'Sun', 'Moon'][value.index]
-                          )
-                      ],
-                      (v) => ref.read(themeModeProvider.notifier).state = v)),
-              if (!kIsWeb &&
-                  Theme.of(context).platform == TargetPlatform.android &&
-                  ref.watch(androidPaletteSeedProvider).valueOrNull != null)
-                BeeToggleRow(
-                    title: l.appearanceSystemPalette,
-                    subtitle: l.appearanceSystemPaletteDescription,
-                    leading: const BeeLineIcon('SunMoon'),
-                    value:
-                        ref.watch(followAndroidPaletteProvider).valueOrNull ??
-                            false,
-                    onChanged: ref
-                        .read(followAndroidPaletteProvider.notifier)
-                        .setEnabled),
-              entry('Palette', l.personalizeTitle, l.personalizeSubtitle,
-                  () => open(const PersonalizePage())),
-              if (ref.watch(headerSkinsEnabledProvider))
-                entry(
-                    'Image',
-                    l.headerSkinTitle,
-                    paidSkin != null
-                        ? premiumSkinName(context, paidSkin)
-                        : headerSkinById(currentSkin)?.nameOf(l) ??
-                            l.headerSkinNone,
-                    () => open(const HeaderSkinPage()),
-                    dot: true),
-              if (ref.watch(headerSkinsEnabledProvider))
-                entry(
-                    'SlidersHorizontal',
-                    skinAdjustmentTitle(context),
-                    l.appearanceCardMaterialSummary(
-                        ((paidSkin != null
-                                    ? paid.appearance.transparency
-                                    : 1 -
-                                        BeePageMaterial.normalizeOpacity(ref
-                                            .watch(skinCardOpacityProvider))) *
-                                100)
-                            .round(),
-                        (paidSkin != null
-                                ? paid.appearance.blur
-                                : BeePageMaterial.normalizeBlur(
-                                    ref.watch(skinCardBlurProvider)))
-                            .round()),
-                    () => showSkinEditor(context, currentSkin,
-                        editingActive: true)),
-              entry('Maximize', l.mineDisplayScale, l.mineDisplayScaleSubtitle,
-                  () => open(const FontSettingsPage())),
-            ]),
-            const SizedBox(height: 16),
-            group([
-              entry(
-                  'Banknote',
-                  l.appearanceAmountFormat,
-                  ref.watch(compactAmountProvider)
-                      ? l.appearanceAmountFormatCompact
-                      : l.appearanceAmountFormatFull,
-                  () => choose(
-                      l.appearanceAmountFormat,
-                      ref.read(compactAmountProvider),
-                      [
-                        (
-                          value: false,
-                          title: l.appearanceAmountFormatFull,
-                          subtitle: l.appearanceAmountFormatFullDesc,
-                          icon: 'List'
-                        ),
-                        (
-                          value: true,
-                          title: l.appearanceAmountFormatCompact,
-                          subtitle: l.appearanceAmountFormatCompactDesc,
-                          icon: 'Minimize'
-                        )
-                      ],
-                      (v) =>
-                          ref.read(compactAmountProvider.notifier).state = v)),
-              BeeToggleRow(
-                  title: l.appearanceShowTransactionTime,
-                  leading: const BeeLineIcon('Clock'),
-                  subtitle: l.appearanceShowTransactionTimeDesc,
-                  value: ref.watch(showTransactionTimeProvider),
-                  onChanged: (v) =>
-                      ref.read(showTransactionTimeProvider.notifier).state = v),
-              if (kIsWeb || Theme.of(context).platform != TargetPlatform.android)
-                BeeToggleRow(
-                    title: l.recordingHideTags,
-                    leading: const BeeLineIcon('Tag'),
-                    value: ref.watch(hideRecordingTagsProvider).valueOrNull ?? false,
-                    onChanged: ref.read(hideRecordingTagsProvider.notifier).setHidden)
-              else ...[
-                BeeMenuRow(
-                    key: const ValueKey('recording-toolbar-settings'),
-                    title: l.recordingToolbarTitle,
-                    leading: const BeeLineIcon('SlidersHorizontal'),
-                    onTap: () => showRecordingToolbarSettings(context)),
-                recordingSwitch(confirmRecordingExitProvider,
-                    'recording-confirm-exit', l.recordingConfirmExit,
-                    l.recordingConfirmExitHint, 'ShieldCheck'),
-                recordingSwitch(preferCategoryAccountProvider,
-                    'recording-prefer-category-account', l.recordingUseRecentAccount,
-                    l.recordingUseRecentAccountHint, 'Wallet'),
-                BeeToggleRow(
-                    title: l.recordingMultiCurrency,
-                    subtitle: l.recordingMultiCurrencyDesc,
-                    leading: const BeeLineIcon('Coins'),
-                    value: ref
-                            .watch(recordingMultiCurrencyEnabledProvider)
-                            .valueOrNull ??
-                        false,
-                    onChanged: ref
-                        .read(recordingMultiCurrencyEnabledProvider.notifier)
-                        .setEnabled),
-                _keypadHeightRow(l),
+          title: l.v4HomeSummaryStyle,
+          leading: const BeeLineIcon('PanelsTopLeft'),
+          inlineValue:
+              Text(styles.firstWhere((item) => item.value == summary).title),
+          onTap: () => choose(
+              l.v4HomeSummaryStyle,
+              summary,
+              [
+                for (final item in styles)
+                  (
+                    value: item.value,
+                    title: l.v4HomeSummaryStyleOption(item.title),
+                    subtitle: item.subtitle,
+                    icon: item.icon
+                  )
               ],
-              BeeToggleRow(
-                  title: l.recordingOpenOnLaunch,
-                  subtitle: l.recordingOpenOnLaunchDesc,
-                  leading: const BeeLineIcon('Plus'),
-                  value: ref.watch(openRecordingOnLaunchProvider).valueOrNull ??
-                      false,
-                  onChanged:
-                      ref.read(openRecordingOnLaunchProvider.notifier).setEnabled),
-              entry(
-                  'Hand',
-                  l.transactionGesturesTitle,
-                  l.transactionGesturesSubtitle,
-                  () => showTransactionGestureSettings(context)),
-              entry(
-                  'PencilLine',
-                  l.appearanceNoteDisplay,
-                  ref.watch(noteDisplayModeProvider) == 'note'
-                      ? l.appearanceNoteDisplayNote
-                      : l.appearanceNoteDisplayCategory,
-                  () => choose(
-                      l.appearanceNoteDisplay,
-                      ref.read(noteDisplayModeProvider),
-                      [
-                        (
-                          value: 'category',
-                          title: l.appearanceNoteDisplayCategory,
-                          subtitle: l.appearanceNoteDisplayCategoryDesc,
-                          icon: 'Tag'
-                        ),
-                        (
-                          value: 'note',
-                          title: l.appearanceNoteDisplayNote,
-                          subtitle: l.appearanceNoteDisplayNoteDesc,
-                          icon: 'PencilLine'
-                        )
-                      ],
-                      (v) => ref.read(noteDisplayModeProvider.notifier).state =
-                          v)),
-              entry(
-                  'History',
-                  l.appearanceNoteHistory,
-                  noteHistorySummary(ref, l),
-                  () => showNoteHistoryPreferences(context)),
-              entry(
-                  'Palette',
-                  l.appearanceColorScheme,
-                  ref.watch(incomeExpenseColorSchemeProvider)
-                      ? l.appearanceColorSchemeOn
-                      : l.appearanceColorSchemeOff,
-                  () => choose(
-                      l.appearanceColorScheme,
-                      ref.read(incomeExpenseColorSchemeProvider),
-                      [
-                        (
-                          value: true,
-                          title: l.appearanceColorSchemeOn,
-                          subtitle: l.appearanceColorSchemeOnDesc,
-                          icon: 'TrendingUp'
-                        ),
-                        (
-                          value: false,
-                          title: l.appearanceColorSchemeOff,
-                          subtitle: l.appearanceColorSchemeOffDesc,
-                          icon: 'TrendingDown'
-                        )
-                      ],
-                      (v) => ref
-                          .read(incomeExpenseColorSchemeProvider.notifier)
-                          .state = v)),
-            ]),
-            const SizedBox(height: 16),
-            group([
-              entry(
-                  'Coins',
-                  l.baseCurrencyLabel,
-                  displayCurrency(
-                      ref.watch(baseCurrencyProvider).toUpperCase(), context),
-                  _pickCurrency),
-              entry(
-                  'ArrowLeftRight',
-                  l.exchangeRatePageTitle,
-                  l.exchangeRateEntrySubtitle,
-                  () => open(const ExchangeRatePage())),
-            ]),
-            const SizedBox(height: 16),
-            group([
-              entry('Languages', l.mineLanguageSettings, languageName,
-                  () => open(const LanguageSettingsPage())),
-              entry('Grid2x2', l.widgetManagement, l.widgetManagementDesc,
-                  () => open(const WidgetManagementPage())),
-              entry('Lock', l.appLockTitle, l.appLockDesc,
-                  () => open(const AppLockSettingsPage())),
-            ]),
-          ])),
-    ]));
+              (v) => setHomeSummaryStyle(ref, v)),
+        ),
+        BeeToggleRow(
+          title: l.homeDefaultBrandIcon,
+          leading: const BeeLineIcon('BookOpen'),
+          value: ref.watch(homeBrandVisibleProvider),
+          onChanged: (v) => setHomeBrandVisible(ref, v),
+        ),
+      ],
+      if (ref.watch(headerSkinsEnabledProvider))
+        [
+          entry(
+              'Image',
+              l.headerSkinTitle,
+              paidSkin != null
+                  ? premiumSkinName(context, paidSkin)
+                  : headerSkinById(currentSkin)?.nameOf(l) ?? l.headerSkinNone,
+              () => open(const HeaderSkinPage()),
+              dot: true),
+          entry(
+              'SlidersHorizontal',
+              skinAdjustmentTitle(context),
+              l.appearanceCardMaterialSummary(
+                  ((paidSkin != null
+                              ? paid.appearance.transparency
+                              : 1 -
+                                  BeePageMaterial.normalizeOpacity(
+                                      ref.watch(skinCardOpacityProvider))) *
+                          100)
+                      .round(),
+                  (paidSkin != null
+                          ? paid.appearance.blur
+                          : BeePageMaterial.normalizeBlur(
+                              ref.watch(skinCardBlurProvider)))
+                      .round()),
+              () => showSkinEditor(context, currentSkin, editingActive: true)),
+        ],
+    ];
+  }
+
+  List<List<Widget>> _general(AppLocalizations l) {
+    final language = ref.watch(languageProvider);
+    final languageName = ref
+        .read(languageProvider.notifier)
+        .getLanguageDisplayName(context, language);
+
+    return [
+      [
+        entry('Languages', l.mineLanguageSettings, languageName,
+            () => open(const LanguageSettingsPage())),
+        entry('Grid2x2', l.widgetManagement, l.widgetManagementDesc,
+            () => open(const WidgetManagementPage())),
+      ],
+      [
+        entry('Lock', l.appLockTitle, l.appLockDesc,
+            () => open(const AppLockSettingsPage())),
+      ],
+    ];
   }
 
   Widget _keypadHeightRow(AppLocalizations l) {

@@ -1218,7 +1218,7 @@ final class LocalAgentTools {
       if (l10n case final labels?)
         'settingsPath': [
           labels.tabMine,
-          labels.automation,
+          labels.smartBilling,
           labels.mineRecurringTransactions
         ],
       'truncated': rows.length > _maximumRecurringTransactions,

@@ -12,34 +12,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('月初七天、跨年结账与预算提醒互不影响', () async {
+  test('跨年结账与预算提醒互不影响', () async {
     final prefs = await SharedPreferences.getInstance();
-    expect(HomeReminderPolicy(DateTime(2026, 10, 7), prefs).monthly, isTrue);
-    expect(HomeReminderPolicy(DateTime(2026, 10, 8), prefs).monthly, isFalse);
     expect(invitationYear(DateTime(2026, 12, 15), 1), isNull);
     await prefs.setInt(AnnualReminder.legacyKey, 2026);
-    final january = HomeReminderPolicy(DateTime(2027, 1, 7), prefs);
-    expect(invitationYear(january.now, 1), 2026);
+    final january = HomeReminderPolicy(prefs);
+    expect(invitationYear(DateTime(2027, 1, 7), 1), 2026);
     expect(AnnualReminder(prefs, 'local').dismissed(2026), isTrue);
-    expect(january.monthly, isTrue);
-    await january.dismissMonthly();
-    expect(HomeReminderPolicy(DateTime(2027, 1, 7), prefs).monthly, isFalse);
-    expect(HomeReminderPolicy(DateTime(2027, 2, 1), prefs).monthly, isTrue);
     expect(january.budget, isTrue);
     await january.dismissBudget();
-    expect(HomeReminderPolicy(DateTime(2028, 1), prefs).budget, isFalse);
+    expect(HomeReminderPolicy(prefs).budget, isFalse);
     expect(prefs.getInt('annual_report_reminder_dismissed'), 2026);
-    expect(prefs.getString('last_month_reminder_dismissed'), '2027-1');
     expect(prefs.getBool('budget_setup_hint_dismissed'), isTrue);
   });
 
   for (final scale in [1.0, 1.4]) {
-    testWidgets('小屏提醒保留查看临时关闭与主动关闭的不同语义 $scale', (tester) async {
+    testWidgets('月初不展示月报分享，预算可独立关闭 $scale', (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final months = <DateTime>[];
       final years = <int>[];
       var budgetVisits = 0;
       final container = ProviderContainer(overrides: [
@@ -63,7 +55,6 @@ void main() {
                     body: HomeReminders(
                         key: ValueKey(instance),
                         now: DateTime(2027, 1, 5),
-                        onMonthly: months.add,
                         onAnnual: years.add,
                         onBudget: () => budgetVisits++)))));
         await tester.pumpAndSettle();
@@ -73,16 +64,10 @@ void main() {
       final l10n =
           AppLocalizations.of(tester.element(find.byType(HomeReminders)));
       expect(find.text(l10n.budgetSetupAction), findsNothing);
-      expect(find.text(l10n.homeLastMonthReportView), findsOneWidget);
-
+      expect(find.byType(BeeStatus), findsNothing);
       await open(1, TargetPlatform.iOS);
-      expect(find.byType(BeeStatus), findsNWidgets(2));
-      await tester.tap(find.text(l10n.homeLastMonthReportView).first);
-      await tester.pumpAndSettle();
-      // 自定义每月10日起算：1月5日属于12月，查看其前一个月11月。
-      expect(months, [DateTime(2026, 11)]);
-      var prefs = await SharedPreferences.getInstance();
-      expect(prefs.containsKey(HomeReminderPolicy.monthlyKey), isFalse);
+      expect(find.byType(BeeStatus), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
       expect(years, isEmpty);
       expect(prefs.containsKey(AnnualReminder.legacyKey), isFalse);
       await tester.tap(find.text(l10n.budgetSetupAction));
@@ -90,16 +75,15 @@ void main() {
       expect(budgetVisits, 1);
       expect(find.byType(BeeStatus), findsOneWidget);
       await open(2, TargetPlatform.iOS);
-      expect(find.byType(BeeStatus), findsNWidgets(2));
+      expect(find.byType(BeeStatus), findsOneWidget);
       final close =
           MaterialLocalizations.of(tester.element(find.byType(HomeReminders)))
               .closeButtonTooltip;
       await tester.tap(find.byTooltip(close).first);
       await tester.pumpAndSettle();
-      prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(HomeReminderPolicy.monthlyKey), '2027-1');
+      expect(prefs.getBool(HomeReminderPolicy.budgetKey), isTrue);
       await open(3, TargetPlatform.iOS);
-      expect(find.byType(BeeStatus), findsOneWidget);
+      expect(find.byType(BeeStatus), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });

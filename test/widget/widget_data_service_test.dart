@@ -570,6 +570,25 @@ void main() {
   });
 
   group('gatherRecent', () {
+    test('小组件批量检查可见垫付，只计同账本的到账和退款，即使它们不在最近几笔内', () async {
+      await db.customStatement("""
+        INSERT INTO transactions(ledger_id,type,amount,currency_code,happened_at,
+          sync_id,financial_details_json,exclude_from_stats,exclude_from_budget) VALUES
+        (1,'expense',10,'CNY',1600000050,'a','{"reimbursable":true}',0,0),
+        (1,'expense',10,'CNY',1600000040,'b','{"reimbursable":true}',0,0),
+        (1,'income',7,'CNY',1600000030,'r1','{"settlement_kind":"reimbursement_receipt","original_transaction_id":"a"}',0,0),
+        (1,'income',3,'CNY',1600000020,'r2','{"settlement_kind":"refund","original_transaction_id":"a"}',0,0),
+        (1,'income',4,'CNY',1600000010,'r3','{"settlement_kind":"reimbursement_receipt","original_transaction_id":"b"}',0,0),
+        (2,'income',6,'CNY',1600000000,'r4','{"settlement_kind":"refund","original_transaction_id":"b"}',0,0)
+        """);
+      final items = await WidgetDataService.gatherRecent(
+          repository: repo, ledgerId: 1, limit: 2);
+      expect(items.map((i) => i.transaction.syncId), ['a', 'b']);
+      expect(items.map((i) => i.advanceClosed), [true, false]);
+      final receipts = await repo.getSettlementReceipts(items.first.transaction);
+      expect(receipts.map((t) => t.syncId), ['r2', 'r1']);
+    });
+
     test('拼上分类(支出)与转入转出账户(转账)', () async {
       final cat = await repo.createCategory(
           name: '餐饮', kind: 'expense', icon: 'fastfood');

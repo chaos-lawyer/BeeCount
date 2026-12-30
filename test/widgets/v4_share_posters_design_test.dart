@@ -9,7 +9,7 @@ import 'package:beecount/services/export/share_poster_data_service.dart';
 import 'package:beecount/pages/report/annual/bindings/annual_poster_projection.dart';
 import 'package:beecount/pages/shared/sharing/bindings/app_promo_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/ledger_summary_poster.dart';
-import 'package:beecount/pages/shared/sharing/bindings/month_summary_poster.dart';
+import 'package:beecount/pages/shared/sharing/bindings/custom_range_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/transaction_receipt.dart';
 import 'package:beecount/pages/shared/sharing/bindings/user_profile_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/year_summary_poster.dart';
@@ -93,8 +93,11 @@ void main() {
         SharePosterDataService(repo, clock: () => DateTime(2026, 10, 25));
     final year = (await t.runAsync(
         () => service.calculateYearSummary(ledgerId: ledger!, year: 2026)))!;
-    final month = (await t.runAsync(() => service.calculateMonthSummary(
-        ledgerId: ledger!, year: 2026, month: 10)))!;
+    final range = (await t.runAsync(() => service.calculateCustomRangeSummary(
+        ledgerId: ledger!,
+        start: DateTime(2026, 10, 20),
+        endInclusive: DateTime(2026, 10, 21),
+        title: '10.20 - 10.21')))!;
     final book = (await t
         .runAsync(() => service.calculateLedgerSummary(ledgerId: ledger!)))!;
     final profile = (await t
@@ -108,7 +111,8 @@ void main() {
         .map((x) => x.toJson())
         .toList();
     expect(year.totalExpense, closeTo(85.2, .001));
-    expect(month.totalIncome, 1200);
+    expect(range.totalIncome, 1200);
+    expect(range.recordCount, 2);
     expect(year.recordCount, 3);
     expect(book.balance, closeTo(1114.8, .001));
     final l = AppLocalizationsZh(), key = GlobalKey();
@@ -135,8 +139,8 @@ void main() {
       'profile': UserProfilePoster(
           data: profile, l10n: l, primaryColor: const Color(0xfffacb16)),
       'app': AppPromoPoster(l10n: l, primaryColor: const Color(0xfffacb16)),
-      'month': MonthSummaryPoster(
-          data: month, primaryColor: const Color(0xfffacb16)),
+      'custom':
+          CustomRangePoster(data: range, primaryColor: const Color(0xfffacb16)),
       'year': YearSummaryPoster(
           data: year, primaryColor: const Color(0xfffacb16), hideIncome: true),
       'ledger': LedgerSummaryPoster(
@@ -177,8 +181,12 @@ void main() {
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       expect(boundary.size.width, entry.key == 'receipt' ? 320 : 750);
-      if (['profile', 'app', 'month', 'year', 'ledger'].contains(entry.key)) {
+      if (['profile', 'app', 'custom', 'year', 'ledger'].contains(entry.key)) {
         expect(boundary.size.height, 1334);
+      }
+      if (entry.key == 'custom') {
+        expect(find.text(range.customTitle), findsOneWidget);
+        expect(find.text(l.v4InsightsCustomPosterSubtitle), findsOneWidget);
       }
       if (entry.key == 'receipt') {
         expect(find.text('−\$12.00'), findsOneWidget);

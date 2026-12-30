@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:beecount_ui/beecount_ui.dart';
@@ -20,6 +21,42 @@ final ledgerCoverPickerProvider =
           requestFullMetadata: false,
         ));
 
+/// A draft with null bytes restores the default artwork. A null draft leaves
+/// the existing image untouched.
+class LedgerCoverDraft {
+  const LedgerCoverDraft(this.bytes);
+  final Uint8List? bytes;
+
+  Future<void> save(ProviderContainer container, Ledger ledger) async {
+    await container.read(ledgerCoverStoreProvider).save(ledger, bytes);
+    container.invalidate(ledgerCoverProvider(ledger));
+    // The home card may already be watching the renamed ledger row.
+    if (container.read(currentLedgerIdProvider) == ledger.id) {
+      final active = container.read(currentLedgerProvider).valueOrNull;
+      if (active != null && active.id == ledger.id && active != ledger) {
+        container.invalidate(ledgerCoverProvider(active));
+      }
+    }
+  }
+}
+
+ImageProvider? ledgerCoverPreviewImage(LedgerCoverDraft? draft, File? file) {
+  if (draft != null) {
+    final bytes = draft.bytes;
+    return bytes == null ? null : MemoryImage(bytes);
+  }
+  return file == null ? null : FileImage(file);
+}
+
+Future<LedgerCoverDraft?> pickLedgerCover(BuildContext context, Ledger ledger,
+        {LedgerCoverDraft? initial, String? name}) =>
+    showBeeSheet<LedgerCoverDraft>(
+      context,
+      title: AppLocalizations.of(context).ledgerCoverTitle,
+      child:
+          _CoverEditor(ledger, initial: initial, name: name, deferSave: true),
+    );
+
 Future<void> showLedgerCoverEditor(BuildContext context, Ledger ledger) =>
     showBeeSheet<void>(
       context,
@@ -28,16 +65,19 @@ Future<void> showLedgerCoverEditor(BuildContext context, Ledger ledger) =>
     );
 
 class _CoverEditor extends ConsumerStatefulWidget {
-  const _CoverEditor(this.ledger);
+  const _CoverEditor(this.ledger,
+      {this.initial, this.name, this.deferSave = false});
   final Ledger ledger;
+  final LedgerCoverDraft? initial;
+  final String? name;
+  final bool deferSave;
 
   @override
   ConsumerState<_CoverEditor> createState() => _CoverEditorState();
 }
 
 class _CoverEditorState extends ConsumerState<_CoverEditor> {
-  Uint8List? _draft;
-  bool _reset = false;
+  late LedgerCoverDraft? _draft = widget.initial;
   bool _busy = false;
 
   Future<void> _pick() async {
@@ -48,10 +88,7 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
       if (photo == null || !mounted) return;
       final bytes = await store.prepare(photo);
       if (!mounted) return;
-      setState(() {
-        _draft = bytes;
-        _reset = false;
-      });
+      setState(() => _draft = LedgerCoverDraft(bytes));
     } catch (_) {
       if (mounted) {
         showBeeToast(context, AppLocalizations.of(context).ledgerCoverReadError,
@@ -63,12 +100,16 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
   }
 
   Future<void> _save() async {
-    final ledger = widget.ledger;
+    final draft = _draft;
+    if (draft == null) return;
+    if (widget.deferSave) {
+      Navigator.pop(context, draft);
+      return;
+    }
     final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
-      await container.read(ledgerCoverStoreProvider).save(ledger, _draft);
-      container.invalidate(ledgerCoverProvider(ledger));
+      await draft.save(container, widget.ledger);
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) {
@@ -84,36 +125,29 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
     final l = AppLocalizations.of(context);
     final ledger = widget.ledger;
     final current = ref.watch(ledgerCoverProvider(ledger));
-    final file = current.valueOrNull;
-    final ImageProvider? image = _draft != null
-        ? MemoryImage(_draft!)
-        : !_reset && file != null
-            ? FileImage(file)
-            : null;
-    final active = ref.watch(currentLedgerIdProvider) == ledger.id;
-    final changed = _draft != null || (_reset && file != null);
-    final ready = !_busy && !current.isLoading && active;
+    final image = ledgerCoverPreviewImage(_draft, current.valueOrNull);
+    final ready = !_busy && !current.isLoading;
+    final changed = _draft != widget.initial &&
+        (_draft?.bytes != null ||
+            widget.initial?.bytes != null ||
+            current.valueOrNull != null);
+    final name = widget.name?.trim();
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Flexible(
         child: SingleChildScrollView(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(translateLedgerName(context, ledger.name),
+            Text(
+                translateLedgerName(
+                    context, name == null || name.isEmpty ? ledger.name : name),
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(l.ledgerCoverHint,
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
-            if (active)
-              IgnorePointer(
-                child: HomeOverview(
-                  showIdentity: false,
-                  coverPreview: (image: image),
-                  actions: const [],
-                  onLedgerTap: () {},
-                  onMonthTap: () {},
-                ),
-              ),
+            IgnorePointer(
+              child: LedgerCoverPreview(ledger: ledger, image: image),
+            ),
             const SizedBox(height: 16),
             BeeButton(
               key: const ValueKey('ledger-cover-pick'),
@@ -128,10 +162,8 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
                 label: l.ledgerCoverReset,
                 kind: BeeButtonKind.quiet,
                 onPressed: ready
-                    ? () => setState(() {
-                          _draft = null;
-                          _reset = true;
-                        })
+                    ? () =>
+                        setState(() => _draft = const LedgerCoverDraft(null))
                     : null,
               ),
           ]),
@@ -148,7 +180,7 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
         Expanded(
             child: BeeButton(
           key: const ValueKey('ledger-cover-save'),
-          label: l.commonSave,
+          label: widget.deferSave ? l.commonConfirm : l.commonSave,
           loading: _busy,
           onPressed: ready && changed ? _save : null,
         )),

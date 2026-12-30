@@ -62,14 +62,8 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
                     onMore: () => _showLocalLedgerActions(context, ledger),
                     onBudget: () => _showLocalLedgerActions(context, ledger,
                         initialAction: 'budget'),
-                    onEdit: ledger.myRole == 'owner'
-                        ? () => _showLocalLedgerActions(context, ledger,
-                            initialAction: 'edit')
-                        : null,
-                    onMembers: beeCloud && ledger.isShared
-                        ? () => _showLocalLedgerActions(context, ledger,
-                            initialAction: 'members')
-                        : null))),
+                    onEdit: () => _showLocalLedgerActions(context, ledger,
+                        initialAction: 'edit')))),
           ],
           if (remote.isNotEmpty || remoteAsync.hasError) ...[
             _ledgerSection(l.ledgersRemote, '${remote.length}',

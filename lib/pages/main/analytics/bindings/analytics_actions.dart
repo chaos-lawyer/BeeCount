@@ -11,6 +11,13 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   DateTime get _latestPeriod =>
       labelForDate(DateTime.now(), ref.read(currentMonthStartDayProvider));
 
+  bool get _canGoPrevious {
+    final selected = ref.read(selectedMonthProvider);
+    return _scope == 'month'
+        ? DateTime(selected.year, selected.month).isAfter(DateTime(2000))
+        : _scope == 'year' && selected.year > 2000;
+  }
+
   bool get _canGoNext {
     if (_scope == 'all' || _scope == 'custom') return false;
     final selected = ref.read(selectedMonthProvider), latest = _latestPeriod;
@@ -47,8 +54,9 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   }
 
   void _movePeriod(int delta) {
-    if (_scope == 'all' || _scope == 'custom' || (delta > 0 && !_canGoNext)) {
-      return;
+    if (delta > 0 ? !_canGoNext : !_canGoPrevious) return;
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      HapticFeedback.selectionClick();
     }
     final selected = ref.read(selectedMonthProvider);
     ref.read(selectedMonthProvider.notifier).state = _scope == 'year'
@@ -83,6 +91,7 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   }
 
   Future<void> _share() async {
+    if (_scope == 'month') return;
     final l = AppLocalizations.of(context),
         id = ref.read(currentLedgerIdProvider),
         month = ref.read(selectedMonthProvider);
@@ -91,20 +100,12 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
       return;
     }
     try {
-      final range = _scope == 'custom'
-          ? (_customRange ?? defaultCustomRange())
-          : null;
+      final range =
+          _scope == 'custom' ? (_customRange ?? defaultCustomRange()) : null;
       await SharePosterService.showDynamicPosterPreview(context, ref,
-          type: _scope == 'month'
-              ? 'month'
-              : _scope == 'year'
-                  ? 'year'
-                  : _scope == 'custom'
-                      ? 'custom'
-                      : 'ledger',
+          type: _scope == 'year' || _scope == 'custom' ? _scope : 'ledger',
           ledgerId: id,
-          year: (_scope == 'all' || _scope == 'custom') ? null : month.year,
-          month: _scope == 'month' ? month.month : null,
+          year: _scope == 'year' ? month.year : null,
           customStart: range?.start,
           customEnd: range?.end);
     } catch (e) {

@@ -13,6 +13,7 @@ import '../../../cloud/sync/sync_engine.dart';
 import '../../../data/db.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
+import '../../../styles/tokens.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../shared/selectors/ledger_selector_dialog.dart';
 import 'cloud_rule_editor.dart';
@@ -169,6 +170,9 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final hidden = ref.watch(hideAmountsProvider);
+    final expenseColor = BeeTokens.expenseColor(context, ref);
+    final incomeColor = BeeTokens.incomeColor(context, ref);
     final int id = selected ?? ref.watch(currentLedgerIdProvider);
     final data = ref.watch(cloudRuleBookProvider(id));
     final cached = ref.watch(cachedCloudRuleBookProvider(id)).asData?.value;
@@ -289,10 +293,15 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
                           row.config['frequency'] as String),
                       row.config['interval'] as int),
                   icon: const BeeLineIcon('Repeat2'),
-                  amount: Text([
+                  amount: Text(hidden ? '••••' : [
                     row.tx['amount'],
                     activeBook.currencyFor(row.tx),
-                  ].where((value) => value != null).join(' ')),
+                  ].where((value) => value != null).join(' '),
+                      style: TextStyle(color: hidden ? null : switch (row.tx['tx_type']) {
+                        'expense' => expenseColor,
+                        'income' => incomeColor,
+                        _ => null,
+                      })),
                   note: row.displayNote,
                   enabled: row.status == 'active' || row.status == 'executing',
                   toggleLabel: l.recurringTransactionTitle,

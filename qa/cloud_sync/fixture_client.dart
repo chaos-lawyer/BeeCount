@@ -83,6 +83,9 @@ class FixtureCloud {
 
   Future<dynamic> get(String path) => _http('GET', path, token: _webToken);
 
+  Future<dynamic> patch(String path, Map<String, dynamic> body) =>
+      _http('PATCH', path, token: _webToken, body: body);
+
   Future<dynamic> _http(String method, String path,
       {String? token, Map<String, dynamic>? body}) async {
     if (!path.startsWith('/api/v1/')) throw ArgumentError.value(path, 'path');

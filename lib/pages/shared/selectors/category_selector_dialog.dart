@@ -41,6 +41,7 @@ Future<Category?> showCategorySelector(
   int? ledgerId,
   bool expandChildrenByDefault = false,
   bool onlyTopLevel = false,
+  bool forRecording = false,
   CategoryFilterCallback? categoryFilter,
   String? title,
   Map<int, int>? transactionCounts,
@@ -62,6 +63,7 @@ Future<Category?> showCategorySelector(
       ledgerId: ledgerId,
       expandChildrenByDefault: expandChildrenByDefault,
       onlyTopLevel: onlyTopLevel,
+      forRecording: forRecording,
       categoryFilter: categoryFilter,
       title: title,
       transactionCounts: transactionCounts,
@@ -83,6 +85,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
   final int? ledgerId;
   final bool expandChildrenByDefault;
   final bool onlyTopLevel;
+  final bool forRecording;
   final CategoryFilterCallback? categoryFilter;
   final String? title;
   final Map<int, int>? transactionCounts;
@@ -102,6 +105,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
     this.ledgerId,
     this.expandChildrenByDefault = false,
     this.onlyTopLevel = false,
+    this.forRecording = false,
     this.categoryFilter,
     this.title,
     this.transactionCounts,
@@ -131,6 +135,7 @@ class _CategorySelectorDialogState
       loadCategorySelectorData(ref.read(repositoryProvider),
           ledgerId: widget.ledgerId,
           onlyTopLevel: widget.onlyTopLevel,
+          forRecording: widget.forRecording,
           showTransactionCount: widget.showTransactionCount,
           categoryFilter: widget.categoryFilter);
 
@@ -146,6 +151,7 @@ class _CategorySelectorDialogState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.ledgerId != widget.ledgerId ||
         oldWidget.onlyTopLevel != widget.onlyTopLevel ||
+        oldWidget.forRecording != widget.forRecording ||
         oldWidget.showTransactionCount != widget.showTransactionCount ||
         oldWidget.categoryFilter != widget.categoryFilter) {
       _future = _load();

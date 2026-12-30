@@ -135,102 +135,8 @@ class SharePosterDataService {
     );
   }
 
-  /// 计算月度总结海报数据
-  Future<MonthSummaryPosterData> calculateMonthSummary({
-    required int ledgerId,
-    required int year,
-    required int month,
-  }) async {
-    // 时间范围:按账本起始日的记账周期 [当月sd日, 次月sd日)。
-    // startDate 的 year/month 与标签一致,可直接作 monthlyTotals 的标签参数。
-    final ledger = await repository.getLedgerById(ledgerId);
-    final sd = (ledger?.monthStartDay ?? 1).clamp(1, 28);
-    final range = periodForLabel(year, month, sd);
-    final startDate = range.start;
-    final endDate = range.end;
-
-    // 上月标签(用于计算环比,monthlyTotals 标签语义)
-    final prevMonthStart = DateTime(year, month - 1, 1);
-
-    // 1. 计算本月收入和支出
-    final (totalIncome, totalExpense) = await repository.monthlyTotals(
-      ledgerId: ledgerId,
-      month: startDate,
-    );
-
-    // 2. 计算上月支出(用于环比)
-    double? expenseChangeRate;
-    try {
-      final (_, prevExpense) = await repository.monthlyTotals(
-        ledgerId: ledgerId,
-        month: prevMonthStart,
-      );
-
-      if (prevExpense > 0) {
-        expenseChangeRate = (totalExpense - prevExpense) / prevExpense;
-      }
-    } catch (e) {
-      // 如果获取上月数据失败,忽略环比
-      expenseChangeRate = null;
-    }
-
-    // 3. 获取本月的记账笔数
-    final monthTransactions = await repository.getTransactionsByLedgerInRange(
-      ledgerId: ledgerId,
-      start: startDate,
-      end: endDate,
-    );
-    final recordCount = monthTransactions.length;
-
-    // 4. 计算TOP分类
-    final expenseCategories = await repository.totalsByTopCategory(
-      ledgerId: ledgerId,
-      type: 'expense',
-      start: startDate,
-      end: endDate,
-    );
-
-    final incomeCategories = await repository.totalsByTopCategory(
-      ledgerId: ledgerId,
-      type: 'income',
-      start: startDate,
-      end: endDate,
-    );
-
-    // 转换为CategoryTotal并计算占比
-    final topExpenseCategories = _convertToCategoryTotals(
-      expenseCategories.take(3).toList(),
-      totalExpense,
-    );
-
-    final topIncomeCategories = _convertToCategoryTotals(
-      incomeCategories.take(3).toList(),
-      totalIncome,
-    );
-
-    // 5. 计算日均支出
-    final elapsedDays = elapsedReportDays(range, now: _today);
-    final avgDailyExpense = elapsedDays > 0 ? totalExpense / elapsedDays : 0.0;
-
-    // 6. 计算结余
-    final balance = totalIncome - totalExpense;
-
-    return MonthSummaryPosterData(
-      year: year,
-      month: month,
-      recordCount: recordCount,
-      totalIncome: totalIncome,
-      totalExpense: totalExpense,
-      topExpenseCategories: topExpenseCategories,
-      topIncomeCategories: topIncomeCategories,
-      avgDailyExpense: avgDailyExpense,
-      balance: balance,
-      expenseChangeRate: expenseChangeRate,
-    );
-  }
-
   /// 计算自定义时间区间总结海报数据（[start], [endInclusive] 均为本地日期，含两端）
-  Future<MonthSummaryPosterData> calculateCustomRangeSummary({
+  Future<CustomRangePosterData> calculateCustomRangeSummary({
     required int ledgerId,
     required DateTime start,
     required DateTime endInclusive,
@@ -284,9 +190,7 @@ class SharePosterDataService {
     final avgDailyExpense = elapsedDays > 0 ? totalExpense / elapsedDays : 0.0;
     final balance = totalIncome - totalExpense;
 
-    return MonthSummaryPosterData(
-      year: clampedStart.year,
-      month: clampedStart.month,
+    return CustomRangePosterData(
       recordCount: recordCount,
       totalIncome: totalIncome,
       totalExpense: totalExpense,

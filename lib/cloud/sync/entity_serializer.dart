@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../data/db.dart';
+import '../../data/ledger_category_preferences.dart';
 import '../../utils/credit_card_statement.dart';
 
 /// 实体序列化工具
@@ -194,6 +195,7 @@ class EntitySerializer {
       'ledgerName': ledger.name,
       'currency': ledger.currency,
       'monthStartDay': ledger.monthStartDay,
+      'categoryPreferences': LedgerCategoryPreferences.fromLedger(ledger).toJson(),
     };
   }
 

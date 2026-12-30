@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:beecount_ui/beecount_ui.dart';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/ledger_category_preferences.dart';
 import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/recording_category_usage.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -286,6 +287,31 @@ void main() {
     });
   }
 
+  for (final brightness in Brightness.values) {
+    recordingTest('安卓记账金额区分收支并响应配色 $brightness', (tester) async {
+      await open(tester,
+          platform: TargetPlatform.android, brightness: brightness);
+      await key(tester, '5');
+      final amount = find.byKey(const ValueKey('recording-amount'));
+      final container =
+          ProviderScope.containerOf(tester.element(amount), listen: false);
+      void check(BeeTransactionKind kind, bool incomeIsRed) {
+        expect(
+            tester.widget<Text>(amount).style?.color,
+            beeTransactionColor(tester.element(amount), kind,
+                incomeIsRed: incomeIsRed));
+      }
+
+      check(BeeTransactionKind.expense, true);
+      container.read(incomeExpenseColorSchemeProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      check(BeeTransactionKind.expense, false);
+      await tester.tap(find.text('收入'));
+      await tester.pumpAndSettle();
+      check(BeeTransactionKind.income, false);
+    });
+  }
+
   recordingTest('分类动效：150 毫秒内的本地查询不闪现进度圈', (tester) async {
     await tester
         .pumpWidget(const MaterialApp(home: RecordingDelayedProgress()));
@@ -458,6 +484,60 @@ void main() {
     final row = (await db.select(db.transactions).get()).single;
     expect(row.categoryId, foodId);
     expect(row.amount, 8);
+  });
+
+  recordingTest('账本分类控制默认选择，换账本恢复全局，停用父类后不显示子类', (tester) async {
+    await repo.createLedger(name: '家庭账本');
+    final all = await repo.getAllCategories();
+    final food = all.singleWhere((c) => c.id == foodId);
+    final travel = all.singleWhere((c) => c.name == '交通');
+    await saveLedgerCategoryPreferences(repo, 1, LedgerCategoryPreferences(
+        disabled: [food.syncId!], order: [travel.syncId!]));
+    await open(tester, platform: TargetPlatform.android);
+    int? selected() => tester
+        .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+        .categoryId;
+    expect(selected(), travel.id);
+    expect(find.byKey(ValueKey('recording-category-$foodId')), findsNothing);
+    await openLedgerPicker(tester, '日常生活');
+    await tester.tap(find.text('家庭账本'));
+    await tester.pumpAndSettle();
+    expect(selected(), foodId);
+    expect(find.byKey(ValueKey('recording-category-$foodId')), findsOneWidget);
+  });
+
+  recordingTest('停用分类仍可编辑旧账单的备注且不改变原子分类', (tester) async {
+    final id = await repo.addTransaction(ledgerId: 1, type: 'expense',
+        amount: 12, categoryId: lunchId, happenedAt: DateTime(2026));
+    final food = (await repo.getCategoryById(foodId))!;
+    await saveLedgerCategoryPreferences(repo, 1,
+        LedgerCategoryPreferences(disabled: [food.syncId!]));
+    await open(tester, page: TransactionEditorPage(
+        initialKind: 'expense', editingTransactionId: id,
+        initialCategoryId: lunchId, initialAmount: 12));
+    expect(find.byKey(ValueKey('recording-category-$foodId')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('recording-note')));
+    await tester.enterText(find.byKey(const ValueKey('recording-note')), '新备注');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.note, '新备注');
+    expect(saved.categoryId, lunchId);
+  });
+
+  recordingTest('复制时不能沿用已停用的子分类', (tester) async {
+    final food = (await repo.getCategoryById(foodId))!;
+    await saveLedgerCategoryPreferences(repo, 1,
+        LedgerCategoryPreferences(disabled: [food.syncId!]));
+    await open(tester, platform: TargetPlatform.android, page: TransactionEditorPage(
+        initialKind: 'expense', isCopy: true,
+        initialCategoryId: lunchId, initialAmount: 12));
+    expect(tester.widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+        .categoryId, isNull);
+    expect(tester.widget<FilledButton>(
+        find.byKey(const ValueKey('recording-save'))).onPressed, isNull);
   });
 
   recordingTest('安卓默认分类按本账本的使用次数排序，换账本重新选取', (tester) async {
@@ -2135,8 +2215,20 @@ void main() {
     expect(DateTime.now().difference(initial).abs(),
         lessThan(const Duration(minutes: 1)));
     final date = find.byKey(const ValueKey('recording-date'));
-    await tester.drag(date, const Offset(0, -84));
+    final bounds = tester.getRect(date);
+    final label = find.descendant(of: date, matching: find.byType(Text));
+    final y = tester.getCenter(label).dy;
+    final finger = await tester.startGesture(bounds.center);
+    await finger.moveBy(const Offset(0, -84));
+    await tester.pump();
+    expect(state.modeDraft.date, initial);
+    expect(tester.getRect(date), bounds);
+    expect(tester.getCenter(label).dy, lessThan(y));
+    await finger.up();
+    await tester.pump();
+    expect(tester.getCenter(label).dy, greaterThan(y));
     await tester.pumpAndSettle();
+    expect(tester.getCenter(label).dy, y);
     expect(state.modeDraft.date, initial.copyWith(day: initial.day + 1));
     expect(find.descendant(of: date, matching: find.textContaining('明天')),
         findsOneWidget);
@@ -3786,7 +3878,13 @@ void main() {
     expect(draftAccount(tester), wallet);
     final field = find.byKey(const ValueKey('recording-account'));
     for (final (dy, target) in [(-84.0, bank), (-84.0, cash), (-84.0, loan), (84.0, cash)]) {
+      final y = tester.getCenter(field).dy;
       await tester.drag(field, Offset(0, dy));
+      await tester.pump();
+      final control = tester.widget<RecordingAccountControl>(field);
+      expect(control.label, {bank: '银行卡', cash: '零钱', loan: '贷款'}[target]);
+      final text = find.descendant(of: field, matching: find.text(control.label));
+      expect((tester.getCenter(text).dy - y).sign, -dy.sign);
       await tester.pumpAndSettle();
       expect(draftAccount(tester), target);
     }
