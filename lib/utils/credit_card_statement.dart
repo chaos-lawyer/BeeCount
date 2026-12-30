@@ -60,6 +60,11 @@ class CreditBillingCycle {
       DateTime(endExclusive.year, endExclusive.month, endExclusive.day - 1);
 }
 
+/// 本期银行出账金额和手动还清状态独立于流水，也可分别撤销。
+typedef CreditStatementAdjustment = ({int? amountMinor, bool confirmedPaid});
+const CreditStatementAdjustment noStatementAdjustment =
+    (amountMinor: null, confirmedPaid: false);
+
 /// 信用卡本期账单派生摘要（纯派生，无 DB Schema 变更）。
 class CreditCardStatement {
   const CreditCardStatement({
@@ -75,6 +80,8 @@ class CreditCardStatement {
     required this.totalTransactionCount,
     this.payments = const [],
     this.lastRepaymentAt,
+    this.adjustment = noStatementAdjustment,
+    this.previousAdjustedRemaining,
   });
 
   final int accountId;
@@ -114,12 +121,22 @@ class CreditCardStatement {
   /// 本期消费总额 = 普通消费 + 取现/转出。
   double get cycleExpense => _cleanZero(normalExpense + cashOutExpense);
 
-  /// 本期应还 = max(0, 上期结转 + 本期消费 − 本期退款 − 周期内还款)。
-  double get statementDue {
+  /// 流水估算 = max(0, 上期结转 + 本期消费 − 本期退款 − 周期内还款)。
+  double get estimatedDue {
     final raw = carryoverSigned + cycleExpense - refund - repayment;
     if (raw <= 1e-9) return 0.0;
     return _cleanZero(raw);
   }
+
+  final CreditStatementAdjustment adjustment;
+  bool get hasActualAmount => adjustment.amountMinor != null;
+  bool get confirmedPaid => adjustment.confirmedPaid;
+  bool get hasStatement => hasHistory || adjustment != noStatementAdjustment;
+  double get statementDue =>
+      hasActualAmount ? adjustment.amountMinor! / 100 : estimatedDue;
+
+  /// 仅用于跨出账日的上期逾期提醒，不带入本期余额。
+  final double? previousAdjustedRemaining;
 
   /// Kept separate from statementDue: repayments never rewrite the
   /// closing snapshot or the next cycle's opening balance.
@@ -132,10 +149,20 @@ class CreditCardStatement {
       lastRepaymentAt != null &&
       !lastRepaymentAt!.isBefore(cycle.statementDate);
 
-  double get paidAfterStatement => math.min(
-      statementDue, payments.fold<int>(0, (n, p) => n + p.appliedMinor) / 100);
-  double get remainingDue => _cleanZero(statementDue - paidAfterStatement);
+  int get _appliedMinor => payments.fold<int>(0, (n, p) => n + p.appliedMinor);
+  double get paidAfterStatement => math.min(statementDue, _appliedMinor / 100);
+  double get remainingDue {
+    if (confirmedPaid) return 0;
+    final amount = adjustment.amountMinor;
+    if (amount != null) return math.max(0, amount - _appliedMinor) / 100;
+    return _cleanZero(statementDue - paidAfterStatement);
+  }
+
   bool get isPaidOff => remainingDue <= 0.005;
+
+  /// 已录入银行金额时，部分还款后仍按实际剩余提醒。
+  bool get skipReminder =>
+      isPaidOff || (!hasActualAmount && hasRepaymentSinceStatement);
 
   /// 是否包含需要单独标注的取现/转出。
   bool get hasCashOut => cashOutExpense > 0.005;
@@ -263,7 +290,7 @@ CreditBillingCycle resolveLatestCreditBillingCycle({
 
 /// 纯函数：根据期初余额与流水列表计算单卡本期账单摘要。
 ///
-/// 当账户无任何有效历史流水时返回 `null`（UI 回退展示总欠款）。
+/// 当账户无有效历史流水且无本期或上期校准时返回 `null`。
 CreditCardStatement? computeCreditCardStatementFromRows({
   required int accountId,
   required double initialBalance,
@@ -273,6 +300,7 @@ CreditCardStatement? computeCreditCardStatementFromRows({
   required Iterable<CreditCardTxEntry> transactions,
   String? accountSyncId,
   int? Function(String key)? readAppliedMinor,
+  CreditStatementAdjustment Function(DateTime statementDate)? readAdjustment,
   required DateTime now,
 }) {
   final cycle = resolveLatestCreditBillingCycle(
@@ -282,6 +310,39 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     now: now,
   );
   final todayEndExclusive = DateTime(now.year, now.month, now.day + 1);
+  final adjustment =
+      readAdjustment?.call(cycle.statementDate) ?? noStatementAdjustment;
+  final previousDate = clampCreditCalendarDay(
+      cycle.statementDate.year, cycle.statementDate.month - 1, billingDay);
+  final previous = readAdjustment?.call(previousDate) ?? noStatementAdjustment;
+  int? previousMinor = previous.confirmedPaid ? 0 : previous.amountMinor;
+
+  StatementPayment? paymentFor(CreditCardTxEntry tx, DateTime date) {
+    final maximum = (tx.amount * 100).round();
+    if (maximum <= 0) return null;
+    final key = [
+      'cc_applied',
+      accountSyncId ?? accountId,
+      date.toIso8601String(),
+      rule.storageValue,
+      tx.ledgerId,
+      tx.syncId ?? tx.id,
+      tx.type,
+      tx.accountId,
+      tx.toAccountId,
+      tx.happenedAt.millisecondsSinceEpoch,
+      maximum
+    ].join('/');
+    final custom = readAppliedMinor?.call(key);
+    return StatementPayment(
+        entry: tx,
+        key: key,
+        appliedMinor: custom != null && custom >= 0 && custom <= maximum
+            ? custom
+            : tx.isRepayment
+                ? maximum
+                : 0);
+  }
 
   final payments = <StatementPayment>[];
   DateTime? lastRepaymentAt;
@@ -324,6 +385,12 @@ CreditCardStatement? computeCreditCardStatementFromRows({
         openingDelta += tx.amount;
       }
     } else if (at.isBefore(cycle.endExclusive)) {
+      if (previousMinor != null &&
+          previousMinor > 0 &&
+          ((isTo && tx.isRepayment) || (isFrom && tx.type == 'income'))) {
+        final applied = paymentFor(tx, previousDate)?.appliedMinor ?? 0;
+        previousMinor = math.max(0, previousMinor - applied);
+      }
       if (isFrom) {
         if (tx.type == 'expense') {
           normalExpense += tx.amount;
@@ -338,37 +405,18 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     } else if (at.isBefore(todayEndExclusive)) {
       if (isFrom && (tx.type == 'expense' || tx.type == 'transfer')) {
         unbilledExpense += tx.debit;
-      } else if ((isTo && tx.isRepayment) ||
-          (isFrom && tx.type == 'income')) {
-        final maximum = (tx.amount * 100).round();
-        if (maximum <= 0) continue;
-        final key = [
-          'cc_applied',
-          accountSyncId ?? accountId,
-          cycle.statementDate.toIso8601String(),
-          rule.storageValue,
-          tx.ledgerId,
-          tx.syncId ?? tx.id,
-          tx.type,
-          tx.accountId,
-          tx.toAccountId,
-          tx.happenedAt.millisecondsSinceEpoch,
-          maximum
-        ].join('/');
-        final custom = readAppliedMinor?.call(key);
-        payments.add(StatementPayment(
-            entry: tx,
-            key: key,
-            appliedMinor: custom != null && custom >= 0 && custom <= maximum
-                ? custom
-                : tx.isRepayment
-                    ? maximum
-                    : 0));
+      } else if ((isTo && tx.isRepayment) || (isFrom && tx.type == 'income')) {
+        final payment = paymentFor(tx, cycle.statementDate);
+        if (payment != null) payments.add(payment);
       }
     }
   }
 
-  if (totalCount == 0) return null;
+  if (totalCount == 0 &&
+      adjustment == noStatementAdjustment &&
+      previousMinor == null) {
+    return null;
+  }
   payments.sort((a, b) => b.entry.happenedAt.compareTo(a.entry.happenedAt));
 
   return CreditCardStatement(
@@ -383,6 +431,9 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     unbilledExpense: unbilledExpense,
     totalTransactionCount: totalCount,
     lastRepaymentAt: lastRepaymentAt,
+    adjustment: adjustment,
+    previousAdjustedRemaining:
+        previousMinor == null ? null : previousMinor / 100,
     payments: List.unmodifiable(payments),
   );
 }

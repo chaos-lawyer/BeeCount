@@ -11539,6 +11539,42 @@ class AppLocalizationsIt extends AppLocalizations {
   String get creditStatementAllocationHelp => 'Transfers into this card after the statement count by default. Refunds do not. Enter the portion applied to this statement, excluding other cycles and overpayments. Changes stay on this device and leave transactions intact.';
 
   @override
+  String get creditStatementActual => 'Actual statement';
+
+  @override
+  String get creditStatementEstimate => 'Estimated from transactions';
+
+  @override
+  String get creditStatementEditActual => 'Enter statement total';
+
+  @override
+  String get creditStatementResetActual => 'Use estimate';
+
+  @override
+  String get creditStatementConfirmPaid => 'Mark as paid';
+
+  @override
+  String get creditStatementUndoPaid => 'Undo paid status';
+
+  @override
+  String get creditStatementConfirmedPaid => 'Marked paid';
+
+  @override
+  String get creditStatementActualRemaining => 'Still due';
+
+  @override
+  String get creditStatementAdjustmentScope => 'Applies only to this statement on this device. Transactions and balances stay unchanged.';
+
+  @override
+  String get creditStatementAmountHelp => 'Enter the original total from your bank. Payments applied to this statement are deducted automatically.';
+
+  @override
+  String get creditStatementPaidHelp => 'If you have settled this statement with your bank, set the amount still due to zero and stop reminders for this cycle. No payment will be recorded.';
+
+  @override
+  String get creditStatementInvalidAmount => 'Enter zero or more, with up to two decimal places';
+
+  @override
   String get creditStatementApplyAmount => 'Applied to statement';
 
   @override

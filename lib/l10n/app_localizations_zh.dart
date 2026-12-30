@@ -11459,6 +11459,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditStatementAllocationHelp => '出账后转入本卡的款项默认抵扣本期，退款默认不抵扣。可修改每笔计入本期的金额，跨期或溢缴部分填 0 或扣除后填写。仅保存在本机，不修改原账单。';
 
   @override
+  String get creditStatementActual => '实际出账';
+
+  @override
+  String get creditStatementEstimate => '流水估算';
+
+  @override
+  String get creditStatementEditActual => '填写实际出账';
+
+  @override
+  String get creditStatementResetActual => '恢复估算';
+
+  @override
+  String get creditStatementConfirmPaid => '确认已还清';
+
+  @override
+  String get creditStatementUndoPaid => '撤销还清确认';
+
+  @override
+  String get creditStatementConfirmedPaid => '已确认还清';
+
+  @override
+  String get creditStatementActualRemaining => '本期待还';
+
+  @override
+  String get creditStatementAdjustmentScope => '仅对本机本期账单生效，不修改流水或账户余额。';
+
+  @override
+  String get creditStatementAmountHelp => '请填银行出账时的总额。已归属本期的还款会自动抵扣。';
+
+  @override
+  String get creditStatementPaidHelp => '确认银行账单已结清后，本期待还将显示为 0，并停止本期提醒。不会新增还款记录。';
+
+  @override
+  String get creditStatementInvalidAmount => '请输入非负金额，最多两位小数';
+
+  @override
   String get creditStatementApplyAmount => '计入本期';
 
   @override
@@ -25019,6 +25055,42 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get creditStatementAllocationHelp => '出帳後轉入本卡的款項預設抵扣本期，退款預設不抵扣。可修改每筆計入本期的金額，跨期或溢繳部分填 0 或扣除後填寫。僅儲存在本機，不修改原帳單。';
+
+  @override
+  String get creditStatementActual => '實際出帳';
+
+  @override
+  String get creditStatementEstimate => '流水估算';
+
+  @override
+  String get creditStatementEditActual => '填寫實際出帳';
+
+  @override
+  String get creditStatementResetActual => '恢復估算';
+
+  @override
+  String get creditStatementConfirmPaid => '確認已還清';
+
+  @override
+  String get creditStatementUndoPaid => '撤銷還清確認';
+
+  @override
+  String get creditStatementConfirmedPaid => '已確認還清';
+
+  @override
+  String get creditStatementActualRemaining => '本期待還';
+
+  @override
+  String get creditStatementAdjustmentScope => '僅對本機本期帳單生效，不修改交易或帳戶餘額。';
+
+  @override
+  String get creditStatementAmountHelp => '請填銀行出帳時的總額。已歸屬本期的還款會自動抵扣。';
+
+  @override
+  String get creditStatementPaidHelp => '確認銀行帳單已結清後，本期待還將顯示為 0，並停止本期提醒。不會新增還款紀錄。';
+
+  @override
+  String get creditStatementInvalidAmount => '請輸入非負金額，最多兩位小數';
 
   @override
   String get creditStatementApplyAmount => '計入本期';

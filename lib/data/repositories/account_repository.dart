@@ -112,7 +112,7 @@ abstract class AccountRepository {
   /// 获取信用卡已用额度（负余额 = 欠款额度）
   Future<double> getCreditCardUsedAmount(int accountId);
 
-  /// 获取单张信用卡的本期账单摘要（未设账单日或无历史流水返回 null）
+  /// 获取单张信用卡的本期账单摘要（未设账单日或既无流水也无账单校准时返回 null）
   Future<CreditCardStatement?> getCreditCardStatement(
     int accountId, {
     CreditBillingDayRule rule = CreditBillingDayRule.nextCycle,

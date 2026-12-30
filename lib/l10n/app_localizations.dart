@@ -21366,6 +21366,78 @@ abstract class AppLocalizations {
   /// **'Transfers into this card after the statement count by default. Refunds do not. Enter the portion applied to this statement, excluding other cycles and overpayments. Changes stay on this device and leave transactions intact.'**
   String get creditStatementAllocationHelp;
 
+  /// No description provided for @creditStatementActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual statement'**
+  String get creditStatementActual;
+
+  /// No description provided for @creditStatementEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated from transactions'**
+  String get creditStatementEstimate;
+
+  /// No description provided for @creditStatementEditActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter statement total'**
+  String get creditStatementEditActual;
+
+  /// No description provided for @creditStatementResetActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Use estimate'**
+  String get creditStatementResetActual;
+
+  /// No description provided for @creditStatementConfirmPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid'**
+  String get creditStatementConfirmPaid;
+
+  /// No description provided for @creditStatementUndoPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo paid status'**
+  String get creditStatementUndoPaid;
+
+  /// No description provided for @creditStatementConfirmedPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked paid'**
+  String get creditStatementConfirmedPaid;
+
+  /// No description provided for @creditStatementActualRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Still due'**
+  String get creditStatementActualRemaining;
+
+  /// No description provided for @creditStatementAdjustmentScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies only to this statement on this device. Transactions and balances stay unchanged.'**
+  String get creditStatementAdjustmentScope;
+
+  /// No description provided for @creditStatementAmountHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the original total from your bank. Payments applied to this statement are deducted automatically.'**
+  String get creditStatementAmountHelp;
+
+  /// No description provided for @creditStatementPaidHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'If you have settled this statement with your bank, set the amount still due to zero and stop reminders for this cycle. No payment will be recorded.'**
+  String get creditStatementPaidHelp;
+
+  /// No description provided for @creditStatementInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter zero or more, with up to two decimal places'**
+  String get creditStatementInvalidAmount;
+
   /// No description provided for @creditStatementApplyAmount.
   ///
   /// In en, this message translates to:

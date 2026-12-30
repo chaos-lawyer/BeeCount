@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
+import '../../credit_statement_store.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../utils/account_type_utils.dart';
 import '../../../utils/account_icon_value.dart';
@@ -1275,6 +1276,7 @@ class LocalAccountRepository implements AccountRepository {
       Map<int, CreditBillingDayRule> rules, DateTime? now) async {
     if (cards.isEmpty) return const {};
     final prefs = await SharedPreferences.getInstance();
+    final adjustments = await CreditStatementStore.open();
 
     final referenceNow = now ?? DateTime.now();
     final cardIds = cards.map((c) => c.id).toList();
@@ -1333,17 +1335,17 @@ class LocalAccountRepository implements AccountRepository {
 
     final result = <int, CreditCardStatement>{};
     for (final card in cards) {
-      final txs = byCard[card.id];
-      if (txs == null || txs.isEmpty) continue;
+      final rule = rules[card.id] ?? CreditBillingDayRule.nextCycle;
       final statement = computeCreditCardStatementFromRows(
         accountId: card.id,
         accountSyncId: card.syncId,
         readAppliedMinor: prefs.getInt,
+        readAdjustment: (date) => adjustments.read(card, date, rule),
         initialBalance: card.initialBalance,
         billingDay: card.billingDay!,
         paymentDueDay: card.paymentDueDay,
-        rule: rules[card.id] ?? CreditBillingDayRule.nextCycle,
-        transactions: txs,
+        rule: rule,
+        transactions: byCard[card.id] ?? const [],
         now: referenceNow,
       );
       if (statement != null) {
