@@ -1869,46 +1869,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get annualReportSaveSuccess => 'Immagine del resoconto annuale salvata';
 
   @override
-  String get mineShareApp => 'Condividi l’app';
-
-  @override
-  String get mineShareWithFriends => 'Condividi BeeCount con gli amici';
-
-  @override
-  String get mineCopyPromoText => 'Copia testo di presentazione';
-
-  @override
-  String get mineCopyPromoSubtitle => 'Copialo e condividilo con gli amici';
-
-  @override
-  String get mineShareGenerating => 'Creazione dell’immagine...';
-
-  @override
   String get sharePosterAppName => 'BeeCount';
 
   @override
   String get sharePosterSlogan => 'Conti intelligenti, vita più bella';
-
-  @override
-  String get sharePosterFeature1 => 'Dati sicuri·Sotto il tuo controllo';
-
-  @override
-  String get sharePosterFeature2 => 'Open source·Verificabile';
-
-  @override
-  String get sharePosterFeature3 => 'AI·Foto e voce';
-
-  @override
-  String get sharePosterFeature4 => 'Registrazione da foto·Riconoscimento automatico';
-
-  @override
-  String get sharePosterFeature5 => 'Più registri·Tema scuro';
-
-  @override
-  String get sharePosterFeature6 => 'Cloud self-hosted·Gratis per sempre';
-
-  @override
-  String get sharePosterScanText => 'Inquadra per visitare il progetto open source';
 
   @override
   String get appPromoTagOpenSource => 'Open source';
@@ -10021,16 +9985,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get v4SharePosterProfileJourney => 'Una piccola abitudine, una storia che dura.';
 
   @override
-  String get v4SharePosterPromoInvite => 'Tieni traccia delle tue giornate.';
-
-  @override
   String get v4SharePosterOpenSourceBody => 'I tuoi dati restano tuoi. Il nostro codice resta aperto.\nTeniamo semplice la contabilità, insieme.';
 
   @override
   String get v4SharePosterOpenSourceAction => 'Esplora il codice sorgente';
-
-  @override
-  String get v4SharePosterRecommend => 'Consiglialo a un amico';
 
   @override
   String get v4SharePosterTopIncome => 'TOP 3 entrate';

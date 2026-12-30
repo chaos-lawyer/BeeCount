@@ -68,38 +68,32 @@ class ShareCardControls extends ConsumerStatefulWidget {
 }
 
 class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
-  late final List<PosterType> _types = widget.imageBytes != null
-      ? []
-      : widget.type != null
-          ? [
-              switch (widget.type) {
-                'year' => PosterType.yearSummary,
-                'custom' => PosterType.customRange,
-                'ledger' => PosterType.ledgerSummary,
-                _ => PosterType.appPromo,
-              }
-            ]
-          : widget.year != null
-              ? [PosterType.yearSummary]
-              : [PosterType.userProfile, PosterType.appPromo];
-  final _cache = <(PosterType, bool), Uint8List>{};
-  int _index = 0, _generation = 0;
+  late final PosterType? _type = widget.imageBytes != null
+      ? null
+      : switch (widget.type) {
+          'year' => PosterType.yearSummary,
+          'custom' => PosterType.customRange,
+          'ledger' => PosterType.ledgerSummary,
+          null => widget.year == null
+              ? PosterType.userProfile
+              : PosterType.yearSummary,
+          _ => null,
+        };
+  final _cache = <bool, Uint8List>{};
+  int _generation = 0;
   bool _hideIncome = false,
       _generating = false,
       _busy = false,
       _sharing = false;
   String? _error;
   Uint8List? _image;
-  bool get _hasPrivacy =>
-      _types.isNotEmpty &&
-      _types[_index] != PosterType.appPromo &&
-      _types[_index] != PosterType.userProfile;
+  bool get _hasPrivacy => _type != null && _type != PosterType.userProfile;
 
   @override
   void initState() {
     super.initState();
     _image = widget.imageBytes;
-    if (_image == null) {
+    if (_type != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _generate();
       });
@@ -113,29 +107,26 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
   }
 
   Future<void> _generate() async {
+    final type = _type;
+    if (type == null) return;
     final token = ++_generation;
-    final type = _types[_index];
-    final key = (type, _hideIncome);
+    final hideIncome = _hideIncome;
     setState(() {
-      _image = _cache[key];
+      _image = _cache[hideIncome];
       _generating = _image == null;
       _error = null;
     });
     if (_image != null) return;
     try {
-      if (widget.type != null &&
-          !{'year', 'ledger', 'app', 'custom'}.contains(widget.type)) {
-        throw StateError('Unsupported poster type');
-      }
       final ledgerId =
           widget.ledgerId ?? ref.read(currentLedgerIdProvider) ?? 0;
-      if (type != PosterType.appPromo && ledgerId == 0) {
+      if (ledgerId == 0) {
         throw _ShareCardNoLedger();
       }
       final bytes = await ref.read(shareCardRendererProvider).generate(
           context, ref,
           type: type,
-          hideIncome: _hideIncome,
+          hideIncome: hideIncome,
           ledgerId: ledgerId,
           year: widget.year,
           customStart: widget.customStart,
@@ -147,7 +138,7 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
         if (bytes == null) {
           _error = AppLocalizations.of(context).sharePosterGenerateFailed;
         } else {
-          _cache[key] = bytes;
+          _cache[hideIncome] = bytes;
         }
       });
     } catch (error) {
@@ -197,14 +188,6 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
     }
   }
 
-  String _label(AppLocalizations l, PosterType type) => switch (type) {
-        PosterType.userProfile => l.v4ShareCardProfile,
-        PosterType.appPromo => l.mineShareApp,
-        PosterType.customRange => l.v4InsightsCustomRangeTitle,
-        PosterType.yearSummary => l.sharePosterYearTitle,
-        PosterType.ledgerSummary => l.sharePosterLedgerTitle,
-      };
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -215,15 +198,8 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
       shareLabel: l.sharePosterShare,
       generatingLabel: l.sharePosterGenerating,
       retryLabel: l.helpCenterRetry,
-      templates: [
-        for (final type in _types)
-          BeeShareCardTemplate(type.name, _label(l, type))
-      ],
-      selected: _types.isEmpty ? '' : _types[_index].name,
-      onTemplate: (name) {
-        setState(() => _index = _types.indexWhere((t) => t.name == name));
-        _generate();
-      },
+      templates: const [],
+      selected: '',
       preview: _image == null
           ? const Icon(Icons.image_outlined, size: 64)
           : Image.memory(_image!,
@@ -235,11 +211,13 @@ class _ShareCardControlsState extends ConsumerState<ShareCardControls> {
       onShare: _image == null || widget.previewOnly
           ? null
           : (anchor) => _export(anchor: anchor),
-      onRetry: _image == null && _types.isNotEmpty ? _generate : null,
+      onRetry: _image == null && _type != null ? _generate : null,
       generating: _generating,
       busy: _busy,
       sharing: _sharing,
-      error: _error,
+      error: _type == null && widget.imageBytes == null
+          ? l.sharePosterGenerateFailed
+          : _error,
       hideIncome: _hideIncome,
       privacyLabel: _hasPrivacy
           ? (_hideIncome ? l.sharePosterShowIncome : l.sharePosterHideIncome)

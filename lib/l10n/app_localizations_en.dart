@@ -1869,46 +1869,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get annualReportSaveSuccess => 'Annual report poster saved';
 
   @override
-  String get mineShareApp => 'Share App';
-
-  @override
-  String get mineShareWithFriends => 'Share BeeCount with friends';
-
-  @override
-  String get mineCopyPromoText => 'Copy Promo Text';
-
-  @override
-  String get mineCopyPromoSubtitle => 'Copy and share with friends';
-
-  @override
-  String get mineShareGenerating => 'Generating share poster...';
-
-  @override
   String get sharePosterAppName => 'BeeCount';
 
   @override
   String get sharePosterSlogan => 'Smart Accounting, Beautiful Life';
-
-  @override
-  String get sharePosterFeature1 => 'Data Security·You Control';
-
-  @override
-  String get sharePosterFeature2 => 'Open Source·Auditable';
-
-  @override
-  String get sharePosterFeature3 => 'AI Smart·Photo & Voice';
-
-  @override
-  String get sharePosterFeature4 => 'Photo Accounting·Auto Recognition';
-
-  @override
-  String get sharePosterFeature5 => 'Multi Ledger·Dark Mode';
-
-  @override
-  String get sharePosterFeature6 => 'Self-Hosted Cloud·Free Forever';
-
-  @override
-  String get sharePosterScanText => 'Scan to visit open source project';
 
   @override
   String get appPromoTagOpenSource => 'Open Source';
@@ -10015,16 +9979,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4SharePosterProfileJourney => 'A small habit, a lasting story.';
 
   @override
-  String get v4SharePosterPromoInvite => 'Make a record of your days.';
-
-  @override
   String get v4SharePosterOpenSourceBody => 'Your data stays yours. Our code stays open.\nKeep bookkeeping simple, together.';
 
   @override
   String get v4SharePosterOpenSourceAction => 'Explore the source';
-
-  @override
-  String get v4SharePosterRecommend => 'Recommend to a friend';
 
   @override
   String get v4SharePosterTopIncome => 'TOP 3 income';

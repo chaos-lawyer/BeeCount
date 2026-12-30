@@ -10,10 +10,8 @@ import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../pages/report/share/bindings/share_card_controls.dart';
-import '../../pages/shared/sharing/bindings/app_promo_poster.dart';
 import '../../pages/shared/sharing/bindings/year_summary_poster.dart';
 import '../../pages/shared/sharing/bindings/ledger_summary_poster.dart';
 import 'share_poster_data_service.dart';
@@ -27,62 +25,6 @@ enum SavePosterResult {
 
 /// 分享海报生成服务
 class SharePosterService {
-  /// 生成分享海报图片数据
-  static Future<Uint8List?> generatePoster(
-      BuildContext context, Color primaryColor) async {
-    try {
-      final l10n = AppLocalizations.of(context);
-
-      // 创建海报Widget的GlobalKey
-      final GlobalKey posterKey = GlobalKey();
-
-      // 构建海报Widget
-      final posterWidget = RepaintBoundary(
-        key: posterKey,
-        child: AppPromoPoster(
-          l10n: l10n,
-          primaryColor: primaryColor,
-        ),
-      );
-
-      // 使用OverlayEntry来渲染Widget
-      final overlay = Overlay.of(context);
-      late OverlayEntry overlayEntry;
-      overlayEntry = OverlayEntry(
-        builder: (context) => Positioned(
-          left: -10000, // 移出屏幕外
-          top: -10000,
-          child: Material(
-            color: Colors.transparent,
-            child: posterWidget,
-          ),
-        ),
-      );
-
-      overlay.insert(overlayEntry);
-
-      // 等待Widget渲染完成
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      // 获取RenderRepaintBoundary
-      final RenderRepaintBoundary boundary =
-          posterKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-
-      // 转换为图片
-      final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      final ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
-      final Uint8List pngBytes = byteData!.buffer.asUint8List();
-
-      // 移除OverlayEntry
-      overlayEntry.remove();
-
-      return pngBytes;
-    } catch (e) {
-      return null;
-    }
-  }
-
   /// 保存海报到相册
   static Future<SavePosterResult> savePosterToGallery(
       Uint8List imageBytes) async {
@@ -247,17 +189,6 @@ class SharePosterService {
     } catch (e) {
       return null;
     }
-  }
-
-  /// 指定 [year] 时展示年度总结，默认展示个人档案和应用分享。
-  static Future<void> showPosterCarouselPreview(
-    BuildContext context, {
-    int? year,
-  }) async {
-    await showDialog(
-      context: context,
-      builder: (context) => ShareCardDialog(year: year),
-    );
   }
 
   /// 显示海报预览对话框

@@ -50,7 +50,6 @@ void main() {
       'Info',
       'CircleHelp',
       'ChartNoAxesCombined',
-      'Share2',
       'Cloud',
       'CloudSync',
       'PencilLine',
@@ -183,7 +182,7 @@ void main() {
         }
         final l = AppLocalizations.of(tester.element(find.byType(MinePage)));
         final lastRow = find.ancestor(
-            of: find.text(l.mineShareApp), matching: find.byType(BeeMenuRow));
+            of: find.text(l.about), matching: find.byType(BeeMenuRow));
         final navigationTop = tester
             .getTopLeft(find.byKey(const ValueKey('test-floating-navigation')))
             .dy;
@@ -408,7 +407,7 @@ void main() {
           l.mineGeneralSettings,
         ],
         [l.dataManagement, l.mineCloudService],
-        [l.annualReportTitle, l.about, l.mineShareApp],
+        [l.annualReportTitle, l.about],
       ];
 
   testWidgets('320 大字深色可按分组顺序滚动访问所有入口', (tester) async {

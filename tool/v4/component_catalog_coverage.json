@@ -1902,7 +1902,7 @@
         "BeeSurface"
       ],
       "supportedStates": [
-        "保留档案/应用/月年/账本原海报；五种选择、隐私、加载错误与保存分享仍交原App服务。"
+        "支持档案、自定义区间、年度和账本海报，保留金额隐私、加载错误、保存及分享操作。"
       ],
       "source": "scripts/build-guide.cjs"
     },
@@ -2013,12 +2013,11 @@
       "id": "spec-2006",
       "page": "business",
       "case": 76,
-      "nativeLabel": "七类分享海报平铺",
+      "nativeLabel": "六类分享海报平铺",
       "kind": "enhanced",
       "design_keys": [],
       "components": [
         "BeeProfileSharePoster",
-        "BeeAppSharePoster",
         "BeeFinancialSharePoster",
         "BeeReceiptPoster",
         "BeePosterCanvas",
@@ -2034,8 +2033,7 @@
       ],
       "supportedStates": [
         "profile",
-        "app",
-        "month",
+        "custom",
         "year",
         "ledger",
         "annual",

@@ -81,15 +81,13 @@ class BeeSupportBrand extends StatelessWidget {
       this.description,
       this.tag,
       this.sourceLabel,
-      this.recommendLabel,
-      this.onSource,
-      this.onRecommend});
+      this.onSource});
   final Widget logo;
   final String title, version;
   final VoidCallback? onStory;
   final List<BeeSupportAction> socials;
-  final String? description, tag, sourceLabel, recommendLabel;
-  final VoidCallback? onSource, onRecommend;
+  final String? description, tag, sourceLabel;
+  final VoidCallback? onSource;
   @override
   Widget build(BuildContext context) => Column(children: [
         BeeCardFrame(
@@ -143,25 +141,13 @@ class BeeSupportBrand extends StatelessWidget {
                             height: 1.7,
                             color: Theme.of(context).hintColor))
                   ],
-                  if (sourceLabel != null || recommendLabel != null) ...[
+                  if (sourceLabel != null) ...[
                     const SizedBox(height: 18),
-                    Row(children: [
-                      if (sourceLabel != null)
-                        Expanded(
-                            child: BeeButton(
-                                label: sourceLabel!,
-                                kind: BeeButtonKind.secondary,
-                                icon: const BeeLineIcon('Code', size: 17),
-                                onPressed: onSource)),
-                      if (sourceLabel != null && recommendLabel != null)
-                        const SizedBox(width: 8),
-                      if (recommendLabel != null)
-                        Expanded(
-                            child: BeeButton(
-                                label: recommendLabel!,
-                                icon: const BeeLineIcon('Share', size: 17),
-                                onPressed: onRecommend))
-                    ])
+                    BeeButton(
+                        label: sourceLabel!,
+                        kind: BeeButtonKind.secondary,
+                        icon: const BeeLineIcon('Code', size: 17),
+                        onPressed: onSource)
                   ]
                 ])),
         const SizedBox(height: 15),

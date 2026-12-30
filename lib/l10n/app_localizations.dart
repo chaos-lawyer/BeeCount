@@ -3498,36 +3498,6 @@ abstract class AppLocalizations {
   /// **'Annual report poster saved'**
   String get annualReportSaveSuccess;
 
-  /// No description provided for @mineShareApp.
-  ///
-  /// In en, this message translates to:
-  /// **'Share App'**
-  String get mineShareApp;
-
-  /// No description provided for @mineShareWithFriends.
-  ///
-  /// In en, this message translates to:
-  /// **'Share BeeCount with friends'**
-  String get mineShareWithFriends;
-
-  /// No description provided for @mineCopyPromoText.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy Promo Text'**
-  String get mineCopyPromoText;
-
-  /// No description provided for @mineCopyPromoSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy and share with friends'**
-  String get mineCopyPromoSubtitle;
-
-  /// No description provided for @mineShareGenerating.
-  ///
-  /// In en, this message translates to:
-  /// **'Generating share poster...'**
-  String get mineShareGenerating;
-
   /// No description provided for @sharePosterAppName.
   ///
   /// In en, this message translates to:
@@ -3539,48 +3509,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smart Accounting, Beautiful Life'**
   String get sharePosterSlogan;
-
-  /// No description provided for @sharePosterFeature1.
-  ///
-  /// In en, this message translates to:
-  /// **'Data Security·You Control'**
-  String get sharePosterFeature1;
-
-  /// No description provided for @sharePosterFeature2.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Source·Auditable'**
-  String get sharePosterFeature2;
-
-  /// No description provided for @sharePosterFeature3.
-  ///
-  /// In en, this message translates to:
-  /// **'AI Smart·Photo & Voice'**
-  String get sharePosterFeature3;
-
-  /// No description provided for @sharePosterFeature4.
-  ///
-  /// In en, this message translates to:
-  /// **'Photo Accounting·Auto Recognition'**
-  String get sharePosterFeature4;
-
-  /// No description provided for @sharePosterFeature5.
-  ///
-  /// In en, this message translates to:
-  /// **'Multi Ledger·Dark Mode'**
-  String get sharePosterFeature5;
-
-  /// No description provided for @sharePosterFeature6.
-  ///
-  /// In en, this message translates to:
-  /// **'Self-Hosted Cloud·Free Forever'**
-  String get sharePosterFeature6;
-
-  /// No description provided for @sharePosterScanText.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan to visit open source project'**
-  String get sharePosterScanText;
 
   /// No description provided for @appPromoTagOpenSource.
   ///
@@ -18750,12 +18678,6 @@ abstract class AppLocalizations {
   /// **'A small habit, a lasting story.'**
   String get v4SharePosterProfileJourney;
 
-  /// No description provided for @v4SharePosterPromoInvite.
-  ///
-  /// In en, this message translates to:
-  /// **'Make a record of your days.'**
-  String get v4SharePosterPromoInvite;
-
   /// No description provided for @v4SharePosterOpenSourceBody.
   ///
   /// In en, this message translates to:
@@ -18767,12 +18689,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Explore the source'**
   String get v4SharePosterOpenSourceAction;
-
-  /// No description provided for @v4SharePosterRecommend.
-  ///
-  /// In en, this message translates to:
-  /// **'Recommend to a friend'**
-  String get v4SharePosterRecommend;
 
   /// No description provided for @v4SharePosterTopIncome.
   ///

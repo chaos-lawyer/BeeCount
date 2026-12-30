@@ -92,7 +92,7 @@ void main() {
         t.view.devicePixelRatio = 1;
         addTearDown(t.view.resetPhysicalSize);
         addTearDown(t.view.resetDevicePixelRatio);
-        var unit = 0, detail = 0, test = 0, story = 0, source = 0, share = 0;
+        var unit = 0, detail = 0, test = 0, story = 0, source = 0;
         await t.pumpWidget(host(
             Column(children: [
               BeeAssetOverviewCard(
@@ -122,10 +122,8 @@ void main() {
                   tag: '开源 · 免费',
                   description: '简单记录，安心生活。开源、本地存储与可选云同步。',
                   sourceLabel: '查看源代码',
-                  recommendLabel: '推荐给朋友',
                   onStory: () => story++,
                   onSource: () => source++,
-                  onRecommend: () => share++,
                   socials: const []),
             ]),
             scale: scale,
@@ -159,13 +157,12 @@ void main() {
           testButton,
           find.byKey(const ValueKey('support-story')),
           find.text('查看源代码'),
-          find.text('推荐给朋友')
         ]) {
           await t.ensureVisible(finder);
           await t.tap(finder);
           await t.pump();
         }
-        expect([unit, detail, test, story, source, share], [1, 1, 1, 1, 1, 1]);
+        expect([unit, detail, test, story, source], [1, 1, 1, 1, 1]);
         expect(t.takeException(), isNull);
       });
     }

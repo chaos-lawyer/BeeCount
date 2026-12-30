@@ -47,7 +47,6 @@ void main() {
         if (index == 76) {
           for (final label in [
             '个人档案',
-            '应用分享',
             '自定义区间总结',
             '年度总结',
             '账本总结',
@@ -98,7 +97,7 @@ void main() {
         findsOneWidget);
     expect(t.takeException(), isNull);
   });
-  testWidgets('海报同时保留七类，放大关闭与收入开关不调用平台导出', (t) async {
+  testWidgets('海报同时保留六类，放大关闭与收入开关不调用平台导出', (t) async {
     size(t, true);
     await t.pumpWidget(
         app(const BusinessAcceptancePage(isolatedCase: 76), compact: true));
@@ -113,15 +112,7 @@ void main() {
     await t.tap(find.byType(CloseButton));
     await t.pumpAndSettle();
     expect(find.byType(BeeDialog), findsNothing);
-    for (final label in [
-      '个人档案',
-      '应用分享',
-      '自定义区间总结',
-      '年度总结',
-      '账本总结',
-      '年度长图',
-      '账单小票'
-    ]) {
+    for (final label in ['个人档案', '自定义区间总结', '年度总结', '账本总结', '年度长图', '账单小票']) {
       expect(find.byKey(ValueKey('poster-label-$label')), findsOneWidget);
     }
     expect(t.takeException(), isNull);

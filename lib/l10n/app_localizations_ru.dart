@@ -1949,46 +1949,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get annualReportSaveSuccess => 'Постер годового отчёта сохранён';
 
   @override
-  String get mineShareApp => 'Поделиться приложением';
-
-  @override
-  String get mineShareWithFriends => 'Поделиться BeeCount с друзьями';
-
-  @override
-  String get mineCopyPromoText => 'Скопировать текст';
-
-  @override
-  String get mineCopyPromoSubtitle => 'Скопировать текст и отправить друзьям';
-
-  @override
-  String get mineShareGenerating => 'Создание постера...';
-
-  @override
   String get sharePosterAppName => 'BeeCount';
 
   @override
   String get sharePosterSlogan => 'Умный учёт на каждый день';
-
-  @override
-  String get sharePosterFeature1 => 'Защита данных · Вы решаете';
-
-  @override
-  String get sharePosterFeature2 => 'Открытый код · Можно проверить';
-
-  @override
-  String get sharePosterFeature3 => 'Ввод с ИИ · Фото и голос';
-
-  @override
-  String get sharePosterFeature4 => 'Учёт по фото · Автораспознавание';
-
-  @override
-  String get sharePosterFeature5 => 'Несколько ведомостей · Тёмная тема';
-
-  @override
-  String get sharePosterFeature6 => 'Синхронизация в своём облаке · Бесплатно навсегда';
-
-  @override
-  String get sharePosterScanText => 'Отсканируйте код, чтобы открыть страницу проекта';
 
   @override
   String get appPromoTagOpenSource => 'Открытый код';
@@ -10437,16 +10401,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4SharePosterProfileJourney => 'Вести учёт — маленькая привычка, которая остаётся с вами.';
 
   @override
-  String get v4SharePosterPromoInvite => 'Давайте вести учёт каждый день.';
-
-  @override
   String get v4SharePosterOpenSourceBody => 'Ваши данные остаются у вас. Наш код открыт.\nВместе мы делаем учёт проще.';
 
   @override
   String get v4SharePosterOpenSourceAction => 'Посмотреть исходный код';
-
-  @override
-  String get v4SharePosterRecommend => 'Посоветовать другу';
 
   @override
   String get v4SharePosterTopIncome => 'Топ-3 по доходам';

@@ -29,9 +29,7 @@ class _SupportSampleState extends State<SupportSample> {
           description: l.v4SharePosterOpenSourceBody,
           tag: '${l.appPromoTagOpenSource} · ${l.appPromoTagFree}',
           sourceLabel: l.v4SharePosterOpenSourceAction,
-          onSource: () => feedback(l.v4SharePosterOpenSourceAction),
-          recommendLabel: l.v4SharePosterRecommend,
-          onRecommend: () => feedback(l.v4SharePosterRecommend)),
+          onSource: () => feedback(l.v4SharePosterOpenSourceAction)),
       const SizedBox(height: 12),
       BeeSupportText(
           title: l.aboutPageTitle,

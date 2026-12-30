@@ -13,6 +13,7 @@ import 'package:beecount/dev/component_gallery/support_sample.dart';
 import 'package:beecount/pages/donation/bindings/support_donation_controls.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/services/platform/app_link_service.dart';
+import 'package:beecount_business_ui/support.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -279,6 +280,10 @@ void main() {
     await host(t, const AboutPage());
     await t.pumpAndSettle();
     expect(find.text('dev-9.0.0 (QA)'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(BeeSupportBrand), matching: find.byType(BeeButton)),
+        findsNothing);
     expect(find.byKey(const ValueKey('support-logs')), findsOneWidget);
     expect(find.byKey(const ValueKey('support-gallery')), findsOneWidget);
     for (final id in [

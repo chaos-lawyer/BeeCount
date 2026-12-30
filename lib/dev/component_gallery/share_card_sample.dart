@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../services/export/share_poster_types.dart';
-import '../../pages/shared/sharing/bindings/app_promo_poster.dart';
 import '../../pages/shared/sharing/bindings/ledger_summary_poster.dart';
 import '../../pages/shared/sharing/bindings/custom_range_poster.dart';
 import '../../pages/shared/sharing/bindings/user_profile_poster.dart';
@@ -26,7 +25,6 @@ class _ShareCardSampleState extends State<ShareCardSample> {
     final l = AppLocalizations.of(context),
         color = Theme.of(context).colorScheme.primary;
     final Widget art = switch (selected) {
-      'app' => AppPromoPoster(l10n: l, primaryColor: color),
       'custom' => CustomRangePoster(
           primaryColor: color,
           hideIncome: hidden,
@@ -88,7 +86,6 @@ class _ShareCardSampleState extends State<ShareCardSample> {
             retryLabel: l.helpCenterRetry,
             templates: [
               BeeShareCardTemplate('profile', l.v4ShareCardProfile),
-              BeeShareCardTemplate('app', l.mineShareApp),
               BeeShareCardTemplate('custom', l.v4InsightsCustomRangeTitle),
               BeeShareCardTemplate('year', l.analyticsYear),
               BeeShareCardTemplate('ledger', l.sharePosterLedgerName)

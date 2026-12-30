@@ -1869,46 +1869,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get annualReportSaveSuccess => '年度报告海报已保存';
 
   @override
-  String get mineShareApp => '分享应用';
-
-  @override
-  String get mineShareWithFriends => '和好友分享蜜蜂记账';
-
-  @override
-  String get mineCopyPromoText => '复制推广文案';
-
-  @override
-  String get mineCopyPromoSubtitle => '一键复制分享给好友';
-
-  @override
-  String get mineShareGenerating => '正在生成分享海报...';
-
-  @override
   String get sharePosterAppName => '蜜蜂记账';
 
   @override
   String get sharePosterSlogan => '一笔一蜜，记录美好生活';
-
-  @override
-  String get sharePosterFeature1 => '数据安全·你做主';
-
-  @override
-  String get sharePosterFeature2 => '完全开源·可审计';
-
-  @override
-  String get sharePosterFeature3 => 'AI智能记账·图片语音';
-
-  @override
-  String get sharePosterFeature4 => '拍照记账·自动识别';
-
-  @override
-  String get sharePosterFeature5 => '多账本·暗黑模式';
-
-  @override
-  String get sharePosterFeature6 => '自建云同步·永久免费';
-
-  @override
-  String get sharePosterScanText => '扫码访问开源项目';
 
   @override
   String get appPromoTagOpenSource => '开源';
@@ -9995,16 +9959,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4SharePosterProfileJourney => '把记录，变成一个小习惯。';
 
   @override
-  String get v4SharePosterPromoInvite => '一起，把日子记下来。';
-
-  @override
   String get v4SharePosterOpenSourceBody => '数据由你掌握，代码向你开放。\n和社区一起，让记账保持简单。';
 
   @override
   String get v4SharePosterOpenSourceAction => '了解开源';
-
-  @override
-  String get v4SharePosterRecommend => '推荐给朋友';
 
   @override
   String get v4SharePosterTopIncome => 'TOP 3 收入';
@@ -15441,46 +15399,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get annualReportSaveSuccess => '年度報告海報已儲存';
 
   @override
-  String get mineShareApp => '分享應用程式';
-
-  @override
-  String get mineShareWithFriends => '和好友分享蜜蜂記帳';
-
-  @override
-  String get mineCopyPromoText => '複製推廣文案';
-
-  @override
-  String get mineCopyPromoSubtitle => '一鍵複製分享給好友';
-
-  @override
-  String get mineShareGenerating => '正在生成分享海報...';
-
-  @override
   String get sharePosterAppName => '蜜蜂記帳';
 
   @override
   String get sharePosterSlogan => '一筆一蜜，記錄美好生活';
-
-  @override
-  String get sharePosterFeature1 => '資料安全·你做主';
-
-  @override
-  String get sharePosterFeature2 => '完全開源·可審計';
-
-  @override
-  String get sharePosterFeature3 => 'AI智能記帳·圖片語音';
-
-  @override
-  String get sharePosterFeature4 => '拍照記帳·自動識別';
-
-  @override
-  String get sharePosterFeature5 => '多帳本·暗黑模式';
-
-  @override
-  String get sharePosterFeature6 => '自建雲同步·永久免費';
-
-  @override
-  String get sharePosterScanText => '掃碼訪問開源專案';
 
   @override
   String get appPromoTagOpenSource => '開源';
@@ -23567,16 +23489,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4SharePosterProfileJourney => '把記錄，變成一個小習慣。';
 
   @override
-  String get v4SharePosterPromoInvite => '一起，把日子記下來。';
-
-  @override
   String get v4SharePosterOpenSourceBody => '資料由你掌握，程式碼向你開放。\n和社群一起，讓記帳保持簡單。';
 
   @override
   String get v4SharePosterOpenSourceAction => '了解開源';
-
-  @override
-  String get v4SharePosterRecommend => '推薦給朋友';
 
   @override
   String get v4SharePosterTopIncome => 'TOP 3 收入';

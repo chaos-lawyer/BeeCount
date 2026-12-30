@@ -7,7 +7,6 @@ import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/pages/report/annual_report_page.dart';
 import 'package:beecount/services/export/share_poster_data_service.dart';
 import 'package:beecount/pages/report/annual/bindings/annual_poster_projection.dart';
-import 'package:beecount/pages/shared/sharing/bindings/app_promo_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/ledger_summary_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/custom_range_poster.dart';
 import 'package:beecount/pages/shared/sharing/bindings/transaction_receipt.dart';
@@ -44,7 +43,7 @@ void main() {
     }
   });
   testWidgets(
-      'D seven poster layouts use unchanged SQLite projections and original USD receipt',
+      'D six poster layouts use unchanged SQLite projections and original USD receipt',
       (t) async {
     SharedPreferences.setMockInitialValues({});
     final db = BeeDatabase.forTesting(NativeDatabase.memory()),
@@ -138,7 +137,6 @@ void main() {
     final layouts = <String, Widget>{
       'profile': UserProfilePoster(
           data: profile, l10n: l, primaryColor: const Color(0xfffacb16)),
-      'app': AppPromoPoster(l10n: l, primaryColor: const Color(0xfffacb16)),
       'custom':
           CustomRangePoster(data: range, primaryColor: const Color(0xfffacb16)),
       'year': YearSummaryPoster(
@@ -181,7 +179,7 @@ void main() {
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       expect(boundary.size.width, entry.key == 'receipt' ? 320 : 750);
-      if (['profile', 'app', 'custom', 'year', 'ledger'].contains(entry.key)) {
+      if (['profile', 'custom', 'year', 'ledger'].contains(entry.key)) {
         expect(boundary.size.height, 1334);
       }
       if (entry.key == 'custom') {
@@ -225,7 +223,7 @@ void main() {
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
       final l = AppLocalizationsZh(), key = GlobalKey();
-      var recommended = false;
+      var sourceOpened = false;
       await t.pumpWidget(MaterialApp(
           theme:
               beeTheme(brightness: dark ? Brightness.dark : Brightness.light),
@@ -293,16 +291,13 @@ void main() {
                                         tag: '开源 · 免费',
                                         sourceLabel:
                                             l.v4SharePosterOpenSourceAction,
-                                        onSource: () {},
-                                        recommendLabel:
-                                            l.v4SharePosterRecommend,
-                                        onRecommend: () => recommended = true),
+                                        onSource: () => sourceOpened = true),
                                   ]))))))));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      await t.ensureVisible(find.text(l.v4SharePosterRecommend));
-      await t.tap(find.text(l.v4SharePosterRecommend));
-      expect(recommended, isTrue);
+      await t.ensureVisible(find.text(l.v4SharePosterOpenSourceAction));
+      await t.tap(find.text(l.v4SharePosterOpenSourceAction));
+      expect(sourceOpened, isTrue);
       await t.pumpAndSettle();
       final folder = Platform.environment['BEE_D_POSTER_EVIDENCE'];
       if (folder != null) {

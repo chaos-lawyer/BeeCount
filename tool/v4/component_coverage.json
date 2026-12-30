@@ -1694,7 +1694,7 @@
       "spec-94"
     ],
     "supportedStates": [
-      "保留档案/应用/月年/账本原海报；五种选择、隐私、加载错误与保存分享仍交原App服务。"
+      "支持档案、自定义区间、年度和账本海报，保留金额隐私、加载错误、保存及分享操作。"
     ],
     "scope": "source and gallery declaration; not a device acceptance claim"
   },
