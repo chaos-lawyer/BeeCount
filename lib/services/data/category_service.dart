@@ -7,8 +7,7 @@ class CategoryService {
   /// 按分类名字中文关键字模糊匹配推导 **icon 字符串名**(不带 `_outlined` 后缀)。
   ///
   /// **仅供 v23 数据库迁移** 一次性使用 —— 把老 DB 里 icon 字段为空的分类按
-  /// 名字推出一个图标固化到 DB。迁移跑完后渲染路径(`getCategoryIconData`)就
-  /// 不再调它,只读 `category.icon` 字段 + switch 渲染。
+  /// 名字推出一个图标固化到 DB。显示时仅用 [suggestedIcon] 精确匹配。
   ///
   /// 服务端 alembic `0002_backfill_category_icons.py` 做同样的 backfill,Python
   /// 版 `src/services/category_icon.py::resolve_icon_by_name` 跟本函数 1:1 对应。
@@ -177,13 +176,75 @@ class CategoryService {
     return 'circle';
   }
 
-  /// 获取分类图标
-  static IconData getCategoryIcon(String? iconName) {
-    if (iconName == null || iconName.isEmpty) {
-      return Icons.category;
-    }
+  /// 仅用于新建分类和通用、缺失、未知图标的展示，不回写历史数据。
+  /// 与 Web 一致，按完整名称匹配，避免把「电器数码」匹配成水电。
+  static String suggestedIcon(String? name) => switch (name?.trim()) {
+        '三餐' => 'restaurant',
+        '零食' => 'icecream',
+        '食材' => 'restaurant_menu',
+        '学习' || '學習' => 'school',
+        '文具' => 'brush',
+        '日用品' => 'cleaning_services',
+        '衣服' => 'checkroom',
+        '美妆' || '美妝' => 'spa',
+        '家具' => 'chair',
+        '电器数码' || '電器數碼' || '電器數位' => 'devices',
+        '交通' => 'directions_car',
+        '快递费' || '快遞費' => 'local_shipping',
+        '住房' => 'home',
+        '水电煤' || '水電煤' => 'flash_on',
+        '话费网费' || '話費網費' => 'wifi',
+        '医疗' || '醫療' => 'medical_services',
+        '保险' || '保險' => 'security',
+        '娱乐' || '娛樂' => 'theater_comedy',
+        '付费会员' || '付費會員' => 'workspace_premium',
+        '请客送礼' || '請客送禮' => 'card_giftcard',
+        '转账' || '转帐' || '轉帳' || '轉賬' => 'swap_horiz',
+        '意外' => 'warning',
+        '烂账' ||
+        '烂帐' ||
+        '坏账' ||
+        '坏帐' ||
+        '爛帳' ||
+        '爛賬' ||
+        '壞帳' ||
+        '壞賬' =>
+          'money_off',
+        '工作' => 'work',
+        '宠物' || '寵物' => 'pets',
+        '股票基金' => 'trending_up',
+        '发红包' || '發紅包' => 'mail',
+        '厨房' || '廚房' => 'soup_kitchen',
+        '其它' || '其他' => 'more_horiz',
+        '0' => 'circle',
+        '中介费' || '中介費' => 'handshake',
+        '人工费' || '人工費' => 'engineering',
+        '全屋定制' || '全屋定製' || '全屋訂製' => 'carpenter',
+        '卫浴' || '衛浴' => 'bathtub',
+        '地板瓷砖' || '地板瓷磚' => 'grid_view',
+        '家电' || '家電' => 'kitchen',
+        '工具' => 'handyman',
+        '平账' || '平帐' || '平帳' || '平賬' => 'balance',
+        '房款' => 'account_balance',
+        '捐赠慈善' || '捐贈慈善' => 'volunteer_activism',
+        '插座' => 'outlet',
+        '灯具' || '燈具' => 'light',
+        '税费' || '稅費' => 'receipt_long',
+        '窗帘' || '窗簾' => 'curtains',
+        '线路改造' || '線路改造' => 'cable',
+        '装饰物品' || '裝飾物品' => 'image',
+        '辅助材料' || '輔助材料' => 'layers',
+        '门窗' || '門窗' => 'window',
+        _ => 'category',
+      };
 
-    // 将图标名称映射到实际的图标
+  static IconData getCategoryIcon(String? iconName, {String? categoryName}) {
+    final icon = _materialIcon(iconName?.trim());
+    if (icon != Icons.category || categoryName == null) return icon;
+    return _materialIcon(suggestedIcon(categoryName));
+  }
+
+  static IconData _materialIcon(String? iconName) {
     switch (iconName) {
       // 基础
       case 'category':
@@ -712,6 +773,118 @@ class CategoryService {
         return Icons.access_time;
       case 'security':
         return Icons.security;
+
+      // 家装与日常支出
+      case 'blinds':
+        return Icons.blinds;
+      case 'carpenter':
+        return Icons.carpenter;
+      case 'countertops':
+        return Icons.countertops;
+      case 'curtains':
+        return Icons.curtains;
+      case 'devices':
+        return Icons.devices;
+      case 'door_sliding':
+        return Icons.door_sliding;
+      case 'format_paint':
+        return Icons.format_paint;
+      case 'grid_view':
+        return Icons.grid_view;
+      case 'image':
+        return Icons.image;
+      case 'inventory_2':
+        return Icons.inventory_2;
+      case 'layers':
+        return Icons.layers;
+      case 'light':
+        return Icons.light;
+      case 'microwave':
+        return Icons.microwave;
+      case 'money_off':
+        return Icons.money_off;
+      case 'more_horiz':
+        return Icons.more_horiz;
+      case 'outlet':
+        return Icons.outlet;
+      case 'shower':
+        return Icons.shower;
+      case 'soup_kitchen':
+        return Icons.soup_kitchen;
+      case 'subscriptions':
+        return Icons.subscriptions;
+      case 'warning':
+        return Icons.warning;
+      case 'window':
+        return Icons.window;
+
+      // 内置二级分类、历史导入和 Web 可选图标。
+      case 'accessibility':
+        return Icons.accessibility;
+      case 'apple':
+        return Icons.local_grocery_store;
+      case 'attach_money':
+        return Icons.attach_money;
+      case 'back_hand':
+        return Icons.back_hand;
+      case 'blender':
+        return Icons.blender;
+      case 'bubble_chart':
+        return Icons.bubble_chart;
+      case 'candy':
+        return Icons.icecream;
+      case 'chocolate':
+        return Icons.cake;
+      case 'cloud':
+        return Icons.cloud;
+      case 'cookie':
+        return Icons.cookie;
+      case 'description':
+        return Icons.description;
+      case 'face_retouching_natural':
+        return Icons.face_retouching_natural;
+      case 'food_bank':
+        return Icons.food_bank;
+      case 'free_breakfast':
+        return Icons.free_breakfast;
+      case 'grade':
+        return Icons.grade;
+      case 'grain':
+        return Icons.grain;
+      case 'help':
+        return Icons.help;
+      case 'hiking':
+        return Icons.hiking;
+      case 'juice':
+        return Icons.local_cafe;
+      case 'local_car_wash':
+        return Icons.local_car_wash;
+      case 'mic':
+        return Icons.mic;
+      case 'model_training':
+        return Icons.model_training;
+      case 'part_time':
+        return Icons.schedule;
+      case 'payments':
+        return Icons.payments;
+      case 'pet_supplies':
+        return Icons.pets;
+      case 'pie_chart':
+        return Icons.pie_chart;
+      case 'play_circle':
+        return Icons.play_circle;
+      case 'report_problem':
+        return Icons.report_problem;
+      case 'smoking_rooms':
+        return Icons.smoking_rooms;
+      case 'sports_cricket':
+        return Icons.sports_cricket;
+      case 'sports_martial_arts':
+        return Icons.sports_martial_arts;
+      case 'theaters':
+        return Icons.theaters;
+      case 'weekend':
+        return Icons.weekend;
 
       // byName 可能产出的、上面 case 还没覆盖的 icon 名 —— v23 迁移把分类字段
       // 从 null 回填到这些值后必须能渲染,否则 switch 走 default 返回 Icons.category

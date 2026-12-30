@@ -1227,6 +1227,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get categoryIconGroupHomeLiving => 'Casa';
 
   @override
+  String get categoryIconGroupRenovation => 'Renovation & Tools';
+
+  @override
   String get categoryIconGroupCommunicationDevices => 'Comunicazioni e dispositivi';
 
   @override

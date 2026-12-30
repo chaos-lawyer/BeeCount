@@ -50,7 +50,8 @@ List<BeePosterCategory> posterCategories(
                 posterMoney(item.total, l, currency: currency, hidden: hidden),
             percent: '${(item.percentage * 100).toStringAsFixed(1)}%',
             ratio: item.percentage,
-            icon: Icon(CategoryService.getCategoryIcon(item.icon))))
+            icon: Icon(CategoryService.getCategoryIcon(item.icon,
+                categoryName: item.name))))
         .toList();
 
 String posterUnit(int value, String unit, AppLocalizations l) =>

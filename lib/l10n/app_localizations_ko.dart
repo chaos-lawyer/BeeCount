@@ -1227,6 +1227,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryIconGroupHomeLiving => 'Home & Living';
 
   @override
+  String get categoryIconGroupRenovation => 'Renovation & Tools';
+
+  @override
   String get categoryIconGroupCommunicationDevices => 'Communication & Devices';
 
   @override

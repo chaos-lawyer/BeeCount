@@ -377,13 +377,15 @@ bool widgetLooksLikeEmoji(String s) {
 /// [widgetLooksLikeEmoji] 文档。
 Widget widgetCategoryIcon({
   required String? icon,
+  String? categoryName,
   required Color color,
   double size = 18,
 }) {
   if (icon != null && icon.isNotEmpty && widgetLooksLikeEmoji(icon)) {
     return Text(icon, style: TextStyle(fontSize: size * 0.9));
   }
-  return Icon(CategoryService.getCategoryIcon(icon), size: size, color: color);
+  return Icon(CategoryService.getCategoryIcon(icon, categoryName: categoryName),
+      size: size, color: color);
 }
 
 /// Shared net-worth trend for the asset cards and dashboard.

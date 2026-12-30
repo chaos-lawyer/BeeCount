@@ -1227,6 +1227,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryIconGroupHomeLiving => '居住生活';
 
   @override
+  String get categoryIconGroupRenovation => '装修建材';
+
+  @override
   String get categoryIconGroupCommunicationDevices => '通讯设备';
 
   @override
@@ -14755,6 +14758,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryIconGroupHomeLiving => '居住生活';
+
+  @override
+  String get categoryIconGroupRenovation => '裝修建材';
 
   @override
   String get categoryIconGroupCommunicationDevices => '通訊裝置';

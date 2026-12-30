@@ -4,10 +4,10 @@ const root=path.resolve(__dirname,'../..'),icons=require(path.join(root,'tool/ve
 const source=fs.readFileSync(path.join(root,'lib/services/data/category_service.dart'),'utf8').split('static IconData getCategoryIcon(')[1];
 const names=[...source.matchAll(/case '([^']+)':/g)].map(m=>m[1]);
 const aliases={
- category:'Shapes',label:'Tag',favorite:'Heart',local_dining:'Utensils',restaurant:'Utensils',fastfood:'Sandwich',local_cafe:'Coffee',local_bar:'Wine',local_pizza:'Pizza',cake:'CakeSlice',breakfast_dining:'Coffee',lunch_dining:'Utensils',dinner_dining:'Soup',icecream:'IceCreamBowl',bakery_dining:'Croissant',liquor:'Wine',wine_bar:'Wine',restaurant_menu:'Utensils',set_meal:'Fish',ramen_dining:'Soup',delivery_dining:'Bike',
+ category:'Shapes',label:'Tag',favorite:'Heart',local_dining:'UtensilsCrossed',restaurant:'Utensils',fastfood:'Sandwich',local_cafe:'Coffee',local_bar:'Wine',local_pizza:'Pizza',cake:'CakeSlice',breakfast_dining:'Coffee',lunch_dining:'Utensils',dinner_dining:'Soup',icecream:'IceCreamBowl',bakery_dining:'Croissant',liquor:'Wine',wine_bar:'Wine',restaurant_menu:'UtensilsCrossed',set_meal:'Fish',ramen_dining:'Soup',delivery_dining:'Bike',
  directions_car:'Car',directions_bus:'Bus',directions_subway:'TrainFront',local_taxi:'CarTaxiFront',flight:'Plane',train:'TrainFront',motorcycle:'Bike',directions_bike:'Bike',directions_walk:'Footprints',boat:'Ship',electric_scooter:'Bike',local_gas_station:'Fuel',local_parking:'SquareParking',local_shipping:'Truck',traffic:'TrafficCone',directions_railway:'TrainFront',airport_shuttle:'BusFront',pedal_bike:'Bike',car_rental:'CarFront',
  shopping_cart:'ShoppingCart',local_mall:'ShoppingBag',local_grocery_store:'ShoppingBasket',storefront:'Store',local_offer:'Tag',receipt:'ReceiptText',sell:'Tag',price_check:'BadgeDollarSign',card_giftcard:'Gift',redeem:'Gift',inventory:'Package',add_shopping_cart:'ShoppingCart',loyalty:'BadgePercent',
- home:'House',family_restroom:'UsersRound',apartment:'Building2',cleaning_services:'BrushCleaning',plumbing:'Wrench',electrical_services:'PlugZap',flash_on:'Zap',water_drop:'Droplet',air:'Wind',kitchen:'Refrigerator',bathtub:'Bath',bed:'BedDouble',chair:'Armchair',table_restaurant:'Table',hvac:'AirVent',roofing:'House',foundation:'BrickWall',home_work:'Building2',home_repair_service:'Wrench',
+ home:'House',family_restroom:'UsersRound',apartment:'Building2',cleaning_services:'BrushCleaning',plumbing:'Wrench',electrical_services:'PlugZap',flash_on:'Zap',water_drop:'Droplet',air:'Wind',kitchen:'Refrigerator',bathtub:'Bath',bed:'BedDouble',chair:'Armchair',table_restaurant:'Table',hvac:'AirVent',roofing:'House',foundation:'BrickWall',home_work:'Building2',home_repair_service:'ToolCase',
  phone_android:'Smartphone',phone_iphone:'Smartphone',tablet:'Tablet',computer:'Monitor',desktop_windows:'Monitor',headset:'Headset',
  movie:'Clapperboard',music_note:'Music',sports_esports:'Gamepad2',theater_comedy:'Drama',casino:'Dices',celebration:'PartyPopper',party_mode:'PartyPopper',nightlife:'Martini',local_activity:'Ticket',attractions:'FerrisWheel',beach_access:'Umbrella',pool:'Waves',spa:'Flower2',games:'Gamepad2',sports:'Trophy',sports_soccer:'Goal',sports_basketball:'CircleDot',sports_tennis:'CircleDot',group:'Users',
  local_hospital:'Hospital',medical_services:'HeartPulse',local_pharmacy:'Pill',health_and_safety:'ShieldPlus',medication:'Pill',fitness_center:'Dumbbell',self_improvement:'PersonStanding',psychology:'Brain',healing:'Bandage',monitor_heart:'HeartPulse',elderly:'PersonStanding',accessible:'Accessibility',medical_information:'ClipboardPlus',biotech:'Microscope',coronavirus:'Biohazard',vaccines:'Syringe',child_care:'Baby',
@@ -19,8 +19,11 @@ const aliases={
  emoji_events:'Trophy',volunteer_activism:'HandHeart',military_tech:'Medal',workspace_premium:'Award',verified:'BadgeCheck',auto_awesome:'Sparkles',new_releases:'BadgeAlert',toll:'Coins',confirmation_number:'Ticket',real_estate_agent:'House',energy_savings_leaf:'Leaf',solar_power:'Sun',oil_barrel:'Cylinder',electric_bolt:'Zap',
  schedule:'Clock',undo:'Undo2',refresh:'RefreshCw',autorenew:'RotateCw',update:'History',sync:'RefreshCw',published_with_changes:'RefreshCw',swap_horiz:'ArrowLeftRight',compare_arrows:'ArrowLeftRight',call_received:'ArrowDownLeft',input:'LogIn',move_down:'ArrowDown',south:'ArrowDown',call_made:'ArrowUpRight',
  camera_alt:'Camera',photo_camera:'Camera',videocam:'Video',print:'Printer',local_post_office:'Mail',public:'Globe',place:'MapPin',location_on:'MapPin',explore:'Compass',access_time:'Clock',security:'ShieldCheck',subway:'TrainFront',directions_transit:'TrainFront',groups:'Users',network_cell:'Signal',devices_other:'MonitorSmartphone',card_travel:'BriefcaseBusiness',hotel:'BedDouble',child_friendly:'Baby',alt_route:'Route',build:'Wrench',
+ // Home improvement, expenses and seed categories.
+ warning:'TriangleAlert',money_off:'BanknoteX',soup_kitchen:'CookingPot',carpenter:'Ruler',grid_view:'Grid2x2',outlet:'Plug',light:'LampCeiling',curtains:'Blinds',window:'DoorClosed',door_sliding:'DoorOpen',countertops:'LayoutPanelTop',format_paint:'PaintRoller',blinds:'PanelsTopLeft',devices:'MonitorSmartphone',subscriptions:'GalleryVerticalEnd',inventory_2:'Package',shower:'ShowerHead',
+ accessibility:'PersonStanding',back_hand:'Hand',blender:'CookingPot',bubble_chart:'Grape',cloud:'CloudSync',chocolate:'Cookie',description:'FileText',face_retouching_natural:'Sparkles',grain:'Wheat',hiking:'SportShoe',juice:'CupSoda',local_car_wash:'CarFront',model_training:'GraduationCap',pet_supplies:'Bone',pie_chart:'ChartPie',play_circle:'CirclePlay',report_problem:'TriangleAlert',sports_cricket:'Banana',sports_martial_arts:'Swords',weekend:'Sofa',grade:'Star',help:'CircleHelp',smoking_rooms:'Cigarette',part_time:'Clock',
  // Additional identifiers already stored by previous versions or imports.
- restaurant_menu:'Utensils',food_bank:'Utensils',free_breakfast:'Coffee',house:'House',theaters:'Clapperboard',more_horiz:'Ellipsis',payments:'Banknote',attach_money:'Banknote'
+ food_bank:'Utensils',free_breakfast:'Coffee',house:'House',theaters:'Clapperboard',more_horiz:'Ellipsis',payments:'Banknote',attach_money:'Banknote'
 };
 const mapped={};
 for(const key of [...new Set([...names,...Object.keys(aliases)])]){
@@ -30,9 +33,12 @@ for(const key of [...new Set([...names,...Object.keys(aliases)])]){
 }
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;');
 for(const name of new Set([...Object.values(mapped),'Trash2','ImageOff','ArrowRight','ListFilter','Layers','GitMerge','Archive','FileCode2','Network','ListX','FolderMinus','CloudDownload','Images','Mic','Repeat2','Bell','Image','SunMoon','Moon','Maximize','Minimize','List','History','ArrowLeftRight'])){
+ // Reuse shared UI assets without changing unrelated screens.
+ const asset = path.join(root,'packages/beecount_ui/assets/icons',name+'.svg');
+ if (fs.existsSync(asset)) continue;
  const children=icons[name].map(([tag,attrs])=>`<${tag} ${Object.entries(attrs).map(([k,v])=>`${k}="${esc(v)}"`).join(' ')}/>`).join('');
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#262829" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${children}</svg>\n`;
- fs.writeFileSync(path.join(root,'packages/beecount_ui/assets/icons',name+'.svg'),svg);
+ fs.writeFileSync(asset,svg);
 }
 const dart='// Generated by tool/v4/generate_category_line_icons.cjs.\n// Saved identifiers retain their meaning; custom image resolution stays separate.\nconst categoryLineIconNames = <String, String>{\n'+Object.entries(mapped).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>`  '${k}': '${v}',`).join('\n')+'\n};\n';
 fs.writeFileSync(path.join(root,'lib/pages/category/editor/bindings/category_line_icon_names.dart'),dart);

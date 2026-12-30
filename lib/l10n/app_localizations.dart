@@ -2298,6 +2298,12 @@ abstract class AppLocalizations {
   /// **'Home & Living'**
   String get categoryIconGroupHomeLiving;
 
+  /// No description provided for @categoryIconGroupRenovation.
+  ///
+  /// In en, this message translates to:
+  /// **'Renovation & Tools'**
+  String get categoryIconGroupRenovation;
+
   /// No description provided for @categoryIconGroupCommunicationDevices.
   ///
   /// In en, this message translates to:

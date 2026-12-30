@@ -8,7 +8,20 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
       _picking = false,
       _duplicate = false,
       _isSubCategory = false;
-  String _icon = 'category';
+  bool _presetChanged = false;
+  String? _pickedIcon;
+  late String _suggestedIcon;
+  String get _icon => _pickedIcon ?? _suggestedIcon;
+
+  void _updateSuggestion() {
+    if (_pickedIcon != null) return;
+    final suggestion = categoryPresetKey(
+        _presetChanged ? null : widget.category?.icon, _nameController.text);
+    if (_suggestedIcon != suggestion) {
+      setState(() => _suggestedIcon = suggestion);
+    }
+  }
+
   String? _customPath;
   bool _newImage = false;
   Future<String?>? _resolvedIcon;
@@ -20,9 +33,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
     super.initState();
     final category = widget.category;
     _nameController = TextEditingController(text: category?.name ?? '');
-    _icon = categoryLineIconNames.containsKey(category?.icon)
-        ? category!.icon!
-        : 'category';
+    _suggestedIcon = categoryPresetKey(category?.icon, category?.name);
     _iconSource = category?.iconType == 'custom'
         ? BeeCategoryIconSource.custom
         : BeeCategoryIconSource.preset;
@@ -40,6 +51,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
       });
     }
     _nameController.addListener(() {
+      _updateSuggestion();
       _debounce?.cancel();
       if (_duplicate && mounted) setState(() => _duplicate = false);
       _debounce = Timer(const Duration(milliseconds: 500), _checkDuplicate);
@@ -200,6 +212,9 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
         database = ref.read(databaseProvider);
     final service = ref.read(categoryIconServiceProvider);
     final name = _nameController.text.trim();
+    // Existing records may carry unknown identifiers from a newer client.
+    // Keep those and the original default unless the user picks a preset.
+    final icon = isEditing && !_presetChanged ? widget.category!.icon : _icon;
     try {
       if (await repo.isCategoryNameDuplicate(
           name: name, kind: widget.kind, excludeId: widget.category?.id)) {
@@ -217,9 +232,9 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
                     parentId: _parent!.id,
                     name: name,
                     kind: widget.kind,
-                    icon: _icon)
+                    icon: icon)
                 : await repo.createCategory(
-                    name: name, kind: widget.kind, icon: _icon));
+                    name: name, kind: widget.kind, icon: icon));
         if (_iconSource == BeeCategoryIconSource.custom && _newImage) {
           // Promotion may remove the temporary crop; retain its saved path for a
           // retry if a later database operation rolls back. Never remove old or
@@ -231,14 +246,14 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
         if (isEditing) {
           await repo.updateCategory(id,
               name: name,
-              icon: _icon,
+              icon: icon,
               parentId: _isSubCategory ? _parent?.id : null);
         }
         await repo.updateCategoryIcon(id,
             iconType: _iconSource == BeeCategoryIconSource.custom
                 ? 'custom'
                 : 'material',
-            icon: _icon,
+            icon: icon,
             customIconPath: _iconSource == BeeCategoryIconSource.custom
                 ? _customPath
                 : null);

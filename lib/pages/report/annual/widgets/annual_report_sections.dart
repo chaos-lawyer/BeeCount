@@ -187,9 +187,8 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
             amount: money(entry.value.total),
             percentage: '${(entry.value.percentage * 100).toStringAsFixed(1)}%',
             fraction: entry.value.percentage,
-            icon: entry.value.icon == null
-                ? null
-                : Icon(CategoryService.getCategoryIcon(entry.value.icon))),
+            icon: Icon(CategoryService.getCategoryIcon(entry.value.icon,
+                categoryName: entry.value.name))),
     ]),
     section(l.annualReportPage3Title, l.annualReportPage3Subtitle, [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

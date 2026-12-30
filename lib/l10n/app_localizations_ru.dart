@@ -1275,6 +1275,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get categoryIconGroupHomeLiving => 'Дом и быт';
 
   @override
+  String get categoryIconGroupRenovation => 'Renovation & Tools';
+
+  @override
   String get categoryIconGroupCommunicationDevices => 'Связь и устройства';
 
   @override

@@ -63,7 +63,8 @@ class CategoryBudgetTile extends ConsumerWidget {
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : Icon(
-                        CategoryService.getCategoryIcon(usage.categoryIcon),
+                        CategoryService.getCategoryIcon(usage.categoryIcon,
+                            categoryName: usage.categoryName),
                         size: 20.0.scaled(context, ref),
                         color: Theme.of(context).colorScheme.primary,
                       ),

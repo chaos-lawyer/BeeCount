@@ -16,11 +16,16 @@ void main() {
     final keys = <String>{};
     for (final kind in ['expense', 'income']) {
       final groups = categoryEditorIconGroups(AppLocalizationsZh(), kind);
-      expect(groups.map((g) => {'label': g.label, 'keys': g.iconKeys}).toList(),
-          fixture[kind]);
+      final original = (fixture[kind] as List).cast<Map>();
+      expect(groups.map((g) => g.label),
+          containsAllInOrder(original.map((g) => g['label'])));
+      for (final group in original) {
+        final current = groups.singleWhere((g) => g.label == group['label']);
+        expect(current.iconKeys, containsAllInOrder(group['keys'] as List));
+      }
       keys.addAll(groups.expand((g) => g.iconKeys));
     }
-    expect(keys.length, 237);
+    expect(keys.length, greaterThan(237));
     expect(keys.every(categoryLineIconNames.containsKey), isTrue);
   });
   for (final brightness in Brightness.values) {

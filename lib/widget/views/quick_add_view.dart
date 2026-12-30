@@ -173,6 +173,7 @@ class QuickAddView extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: widgetCategoryIcon(
                 icon: item.icon,
+                categoryName: item.name,
                 color: widgetAccentInk(themeColor, dark),
                 size: 17,
               ),
