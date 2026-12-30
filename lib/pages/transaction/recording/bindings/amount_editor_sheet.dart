@@ -2363,7 +2363,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final categories = await db.filterCategoriesForLedger(
         await ref.read(categoriesProvider.future),
         await db.loadLedgerPickerContext(ledger),
-        kind: 'expense', topLevelOnly: false);
+        kind: 'expense', topLevelOnly: false, forRecording: true);
     if (!mounted || widget.ledgerId != ledger) return;
     final result = await showDialog<FinancialDetails>(
         context: context,

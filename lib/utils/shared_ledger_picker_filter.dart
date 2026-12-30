@@ -17,6 +17,7 @@ import 'package:drift/drift.dart'
     show BooleanExpressionOperators, OrderingTerm, Variable;
 
 import '../data/db.dart';
+import '../data/ledger_category_preferences.dart';
 
 /// 由 syncId 字符串稳定地派生一个负数 int,用作 synthetic Category/Account/Tag
 /// 的本地 id。负数避开 Drift autoIncrement(始终正数),所以"id < 0"是 picker
@@ -41,12 +42,14 @@ class LedgerPickerContext {
     required this.ledgerSyncId,
     required this.isShared,
     required this.myRole,
+    this.categories = const LedgerCategoryPreferences(),
   });
 
   /// 当前 ledger 的 server external_id(syncId)。null 时不过滤(单人账本兜底)。
   final String? ledgerSyncId;
   final bool isShared;
   final String myRole;
+  final LedgerCategoryPreferences categories;
 
   bool get isEditorInShared => isShared && myRole != 'owner';
 }
@@ -62,6 +65,7 @@ extension SharedLedgerPickerFilter on BeeDatabase {
       ledgerSyncId: l.syncId,
       isShared: l.isShared,
       myRole: l.myRole,
+      categories: LedgerCategoryPreferences.fromLedger(l),
     );
   }
 
@@ -79,10 +83,13 @@ extension SharedLedgerPickerFilter on BeeDatabase {
     LedgerPickerContext? ctx, {
     String? kind,
     bool topLevelOnly = true,
+    // History, analytics and search must also see disabled categories.
+    bool forRecording = false,
   }) async {
-    if (ctx == null || !ctx.isEditorInShared || ctx.ledgerSyncId == null) {
-      return all;
-    }
+    if (ctx == null) return all;
+    final prefs = forRecording ? ctx.categories : const LedgerCategoryPreferences();
+    if (!ctx.isEditorInShared) return prefs.apply(all);
+    if (ctx.ledgerSyncId == null) return const [];
     // Editor + 共享账本 — 用 SharedLedger* 数据替换主表数据
     final q = select(sharedLedgerCategories)
       ..where((t) => t.ledgerSyncId.equals(ctx.ledgerSyncId!))
@@ -94,7 +101,7 @@ extension SharedLedgerPickerFilter on BeeDatabase {
       q.where((t) => t.level.equals(1));
     }
     final shared = await q.get();
-    return shared.map(_sharedCategoryAsMain).toList();
+    return prefs.apply(shared.map(_sharedCategoryAsMain).toList());
   }
 
   /// 共享账本下,根据 synthetic 父分类 id 反查 level=2 子分类。

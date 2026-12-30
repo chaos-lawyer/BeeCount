@@ -275,6 +275,7 @@ extension SyncEngineSerializationExt on SyncEngine {
           // The create endpoint emits ledger metadata before later snapshot/upserts.
           // Preserve the period there so its default 1 cannot be replayed over us.
           monthStartDay: ledger.monthStartDay,
+          categoryPreferences: LedgerCategoryPreferences.fromLedger(ledger).toJson(),
           idempotencyKey:
               'initial-${sha256.convert(utf8.encode('$pathForSnapshot/$startedAt'))}',
         );
@@ -641,6 +642,7 @@ extension SyncEngineSerializationExt on SyncEngine {
       'ledgerName': ledger.name,
       'currency': ledger.currency,
       'monthStartDay': ledger.monthStartDay,
+      'categoryPreferences': LedgerCategoryPreferences.fromLedger(ledger).toJson(),
       'count': items.length,
       'accounts': accounts
           .map((a) => EntitySerializer.serializeAccount(

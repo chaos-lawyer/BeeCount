@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:beecount_ui/beecount_ui.dart';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/ledger_category_preferences.dart';
 import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/data/recording_category_usage.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -458,6 +459,60 @@ void main() {
     final row = (await db.select(db.transactions).get()).single;
     expect(row.categoryId, foodId);
     expect(row.amount, 8);
+  });
+
+  recordingTest('账本分类控制默认选择，换账本恢复全局，停用父类后不显示子类', (tester) async {
+    await repo.createLedger(name: '家庭账本');
+    final all = await repo.getAllCategories();
+    final food = all.singleWhere((c) => c.id == foodId);
+    final travel = all.singleWhere((c) => c.name == '交通');
+    await saveLedgerCategoryPreferences(repo, 1, LedgerCategoryPreferences(
+        disabled: [food.syncId!], order: [travel.syncId!]));
+    await open(tester, platform: TargetPlatform.android);
+    int? selected() => tester
+        .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+        .categoryId;
+    expect(selected(), travel.id);
+    expect(find.byKey(ValueKey('recording-category-$foodId')), findsNothing);
+    await openLedgerPicker(tester, '日常生活');
+    await tester.tap(find.text('家庭账本'));
+    await tester.pumpAndSettle();
+    expect(selected(), foodId);
+    expect(find.byKey(ValueKey('recording-category-$foodId')), findsOneWidget);
+  });
+
+  recordingTest('停用分类仍可编辑旧账单的备注且不改变原子分类', (tester) async {
+    final id = await repo.addTransaction(ledgerId: 1, type: 'expense',
+        amount: 12, categoryId: lunchId, happenedAt: DateTime(2026));
+    final food = (await repo.getCategoryById(foodId))!;
+    await saveLedgerCategoryPreferences(repo, 1,
+        LedgerCategoryPreferences(disabled: [food.syncId!]));
+    await open(tester, page: TransactionEditorPage(
+        initialKind: 'expense', editingTransactionId: id,
+        initialCategoryId: lunchId, initialAmount: 12));
+    expect(find.byKey(ValueKey('recording-category-$foodId')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('recording-note')));
+    await tester.enterText(find.byKey(const ValueKey('recording-note')), '新备注');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.note, '新备注');
+    expect(saved.categoryId, lunchId);
+  });
+
+  recordingTest('复制时不能沿用已停用的子分类', (tester) async {
+    final food = (await repo.getCategoryById(foodId))!;
+    await saveLedgerCategoryPreferences(repo, 1,
+        LedgerCategoryPreferences(disabled: [food.syncId!]));
+    await open(tester, platform: TargetPlatform.android, page: TransactionEditorPage(
+        initialKind: 'expense', isCopy: true,
+        initialCategoryId: lunchId, initialAmount: 12));
+    expect(tester.widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+        .categoryId, isNull);
+    expect(tester.widget<FilledButton>(
+        find.byKey(const ValueKey('recording-save'))).onPressed, isNull);
   });
 
   recordingTest('安卓默认分类按本账本的使用次数排序，换账本重新选取', (tester) async {

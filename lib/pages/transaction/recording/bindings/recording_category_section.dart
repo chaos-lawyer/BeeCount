@@ -28,13 +28,17 @@ final recordingCategoriesProvider =
   ref.watch(sharedResourceRefreshProvider);
   ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);
+  if (repo is LocalRepository) {
+    ref.watch(ledgersStreamProvider.select((ledgers) => ledgers.valueOrNull
+        ?.where((row) => row.id == query.ledgerId).firstOrNull?.categoryPreferences));
+  }
   final all = (await repo.getAllCategories())
       .where((category) => category.kind == query.kind)
       .toList();
   if (repo is! LocalRepository) return all;
   final scope = await repo.db.loadLedgerPickerContext(query.ledgerId);
   return repo.db.filterCategoriesForLedger(all, scope,
-      kind: query.kind, topLevelOnly: false);
+      kind: query.kind, topLevelOnly: false, forRecording: true);
 });
 
 typedef RecordingCategoryDraft = ({int ledgerId, String kind, Object session});
@@ -654,6 +658,8 @@ class _RecordingCategorySectionState
                   icon: const Icon(Icons.add),
                   label: Text(l10n.categoryNew),
                 ),
+                TextButton(
+                    onPressed: _manage, child: Text(l10n.mineCategoryManagement)),
               ]),
             ),
           );

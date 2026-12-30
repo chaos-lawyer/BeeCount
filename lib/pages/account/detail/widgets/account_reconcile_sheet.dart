@@ -321,6 +321,7 @@ class _AccountReconcileSheetBodyState
       context,
       type: kind,
       currentCategoryId: _categoryId,
+      forRecording: true,
       includeParentCategories: true,
       excludeNames: const ['平账'],
       ledgerId: _ledgerId,

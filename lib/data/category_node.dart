@@ -1,4 +1,5 @@
 import 'db.dart';
+import 'ledger_category_preferences.dart';
 import 'repositories/base_repository.dart';
 
 /// 分类树节点
@@ -79,9 +80,11 @@ class CategoryHierarchy {
       BaseRepository repository, Ledger? ledger) async {
     if (ledger != null && ledger.isShared && ledger.myRole != 'owner') {
       final shared = await repository.getSharedSyntheticCategoriesForLedger(ledger.id);
-      return getUsableCategories(shared.values.toList());
+      return LedgerCategoryPreferences.fromLedger(ledger)
+          .apply(getUsableCategories(shared.values.toList()));
     }
-    return repository.getAllCategories();
+    final all = await repository.getAllCategories();
+    return ledger == null ? all : LedgerCategoryPreferences.fromLedger(ledger).apply(all);
   }
 
   /// 获取指定类型的可用分类

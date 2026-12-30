@@ -133,7 +133,7 @@ class TransactionBatchBinding {
         if (repo is LocalRepository) {
           final scope = await repo.db.loadLedgerPickerContext(ledgerId);
           available = await repo.db.filterCategoriesForLedger(available, scope,
-              kind: category.kind, topLevelOnly: false);
+              kind: category.kind, topLevelOnly: false, forRecording: true);
         }
         if (!available
             .any((c) => c.id == category.id && c.syncId == category.syncId)) {

@@ -83,7 +83,8 @@ String _ledgerKey(Ledger ledger) => _digest([
 /// Id and key must BOTH match. The generated initial ledger has no syncId,
 /// so its key also binds the local creation timestamp.
 class _Choice {
-  _Choice(this.id, this.name, this.syncId);
+  _Choice(this.id, this.name, this.syncId, [this.parent]);
+  final String? parent;
   final int id;
   final String name;
   final String? syncId;
@@ -151,12 +152,17 @@ class _Choices {
             .get())
         .map((a) => _Choice(a.id, a.name, a.syncId))
         .toList();
-    final categories = (await (db.select(db.categories)
-              ..where((c) => c.kind.equals('expense'))
-              ..orderBy([(c) => OrderingTerm.asc(c.sortOrder)]))
-            .get())
-        .map((c) => _Choice(c.id, c.name, c.syncId))
+    final rows = await (db.select(db.categories)
+          ..where((c) => c.kind.equals('expense'))
+          ..orderBy([(c) => OrderingTerm.asc(c.sortOrder)]))
+        .get();
+    final ids = {for (final c in rows) c.id: c.syncId};
+    final categories = rows
+        .map((c) => _Choice(c.id, c.name, c.syncId, ids[c.parentId]))
         .toList();
+    List<_Choice> enabled(Ledger l, List<_Choice> all) =>
+        LedgerCategoryPreferences.fromLedger(l).choices(all,
+            id: (c) => c.syncId, parent: (c) => c.parent);
     final editorIds = ledgers
         .where((l) => l.isShared && l.myRole == 'editor')
         .map((l) => l.syncId!)
@@ -182,16 +188,16 @@ class _Choices {
           .get();
       for (final c in cats) {
         (editorCategories[c.ledgerSyncId] ??= [])
-            .add(_Choice(syntheticIdForSyncId(c.syncId), c.name, c.syncId));
+            .add(_Choice(syntheticIdForSyncId(c.syncId), c.name, c.syncId, c.parentSyncId));
       }
     }
     return [
       for (final l in ledgers)
         if (l.isShared && l.myRole == 'editor')
           _Choices(l, editorAccounts[l.syncId] ?? [],
-              editorCategories[l.syncId] ?? [])
+              enabled(l, editorCategories[l.syncId] ?? []))
         else
-          _Choices(l, accounts, categories),
+          _Choices(l, accounts, enabled(l, categories)),
     ];
   }
 }

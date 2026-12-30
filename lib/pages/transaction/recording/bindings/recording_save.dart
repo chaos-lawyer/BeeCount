@@ -36,9 +36,10 @@ Future<void> persistRecordingDraft(
   final available = await ref.read(
       recordingCategoriesProvider((ledgerId: ledgerId, kind: kind)).future);
   final details = FinancialDetails.fromStorage(res.financialDetailsJson);
+  final unavailable = c != null && !available.any((entry) => entry.id == c.id);
   if (c == null
       ? editingId == null || kind != 'income' || details.settlementKind == null
-      : !available.any((entry) => entry.id == c.id)) {
+      : editingId == null && unavailable) {
     throw StateError('Selected category is no longer available');
   }
   final repo = ref.read(repositoryProvider);
@@ -83,6 +84,11 @@ Future<void> persistRecordingDraft(
   if (editingId != null) {
     transactionId = editingId;
     await _editExisting(ref, ledgerId, editingId, kind, (live) async {
+      if (unavailable &&
+          (live.type != kind || live.categoryId != categoryIdForWrite ||
+              live.categorySyncIdOverride != categoryOverride)) {
+        throw StateError('Selected category is no longer available');
+      }
       final previous = FinancialDetails.fromStorage(live.financialDetailsJson);
       if ((expectedFinancialDetails != null &&
               live.financialDetailsJson != expectedFinancialDetails.original) ||

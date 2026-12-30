@@ -1185,6 +1185,33 @@ class AppLocalizationsIt extends AppLocalizations {
   String get categoryTitle => 'Gestione categorie';
 
   @override
+  String get categoryGlobalLibrary => 'Global categories';
+
+  @override
+  String get ledgerCategoriesTitle => 'Ledger categories';
+
+  @override
+  String get ledgerCategoriesEntry => 'Choose and order categories for each ledger';
+
+  @override
+  String get ledgerCategoriesHint => 'Disabled categories stay in past transactions. Drag to set the custom order. By count and Recent sort automatically.';
+
+  @override
+  String get ledgerCategoriesReset => 'Use global defaults';
+
+  @override
+  String get ledgerCategoriesOwnerOnly => 'Only the owner can change categories for this ledger.';
+
+  @override
+  String get ledgerCategoriesDiscard => 'Discard changes?';
+
+  @override
+  String get ledgerCategoriesDiscardHint => 'Your unsaved category choices and order for this ledger will be lost.';
+
+  @override
+  String get ledgerCategoriesConflict => 'These settings changed on another device. Save your changes over the latest settings?';
+
+  @override
   String get categoryIconGroupBasic => 'Base';
 
   @override

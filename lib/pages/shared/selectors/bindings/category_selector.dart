@@ -15,6 +15,7 @@ Future<CategorySelectorData> loadCategorySelectorData(
   BaseRepository repository, {
   required int? ledgerId,
   required bool onlyTopLevel,
+  bool forRecording = false,
   required bool showTransactionCount,
   Future<bool> Function(Category)? categoryFilter,
 }) async {
@@ -27,7 +28,7 @@ Future<CategorySelectorData> loadCategorySelectorData(
     final scope = await repository.db.loadLedgerPickerContext(ledgerId);
     categories = await repository.db.filterCategoriesForLedger(
         categories, scope,
-        topLevelOnly: onlyTopLevel);
+        topLevelOnly: onlyTopLevel, forRecording: forRecording);
   }
   if (onlyTopLevel) {
     categories = categories.where((c) => c.parentId == null).toList();

@@ -370,6 +370,7 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
     required String ledgerName,
     String currency = 'CNY',
     int? monthStartDay,
+    Map<String, dynamic>? categoryPreferences,
     String? idempotencyKey,
   }) async {
     final meta = BeeCountCloudWriteCommitMeta(

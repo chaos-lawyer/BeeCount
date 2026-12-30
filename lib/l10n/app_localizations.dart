@@ -2214,6 +2214,60 @@ abstract class AppLocalizations {
   /// **'Category Management'**
   String get categoryTitle;
 
+  /// No description provided for @categoryGlobalLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Global categories'**
+  String get categoryGlobalLibrary;
+
+  /// No description provided for @ledgerCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger categories'**
+  String get ledgerCategoriesTitle;
+
+  /// No description provided for @ledgerCategoriesEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose and order categories for each ledger'**
+  String get ledgerCategoriesEntry;
+
+  /// No description provided for @ledgerCategoriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled categories stay in past transactions. Drag to set the custom order. By count and Recent sort automatically.'**
+  String get ledgerCategoriesHint;
+
+  /// No description provided for @ledgerCategoriesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use global defaults'**
+  String get ledgerCategoriesReset;
+
+  /// No description provided for @ledgerCategoriesOwnerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the owner can change categories for this ledger.'**
+  String get ledgerCategoriesOwnerOnly;
+
+  /// No description provided for @ledgerCategoriesDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get ledgerCategoriesDiscard;
+
+  /// No description provided for @ledgerCategoriesDiscardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved category choices and order for this ledger will be lost.'**
+  String get ledgerCategoriesDiscardHint;
+
+  /// No description provided for @ledgerCategoriesConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings changed on another device. Save your changes over the latest settings?'**
+  String get ledgerCategoriesConflict;
+
   /// No description provided for @categoryIconGroupBasic.
   ///
   /// In en, this message translates to:

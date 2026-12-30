@@ -18,6 +18,7 @@ import '../../services/system/logger_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/category_utils.dart';
 import 'category_edit_page.dart';
+import 'ledger_categories_page.dart';
 
 part 'manage/bindings/category_management_actions.dart';
 part 'manage/bindings/category_management_bindings.dart';
@@ -111,6 +112,7 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
         children: [
           BeePageHeader(
             title: l10n.categoryTitle,
+            subtitle: l10n.categoryGlobalLibrary,
             leading: const BackButton(),
             actions: [
               BeeIconButton(
@@ -119,6 +121,22 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
                   onPressed: _addCategory),
               _buildMoreMenu(context, l10n, primaryColor),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 17),
+            child: BeeSurface(
+              padding: EdgeInsets.zero,
+              child: BeeMenuRow(
+                leading: const BeeLineIcon('BookOpen'),
+                title: l10n.ledgerCategoriesTitle,
+                subtitle: l10n.ledgerCategoriesEntry,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => LedgerCategoriesPage(
+                    initialTabIndex: _tabController.index,
+                  ),
+                )),
+              ),
+            ),
           ),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),

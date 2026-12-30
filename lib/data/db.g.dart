@@ -89,6 +89,12 @@ class $LedgersTable extends Ledgers with TableInfo<$LedgersTable, Ledger> {
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(1));
+  static const VerificationMeta _categoryPreferencesMeta =
+      const VerificationMeta('categoryPreferences');
+  @override
+  late final GeneratedColumn<String> categoryPreferences =
+      GeneratedColumn<String>('category_preferences', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -101,7 +107,8 @@ class $LedgersTable extends Ledgers with TableInfo<$LedgersTable, Ledger> {
         memberCount,
         isShared,
         ownerUserId,
-        monthStartDay
+        monthStartDay,
+        categoryPreferences
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -164,6 +171,12 @@ class $LedgersTable extends Ledgers with TableInfo<$LedgersTable, Ledger> {
           monthStartDay.isAcceptableOrUnknown(
               data['month_start_day']!, _monthStartDayMeta));
     }
+    if (data.containsKey('category_preferences')) {
+      context.handle(
+          _categoryPreferencesMeta,
+          categoryPreferences.isAcceptableOrUnknown(
+              data['category_preferences']!, _categoryPreferencesMeta));
+    }
     return context;
   }
 
@@ -195,6 +208,8 @@ class $LedgersTable extends Ledgers with TableInfo<$LedgersTable, Ledger> {
           .read(DriftSqlType.string, data['${effectivePrefix}owner_user_id']),
       monthStartDay: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}month_start_day'])!,
+      categoryPreferences: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}category_preferences']),
     );
   }
 
@@ -216,6 +231,7 @@ class Ledger extends DataClass implements Insertable<Ledger> {
   final bool isShared;
   final String? ownerUserId;
   final int monthStartDay;
+  final String? categoryPreferences;
   const Ledger(
       {required this.id,
       required this.name,
@@ -227,7 +243,8 @@ class Ledger extends DataClass implements Insertable<Ledger> {
       required this.memberCount,
       required this.isShared,
       this.ownerUserId,
-      required this.monthStartDay});
+      required this.monthStartDay,
+      this.categoryPreferences});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -246,6 +263,9 @@ class Ledger extends DataClass implements Insertable<Ledger> {
       map['owner_user_id'] = Variable<String>(ownerUserId);
     }
     map['month_start_day'] = Variable<int>(monthStartDay);
+    if (!nullToAbsent || categoryPreferences != null) {
+      map['category_preferences'] = Variable<String>(categoryPreferences);
+    }
     return map;
   }
 
@@ -265,6 +285,9 @@ class Ledger extends DataClass implements Insertable<Ledger> {
           ? const Value.absent()
           : Value(ownerUserId),
       monthStartDay: Value(monthStartDay),
+      categoryPreferences: categoryPreferences == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryPreferences),
     );
   }
 
@@ -283,6 +306,8 @@ class Ledger extends DataClass implements Insertable<Ledger> {
       isShared: serializer.fromJson<bool>(json['isShared']),
       ownerUserId: serializer.fromJson<String?>(json['ownerUserId']),
       monthStartDay: serializer.fromJson<int>(json['monthStartDay']),
+      categoryPreferences:
+          serializer.fromJson<String?>(json['categoryPreferences']),
     );
   }
   @override
@@ -300,6 +325,7 @@ class Ledger extends DataClass implements Insertable<Ledger> {
       'isShared': serializer.toJson<bool>(isShared),
       'ownerUserId': serializer.toJson<String?>(ownerUserId),
       'monthStartDay': serializer.toJson<int>(monthStartDay),
+      'categoryPreferences': serializer.toJson<String?>(categoryPreferences),
     };
   }
 
@@ -314,7 +340,8 @@ class Ledger extends DataClass implements Insertable<Ledger> {
           int? memberCount,
           bool? isShared,
           Value<String?> ownerUserId = const Value.absent(),
-          int? monthStartDay}) =>
+          int? monthStartDay,
+          Value<String?> categoryPreferences = const Value.absent()}) =>
       Ledger(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -327,6 +354,9 @@ class Ledger extends DataClass implements Insertable<Ledger> {
         isShared: isShared ?? this.isShared,
         ownerUserId: ownerUserId.present ? ownerUserId.value : this.ownerUserId,
         monthStartDay: monthStartDay ?? this.monthStartDay,
+        categoryPreferences: categoryPreferences.present
+            ? categoryPreferences.value
+            : this.categoryPreferences,
       );
   Ledger copyWithCompanion(LedgersCompanion data) {
     return Ledger(
@@ -345,6 +375,9 @@ class Ledger extends DataClass implements Insertable<Ledger> {
       monthStartDay: data.monthStartDay.present
           ? data.monthStartDay.value
           : this.monthStartDay,
+      categoryPreferences: data.categoryPreferences.present
+          ? data.categoryPreferences.value
+          : this.categoryPreferences,
     );
   }
 
@@ -361,14 +394,26 @@ class Ledger extends DataClass implements Insertable<Ledger> {
           ..write('memberCount: $memberCount, ')
           ..write('isShared: $isShared, ')
           ..write('ownerUserId: $ownerUserId, ')
-          ..write('monthStartDay: $monthStartDay')
+          ..write('monthStartDay: $monthStartDay, ')
+          ..write('categoryPreferences: $categoryPreferences')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, currency, type, createdAt, syncId,
-      myRole, memberCount, isShared, ownerUserId, monthStartDay);
+  int get hashCode => Object.hash(
+      id,
+      name,
+      currency,
+      type,
+      createdAt,
+      syncId,
+      myRole,
+      memberCount,
+      isShared,
+      ownerUserId,
+      monthStartDay,
+      categoryPreferences);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -383,7 +428,8 @@ class Ledger extends DataClass implements Insertable<Ledger> {
           other.memberCount == this.memberCount &&
           other.isShared == this.isShared &&
           other.ownerUserId == this.ownerUserId &&
-          other.monthStartDay == this.monthStartDay);
+          other.monthStartDay == this.monthStartDay &&
+          other.categoryPreferences == this.categoryPreferences);
 }
 
 class LedgersCompanion extends UpdateCompanion<Ledger> {
@@ -398,6 +444,7 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
   final Value<bool> isShared;
   final Value<String?> ownerUserId;
   final Value<int> monthStartDay;
+  final Value<String?> categoryPreferences;
   const LedgersCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -410,6 +457,7 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
     this.isShared = const Value.absent(),
     this.ownerUserId = const Value.absent(),
     this.monthStartDay = const Value.absent(),
+    this.categoryPreferences = const Value.absent(),
   });
   LedgersCompanion.insert({
     this.id = const Value.absent(),
@@ -423,6 +471,7 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
     this.isShared = const Value.absent(),
     this.ownerUserId = const Value.absent(),
     this.monthStartDay = const Value.absent(),
+    this.categoryPreferences = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Ledger> custom({
     Expression<int>? id,
@@ -436,6 +485,7 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
     Expression<bool>? isShared,
     Expression<String>? ownerUserId,
     Expression<int>? monthStartDay,
+    Expression<String>? categoryPreferences,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -449,6 +499,8 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
       if (isShared != null) 'is_shared': isShared,
       if (ownerUserId != null) 'owner_user_id': ownerUserId,
       if (monthStartDay != null) 'month_start_day': monthStartDay,
+      if (categoryPreferences != null)
+        'category_preferences': categoryPreferences,
     });
   }
 
@@ -463,7 +515,8 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
       Value<int>? memberCount,
       Value<bool>? isShared,
       Value<String?>? ownerUserId,
-      Value<int>? monthStartDay}) {
+      Value<int>? monthStartDay,
+      Value<String?>? categoryPreferences}) {
     return LedgersCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -476,6 +529,7 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
       isShared: isShared ?? this.isShared,
       ownerUserId: ownerUserId ?? this.ownerUserId,
       monthStartDay: monthStartDay ?? this.monthStartDay,
+      categoryPreferences: categoryPreferences ?? this.categoryPreferences,
     );
   }
 
@@ -515,6 +569,9 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
     if (monthStartDay.present) {
       map['month_start_day'] = Variable<int>(monthStartDay.value);
     }
+    if (categoryPreferences.present) {
+      map['category_preferences'] = Variable<String>(categoryPreferences.value);
+    }
     return map;
   }
 
@@ -531,7 +588,8 @@ class LedgersCompanion extends UpdateCompanion<Ledger> {
           ..write('memberCount: $memberCount, ')
           ..write('isShared: $isShared, ')
           ..write('ownerUserId: $ownerUserId, ')
-          ..write('monthStartDay: $monthStartDay')
+          ..write('monthStartDay: $monthStartDay, ')
+          ..write('categoryPreferences: $categoryPreferences')
           ..write(')'))
         .toString();
   }
@@ -16372,6 +16430,7 @@ typedef $$LedgersTableCreateCompanionBuilder = LedgersCompanion Function({
   Value<bool> isShared,
   Value<String?> ownerUserId,
   Value<int> monthStartDay,
+  Value<String?> categoryPreferences,
 });
 typedef $$LedgersTableUpdateCompanionBuilder = LedgersCompanion Function({
   Value<int> id,
@@ -16385,6 +16444,7 @@ typedef $$LedgersTableUpdateCompanionBuilder = LedgersCompanion Function({
   Value<bool> isShared,
   Value<String?> ownerUserId,
   Value<int> monthStartDay,
+  Value<String?> categoryPreferences,
 });
 
 class $$LedgersTableFilterComposer
@@ -16428,6 +16488,10 @@ class $$LedgersTableFilterComposer
 
   ColumnFilters<int> get monthStartDay => $composableBuilder(
       column: $table.monthStartDay, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryPreferences => $composableBuilder(
+      column: $table.categoryPreferences,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$LedgersTableOrderingComposer
@@ -16472,6 +16536,10 @@ class $$LedgersTableOrderingComposer
   ColumnOrderings<int> get monthStartDay => $composableBuilder(
       column: $table.monthStartDay,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryPreferences => $composableBuilder(
+      column: $table.categoryPreferences,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$LedgersTableAnnotationComposer
@@ -16515,6 +16583,9 @@ class $$LedgersTableAnnotationComposer
 
   GeneratedColumn<int> get monthStartDay => $composableBuilder(
       column: $table.monthStartDay, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryPreferences => $composableBuilder(
+      column: $table.categoryPreferences, builder: (column) => column);
 }
 
 class $$LedgersTableTableManager extends RootTableManager<
@@ -16551,6 +16622,7 @@ class $$LedgersTableTableManager extends RootTableManager<
             Value<bool> isShared = const Value.absent(),
             Value<String?> ownerUserId = const Value.absent(),
             Value<int> monthStartDay = const Value.absent(),
+            Value<String?> categoryPreferences = const Value.absent(),
           }) =>
               LedgersCompanion(
             id: id,
@@ -16564,6 +16636,7 @@ class $$LedgersTableTableManager extends RootTableManager<
             isShared: isShared,
             ownerUserId: ownerUserId,
             monthStartDay: monthStartDay,
+            categoryPreferences: categoryPreferences,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -16577,6 +16650,7 @@ class $$LedgersTableTableManager extends RootTableManager<
             Value<bool> isShared = const Value.absent(),
             Value<String?> ownerUserId = const Value.absent(),
             Value<int> monthStartDay = const Value.absent(),
+            Value<String?> categoryPreferences = const Value.absent(),
           }) =>
               LedgersCompanion.insert(
             id: id,
@@ -16590,6 +16664,7 @@ class $$LedgersTableTableManager extends RootTableManager<
             isShared: isShared,
             ownerUserId: ownerUserId,
             monthStartDay: monthStartDay,
+            categoryPreferences: categoryPreferences,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

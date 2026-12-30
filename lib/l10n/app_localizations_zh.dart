@@ -1185,6 +1185,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryTitle => '分类管理';
 
   @override
+  String get categoryGlobalLibrary => '全局分类库';
+
+  @override
+  String get ledgerCategoriesTitle => '账本分类设置';
+
+  @override
+  String get ledgerCategoriesEntry => '为每个账本单独选择和排列分类';
+
+  @override
+  String get ledgerCategoriesHint => '停用分类不影响历史账单。拖动把手调整自定义顺序。选择「按笔数」或「最近使用」时，记账页自动排序。';
+
+  @override
+  String get ledgerCategoriesReset => '恢复全局设置';
+
+  @override
+  String get ledgerCategoriesOwnerOnly => '此账本的分类由账本所有者设置。';
+
+  @override
+  String get ledgerCategoriesDiscard => '放弃本次修改？';
+
+  @override
+  String get ledgerCategoriesDiscardHint => '这个账本尚未保存的分类选择和排序会丢失。';
+
+  @override
+  String get ledgerCategoriesConflict => '其他设备已修改这份账本分类设置。要用本次修改覆盖最新设置吗？';
+
+  @override
   String get categoryIconGroupBasic => '基础';
 
   @override
@@ -14725,6 +14752,33 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryTitle => '分類管理';
+
+  @override
+  String get categoryGlobalLibrary => '全域分類庫';
+
+  @override
+  String get ledgerCategoriesTitle => '帳本分類設定';
+
+  @override
+  String get ledgerCategoriesEntry => '為每個帳本單獨選擇和排列分類';
+
+  @override
+  String get ledgerCategoriesHint => '停用分類不影響歷史帳單。拖曳把手調整自訂順序。選擇「按筆數」或「最近使用」時，記帳頁會自動排序。';
+
+  @override
+  String get ledgerCategoriesReset => '還原全域設定';
+
+  @override
+  String get ledgerCategoriesOwnerOnly => '此帳本的分類由帳本擁有者設定。';
+
+  @override
+  String get ledgerCategoriesDiscard => '放棄本次修改？';
+
+  @override
+  String get ledgerCategoriesDiscardHint => '這個帳本尚未儲存的分類選擇和排序會遺失。';
+
+  @override
+  String get ledgerCategoriesConflict => '其他裝置已修改這份帳本分類設定。要用本次修改覆蓋最新設定嗎？';
 
   @override
   String get categoryIconGroupBasic => '基礎';

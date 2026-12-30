@@ -358,8 +358,11 @@ class WidgetDataService {
       end: range.end,
     );
 
+    final usable = (await CategoryHierarchy.forLedger(repository, ledger))
+        .where((category) => category.kind == 'expense');
+    final enabled = usable.map((c) => c.id).toSet();
     final items = totals
-        .where((e) => e.id != null)
+        .where((e) => enabled.contains(e.id))
         .take(limit)
         .map((e) => QuickAddCategoryItem(
               categoryId: e.id!,
@@ -372,8 +375,6 @@ class WidgetDataService {
 
     // 补足(见方法文档):按 sortOrder 取账本可用支出分类,跳过已在列表里的。
     final used = items.map((e) => e.categoryId).toSet();
-    final usable = (await CategoryHierarchy.forLedger(repository, ledger))
-        .where((category) => category.kind == 'expense');
     for (final c in usable) {
       if (items.length >= limit) break;
       if (used.contains(c.id)) continue;

@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../cloud/recurring/cloud_recurring_rules.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../data/ledger_category_preferences.dart';
 import '../../../providers.dart';
 import '../../../services/data/recurring_transaction_service.dart';
 import '../../../utils/category_utils.dart';
@@ -239,8 +240,10 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
 
   Future<void> selectCategory() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final entries =
-        book.options('categories').where((r) => r['kind'] == type).toList();
+    final entries = LedgerCategoryPreferences.fromLedger(book.ledger).choices(
+        book.options('categories').where((r) => r['kind'] == type).toList(),
+        id: (r) => r['id'] as String?,
+        parent: (r) => r['parent_id'] as String?);
     final ids = entries.map((r) => r['id']).toSet();
     BeeCategoryChoice choice(RuleJson entry, {bool includeChildren = false}) {
       final children = includeChildren

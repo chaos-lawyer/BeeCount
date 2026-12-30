@@ -287,6 +287,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
     if (selected != null && mounted && selected != _selectedLedgerId) {
       setState(() {
         _selectedLedgerId = selected;
+        _selectedCategory = null;
         _tagIds = {};
       });
       await _loadLedgerCurrency();
@@ -350,6 +351,8 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       context,
       type: _type,
       currentCategoryId: _selectedCategory?.id,
+      ledgerId: _selectedLedgerId,
+      forRecording: true,
       includeParentCategories: true,
     );
 
