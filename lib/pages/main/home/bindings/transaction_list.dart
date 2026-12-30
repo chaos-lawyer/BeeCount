@@ -670,18 +670,15 @@ class TransactionListState extends ConsumerState<TransactionList> {
                     ReportingPostings.missingRate(it.t, baseCurrency)) {
                   continue;
                 }
-                final amount = it.t.nativeAmount ?? it.t.amount;
-                final financial =
-                    FinancialDetails.fromStorage(it.t.financialDetailsJson);
                 if (it.t.type == 'income') {
                   dayIncome += _postings.net(it.t);
-                  if (financial.settlementKind == 'reimbursement_receipt') {
-                    receipts += amount;
-                  }
+                  receipts += ReportingPostings.native(
+                      it.t, _postings.reimbursementReceipt(it.t));
                 }
                 if (it.t.type == 'expense' || it.t.type == 'transfer') {
                   dayExpense += _postings.net(it.t);
-                  if (financial.reimbursable) advances += amount;
+                  advances += ReportingPostings.native(
+                      it.t, _postings.pendingReimbursement(it.t));
                 }
               }
             }

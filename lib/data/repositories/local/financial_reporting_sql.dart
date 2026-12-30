@@ -58,6 +58,20 @@ const reportingAmountSql = """
   END
   """;
 
+/// Matches ReportingPostings.pendingReimbursement and reimbursementReceipt.
+/// The correlated settlement lookups cover all dates, including later months.
+const reimbursementTotalsSql = """
+  COALESCE(SUM(CASE
+    WHEN type = 'expense' AND NOT $recognizedExpenseSql AND $valuedPostingSql
+      THEN $netExpenseSql
+    ELSE 0 END), 0) AS advances,
+  COALESCE(SUM(CASE
+    WHEN type = 'income' AND $valuedPostingSql
+      AND json_extract(financial_details_json, '\$.settlement_kind') = 'reimbursement_receipt'
+      THEN MAX(0.0, COALESCE(native_amount, amount) - $settlementExcessSql)
+    ELSE 0 END), 0) AS receipts
+  """;
+
 /// Canonical ledger-currency totals for date groups, calendar and summary.
 /// Check settlement receipts first because their principal is excluded from
 /// statistics but an overpayment belongs to the actual day of receipt.

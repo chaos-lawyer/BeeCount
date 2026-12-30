@@ -26,12 +26,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
         ledgerId = ref.watch(currentLedgerIdProvider),
-        key = (
-          ledgerId: ref.watch(currentLedgerIdProvider),
-          month: _focusedMonth
-        ),
-        totals = ref.watch(dailyTotalsByMonthProvider(
-            (ledgerId: ledgerId, month: _focusedMonth)));
+        hideAmounts = ref.watch(hideAmountsProvider),
+        key = (ledgerId: ledgerId, month: _focusedMonth),
+        totals = ref.watch(dailyTotalsByMonthProvider(key));
+    final selected = _selectedDay;
+    final day = selected == null
+        ? null
+        : totals.valueOrNull?[calendarDateKey(selected)];
+    final reimbursements = hideAmounts || day == null || selected == null
+        ? null
+        : ref
+            .watch(calendarReimbursementTotalsProvider(
+                (ledgerId: ledgerId, date: selected)))
+            .valueOrNull;
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
@@ -59,7 +66,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                     onPressed: () =>
                         ref.invalidate(dailyTotalsByMonthProvider(key)))),
             data: (values) => CalendarMonthView(
-                hideAmounts: ref.watch(hideAmountsProvider),
+                hideAmounts: hideAmounts,
                 incomeLabel: l.homeIncome,
                 expenseLabel: l.homeExpense,
                 incomeColor: beeTransactionColor(
@@ -77,21 +84,30 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                 onPage: _onPageChanged,
                 onMonth: _showMonthJumpPicker,
                 onJump: _jumpToMonth)),
-        if (_selectedDay case final selected?)
-          if (totals.valueOrNull?[calendarDateKey(selected)] case final day?)
-            TextButton(
-                onPressed: () => openSpendingReport(
-                    context,
-                    ledgerId,
-                    DateUtils.dateOnly(selected),
-                    DateTime(selected.year, selected.month, selected.day + 1),
-                    cash: day.$2 == 0),
-                child: Text(
-                    '${l.reportNetExpense} ${ref.watch(hideAmountsProvider) ? '••••' : day.$2.toStringAsFixed(2)} · ${l.reportCashFlow}')),
-        if (_selectedDay != null)
+        if (selected != null && day != null)
+          TextButton(
+              onPressed: () => openSpendingReport(
+                  context,
+                  ledgerId,
+                  DateUtils.dateOnly(selected),
+                  DateTime(selected.year, selected.month, selected.day + 1),
+                  cash: day.$2 == 0),
+              child: Text(
+                  [
+                    '${l.reportNetExpense} ${hideAmounts ? '••••' : day.$2.toStringAsFixed(2)}',
+                    if (reimbursements != null &&
+                        reimbursements.advances >= 0.005)
+                      '${l.reimbursementPending} ${reimbursements.advances.toStringAsFixed(2)}',
+                    if (reimbursements != null &&
+                        reimbursements.receipts >= 0.005)
+                      '${l.recordingReimbursementReceipt} ${reimbursements.receipts.toStringAsFixed(2)}',
+                    l.reportCashFlow,
+                  ].join(' · '),
+                  textAlign: TextAlign.center)),
+        if (selected != null)
           CalendarTransactions(
               ledgerId: ledgerId,
-              date: _selectedDay!,
+              date: selected,
               onAdd: _addTransactionForSelectedDate)
       ]))
     ]));

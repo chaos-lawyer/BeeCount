@@ -6,6 +6,7 @@ import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/calendar/calendar_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/calendar/widgets/calendar_month_view.dart';
@@ -284,6 +285,26 @@ void main() {
     expect(t.takeException(), isNull);
     await close(t);
   });
+  testWidgets('日历选中日单列待报销，不混入支出，隐藏后不显示金额', (t) async {
+    await t.runAsync(() => repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 13.60,
+          happenedAt: day,
+          financialDetailsJson:
+              const FinancialDetails(reimbursable: true).toStorage(),
+        ));
+    await open(t);
+    await select15(t);
+    await ready(t, find.textContaining('净支出 95.20 · 待报销 13.60'));
+    c.read(hideAmountsProvider.notifier).state = true;
+    await t.pumpAndSettle();
+    expect(find.textContaining('待报销 13.60'), findsNothing);
+    await close(t);
+    c.dispose();
+    await t.pumpAndSettle();
+  });
+
   testWidgets('在该日记账进入正式编辑器，使用所选自然日，取消不写', (t) async {
     await open(t);
     await select15(t);

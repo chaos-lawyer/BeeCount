@@ -4,7 +4,9 @@ import 'package:beecount/pages/account/detail/controllers/account_detail_control
 import 'package:beecount/services/currency/exchange_rate_service.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/account/account_detail_page.dart';
+import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
 import 'package:beecount/pages/shared/transactions/transaction_day_card_row.dart';
 import 'package:beecount/pages/account/accounts_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
@@ -548,6 +550,95 @@ void main() {
     expect(model(tester).rows.map((tx) => tx.amount), [90, 25, 8.25, 6, 5]);
     expect(tester.takeException(), isNull);
     await close(tester);
+  });
+
+  testWidgets('账户日期小计按原币扣除跨月跨账户退款和报销，实付与余额不变', (tester) async {
+    final day = DateTime(currentMonth.year, currentMonth.month, 8);
+    final later = DateTime(day.year, day.month + 1, 2);
+    Future<String> pay(double amount, {bool closed = false}) async {
+      final id = await repo.addTransaction(
+          ledgerId: 2,
+          type: 'expense',
+          accountId: cash,
+          categoryId: food,
+          amount: amount,
+          currencyCode: 'CNY',
+          nativeAmount: amount / 7,
+          happenedAt: day,
+          financialDetailsJson:
+              FinancialDetails(reimbursable: true, reimbursementClosed: closed)
+                  .toStorage());
+      return (await repo.getTransactionById(id))!.syncId!;
+    }
+
+    Future<int> receive(String origin, double amount, String kind) =>
+        repo.addTransaction(
+            ledgerId: 2,
+            type: 'income',
+            accountId: bank,
+            amount: amount,
+            happenedAt: later,
+            currencyCode: 'CNY',
+            nativeAmount: amount / 8,
+            financialDetailsJson: FinancialDetails(
+                    originalTransactionId: origin, settlementKind: kind)
+                .toStorage());
+
+    final pending = await pay(100);
+    final closed = await pay(30, closed: true);
+    await receive(pending, 40, 'reimbursement_receipt');
+    await receive(pending, 15, 'refund');
+    await receive(closed, 12, 'reimbursement_receipt');
+    await tx(type: 'expense', amount: 20, from: cash, category: food, at: day);
+    await open(tester, cash, size: const Size(398, 2000));
+    final header =
+        tester.widget<DaySectionHeader>(find.byType(DaySectionHeader));
+    expect((header.expense, header.advances), (38.0, 45.0));
+    expect((header.income, header.receipts), (0.0, 0.0));
+    expect(model(tester).totals.expense, 150);
+    expect(model(tester).stats.balance, 850);
+    await close(tester);
+    // Drain Drift stream cancellation before leaving the widget test clock.
+    container.dispose();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('合并报销到账先按原单抵扣，只有超额进入普通收入', (tester) async {
+    final day = DateTime(currentMonth.year, currentMonth.month, 9);
+    for (final pair in [(40.0, 50.0), (20.0, 10.0)]) {
+      final id = await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          accountId: bank,
+          amount: pair.$1,
+          happenedAt: DateTime(day.year, day.month - 1, 2),
+          financialDetailsJson:
+              const FinancialDetails(reimbursable: true).toStorage());
+      final original = await repo.getTransactionById(id);
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'income',
+          accountId: cash,
+          amount: pair.$2,
+          happenedAt: day,
+          financialDetailsJson: FinancialDetails(
+                  originalTransactionId: original!.syncId,
+                  settlementKind: 'reimbursement_receipt',
+                  reimbursementBatchId: 'same-operation')
+              .toStorage());
+    }
+    await tx(type: 'income', amount: 3, from: cash, category: salary, at: day);
+    await open(tester, cash, size: const Size(398, 2000));
+    final header =
+        tester.widget<DaySectionHeader>(find.byType(DaySectionHeader));
+    expect((header.income, header.receipts), (13.0, 50.0));
+    expect(rows(tester), hasLength(2));
+    expect(model(tester).totals.income, 63);
+    expect(model(tester).stats.balance, 1063);
+    await close(tester);
+    // Drain Drift stream cancellation before leaving the widget test clock.
+    container.dispose();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('点击账户日期栏带入当前账户、币种和补录日期', (tester) async {

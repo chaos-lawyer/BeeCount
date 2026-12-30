@@ -1,6 +1,7 @@
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
 import 'package:beecount/providers.dart';
@@ -13,7 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-TransactionDisplayItem _row(int id, DateTime day, {String kind = 'expense'}) {
+TransactionDisplayItem _row(int id, DateTime day,
+    {String kind = 'expense', double? amount, FinancialDetails? details}) {
   const account = Account(
     id: 1,
     ledgerId: 1,
@@ -30,7 +32,9 @@ TransactionDisplayItem _row(int id, DateTime day, {String kind = 'expense'}) {
       id: id,
       ledgerId: 1,
       type: kind,
-      amount: 10.25 * id,
+      amount: amount ?? 10.25 * id,
+      financialDetailsJson: details?.toStorage(),
+      syncId: 'tx-$id',
       happenedAt: day,
       excludeFromBudget: false,
       excludeFromStats: false,
@@ -126,7 +130,44 @@ void main() {
       .ancestor(of: child, matching: find.byType(Material, skipOffstage: false))
       .first;
 
-  testWidgets('每日垫付与报销到账沿用专属颜色，不随收支反转', (tester) async {
+  testWidgets('同日支出和待报销分列，跨日退款、报销只冲减待收，隐藏金额生效', (tester) async {
+    final payments = [
+      _row(1, yesterday, amount: 127.20),
+      _row(2, yesterday,
+          amount: 13.60, details: const FinancialDetails(reimbursable: true)),
+    ];
+    final heads = find.byType(BeeTransactionDayHeader, skipOffstage: false);
+    List<String> totals(int i) =>
+        tester.widget<BeeTransactionDayHeader>(heads.at(i)).totals;
+    await mount(tester, payments, width: 320);
+    expect(totals(0), ['净支出 127.20', '待报销 13.60']);
+    final settled = [
+      _row(3, today,
+          kind: 'income',
+          amount: 3.60,
+          details: const FinancialDetails(
+              settlementKind: 'refund', originalTransactionId: 'tx-2')),
+      _row(4, today,
+          kind: 'income',
+          amount: 8,
+          details: const FinancialDetails(
+              settlementKind: 'reimbursement_receipt',
+              originalTransactionId: 'tx-2')),
+      ...payments,
+    ];
+    await mount(tester, settled, width: 320);
+    expect(totals(0), ['报销到账 8.00']);
+    expect(totals(1), ['净支出 127.20', '待报销 2.00']);
+    await mount(tester, settled, hideAmounts: true);
+    expect(totals(0), isEmpty);
+    expect(totals(1), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    // Drain the row subscriptions under the widget test clock.
+    container.dispose();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('每日待报销与报销到账沿用专属颜色，不随收支反转', (tester) async {
     for (final dark in [false, true]) {
       await tester.pumpWidget(UncontrolledProviderScope(
         container: container,

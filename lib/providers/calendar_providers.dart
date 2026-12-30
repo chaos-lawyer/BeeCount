@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db.dart';
+import '../data/repositories/local/local_repository.dart';
+import '../models/home_transaction_preview.dart';
 import '../providers.dart';
 
 /// 当前选中的日历月份（默认当前月）
@@ -10,6 +12,18 @@ final calendarSelectedMonthProvider = StateProvider<DateTime>((ref) {
 
 /// 当前选中的日期（默认 null，未选中任何日期）
 final calendarSelectedDateProvider = StateProvider<DateTime?>((ref) => null);
+
+/// Selected day only. The SQL can see linked payments outside this month.
+final calendarReimbursementTotalsProvider = FutureProvider.autoDispose
+    .family<ReimbursementDayTotals, ({int ledgerId, DateTime date})>(
+  (ref, params) async {
+    ref.watch(calendarRefreshProvider);
+    ref.watch(statsRefreshProvider);
+    final repo = ref.watch(repositoryProvider);
+    if (repo is! LocalRepository) return (advances: 0.0, receipts: 0.0);
+    return repo.getReimbursementDayTotals(params.ledgerId, params.date);
+  },
+);
 
 /// 获取指定月份的每日统计
 /// 参数: (ledgerId, month)

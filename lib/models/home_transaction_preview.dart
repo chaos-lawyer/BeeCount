@@ -20,6 +20,7 @@ typedef TransactionDisplayItem = ({
 });
 
 typedef TransactionDayTotals = ({double income, double expense});
+/// Unsettled advances on their original day and applied receipts on arrival.
 typedef ReimbursementDayTotals = ({double advances, double receipts});
 
 /// Limited rows, but complete ledger count and complete totals for their days.

@@ -93,10 +93,15 @@ class TagDetailSections extends ConsumerWidget {
     final expense =
         breakdown.values.fold(0.0, (sum, part) => sum + part.amount);
     final days = ResourceTransactionDays(
+      ref: ref,
       rows: rows,
       source: allRows,
-      amountOf: (row) =>
-          row.t.excludeFromStats ? 0 : projection?.amounts[row.t.id] ?? 0,
+      project: (tx, amount) {
+        final gross = projection?.amounts[tx.id] ?? 0;
+        return tx.amount == 0 || amount == tx.amount
+            ? gross
+            : gross * amount / tx.amount;
+      },
       expenseLabel: l.homeExpense,
       hideTotals: hide || !complete,
       onRecord: onRecord,

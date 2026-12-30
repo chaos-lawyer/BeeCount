@@ -78,7 +78,7 @@ class DaySectionHeader extends ConsumerWidget {
         ),
       if (shouldHide == false && fmt(advances).isNotEmpty)
         (
-          '${l10n.reimbursementAdvance} ${fmt(advances)}',
+          '${l10n.reimbursementPending} ${fmt(advances)}',
           beeAdvanceInk(BeeTokens.isDark(context))
         ),
       if (shouldHide == false && fmt(receipts).isNotEmpty)

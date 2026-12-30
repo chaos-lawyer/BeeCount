@@ -1034,12 +1034,7 @@ class LocalRepository extends BaseRepository {
               THEN COALESCE(native_amount, amount) ELSE 0 END) AS inflow,
             SUM(CASE WHEN type = 'expense'
               THEN COALESCE(native_amount, amount) ELSE 0 END) AS outflow,
-            SUM(CASE WHEN type = 'expense' AND $valuedPostingSql
-              AND json_extract(financial_details_json, '\$.reimbursable') = 1
-              THEN COALESCE(native_amount, amount) ELSE 0 END) AS advances,
-            SUM(CASE WHEN type = 'income' AND $valuedPostingSql
-              AND json_extract(financial_details_json, '\$.settlement_kind') = 'reimbursement_receipt'
-              THEN COALESCE(native_amount, amount) ELSE 0 END) AS receipts
+            $reimbursementTotalsSql
           FROM transactions
           WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
           GROUP BY day
@@ -1222,6 +1217,22 @@ class LocalRepository extends BaseRepository {
       readsFrom: {db.transactions},
     ).get();
     return rows.map((row) => db.transactions.map(row.data)).toList();
+  }
+
+  Future<ReimbursementDayTotals> getReimbursementDayTotals(
+      int ledgerId, DateTime day) async {
+    final row = await db.customSelect('''
+      SELECT $reimbursementTotalsSql FROM transactions
+      WHERE ledger_id = ? AND happened_at >= ? AND happened_at < ?
+    ''', variables: [
+      d.Variable.withInt(ledgerId),
+      d.Variable.withDateTime(DateTime(day.year, day.month, day.day)),
+      d.Variable.withDateTime(DateTime(day.year, day.month, day.day + 1)),
+    ], readsFrom: {db.transactions}).getSingle();
+    return (
+      advances: row.read<double>('advances'),
+      receipts: row.read<double>('receipts'),
+    );
   }
 
   Stream<List<TransactionRowData>> watchReimbursementTransactions(int ledgerId) =>

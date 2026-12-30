@@ -2,6 +2,7 @@ import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/financial_amounts.dart';
 import 'package:beecount/pages/transaction/category_detail_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/main/home/widgets/day_section_header.dart';
@@ -90,6 +91,7 @@ void main() {
       {Size size = const Size(398, 844),
       double scale = 1,
       Locale locale = const Locale('zh'),
+      bool fromAnalytics = false,
       int? categoryId,
       String categoryName = '餐饮'}) async {
     tester.view.physicalSize = size;
@@ -114,6 +116,7 @@ void main() {
                             context,
                             MaterialPageRoute<void>(
                                 builder: (_) => CategoryDetailPage(
+                                    fromAnalytics: fromAnalytics,
                                     categoryId: categoryId ?? parent,
                                     categoryName: categoryName))),
                         child: const Text('打开分类')))))));
@@ -198,6 +201,64 @@ void main() {
     expect(rows.every((r) => r.showFullDate), isTrue);
     await close(tester);
   });
+
+  for (final analytics in [false, true]) {
+    testWidgets('分类日头按分类冲抵跨月退款，区分待报销且不重复扣净额 analytics=$analytics',
+        (tester) async {
+      final date = DateTime(now.year, now.month, 7);
+      final nextMonth = DateTime(now.year, now.month + 1, 2);
+      final other = await repo.createCategory(name: '交通', kind: 'expense');
+      final coffee = (await repo.getCategoryById(child))!.syncId!;
+      final ride = (await repo.getCategoryById(other))!.syncId!;
+      final split = await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 100,
+          happenedAt: date,
+          financialDetailsJson: FinancialDetails(splits: [
+            ExpenseSplit(coffee, '咖啡', 6000),
+            ExpenseSplit(ride, '交通', 4000)
+          ], refundCategoryId: coffee)
+              .toStorage());
+      final pending = await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 10,
+          categoryId: child,
+          currencyCode: 'USD',
+          nativeAmount: 72,
+          happenedAt: date,
+          financialDetailsJson:
+              const FinancialDetails(reimbursable: true).toStorage());
+      for (final origin in [split, pending]) {
+        final source = (await repo.getTransactionById(origin))!;
+        await repo.addTransaction(
+            ledgerId: 1,
+            type: 'income',
+            amount: origin == split ? 30 : 4,
+            currencyCode: source.currencyCode,
+            nativeAmount: 30,
+            happenedAt: nextMonth,
+            financialDetailsJson: FinancialDetails(
+                    originalTransactionId: source.syncId,
+                    settlementKind:
+                        origin == split ? 'refund' : 'reimbursement_receipt')
+                .toStorage());
+      }
+      await open(tester, size: const Size(430, 1680), fromAnalytics: analytics);
+      model(tester).choosePeriod(CategoryDetailPeriod.month, anchor: date);
+      await tester.pumpAndSettle();
+      final header =
+          tester.widget<DaySectionHeader>(find.byType(DaySectionHeader).first);
+      expect(header.expense, 30);
+      expect(header.advances, analytics ? 0 : closeTo(43.2, .00001));
+      expect((header.income, header.receipts), (0.0, 0.0));
+      await close(tester);
+      // Drain Drift stream cancellation before leaving the widget test clock.
+      container.dispose();
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('分类折叠前后整天小计相同，点日期补记沿用分类和日期', (tester) async {
     final date = DateTime(now.year, now.month, 6);

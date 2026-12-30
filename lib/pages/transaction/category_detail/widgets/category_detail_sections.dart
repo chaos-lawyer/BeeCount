@@ -100,9 +100,13 @@ class CategoryDetailSections extends ConsumerWidget {
     }
 
     final days = ResourceTransactionDays(
+      ref: ref,
       rows: rows,
       source: c.rows,
-      amountOf: (row) => c.currencyProjection?.amounts[row.t.id] ?? 0,
+      project: c.dayAmount,
+      postings: c.dayPostings,
+      alreadyNet: c.fromAnalytics,
+      includeExcluded: true,
       expenseLabel: c.fromAnalytics ? l.reportNetExpense : l.homeExpense,
       hideTotals: hide || !complete,
       onRecord: onRecord,

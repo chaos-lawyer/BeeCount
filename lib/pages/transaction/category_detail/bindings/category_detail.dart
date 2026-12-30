@@ -49,6 +49,7 @@ class CategoryDetailController extends ChangeNotifier {
   int? summaryLedgerId;
   DetailCurrencyContext? _currencyContext;
   DetailCurrencyProjection? currencyProjection;
+  ReportingPostings dayPostings = ReportingPostings(const []);
   bool shareComplete = true;
   bool get summaryComplete => currencyProjection?.complete ?? false;
   String? get summaryCurrency => currencyProjection?.targetCurrency;
@@ -179,6 +180,33 @@ class CategoryDetailController extends ChangeNotifier {
   }
 
   Future<void> refreshRows() => _refresh();
+
+  /// Convert only the selected part of a transaction. A refund can be
+  /// allocated to one specific category rather than spread proportionally.
+  double dayAmount(Transaction tx, double original) {
+    final converted = currencyProjection?.amounts[tx.id] ?? 0;
+    if (fromAnalytics || tx.amount == original || converted == 0) {
+      return converted;
+    }
+    if (tx.amount == 0) return 0;
+    final details = FinancialDetails.fromStorage(tx.financialDetailsJson);
+    if (details.splits.isEmpty) return converted * original / tx.amount;
+    final gross = tx.nativeAmount ?? tx.amount;
+    double selected(double value) {
+      var sum = 0.0;
+      for (final part in details.categoryAmounts(value, gross: gross).entries) {
+        final item = _bySync[part.key];
+        if (item?.id == categoryId || (!directOnly && item?.parentId == categoryId)) {
+          sum += part.value;
+        }
+      }
+      return sum;
+    }
+
+    final full = selected(gross);
+    return full == 0 ? 0 : converted * selected(ReportingPostings.native(tx, original)) / full;
+  }
+
   Future<void> _refresh() async {
     if (!_rowsReady ||
         !_categoryReady ||
@@ -197,8 +225,8 @@ class CategoryDetailController extends ChangeNotifier {
       final family = {categoryId, ...children.map((c) => c.id)};
       // Index before narrowing to the selected period. Each bank posting
       // remains one row even when several of its allocations are in scope.
-      final index =
-          fromAnalytics ? ReportingPostings(_all.map((r) => r.t)) : null;
+      final postings = ReportingPostings(_all.map((r) => r.t));
+      final index = fromAnalytics ? postings : null;
       final showDirectOnly = _requestedDirectOnly;
       final selected = <SearchTransaction>[];
       final parts = <int, Map<int, double>>{};
@@ -280,6 +308,7 @@ class CategoryDetailController extends ChangeNotifier {
             CategoryDetailSort.amountDesc => b.t.amount.compareTo(a.t.amount),
           });
       rows = selected;
+      dayPostings = postings;
       tags = rowTags;
       attachments = counts;
       count = selected.length;

@@ -17,6 +17,7 @@ import '../shared/resources/widgets/detail_period_controls.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../main/home/widgets/day_section_header.dart';
 import '../shared/transactions/bindings/transaction_tile.dart';
+import '../shared/transactions/resource_transaction_days.dart';
 import '../shared/transactions/transaction_day_card_row.dart';
 import '../../providers.dart';
 import '../../services/billing/post_processor.dart';
@@ -120,23 +121,11 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         index: ReimbursementBatch.index(txs.values));
   }
 
-  // Use the same original-currency amounts and inclusion rules as the
-  // account cashflow card. Count individual receipts before merging their rows.
-  Map<DateTime, ({double income, double expense})> _dailyTotals() {
-    final totals = <DateTime, ({double income, double expense})>{};
-    for (final tx in c.rows) {
-      if (tx.excludeFromStats ||
-          tx.accountId != c.account.id ||
-          tx.type == 'transfer') {
-        continue;
-      }
-      final day = DateUtils.dateOnly(tx.happenedAt.toLocal());
-      final previous = totals[day] ?? (income: 0.0, expense: 0.0);
-      totals[day] = (
-        income: previous.income + (tx.type == 'income' ? tx.amount : 0),
-        expense: previous.expense + (tx.type == 'expense' ? tx.amount : 0),
-      );
-    }
+  // Account day headers use original currency. The account cashflow card
+  // and balance still use actual movements.
+  Map<DateTime, DetailDayTotal> _dailyTotals(WidgetRef ref) {
+    final totals = detailDayTotals(
+        ref, c.rows.where((tx) => tx.accountId == c.account.id));
     // Without the next page we cannot know whether its first row belongs
     // to the same day. Never label a partial sum as a daily total.
     if (c.hasMore && c.rows.isNotEmpty) {
@@ -175,7 +164,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
               // A global amount ranking can interleave days.
               final byDay = !c.sort.startsWith('amount');
               final hidden = ref.watch(hideAmountsProvider);
-              final totals = byDay && !hidden ? _dailyTotals() : null;
+              final totals = byDay && !hidden ? _dailyTotals(ref) : null;
               final metadata = ref.watch(
                   accountRowMetadataProvider(rows.map((t) => t.id).join(',')));
 
@@ -520,6 +509,8 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                             expenseLabel: l.homeExpense,
                                             income: total?.income ?? 0,
                                             expense: total?.expense ?? 0,
+                                            advances: total?.advances ?? 0,
+                                            receipts: total?.receipts ?? 0,
                                             hide: hidden,
                                             allowQuickAdd: !c.account.hidden &&
                                                 c.account.id >= 0,
