@@ -59,6 +59,7 @@ extension SyncEngineRealtime on SyncEngine {
   /// 停止监听 WebSocket 实时事件
   void stopListeningRealtime() {
     _pendingAutoSyncReason = null;
+    _pendingPullLedgerId = null;
     _realtimeSubscription?.cancel();
     _realtimeSubscription = null;
     _pullDebounce?.cancel();
@@ -1210,16 +1211,37 @@ extension SyncEngineRealtime on SyncEngine {
 
   /// 防抖调度 pull（1 秒内多次触发只执行一次）
   void _schedulePull(String? ledgerId) {
+    if (_eventsController.isClosed) return;
+    // backup_restore 只带游标，不覆盖同一批事件里用于定位附件的账本。
+    if (ledgerId != null && ledgerId.isNotEmpty) {
+      _pendingPullLedgerId = ledgerId;
+    } else {
+      _pendingPullLedgerId ??= '';
+    }
     _pullDebounce?.cancel();
-    _pullDebounce = Timer(const Duration(seconds: 1), () async {
-      if (_autoPulling) return;
+    _pullDebounce = Timer(const Duration(seconds: 1), _drainRealtimePulls);
+  }
+
+  Future<void> _drainRealtimePulls() async {
+    if (_autoPulling) return;
+    while (_pendingPullLedgerId != null &&
+        _pullDebounce?.isActive != true &&
+        !_eventsController.isClosed) {
       _autoPulling = true;
       try {
-        final targetLedgerId = ledgerId ?? '';
-        if (targetLedgerId.isEmpty) {
-          logger.debug('SyncEngine', '自动 pull: 无 ledgerId，跳过');
-          return;
+        // 启动或手动拉取可能已取得旧快照。等待它提交游标后再取增量，
+        // 避免 pull() 直接复用旧结果。等待期间也允许停止监听或重新防抖。
+        final inFlight = _pullInFlight;
+        if (inFlight != null) {
+          try {
+            await inFlight.future;
+          } catch (_) {
+            // 上一次请求的调用方处理错误，本批事件仍需从已提交的游标拉取。
+          }
+          continue;
         }
+        final targetLedgerId = _pendingPullLedgerId!;
+        _pendingPullLedgerId = null;
         logger.info('SyncEngine', '自动 pull 开始: ledger=$targetLedgerId');
         final pulled = await pull(targetLedgerId);
         logger.info('SyncEngine', '自动 pull 完成: $pulled 条变更');
@@ -1247,8 +1269,9 @@ extension SyncEngineRealtime on SyncEngine {
         // 外调 downloadAttachments 才会下。之前只有 full `sync()` 调用它，
         // WS 触发的 pull 不调 → A 设备上传附件后 B 设备要重启才能看到图。
         // 这里 fire-and-forget 触发一下；失败只打日志，不阻塞 UI 刷新。
-        final localLedgerIdInt =
-            await _resolveLedgerIdBySyncId(targetLedgerId) ??
+        final localLedgerIdInt = targetLedgerId.isEmpty
+            ? null
+            : await _resolveLedgerIdBySyncId(targetLedgerId) ??
                 int.tryParse(targetLedgerId);
         if (localLedgerIdInt != null && localLedgerIdInt > 0) {
           unawaited(() async {
@@ -1269,13 +1292,13 @@ extension SyncEngineRealtime on SyncEngine {
         // 不管实际拉了几条，都通知 UI 刷新。pulled==0 可能是自我回声被过滤，
         // 但等于此刻 WS 事件产生的时候 snapshot 已经由 materialize 更新过,
         // UI 刷一下总没错；派生 Provider 重算也很便宜。
-        _statusCache.remove(int.tryParse(targetLedgerId));
+        _statusCache.remove(localLedgerIdInt);
         _emit(PullCompleted(ledgerId: targetLedgerId, applied: pulled));
       } catch (e, st) {
         logger.error('SyncEngine', '自动 pull 失败', e, st);
       } finally {
         _autoPulling = false;
       }
-    });
+    }
   }
 }

@@ -8,8 +8,41 @@ import '../statistics_repository.dart';
 import '../../../models/financial_amounts.dart';
 import 'financial_reporting_sql.dart';
 
-const _recognizedPosting = d.CustomExpression<bool>('($recognizedPostingSql)');
-const _reportingAmount = d.CustomExpression<double>('($reportingAmountSql)');
+// Keep the time bounds on the original indexed column. Resolve the reporting
+// amount per posting, including linked receipts outside the selected period.
+const _reportingWhere = """
+  WHERE ledger_id = ?1 AND (type = ?2 OR (?2 = 'expense' AND $reportingFeeSql))
+    AND ($recognizedPostingSql)
+""";
+
+// Ordinary postings cross the database isolate once per category. Only split
+// expenses need their own JSON and gross amount for per-transaction rounding.
+const reportingCategoriesSql = """
+  WITH grouped AS (
+    SELECT type, category_id, category_sync_id_override,
+      CASE WHEN type = 'expense'
+         AND json_array_length(financial_details_json, '\$.splits') > 0
+        THEN id END AS split_id,
+      SUM($reportingAmountSql) AS total
+    FROM transactions
+    $_reportingWhere AND happened_at >= ?3 AND happened_at < ?4
+    GROUP BY type, category_id, category_sync_id_override, split_id
+  )
+  SELECT grouped.type, grouped.category_sync_id_override, grouped.total,
+    c.id, c.name, c.icon, c.parent_id, c.level,
+    split.financial_details_json, COALESCE(split.native_amount, split.amount) AS gross
+  FROM grouped
+  LEFT JOIN categories c ON c.id = grouped.category_id
+  LEFT JOIN transactions split ON split.id = grouped.split_id
+""";
+
+const reportingSeriesSql = """
+  SELECT CAST(strftime(?3, happened_at, 'unixepoch', 'localtime', ?4)
+              AS INTEGER) AS bucket,
+         SUM($reportingAmountSql) AS total
+  FROM transactions
+  $_reportingWhere
+""";
 
 /// 本地统计Repository实现
 /// 基于 Drift 数据库实现
@@ -18,13 +51,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
 
   LocalStatisticsRepository(this.db);
 
-  d.Expression<bool> _matchesType(String type) => type == 'expense'
-      ? db.transactions.type.equals(type) |
-          const d.CustomExpression<bool>('($reportingFeeSql)')
-      : db.transactions.type.equals(type);
-
   @override
-  Future<List<({int? id, String name, String? icon, double total})>> totalsByCategory({
+  Future<List<({int? id, String name, String? icon, double total})>>
+      totalsByCategory({
     required int ledgerId,
     required String type,
     required DateTime start,
@@ -32,7 +61,10 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }) async {
     final rows = await totalsByCategoryWithHierarchy(
         ledgerId: ledgerId, type: type, start: start, end: end);
-    return [for (final r in rows) (id: r.id, name: r.name, icon: r.icon, total: r.total)];
+    return [
+      for (final r in rows)
+        (id: r.id, name: r.name, icon: r.icon, total: r.total)
+    ];
   }
 
   /// 加载当前账本的 SharedLedger 分类索引(by syncId)。单人账本返回空 map,
@@ -80,38 +112,44 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }
 
   @override
-  Future<List<({int? id, String name, String? icon, int? parentId, int level, double total})>>
-      totalsByCategoryWithHierarchy({
+  Future<
+      List<
+          ({
+            int? id,
+            String name,
+            String? icon,
+            int? parentId,
+            int level,
+            double total
+          })>> totalsByCategoryWithHierarchy({
     required int ledgerId,
     required String type,
     required DateTime start,
     required DateTime end,
   }) async {
-    final q = (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              _matchesType(type) &
-              _recognizedPosting &
-              t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
-        .join([
-      d.leftOuterJoin(db.categories,
-          db.categories.id.equalsExp(db.transactions.categoryId)),
-    ])..addColumns([_reportingAmount]);
-
-    final rows = await q.get();
+    final rows = await db.customSelect(reportingCategoriesSql, variables: [
+      d.Variable.withInt(ledgerId),
+      d.Variable.withString(type),
+      d.Variable.withDateTime(start),
+      d.Variable.withDateTime(end),
+    ], readsFrom: {
+      db.transactions,
+      db.categories
+    }).get();
+    if (rows.isEmpty) return const [];
     final shared = await _loadSharedCategoriesForLedger(ledgerId);
     final map = <int?, double>{};
-    final categoryInfo = <int?, ({String name, String? icon, int? parentId, int level})>{};
+    final categoryInfo =
+        <int?, ({String name, String? icon, int? parentId, int level})>{};
 
     // Resolve every split category at once, including renamed and shared rows.
-    final splits = <int, FinancialDetails>{};
+    final splits = <d.QueryRow, FinancialDetails>{};
     final keys = <String>{};
     for (final row in rows) {
-      final tx = row.readTable(db.transactions);
-      if (tx.type != 'expense' || tx.financialDetailsJson == null) continue;
-      final detail = FinancialDetails.fromStorage(tx.financialDetailsJson);
-      if (detail.splits.isEmpty) continue;
-      splits[tx.id] = detail;
+      final json = row.readNullable<String>('financial_details_json');
+      if (json == null) continue;
+      final detail = FinancialDetails.fromStorage(json);
+      splits[row] = detail;
       keys.addAll(detail.splits.map((part) => part.categoryId));
     }
     final localCategories = <String, Category>{};
@@ -127,14 +165,14 @@ class LocalStatisticsRepository implements StatisticsRepository {
     }
 
     for (final r in rows) {
-      final amount = r.read(_reportingAmount) ?? 0;
-      final t = r.readTable(db.transactions);
-      final c = r.readTableOrNull(db.categories);
-      int? id = c?.id;
+      final amount = r.read<double>('total');
+      final override = r.readNullable<String>('category_sync_id_override');
+      int? id = r.readNullable<int>('id');
 
-      final detail = splits[t.id];
+      final detail = splits[r];
       if (detail != null) {
-        final amounts = detail.categoryAmounts(amount, gross: t.nativeAmount ?? t.amount);
+        final amounts =
+            detail.categoryAmounts(amount, gross: r.read<double>('gross'));
         for (final part in detail.splits) {
           final local = localCategories[part.categoryId];
           final remote = shared[part.categoryId];
@@ -143,7 +181,10 @@ class LocalStatisticsRepository implements StatisticsRepository {
           categoryInfo[key] = (
             name: local?.name ?? remote?.name ?? part.categoryName,
             icon: local?.icon ?? remote?.icon,
-            parentId: local?.parentId ?? (parent == null || parent.isEmpty ? null : syntheticIdForSyncId(parent)),
+            parentId: local?.parentId ??
+                (parent == null || parent.isEmpty
+                    ? null
+                    : syntheticIdForSyncId(parent)),
             level: local?.level ?? remote?.level ?? 1,
           );
           map[key] = (map[key] ?? 0) + amounts[part.categoryId]!;
@@ -151,7 +192,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
         continue;
       }
 
-      if (t.type == 'transfer' && type == 'expense') {
+      if (r.read<String>('type') == 'transfer' && type == 'expense') {
         id = transferFeeCategoryId;
         categoryInfo[id] = (
           name: resolveAppLocalizations(null).reportTransferFee,
@@ -159,22 +200,21 @@ class LocalStatisticsRepository implements StatisticsRepository {
           parentId: null,
           level: 1,
         );
-      } else if (c != null) {
+      } else if (id != null) {
         categoryInfo[id] = (
-          name: c.name,
-          icon: c.icon,
-          parentId: c.parentId,
-          level: c.level,
+          name: r.read<String>('name'),
+          icon: r.readNullable<String>('icon'),
+          parentId: r.readNullable<int>('parent_id'),
+          level: r.read<int>('level'),
         );
-      } else if (t.categorySyncIdOverride != null &&
-          shared[t.categorySyncIdOverride!] != null) {
+      } else if (override != null && shared[override] != null) {
         // §7 共享账本:Editor 写的 tx 用 categorySyncIdOverride 指向 Owner
         // 的分类,主表 join 不到,查 SharedLedger* 兜底。用 synthetic 负 id
         // 做聚合 key,跟 picker filter 保持一致。
         // §7 二级分类 hierarchy:Phase 2 加了 parent_sync_id 后,L2 SharedLedger*
         // 行有父分类 syncId — 转 synthetic 负 id 写入 parentId,让 analytics
         // 的 L2→L1 rollup 正确累加,而不是把 L2 当 orphan 丢掉。
-        final s = shared[t.categorySyncIdOverride!]!;
+        final s = shared[override]!;
         id = syntheticIdForSyncId(s.syncId);
         final pSyncId = s.parentSyncId;
         final parentSyntheticId = (pSyncId != null && pSyncId.isNotEmpty)
@@ -195,8 +235,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
         );
       }
 
-      map.update(id, (v) => v + amount,
-          ifAbsent: () => amount);
+      map.update(id, (v) => v + amount, ifAbsent: () => amount);
     }
 
     final list = map.entries.map((e) {
@@ -215,6 +254,29 @@ class LocalStatisticsRepository implements StatisticsRepository {
     return list;
   }
 
+  /// Group on the local calendar. Shifting by startDay - 1 civil days is
+  /// equivalent to labelForDate for a 1-28 month start, including January.
+  Future<Map<int, double>> _series(int ledgerId, String type, String pattern,
+      {DateTime? start, DateTime? end, int startDay = 1}) async {
+    final rows = await db.customSelect(
+      '$reportingSeriesSql'
+      '${start == null ? '' : ' AND happened_at >= ?'}'
+      '${end == null ? '' : ' AND happened_at < ?'} GROUP BY bucket',
+      variables: [
+        d.Variable.withInt(ledgerId),
+        d.Variable.withString(type),
+        d.Variable.withString(pattern),
+        d.Variable.withString('${1 - startDay} days'),
+        if (start != null) d.Variable.withDateTime(start),
+        if (end != null) d.Variable.withDateTime(end),
+      ],
+      readsFrom: {db.transactions},
+    ).get();
+    return {
+      for (final r in rows) r.read<int>('bucket'): r.read<double>('total')
+    };
+  }
+
   @override
   Future<List<({DateTime day, double total})>> totalsByDay({
     required int ledgerId,
@@ -222,32 +284,13 @@ class LocalStatisticsRepository implements StatisticsRepository {
     required DateTime start,
     required DateTime end,
   }) async {
-    final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              _matchesType(type) &
-              _recognizedPosting &
-              t.happenedAt.isBiggerOrEqualValue(start) & t.happenedAt.isSmallerThanValue(end)))
-        .join([])
-        .withReportingAmount()
-        .get();
-    final map = <DateTime, double>{};
-    for (final row in rows) {
-      final t = row.readTable(db.transactions);
-      final amount = row.read(_reportingAmount) ?? 0;
-      final dt = t.happenedAt.toLocal();
-      final day = DateTime(dt.year, dt.month, dt.day);
-      map.update(day, (v) => v + amount,
-          ifAbsent: () => amount);
-    }
-    // ensure full range continuity
-    final result = <({DateTime day, double total})>[];
-    for (DateTime d = DateTime(start.year, start.month, start.day);
-        d.isBefore(end);
-        d = DateTime(d.year,d.month,d.day+1)) {
-      result.add((day: d, total: map[d] ?? 0));
-    }
-    return result;
+    final map = await _series(ledgerId, type, '%Y%m%d', start: start, end: end);
+    return [
+      for (var d = DateTime(start.year, start.month, start.day);
+          d.isBefore(end);
+          d = DateTime(d.year, d.month, d.day + 1))
+        (day: d, total: map[d.year * 10000 + d.month * 100 + d.day] ?? 0.0),
+    ];
   }
 
   @override
@@ -262,30 +305,12 @@ class LocalStatisticsRepository implements StatisticsRepository {
     final cutoff = endExclusive != null && endExclusive.isBefore(yr.end)
         ? endExclusive
         : yr.end;
-    final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              _matchesType(type) &
-              _recognizedPosting &
-              t.happenedAt.isBiggerOrEqualValue(yr.start) &
-              t.happenedAt.isSmallerThanValue(cutoff)))
-        .join([])
-        .withReportingAmount()
-        .get();
-    final map = <int, double>{};
-    for (final row in rows) {
-      final t = row.readTable(db.transactions);
-      final amount = row.read(_reportingAmount) ?? 0;
-      // 年范围 [当年1月周期起点, 次年1月周期起点) 内的标签必属 year,直接取 month
-      final label = labelForDate(t.happenedAt.toLocal(), sd);
-      map.update(label.month, (v) => v + amount,
-          ifAbsent: () => amount);
-    }
-    final result = <({DateTime month, double total})>[];
-    for (int m = 1; m <= 12; m++) {
-      result.add((month: DateTime(year, m, 1), total: map[m] ?? 0));
-    }
-    return result;
+    final map = await _series(ledgerId, type, '%m',
+        start: yr.start, end: cutoff, startDay: sd);
+    return [
+      for (int m = 1; m <= 12; m++)
+        (month: DateTime(year, m, 1), total: map[m] ?? 0.0),
+    ];
   }
 
   @override
@@ -294,33 +319,15 @@ class LocalStatisticsRepository implements StatisticsRepository {
     required String type,
     DateTime? endExclusive,
   }) async {
-    final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              _matchesType(type) &
-              _recognizedPosting &
-              (endExclusive==null ? const d.Constant(true) : t.happenedAt.isSmallerThanValue(endExclusive))))
-        .join([])
-        .withReportingAmount()
-        .get();
-    if (rows.isEmpty) return const [];
     final sd = await _monthStartDayOf(ledgerId);
-    final map = <int, double>{};
-    int minYear = 9999, maxYear = 0;
-    for (final row in rows) {
-      final t = row.readTable(db.transactions);
-      final amount = row.read(_reportingAmount) ?? 0;
-      final y = labelForDate(t.happenedAt.toLocal(), sd).year;
-      if (y < minYear) minYear = y;
-      if (y > maxYear) maxYear = y;
-      map.update(y, (v) => v + amount,
-          ifAbsent: () => amount);
-    }
-    final out = <({int year, double total})>[];
-    for (int y = minYear; y <= maxYear; y++) {
-      out.add((year: y, total: map[y] ?? 0));
-    }
-    return out;
+    final map =
+        await _series(ledgerId, type, '%Y', end: endExclusive, startDay: sd);
+    if (map.isEmpty) return const [];
+    final years = map.keys.toList()..sort();
+    return [
+      for (var y = years.first; y <= years.last; y++)
+        (year: y, total: map[y] ?? 0.0),
+    ];
   }
 
   @override
@@ -331,35 +338,13 @@ class LocalStatisticsRepository implements StatisticsRepository {
     required DateTime end,
   }) async {
     if (!start.isBefore(end)) return const [];
-    final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              _matchesType(type) &
-              _recognizedPosting &
-              t.happenedAt.isBiggerOrEqualValue(start) &
-              t.happenedAt.isSmallerThanValue(end)))
-        .join([])
-        .withReportingAmount()
-        .get();
-    final map = <DateTime, double>{};
-    for (final row in rows) {
-      final t = row.readTable(db.transactions);
-      final amount = row.read(_reportingAmount) ?? 0;
-      final dt = t.happenedAt.toLocal();
-      final key = DateTime(dt.year, dt.month, 1);
-      map.update(key, (v) => v + amount,
-          ifAbsent: () => amount);
-    }
-    final lastInclusive = end.subtract(const Duration(microseconds: 1));
-    final firstMonth = DateTime(start.year, start.month, 1);
-    final lastMonth = DateTime(lastInclusive.year, lastInclusive.month, 1);
-    final result = <({DateTime month, double total})>[];
-    for (var cur = firstMonth;
-        !cur.isAfter(lastMonth);
-        cur = DateTime(cur.year, cur.month + 1, 1)) {
-      result.add((month: cur, total: map[cur] ?? 0));
-    }
-    return result;
+    final map = await _series(ledgerId, type, '%Y%m', start: start, end: end);
+    return [
+      for (var m = DateTime(start.year, start.month);
+          m.isBefore(end);
+          m = DateTime(m.year, m.month + 1))
+        (month: m, total: map[m.year * 100 + m.month] ?? 0.0),
+    ];
   }
 
   @override
@@ -370,30 +355,11 @@ class LocalStatisticsRepository implements StatisticsRepository {
     required DateTime end,
   }) async {
     if (!start.isBefore(end)) return const [];
-    final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              _matchesType(type) &
-              _recognizedPosting &
-              t.happenedAt.isBiggerOrEqualValue(start) &
-              t.happenedAt.isSmallerThanValue(end)))
-        .join([])
-        .withReportingAmount()
-        .get();
-    final map = <int, double>{};
-    for (final row in rows) {
-      final t = row.readTable(db.transactions);
-      final amount = row.read(_reportingAmount) ?? 0;
-      final y = t.happenedAt.toLocal().year;
-      map.update(y, (v) => v + amount,
-          ifAbsent: () => amount);
-    }
-    final lastInclusive = end.subtract(const Duration(microseconds: 1));
-    final out = <({int year, double total})>[];
-    for (int y = start.year; y <= lastInclusive.year; y++) {
-      out.add((year: y, total: map[y] ?? 0));
-    }
-    return out;
+    final map = await _series(ledgerId, type, '%Y', start: start, end: end);
+    return [
+      for (var y = start.year; DateTime(y).isBefore(end); y++)
+        (year: y, total: map[y] ?? 0.0),
+    ];
   }
 
   @override
@@ -442,7 +408,8 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }) async {
     final sd = await _monthStartDayOf(ledgerId);
     final range = periodForLabel(month.year, month.month, sd);
-    return totalsInRange(ledgerId: ledgerId, start: range.start, end: range.end);
+    return totalsInRange(
+        ledgerId: ledgerId, start: range.start, end: range.end);
   }
 
   @override
@@ -452,11 +419,7 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }) async {
     final sd = await _monthStartDayOf(ledgerId);
     final range = yearRangeFor(year, sd);
-    return totalsInRange(ledgerId: ledgerId, start: range.start, end: range.end);
+    return totalsInRange(
+        ledgerId: ledgerId, start: range.start, end: range.end);
   }
-}
-
-
-extension on d.JoinedSelectStatement {
-  d.JoinedSelectStatement withReportingAmount() => this..addColumns([_reportingAmount]);
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/local/local_statistics_repository.dart';
 import 'package:beecount/data/recording_category_usage.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
@@ -138,6 +139,51 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('洞察分类和趋势只返回分组结果，按账本日期和关联原单索引读取', () async {
+    final db = BeeDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await _seed(db);
+    await db.customStatement("""
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1200)
+      INSERT INTO transactions(ledger_id,type,amount,category_id,happened_at,sync_id)
+      SELECT 7,'expense',1,9,1792972800,'txn-' || i FROM n
+    """);
+    for (final series in [false, true]) {
+      final sql = series
+          ? '$reportingSeriesSql AND happened_at >= ? AND happened_at < ? GROUP BY bucket'
+          : reportingCategoriesSql;
+      final variables = [
+        Variable.withInt(7),
+        Variable.withString('expense'),
+        if (series) ...[
+          Variable.withString('%Y%m%d'),
+          Variable.withString('0 days')
+        ],
+        Variable.withInt(1792972800),
+        Variable.withInt(1792972801),
+      ];
+      final plan = (await db
+              .customSelect('EXPLAIN QUERY PLAN $sql', variables: variables)
+              .get())
+          .map((r) => r.read<String>('detail'))
+          .join('\n');
+      expect(plan, contains('idx_transactions_ledger_happened_at'));
+      final lookups =
+          plan.split('\n').where((line) => line.contains('SEARCH receipt'));
+      expect(lookups, isNotEmpty);
+      expect(
+          lookups,
+          everyElement(contains(
+              'idx_transactions_settlement_origin (ledger_id=? AND <expr>=?)')));
+      expect(
+          plan,
+          contains(
+              'SEARCH original USING INDEX idx_transactions_sync_id (sync_id=?)'));
+      final row = await db.customSelect(sql, variables: variables).getSingle();
+      expect(row.read<double>('total'), 1200);
+    }
+  });
 
   test(
       'fresh database has query indexes and avoids relation scans and home sort',

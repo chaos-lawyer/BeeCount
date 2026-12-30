@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../models/ledger_display_item.dart';
 import '../../../../cloud/sync_service.dart';
 import '../../../../providers.dart';
+import '../../../../providers/default_ledger_provider.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import '../../../../utils/format_utils.dart';
@@ -56,6 +57,8 @@ class LedgerCard extends ConsumerWidget {
 
     // 判断同步状态
     final isRemote = ledger.isRemoteOnly;
+    final isDefault = !isRemote && matchesDefaultLedger(
+        ref.watch(defaultLedgerProvider).asData?.value, ledger.id, ledger.syncId);
     final isSynced = syncStatus?.diff == SyncDiff.inSync;
 
     // 非同步状态：除了inSync和noRemote之外的所有状态
@@ -95,6 +98,7 @@ class LedgerCard extends ConsumerWidget {
       name: translateLedgerName(context, ledger.name),
       subtitle:
           '${ledger.currency} · ${l10n.ledgersRecords('${ledger.transactionCount}')}'
+          '${isDefault ? ' · ${l10n.ledgerDefaultName}' : ''}'
           '${ledger.isShared ? ' · ${ledger.memberCount}' : ''}',
       icon: LedgerListIcon.forRow(ledger),
       current: selected,

@@ -14,6 +14,7 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
 import '../cloud/cloud_version_policy.dart';
 import '../cloud/sync_service.dart';
 import '../data/db.dart';
+import '../data/repositories/local/local_ledger_repository.dart';
 import 'shared_ledger_providers.dart';
 import '../cloud/sync/sync_coordinator.dart';
 import '../cloud/sync/sync_engine.dart';
@@ -26,6 +27,7 @@ import '../pages/ai/ai_provider_manage_page.dart'
 import 'ai_config_providers.dart';
 import 'account_groups_provider.dart';
 import 'ledger_icons_provider.dart';
+import 'default_ledger_provider.dart';
 import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
@@ -181,6 +183,8 @@ class ActiveCloudRuntime {
 
   Future<void> Function()? _syncBindingsClose;
   Future<void>? _closeFuture;
+  Future<void>? _bootstrap;
+  Future<void> get bootstrapComplete => _bootstrap ?? Future<void>.value();
 
   void installSyncBindings(Future<void> Function() close) {
     _syncBindingsClose = close;
@@ -497,9 +501,6 @@ final authServiceProvider = FutureProvider<CloudAuthService>((ref) async {
   return runtime?.auth ?? NoopAuthService();
 });
 
-// 防重入锁：避免 Provider 重建导致多个自动同步并发执行
-bool _autoSyncInProgress = false;
-
 final syncServiceProvider = Provider<SyncService>((ref) {
   final runtimeAsync = ref.watch(activeCloudRuntimeProvider);
   if (!runtimeAsync.hasValue || runtimeAsync.value == null) {
@@ -527,6 +528,23 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     engine.onUpgradeRequired = (compatibility) {
       ref.read(cloudVersionRuntimeBlockProvider.notifier).state = compatibility;
     };
+
+    // Plain pulls used for first-time hydration do not emit PullCompleted.
+    // Notify the same listeners on actual writes, never on an empty sync,
+    // profile-only update, push receipt or a connection failure. Drift watches
+    // ledger rows directly. Keep the last home preview until fresh rows arrive.
+    void onApplied(int count) {
+      if (count <= 0) return;
+      ref.read(syncStatusRefreshProvider.notifier).state++;
+      ref.read(ledgerListRefreshProvider.notifier).state++;
+      ref.read(syncGenerationProvider.notifier).state++;
+      ref.read(statsRefreshProvider.notifier).state++;
+      ref.read(budgetRefreshProvider.notifier).state++;
+      ref.read(tagListRefreshProvider.notifier).state++;
+      ref.read(calendarRefreshProvider.notifier).state++;
+      ref.read(attachmentListRefreshProvider.notifier).state++;
+      ref.read(homeSwitchToStreamProvider.notifier).state++;
+    }
 
     // PR 2/3:订阅 SyncEvent stream 替代 7 个 callback 绑定。
     //
@@ -566,26 +584,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
           //
           // 真有数据被 apply 时(applied > 0)才走完整刷新链。
           if (applied == 0) break;
-          // 同步 bump — 跟 PR3 前的 onAutoPullCompleted callback 等价。配合
-          // SyncEngine 的 broadcast(sync: true),listener 收到 emit 后立即同步
-          // 执行 state 变更,Flutter framework 把所有 markNeedsBuild 合并到当前
-          // 帧的同一次 rebuild,不会跨帧 cascade。
-          ref.read(syncStatusRefreshProvider.notifier).state++;
-          ref.read(ledgerListRefreshProvider.notifier).state++;
-          // currentLedgerProvider 已是 StreamProvider(Drift watch 自动推送),
-          // 此 invalidate 仅作防御性重订阅(如流曾进入 error 态),正常路径冗余无害。
-          ref.invalidate(currentLedgerProvider);
-          ref.read(syncGenerationProvider.notifier).state++;
-          ref.read(statsRefreshProvider.notifier).state++;
-          ref.read(budgetRefreshProvider.notifier).state++;
-          ref.read(tagListRefreshProvider.notifier).state++;
-          ref.read(calendarRefreshProvider.notifier).state++;
-          ref.read(attachmentListRefreshProvider.notifier).state++;
-          // 切到 Stream 模式 — 否则 Drift 已更新但 TransactionList 仍用
-          // Splash 阶段 cache 住的 accountName。不清 cachedTransactionsProvider:
-          // 切到 stream 模式后 cache 不再被读取,留旧值给到 stream 推送之前
-          // 平滑过渡。
-          ref.read(homeSwitchToStreamProvider.notifier).state++;
+          onApplied(applied);
         case PushCompleted(:final pushed):
           // 本地变更已上传到 server:同步状态从「本地有更新」→「已同步」。
           // 只 bump syncStatusRefresh —— 「我的」页和账本卡片的同步状态都走
@@ -612,6 +611,9 @@ final syncServiceProvider = Provider<SyncService>((ref) {
               }
               unawaited(ref
                   .read(accountGroupsProvider.notifier)
+                  .applyCloudAppearance(engine.provider, appearance));
+              unawaited(ref
+                  .read(defaultLedgerProvider.notifier)
                   .applyCloudAppearance(engine.provider, appearance));
               unawaited(ref
                   .read(ledgerIconsProvider.notifier)
@@ -738,6 +740,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       // (changed=true 包含 theme/income/appearance/ai 等任意字段被 apply,
       // 不只是头像,会引发头像组件无谓重渲)。
       await engine.syncMyProfile();
+      if (closed) return;
       await reconcileProfileToServer(
         cloudProviderFuture: ref.read(beecountCloudProviderInstance.future),
         currentThemeColor: ref.read(primaryColorProvider),
@@ -773,7 +776,9 @@ final syncServiceProvider = Provider<SyncService>((ref) {
         // delta first. A subsequent scoped snapshot can supply history omitted
         // by device filtering and is authoritative for its own ledger.
         try {
-          await engine.pull('');
+          final applied = await engine.pull('');
+          if (closed) return;
+          onApplied(applied);
         } catch (e, st) {
           logger.warning('SyncProvider', '首次拉取增量失败，继续恢复账本快照: $e', st);
         }
@@ -781,6 +786,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       for (final syncId in newSyncIds) {
         try {
           final hydrated = await engine.hydrateLedgerFromServer(syncId);
+          if (closed) return;
+          onApplied(hydrated);
           logger.info('SyncProvider', '新账本 $syncId 水合 $hydrated 条交易/预算');
         } catch (e, st) {
           logger.warning('SyncProvider', '新账本 $syncId 水合失败: $e', st);
@@ -788,79 +795,80 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       }
     }
 
-    // Bootstrap 串行：必须等 `syncLedgersFromServer` 完成（把 A 的账本 2/3/…
-    // 插入到 B 本地 ledgers 表）之后，再触发 `engine.sync()` 的 pull。否则
-    // pull 到的 tx change 里的 ledger_id 在 B 本地还找不到对应的 ledger 行，
-    // 就会被 fallback 成错位的 int id，导致"A 的账本 2 历史交易拉到 B 后
-    // 挂到错位或不存在的账本"。
-    final currentLedgerId = ref.read(currentLedgerIdProvider);
-    logger.info('SyncProvider', 'SyncEngine 就绪, ledgerId=$currentLedgerId');
-    if (currentLedgerId > 0 && !_autoSyncInProgress) {
-      _autoSyncInProgress = true;
-      Future(() async {
-        try {
-          // Step 1: 先拉账本列表，保证所有 A 的账本已经在 B 本地落库
-          try {
-            final existingSyncIds = await registeredLedgerSyncIds();
-            final newLedgerCount = await engine.syncLedgersFromServer();
-            if (newLedgerCount > 0) {
-              ref.read(ledgerListRefreshProvider.notifier).state++;
-              logger.info('SyncProvider', '从 server 拉回 $newLedgerCount 个新账本');
-            }
-            // 同名初始账本也会获得云端 ID，但不会计入 inserted。
-            await hydrateNewLedgers(existingSyncIds);
-          } catch (e, st) {
-            logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
-          }
+    // Register remote IDs before consuming the shared cursor. The previous
+    // second bootstrap in BeeApp could race this mapping and upload the same
+    // ledger twice. A disposed account must not update the new account's UI.
+    runtime._bootstrap ??= Future(() async {
+      if (closed) return;
+      try {
+        final before = await registeredLedgerSyncIds();
+        final inserted = await engine.syncLedgersFromServer();
+        if (closed) return;
+        if (inserted > 0) ref.read(ledgerListRefreshProvider.notifier).state++;
+        await hydrateNewLedgers(before);
+        if (closed) return;
 
-          // Step 2: 账本就绪后再跑全量同步。sync() 的 pull 里每条 tx change
-          // 都能按 ledger_sync_id / 本地 id fallback 正确映射。
-          logger.info('SyncProvider', '开始自动同步 ledger=$currentLedgerId');
-          final result =
-              await engine.sync(ledgerId: currentLedgerId.toString());
-          if (result.hasError) {
-            logger.error('SyncProvider', '自动同步返回错误: ${result.error}');
-          } else {
-            logger.info('SyncProvider',
-                '自动同步成功: pushed=${result.pushed}, pulled=${result.pulled}');
-          }
-          ref.read(syncStatusRefreshProvider.notifier).state++;
-          ref.read(ledgerListRefreshProvider.notifier).state++;
-          ref.read(syncGenerationProvider.notifier).state++;
-          ref.read(statsRefreshProvider.notifier).state++;
-          ref.read(budgetRefreshProvider.notifier).state++;
-          ref.read(tagListRefreshProvider.notifier).state++;
-          ref.read(calendarRefreshProvider.notifier).state++;
-          ref.read(homeSwitchToStreamProvider.notifier).state++;
-          ref.read(cachedTransactionsProvider.notifier).state = null;
-          // 不再无条件 bump avatarRefreshProvider — engine.onAvatarChanged
-          // 只在真下载头像时触发,避免每次 bootstrap 闪一次头像。
+        final selected = ref.read(currentLedgerIdProvider);
+        if (selected <= 0) return; // Discovery only, no upload target yet.
+        final books = await db.select(db.ledgers).get();
+        if (closed) return;
+        final active = books.any((row) => row.id == selected)
+            ? selected
+            : books.firstOrNull?.id;
+        if (active != null) {
+          final result = await engine.sync(ledgerId: '$active');
+          if (closed) return;
           ref.read(lastSyncErrorProvider.notifier).state = result.error;
-        } catch (e, st) {
-          logger.error('SyncProvider', '自动同步异常', e, st);
-          ref.read(lastSyncErrorProvider.notifier).state = e.toString();
-        } finally {
-          _autoSyncInProgress = false;
+          if (result.hasError) return;
         }
-      });
-    } else if (currentLedgerId > 0 && _autoSyncInProgress) {
-      logger.info('SyncProvider', '自动同步已在执行中，跳过重复触发');
-    } else {
-      // 没有 current ledger（一般不会发生）。单独拉一次账本列表兜底。
-      Future(() async {
-        try {
-          final existingSyncIds = await registeredLedgerSyncIds();
-          final inserted = await engine.syncLedgersFromServer();
-          if (inserted > 0) {
-            ref.read(ledgerListRefreshProvider.notifier).state++;
-            logger.info('SyncProvider', '从 server 拉回 $inserted 个新账本');
+
+        // A newly bound phone can have local-only books without any logged
+        // edits. Discover those once, then use the normal guarded sync path
+        // only for new, interrupted or dirty books, including deleted IDs.
+        final changes = db.localChanges;
+        final dirty = await (db.selectOnly(changes, distinct: true)
+              ..addColumns([changes.ledgerId])
+              ..where(changes.pushedAt.isNull()))
+            .get();
+        final pending = <int>{
+          for (final row in dirty) row.read(changes.ledgerId)!,
+          ...await engine.pendingRecurringLedgers(),
+        }..remove(active);
+        if (active != null) pending.remove(0); // user-global edits ride with active
+        if (books.length > 1 && !closed) {
+          try {
+            final paths = (await engine.provider.storage.list(path: ''))
+                .map((item) => item.path).toSet();
+            for (final book in books) {
+              if (book.id == active || pending.contains(book.id)) continue;
+              // An unbound, empty placeholder is not a new cloud book.
+              if (book.syncId == null || book.syncId!.isEmpty) {
+                final tx = await (db.select(db.transactions)
+                      ..where((t) => t.ledgerId.equals(book.id))
+                      ..limit(1))
+                    .getSingleOrNull();
+                if (tx == null) continue;
+              }
+              final action = await engine.initialUploadAction(book,
+                  remoteExists: paths.contains(book.syncId));
+              if (action != InitialUploadAction.incremental) pending.add(book.id);
+            }
+          } catch (error) {
+            logger.warning('SyncProvider', '检查首次上传失败，保留待同步记录', error);
           }
-          await hydrateNewLedgers(existingSyncIds);
-        } catch (e, st) {
-          logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
         }
-      });
-    }
+        for (final id in pending) {
+          if (closed) return;
+          final result = await engine.sync(ledgerId: '$id');
+          if (!closed && result.hasError) {
+            ref.read(lastSyncErrorProvider.notifier).state = result.error;
+          }
+        }
+      } catch (e, st) {
+        logger.error('SyncProvider', '自动同步异常', e, st);
+        if (!closed) ref.read(lastSyncErrorProvider.notifier).state = e.toString();
+      }
+    }).whenComplete(() => runtime._bootstrap = null);
 
     return engine;
   }
@@ -1099,6 +1107,8 @@ Future<void> reconcileProfileToServer({
     const independentKeys = {
       sortKey,
       'account_groups',
+      'default_ledger_id',
+      'default_ledger_id_version',
       'ledger_icons',
       'ledger_icons_version',
       'web_navigation',
@@ -1477,46 +1487,23 @@ final uploadingLedgerIdsProvider = StateProvider<Set<int>>((ref) => {});
 
 /// 本地账本列表（快速，仅本地）
 final localLedgersProvider =
-    FutureProvider<List<LedgerDisplayItem>>((ref) async {
-  // 监听刷新触发器（账本列表和统计信息）
-  ref.watch(ledgerListRefreshProvider);
-  ref.watch(statsRefreshProvider); // 监听统计刷新，确保自动记账后刷新
-
-  try {
-    final repo = ref.watch(repositoryProvider);
-
-    // 获取账户功能开启状态
-    final accountFeatureEnabled =
-        await ref.watch(accountFeatureEnabledProvider.future);
-
-    final localLedgers = await repo.getAllLedgers();
-
-    final result = <LedgerDisplayItem>[];
-    for (final ledger in localLedgers) {
-      final stats = await repo.getLedgerStats(
-        ledgerId: ledger.id,
-        accountFeatureEnabled: accountFeatureEnabled,
-      );
-
-      result.add(LedgerDisplayItem.fromLocal(
-        id: ledger.id,
-        syncId: ledger.syncId,
-        name: ledger.name,
-        currency: ledger.currency,
-        createdAt: ledger.createdAt,
-        transactionCount: stats.transactionCount,
-        balance: stats.balance,
-        isShared: ledger.isShared,
-        memberCount: ledger.memberCount,
-        myRole: ledger.myRole,
-      ));
-    }
-
-    return result;
-  } catch (e, stackTrace) {
-    logger.error('LocalLedgers', '获取本地账本列表失败', e, stackTrace);
-    return [];
-  }
+    StreamProvider.autoDispose<List<LedgerDisplayItem>>((ref) {
+  final repository = LocalLedgerRepository(ref.watch(databaseProvider));
+  return repository.watchSummaries().map((rows) => [
+        for (final (:ledger, :count, :balance) in rows)
+          LedgerDisplayItem.fromLocal(
+            id: ledger.id,
+            syncId: ledger.syncId,
+            name: ledger.name,
+            currency: ledger.currency,
+            createdAt: ledger.createdAt,
+            transactionCount: count,
+            balance: balance,
+            isShared: ledger.isShared,
+            memberCount: ledger.memberCount,
+            myRole: ledger.myRole,
+          ),
+      ]);
 });
 
 /// 远程账本列表（慢速，网络请求）
@@ -1528,7 +1515,7 @@ final localLedgersProvider =
 /// 这样自动 bootstrap 拉不下来的账本（网络抖动 / 竞态 / 后续新建等），
 /// 用户点一下列表里的 "远程账本" 就能手动恢复。
 final remoteLedgersProvider =
-    FutureProvider<List<LedgerDisplayItem>>((ref) async {
+    FutureProvider.autoDispose<List<LedgerDisplayItem>>((ref) async {
   // 监听刷新触发器
   ref.watch(ledgerListRefreshProvider);
 
@@ -1545,6 +1532,18 @@ final remoteLedgersProvider =
   }
   final cloudProvider = providerAsync.value!;
 
+  final repo = ref.watch(repositoryProvider);
+  final db = ref.watch(databaseProvider);
+  final changes = db.localChanges;
+  Future<Set<String>> pendingDeletions() async {
+    final rows = await (db.select(changes)
+          ..where((c) => c.entityType.equals('ledger_snapshot'))
+          ..where((c) => c.action.equals('delete'))
+          ..where((c) => c.pushedAt.isNull()))
+        .get();
+    return rows.map((row) => row.entitySyncId).toSet();
+  }
+
   // 未登录不查（readLedgers 会 401）；已持久化 session 时直接放行，避免额外等一次 token 续期
   try {
     final auth = cloudProvider.auth;
@@ -1557,12 +1556,16 @@ final remoteLedgersProvider =
   }
 
   try {
+    // Keep a stale response from offering to restore a book just deleted
+    // offline, even when its tombstone is acknowledged during the request.
+    final excluded = await pendingDeletions();
     final remote = await cloudProvider.readLedgers();
+    excluded.addAll(await pendingDeletions());
 
     // 本地已有的 syncId 集合，用来过滤掉"已下载过"的账本
-    final repo = ref.read(repositoryProvider);
     final localLedgers = await repo.getAllLedgers();
     final localSyncIds = <String>{
+      ...excluded,
       for (final l in localLedgers)
         if (l.syncId != null && l.syncId!.isNotEmpty) l.syncId!,
     };

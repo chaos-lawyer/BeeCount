@@ -7,6 +7,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/models/ledger_display_item.dart';
 import 'package:beecount/pages/main/ledgers_page_new.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/default_ledger_provider.dart';
 import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -299,6 +300,20 @@ void main() {
     expect((await db.select(db.transactions).get()).length, 3);
   });
 
+  testWidgets('默认账本与临时选择分开，设置和取消不切换当前账本', (tester) async {
+    await open(tester);
+    await menu(tester, name: '旅游');
+    await tester.tap(find.text('设为默认账本'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 默认账本'), findsOneWidget);
+    expect(container.read(currentLedgerIdProvider), 1);
+    await menu(tester, name: '旅游');
+    await tester.tap(find.text('取消默认账本'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 默认账本'), findsNothing);
+    expect(container.read(currentLedgerIdProvider), 1);
+  });
+
   testWidgets('编辑者不显示所有者操作，保留个人图标、预算与仅删除本地', (tester) async {
     await db.customStatement(
         "UPDATE ledgers SET my_role='editor',is_shared=1,member_count=2 WHERE id=1");
@@ -313,7 +328,7 @@ void main() {
     final menuWidget =
         tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions));
     expect(menuWidget.actions.map((a) => a.id),
-        ['deleteLocal']);
+        ['default', 'deleteLocal']);
     expect(find.text('成员管理'), findsNothing);
   });
 
@@ -322,21 +337,40 @@ void main() {
     await open(tester);
     await menu(tester);
     expect(tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions)).actions.map((a) => a.id),
-        ['clear', 'deleteLocal', 'delete']);
+        ['default', 'clear', 'deleteLocal', 'delete']);
     await tester.tap(find.text('仅移除本机副本'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('确定'));
     await finishIo(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('生活'), findsNothing);
+    expect(tester.widget<BeeLedgerCard>(find.byType(BeeLedgerCard)).current, isTrue);
     expect((await repo.getAllLedgers()).map((l) => l.id), [2]);
     expect(container.read(currentLedgerIdProvider), 2);
     expect((await db.select(db.transactions).get()).map((t) => t.id), [3]);
   });
 
+  testWidgets('页面停留期间本地提交直接刷新账本、余额和笔数，不依赖手动刷新', (tester) async {
+    await open(tester);
+    await tester.runAsync(() => repo.removeLedgerFromDevice(2));
+    await tester.pumpAndSettle();
+    expect(find.text('旅游'), findsNothing);
+    expect(find.byType(BeeLedgerCard), findsOneWidget);
+    await tester.runAsync(() => repo.addTransaction(
+        ledgerId: 1, type: 'expense', amount: 2, happenedAt: DateTime.now()));
+    await tester.pumpAndSettle();
+    final row = container.read(localLedgersProvider).requireValue.single;
+    expect(row.transactionCount, 3);
+    expect(row.balance, 8);
+  });
+
   testWidgets('完整删除取消和确认，未选中账本不影响当前账本', (tester) async {
+    await container.read(defaultLedgerProvider.notifier)
+        .save(defaultLedgerKey(2, null), expectedProfile: null);
     await open(tester);
     await menu(tester, name: '旅游');
     expect(tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions)).actions.map((a) => a.id),
-        ['clear', 'delete']);
+        ['default', 'clear', 'delete']);
     await tester.tap(find.text('删除账本').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('取消'));
@@ -344,12 +378,16 @@ void main() {
     expect((await repo.getAllLedgers()).length, 2);
     await menu(tester, name: '旅游');
     expect(tester.widget<BeeLedgerActions>(find.byType(BeeLedgerActions)).actions.map((a) => a.id),
-        ['clear', 'delete']);
+        ['default', 'clear', 'delete']);
     await tester.tap(find.text('删除账本').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('确定'));
     await finishIo(tester);
     expect((await repo.getAllLedgers()).map((l) => l.id), [1]);
+    await tester.pumpAndSettle();
+    expect(find.text('旅游'), findsNothing);
+    expect(find.byType(BeeLedgerCard), findsOneWidget);
+    expect(container.read(defaultLedgerProvider).requireValue, isNull);
     expect(container.read(currentLedgerIdProvider), 1);
     expect((await db.select(db.transactions).get()).map((t) => t.id), [1, 2]);
   });

@@ -75,17 +75,42 @@ Future<Map<String, AnalyticsResult>> loadAnalyticsViews(BaseRepository repo,
     required int startDay,
     CustomDateRange? customRange,
     DateTime? clock}) async {
-  const types = ['expense', 'income', 'balance'];
-  final results = await Future.wait(types.map((type) => loadAnalyticsData(repo,
-      ledgerId: ledgerId,
-      scope: scope,
-      type: type,
-      selMonth: selMonth,
-      startDay: startDay,
-      customRange: customRange,
-      clock: clock)));
+  // A single clock and a single read of each flow keep the balance in sync
+  // with the two visible summaries, even across midnight or a sync write.
+  final now = clock ?? DateTime.now();
+  final flows = await Future.wait([
+    for (final type in ['expense', 'income'])
+      loadAnalyticsData(repo,
+          ledgerId: ledgerId,
+          scope: scope,
+          type: type,
+          selMonth: selMonth,
+          startDay: startDay,
+          customRange: customRange,
+          clock: now),
+  ]);
+  final expense = flows.first, income = flows.last;
+  final series = _calculateBalanceSeries(income.series, expense.series);
+  final seriesAverage = computeSeriesAverage(series);
+  final balance = income.total - expense.total;
   return Map.unmodifiable({
-    for (var i = 0; i < types.length; i++) types[i]: results[i],
+    'expense': expense,
+    'income': income,
+    'balance': AnalyticsResult(
+        categories: expense.categories,
+        series: series,
+        start: expense.start,
+        end: expense.end,
+        count: expense.count + income.count,
+        total: balance,
+        average: expense.elapsedDays > 0
+            ? balance / expense.elapsedDays
+            : seriesAverage,
+        chartAverage: seriesAverage,
+        elapsedDays: expense.elapsedDays,
+        incomeTotal: income.total,
+        expenseTotal: expense.total,
+        empty: expense.empty && income.empty),
   });
 }
 
@@ -97,6 +122,16 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
     required int startDay,
     CustomDateRange? customRange,
     DateTime? clock}) async {
+  if (type == 'balance') {
+    final views = await loadAnalyticsViews(repo,
+        ledgerId: ledgerId,
+        scope: scope,
+        selMonth: selMonth,
+        startDay: startDay,
+        customRange: customRange,
+        clock: clock);
+    return views['balance']!;
+  }
   // 时间范围
   late DateTime start;
   late DateTime end;
@@ -165,38 +200,17 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
         ledgerId: ledgerId, type: flow, endExclusive: end);
   }
 
-  // 按视角获取序列
-  Future<dynamic> seriesFuture;
-  Future<dynamic>? incomeSeriesFuture;
-  Future<dynamic>? expenseSeriesFuture;
-
-  if (type == 'balance') {
-    // 结余模式：同时获取收入和支出数据
-    incomeSeriesFuture = seriesFor('income');
-    expenseSeriesFuture = seriesFor('expense');
-    seriesFuture = Future.value([]); // 占位
-  } else {
-    // 收入或支出模式
-    seriesFuture = seriesFor(type);
-  }
-
-  final list = type == 'balance'
-      ? await _loadBalanceData(repo, ledgerId, start, end, seriesFuture,
-          incomeSeriesFuture!, expenseSeriesFuture!)
-      : await _loadCategoryData(repo, ledgerId, type, start, end, seriesFuture);
-  dynamic seriesRaw;
-  final catData = list[0] as List<AnalyticsCategory>;
-  final int txCount;
-  final double sum;
-  if (type == 'balance') {
-    seriesRaw = _calculateBalanceSeries(list[3], list[4]);
-    txCount = (list[2] as int) + (list[5] as int);
-    sum = _getSumFromSeries(list[3]) - _getSumFromSeries(list[4]);
-  } else {
-    seriesRaw = list[1];
-    txCount = list[2] as int;
-    sum = catData.fold<double>(0, (a, b) => a + b.total);
-  }
+  final results = await Future.wait<dynamic>([
+    repo.categoryRollups(
+        ledgerId: ledgerId, type: type, start: start, end: end),
+    seriesFor(type),
+    repo.countByTypeInRange(
+        ledgerId: ledgerId, type: type, start: start, end: end),
+  ]);
+  final catData = results[0] as List<AnalyticsCategory>;
+  dynamic seriesRaw = results[1];
+  final txCount = results[2] as int;
+  final sum = catData.fold<double>(0, (a, b) => a + b.total);
   final empty = txCount == 0;
   if (scope == 'year' && seriesRaw is List<({DateTime month, double total})>) {
     final label = labelForDate(now, sd);
@@ -220,16 +234,8 @@ Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
       average: summaryAvg,
       chartAverage: seriesAvg,
       elapsedDays: elapsedDays,
-      incomeTotal: type == 'balance'
-          ? _getSumFromSeries(list[3])
-          : type == 'income'
-              ? sum
-              : 0,
-      expenseTotal: type == 'balance'
-          ? _getSumFromSeries(list[4])
-          : type == 'expense'
-              ? sum
-              : 0,
+      incomeTotal: type == 'income' ? sum : 0,
+      expenseTotal: type == 'expense' ? sum : 0,
       empty: empty);
 }
 
@@ -294,72 +300,4 @@ dynamic _calculateBalanceSeries(dynamic incomeData, dynamic expenseData) {
     }).toList();
   }
   return [];
-}
-
-// 从序列数据中计算总和
-double _getSumFromSeries(dynamic seriesData) {
-  if (seriesData is List<({DateTime day, double total})>) {
-    return seriesData.fold<double>(0, (sum, e) => sum + e.total);
-  }
-  if (seriesData is List<({DateTime month, double total})>) {
-    return seriesData.fold<double>(0, (sum, e) => sum + e.total);
-  }
-  if (seriesData is List<({int year, double total})>) {
-    return seriesData.fold<double>(0, (sum, e) => sum + e.total);
-  }
-  return 0.0;
-}
-
-// 加载分类数据并聚合
-Future<List<dynamic>> _loadCategoryData(
-  BaseRepository repo,
-  int ledgerId,
-  String type,
-  DateTime start,
-  DateTime end,
-  Future<dynamic> seriesFuture,
-) async {
-  final results = await Future.wait<dynamic>([
-    repo.categoryRollups(
-        ledgerId: ledgerId, type: type, start: start, end: end),
-    seriesFuture,
-    repo.countByTypeInRange(
-        ledgerId: ledgerId, type: type, start: start, end: end),
-  ]);
-
-  final aggregated = results[0] as List<AnalyticsCategory>;
-  return [aggregated, results[1], results[2]];
-}
-
-// 加载结余数据并聚合
-Future<List<dynamic>> _loadBalanceData(
-  BaseRepository repo,
-  int ledgerId,
-  DateTime start,
-  DateTime end,
-  Future<dynamic> seriesFuture,
-  Future<dynamic> incomeSeriesFuture,
-  Future<dynamic> expenseSeriesFuture,
-) async {
-  final results = await Future.wait<dynamic>([
-    repo.categoryRollups(
-        ledgerId: ledgerId, type: 'expense', start: start, end: end),
-    seriesFuture,
-    repo.countByTypeInRange(
-        ledgerId: ledgerId, type: 'expense', start: start, end: end),
-    incomeSeriesFuture,
-    expenseSeriesFuture,
-    repo.countByTypeInRange(
-        ledgerId: ledgerId, type: 'income', start: start, end: end),
-  ]);
-
-  final aggregated = results[0] as List<AnalyticsCategory>;
-  return [
-    aggregated,
-    results[1],
-    results[2],
-    results[3],
-    results[4],
-    results[5]
-  ];
 }

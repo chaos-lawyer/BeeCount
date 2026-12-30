@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
     show CloudBackendType;
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers.dart';
+import '../../providers/default_ledger_provider.dart';
 import '../../data/db.dart' show Ledger;
 import '../shared/selectors/ledger_appearance.dart';
 import '../../models/ledger_display_item.dart';
@@ -77,8 +80,10 @@ class _LedgersPageNewState extends ConsumerState<LedgersPageNew>
                 label: MaterialLocalizations.of(context)
                     .refreshIndicatorSemanticLabel,
                 icon: const BeeLineIcon('RefreshCw'),
-                onPressed: () =>
-                    ref.read(ledgerListRefreshProvider.notifier).state++),
+                onPressed: () {
+                  ref.invalidate(localLedgersProvider);
+                  ref.read(ledgerListRefreshProvider.notifier).state++;
+                }),
           ]),
       Expanded(
           child: _buildProgressiveList(context, ref, currentId, local, remote)),

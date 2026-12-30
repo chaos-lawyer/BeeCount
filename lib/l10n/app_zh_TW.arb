@@ -4954,15 +4954,6 @@
     "accountExcludeFromTotal": "不計入總資產",
     "accountExcludeFromTotalDesc": "開啟後該帳戶餘額不計入淨資產、總資產/總負債、資產構成與淨值趨勢，仍可正常記帳和轉帳",
     "accountExcludedTag": "不計入",
-    "accountExcludedSummaryCount": "{count} 個帳戶不計入總資產",
-    "@accountExcludedSummaryCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "accountGroupHasExcluded": "含不計入",
     "accountMoreAccountsCount": "更多帳戶 +{count}",
     "@accountMoreAccountsCount": {
         "placeholders": {
@@ -5148,6 +5139,10 @@
         }
     },
     "v4HomeSummaryStyle": "首頁彙總樣式",
+    "ledgerSetDefault": "設為預設帳本",
+    "ledgerClearDefault": "取消預設帳本",
+    "ledgerSetDefaultHint": "下次啟動時優先開啟此帳本",
+    "ledgerClearDefaultHint": "下次啟動時開啟上次使用的帳本",
     "ledgerIconTitle": "帳本圖示",
     "homeDefaultBrandIcon": "顯示首頁預設圖示",
     "ledgerAppearanceTitle": "帳本外觀",

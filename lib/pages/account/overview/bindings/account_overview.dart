@@ -535,8 +535,14 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final anyHidden = allAccounts.any((a) => a.hidden);
     final includedHiddenCount =
         allAccounts.where((a) => a.hidden && !a.excludeFromTotal).length;
-    final excludedCount = allAccounts.where((a) => a.excludeFromTotal).length;
-    final summary = BeeAssetSummary(
+    final footnote = includedHiddenCount > 0
+        ? l.v4AssetsIncludesHidden(includedHiddenCount)
+        : anyHidden
+            ? l.accountHiddenSection
+            : allAccounts.any((a) => a.excludeFromTotal)
+                ? null
+                : l.v4AssetsAllAccounts;
+    return BeeAssetSummary(
         compact: true,
         title: l.accountTotalBalance,
         balances: [
@@ -572,11 +578,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
             : const [],
         currency: code,
         onCurrency: (value) => setState(() => _assetCurrency = value),
-        footnote: includedHiddenCount > 0
-            ? l.v4AssetsIncludesHidden(includedHiddenCount)
-            : excludedCount > 0
-                ? l.accountExcludedSummaryCount(excludedCount)
-                : l.v4AssetsAllAccounts,
+        footnote: footnote,
         onFootnote: anyHidden ? _scrollToAssetHidden : null,
         detailLabel: isConverted && converted.missingCurrencies.isNotEmpty
             ? l.unconvertedBadge
@@ -598,44 +600,6 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                 ],
                 baseSymbol: getCurrencySymbol(base),
                 useCompact: useCompact));
-    if (includedHiddenCount > 0 && excludedCount > 0) {
-      final isDark = BeeTokens.isDark(context);
-      final warnColor =
-          isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          summary,
-          const SizedBox(height: 8),
-          Container(
-            key: const ValueKey('assets-excluded-summary-hint'),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: warnColor.withValues(alpha: isDark ? 0.14 : 0.10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                BeeLineIcon('Info', size: 13, color: warnColor),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    l.accountExcludedSummaryCount(excludedCount),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: warnColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-    return summary;
   }
 
   /// 资产卡内嵌净值走势图（完整版：带网格 + 月份标签，非缩略 sparkline），点击进全屏

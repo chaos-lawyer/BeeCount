@@ -28,7 +28,7 @@ class SyncCoordinator {
   final BeeDatabase db;
   final SyncEngine engine;
 
-  StreamSubscription<List<LocalChange>>? _subscription;
+  StreamSubscription<int?>? _subscription;
   Timer? _debounce;
 
   SyncCoordinator({required this.db, required this.engine});
@@ -36,23 +36,27 @@ class SyncCoordinator {
   /// 启动监听。重复调用安全:重新建立订阅前会取消旧的。
   void start() {
     _subscription?.cancel();
-    _subscription = (db.select(db.localChanges)
-          ..where((c) => c.pushedAt.isNull()))
-        .watch()
+    // Only new queue entries matter. Do not decode thousands of payloads
+    // or restart the timer for every wire preparation and partial receipt.
+    _subscription = db.customSelect(
+        'SELECT MAX(id) AS newest FROM local_changes WHERE pushed_at IS NULL',
+        readsFrom: {db.localChanges})
+        .watchSingle()
+        .map((row) => row.readNullable<int>('newest'))
+        .distinct()
         .listen(_onUnpushedChanged, onError: (Object e, StackTrace st) {
       logger.warning('SyncCoordinator', 'local_changes watch 失败: $e', st);
     });
     logger.info('SyncCoordinator', '已启动: 监听 local_changes 未推送变更');
   }
 
-  void _onUnpushedChanged(List<LocalChange> rows) {
+  void _onUnpushedChanged(int? newest) {
     // 没有未推送变更:大概率是 markPushed 之后的 echo,跳过即可。
-    if (rows.isEmpty) return;
-
     _debounce?.cancel();
+    if (newest == null) return;
     _debounce = Timer(const Duration(milliseconds: 250), () {
       logger.info('SyncCoordinator',
-          '检测到 ${rows.length} 条未推送变更,触发自动同步');
+          '检测到未推送变更,触发自动同步');
       engine.triggerAutoSync(reason: 'local_change_detected');
     });
   }

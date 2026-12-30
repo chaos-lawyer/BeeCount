@@ -10102,6 +10102,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4HomeSummaryStyle => '首页汇总样式';
 
   @override
+  String get ledgerSetDefault => '设为默认账本';
+
+  @override
+  String get ledgerClearDefault => '取消默认账本';
+
+  @override
+  String get ledgerSetDefaultHint => '下次启动时优先打开此账本';
+
+  @override
+  String get ledgerClearDefaultHint => '下次启动时打开上次使用的账本';
+
+  @override
   String get ledgerIconTitle => '账本图标';
 
   @override
@@ -12329,14 +12341,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountExcludedTag => '不计入';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count 个账户不计入总资产';
-  }
-
-  @override
-  String get accountGroupHasExcluded => '含不计入';
 
   @override
   String accountMoreAccountsCount(int count) {
@@ -23708,6 +23712,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4HomeSummaryStyle => '首頁彙總樣式';
 
   @override
+  String get ledgerSetDefault => '設為預設帳本';
+
+  @override
+  String get ledgerClearDefault => '取消預設帳本';
+
+  @override
+  String get ledgerSetDefaultHint => '下次啟動時優先開啟此帳本';
+
+  @override
+  String get ledgerClearDefaultHint => '下次啟動時開啟上次使用的帳本';
+
+  @override
   String get ledgerIconTitle => '帳本圖示';
 
   @override
@@ -25935,14 +25951,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountExcludedTag => '不計入';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count 個帳戶不計入總資產';
-  }
-
-  @override
-  String get accountGroupHasExcluded => '含不計入';
 
   @override
   String accountMoreAccountsCount(int count) {

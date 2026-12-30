@@ -223,19 +223,13 @@ class _AccountGroupSectionState
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = BeeCardTheme.of(context);
-    final isDark = BeeTokens.isDark(context);
     final display = widget.display ?? AccountCardDisplayData.watch(ref);
 
     final subtotalByCurrency = <String, double>{};
-    var hasExcluded = false;
     for (final account in widget.accounts) {
-      if (account.excludeFromTotal) {
-        hasExcluded = true;
-        continue;
-      }
+      if (account.excludeFromTotal) continue;
       final balance = widget.allStats?[account.id]?.balance ?? 0.0;
       subtotalByCurrency.update(
         account.currency.toUpperCase(),
@@ -245,11 +239,6 @@ class _AccountGroupSectionState
     }
     final subtotalText = _formatSubtotal(context, display, subtotalByCurrency);
     final android = theme.platform == TargetPlatform.android;
-    final warnColor = android
-        ? beeToneColor(context, BeeTone.warning)
-        : isDark
-            ? const Color(0xFFF59E0B)
-            : const Color(0xFFD97706);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -277,39 +266,13 @@ class _AccountGroupSectionState
                     accountGroupIcon(widget.group.icon, widget.group.builtIn),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            '${widget.group.title(context)} (${widget.accounts.length})',
-                            style: TextStyle(
-                              fontSize: android ? 13 : 11,
-                              fontWeight: FontWeight.w600,
-                              color: theme.hintColor,
-                            ),
-                          ),
-                          if (hasExcluded)
-                            Container(
-                              key: ValueKey(
-                                  'group-has-excluded-${widget.group.widgetId}'),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: warnColor.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                l.accountGroupHasExcluded,
-                                style: TextStyle(
-                                  fontSize: android ? 11 : 9.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: warnColor,
-                                ),
-                              ),
-                            ),
-                        ],
+                      child: Text(
+                        '${widget.group.title(context)} (${widget.accounts.length})',
+                        style: TextStyle(
+                          fontSize: android ? 13 : 11,
+                          fontWeight: FontWeight.w600,
+                          color: theme.hintColor,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

@@ -7,9 +7,11 @@ import '../../../shared/selectors/ledger_picker_sheet.dart';
 import 'dart:io' show File;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'mine_avatar.dart';
 import '../../../../providers.dart';
 import '../../../../utils/format_money.dart';
+import '../../../../utils/month_range.dart';
 import '../../../../services/system/logger_service.dart';
 import '../../../../services/ui/avatar_service.dart';
 import '../../../../providers/avatar_providers.dart';
@@ -297,13 +299,25 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
     final avatar = avatarAsync.valueOrNull ?? _avatarPath;
     final showAvatarLoading = _isLoadingAvatar && !avatarAsync.hasValue;
     final ledgerId = ref.watch(currentLedgerIdProvider);
-    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final current = ref.watch(currentLedgerProvider).valueOrNull;
+    final ledger = current?.id == ledgerId ? current : null;
     final counts = ref.watch(countsForLedgerProvider(ledgerId)).valueOrNull;
-    final balance =
-        ref.watch(currentBalanceProvider(ledgerId)).valueOrNull ?? 0.0;
+    // 与首页共用相同账期的收支统计，避免加载整本历史流水。
+    final month = ref.watch(selectedMonthProvider);
+    final range =
+        periodRangeText(month.year, month.month, ledger?.monthStartDay ?? 1);
+    final totals = ledger == null
+        ? null
+        : ref
+            .watch(monthlyTotalsProvider((ledgerId: ledgerId, month: month)))
+            .valueOrNull;
+    final balance = totals == null ? null : totals.$1 - totals.$2;
     final hidden = ref.watch(hideAmountsProvider);
     final name = ref.watch(displayNameProvider);
     final l10n = AppLocalizations.of(context);
+    final period = range == null
+        ? DateFormat.yMMM(l10n.localeName).format(month)
+        : '${month.year}.$range';
     final rawAvatar = showAvatarLoading
         ? const CircularProgressIndicator(strokeWidth: 2)
         : avatar == null
@@ -328,17 +342,20 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
         ledger: ledger == null
             ? l10n.ledgersNew
             : translateLedgerName(context, ledger.name),
-        amount: formatDisplayAmount(balance,
-            currencyCode: ledger?.currency ?? 'CNY',
-            useCompactFormat: ref.watch(compactAmountProvider),
-            isChineseLocale:
-                Localizations.localeOf(context).languageCode == 'zh',
-            signed: false),
-        prefix: getCurrencySymbol(ledger?.currency ?? 'CNY'),
+        amount: balance == null
+            ? '—'
+            : formatDisplayAmount(balance,
+                currencyCode: ledger?.currency,
+                useCompactFormat: ref.watch(compactAmountProvider),
+                isChineseLocale:
+                    Localizations.localeOf(context).languageCode == 'zh',
+                signed: false),
+        prefix: ledger == null ? null : getCurrencySymbol(ledger.currency),
         stats: '',
-        balanceLabel: l10n.mineCurrentBalance,
-        currencyLabel: ledger?.currency ?? 'CNY',
-        amountColor: balance < 0 ? BeeTokens.error(context) : null,
+        balanceLabel: '$period ${l10n.homeBalance}',
+        currencyLabel: ledger?.currency ?? '',
+        amountColor:
+            balance != null && balance < 0 ? BeeTokens.error(context) : null,
         days: '${counts?.dayCount ?? 0}',
         count: '${counts?.txCount ?? 0}',
         daysLabel: l10n.sharePosterUnitDay,

@@ -82,13 +82,6 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   logger.info('App', '应用启动，日志系统已初始化');
   print('📱 LoggerService 已初始化');
 
-  // 初始化时区（必须在通知服务之前，修复iOS通知问题）
-  try {
-    NotificationFactory.initializeTimeZone();
-  } catch (e) {
-    print('⚠️  时区初始化失败（可能在不支持的平台上运行）: $e');
-  }
-
   // 配置iOS App Group（widget和主app共享数据必需）
   try {
     if (Platform.isIOS) {
@@ -96,24 +89,6 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
     }
   } catch (e) {
     print('⚠️  HomeWidget 插件初始化失败（可能在不支持的平台上运行）: $e');
-  }
-
-  // 初始化通知服务
-  try {
-    final notificationUtil = NotificationFactory.getInstance();
-    await notificationUtil.initialize();
-  } catch (e) {
-    print('⚠️  通知服务初始化失败（可能在不支持的平台上运行）: $e');
-  }
-
-  // 恢复用户的记账提醒设置（关键修复：应用重启后自动恢复提醒）
-  await _restoreUserReminder();
-
-  // 启动提醒监控服务（监听应用生命周期，自动恢复丢失的提醒）
-  try {
-    ReminderMonitorService().startMonitoring();
-  } catch (e) {
-    print('⚠️  提醒监控服务启动失败（可能在不支持的平台上运行）: $e');
   }
 
   // 创建全局ProviderContainer（需要在周期交易生成之前创建，因为需要使用 repositoryProvider）
@@ -132,49 +107,6 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   if (appFlavor == 'rules' && Platform.isAndroid) {
     PageRulesRuntime.connect(container);
   }
-
-  // 注意：不再在启动时生成重复交易
-  // 周期交易生成已移至 appSplashInitProvider 中（等待数据库完全初始化后执行）
-  // await _generatePendingRecurringTransactions(container);
-
-  // Keep opted-in reminders aligned with the list after repayment,
-  // manual attribution and sync. No transaction query when alerts are off.
-  Future<void> refreshCreditReminders() =>
-      CreditCardReminderService.restoreAllReminders(
-        getCreditCardAccounts: () =>
-            container.read(repositoryProvider).getCreditCardAccounts(),
-        loadStatements: () =>
-            container.read(allCreditCardStatementsProvider.future),
-      );
-  Timer? creditReminderTimer;
-  void scheduleCreditRefresh() {
-    creditReminderTimer?.cancel();
-    creditReminderTimer = Timer(const Duration(milliseconds: 500),
-        () => unawaited(refreshCreditReminders()));
-  }
-
-  container.listen(statsRefreshProvider, (_, __) => scheduleCreditRefresh());
-  container.listen(syncGenerationProvider, (_, __) => scheduleCreditRefresh());
-  container.listen(localDayProvider, (previous, today) {
-    if (previous == today) return;
-    container.invalidate(creditCardStatementClockProvider);
-    scheduleCreditRefresh();
-  });
-  unawaited(refreshCreditReminders());
-
-  // [已删除] v1.15.0 账户独立迁移 & v2.7.1 转账分类迁移
-  // 所有活跃用户已完成，Drift onUpgrade 已覆盖相关 schema 变更
-  // 硬编码 SQL 重建表会导致新增字段丢失（如 sort_order），故移除
-
-  // 注册小组件交互回调
-  try {
-    await WidgetManager.registerCallback();
-  } catch (e) {
-    logger.warning('App', '小组件回调注册失败（可能在不支持的平台上运行）: $e');
-  }
-
-  // 恢复截图自动识别设置（Android专属），传入container
-  await _restoreScreenshotMonitor(container);
 
   // 初始化图片分享处理服务（Android专属）
   if (Platform.isAndroid) {
@@ -206,6 +138,74 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
     container: container,
     child: const MainApp(),
   ));
+
+  // Permission prompts, alarm scheduling and plugins must not delay runApp.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_startReminders(container));
+    unawaited(_registerWidgetCallback());
+    unawaited(_restoreScreenshotMonitor(container));
+  });
+}
+
+Future<void> _registerWidgetCallback() async {
+  // 注册小组件交互回调
+  try {
+    await WidgetManager.registerCallback();
+  } catch (e) {
+    logger.warning('App', '小组件回调注册失败（可能在不支持的平台上运行）: $e');
+  }
+}
+
+Future<void> _startReminders(ProviderContainer container) async {
+  // 初始化时区（必须在通知服务之前，修复iOS通知问题）
+  try {
+    NotificationFactory.initializeTimeZone();
+  } catch (e) {
+    print('⚠️  时区初始化失败（可能在不支持的平台上运行）: $e');
+  }
+
+  // 初始化通知服务
+  try {
+    final notificationUtil = NotificationFactory.getInstance();
+    await notificationUtil.initialize();
+  } catch (e) {
+    print('⚠️  通知服务初始化失败（可能在不支持的平台上运行）: $e');
+  }
+
+  // 恢复用户的记账提醒设置（关键修复：应用重启后自动恢复提醒）
+  await _restoreUserReminder();
+
+  // 启动提醒监控服务（监听应用生命周期，自动恢复丢失的提醒）
+  try {
+    ReminderMonitorService().startMonitoring();
+  } catch (e) {
+    print('⚠️  提醒监控服务启动失败（可能在不支持的平台上运行）: $e');
+  }
+
+  // Keep opted-in reminders aligned with the list after repayment,
+  // manual attribution and sync. No transaction query when alerts are off.
+  Future<void> refreshCreditReminders() =>
+      CreditCardReminderService.restoreAllReminders(
+        getCreditCardAccounts: () =>
+            container.read(repositoryProvider).getCreditCardAccounts(),
+        loadStatements: () =>
+            container.read(allCreditCardStatementsProvider.future),
+      );
+  Timer? creditReminderTimer;
+  void scheduleCreditRefresh() {
+    creditReminderTimer?.cancel();
+    creditReminderTimer = Timer(const Duration(milliseconds: 500),
+        () => unawaited(refreshCreditReminders()));
+  }
+
+  container.listen(statsRefreshProvider, (_, __) => scheduleCreditRefresh());
+  container.listen(syncGenerationProvider, (_, __) => scheduleCreditRefresh());
+  container.listen(localDayProvider, (previous, today) {
+    if (previous == today) return;
+    container.invalidate(creditCardStatementClockProvider);
+    scheduleCreditRefresh();
+  });
+  unawaited(refreshCreditReminders());
 }
 
 /// 恢复用户之前设置的记账提醒
@@ -306,9 +306,11 @@ Future<void> _initializeAppMode(ProviderContainer container) async {
     final modeStr = prefs.getString('app_mode');
     final mode = modeStr != null ? AppMode.fromString(modeStr) : AppMode.local;
 
-    // 使用 switchMode 方法设置模式，确保 repositoryProvider 能立即获取到正确的模式
-    // switchMode 不会重复写入 SharedPreferences，因为值已经存在
-    await container.read(appModeProvider.notifier).switchMode(mode);
+    // The normal local mode is already selected. Avoid rewriting all Android
+    // preferences on every launch just to persist the same value.
+    if (modeStr != null && modeStr != mode.name) {
+      await container.read(appModeProvider.notifier).switchMode(mode);
+    }
 
     print('✅ 应用模式已初始化: ${mode.label}');
   } catch (e, stackTrace) {
@@ -495,10 +497,6 @@ class MainApp extends ConsumerWidget {
       return const AppStartupGate(child: SizedBox.shrink());
     }
 
-    // The lock is painted above the full navigator, including pushed routes.
-    // Keep the home startup gate (and pending notifications) paused until unlock.
-    if (ref.watch(isAppLockedProvider)) return const SizedBox.shrink();
-
     return const HomeStartupGate(child: BeeApp());
   }
 
@@ -625,7 +623,10 @@ class MainApp extends ConsumerWidget {
                 offstage: locked,
                 child: ExcludeFocus(
                   excluding: locked,
-                  child: PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
+                  child: TickerMode(
+                    enabled: !locked,
+                    child: PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
+                  ),
                 ),
               ),
               if (locked) const Positioned.fill(child: AppLockScreen()),

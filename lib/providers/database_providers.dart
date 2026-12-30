@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' show CloudBackendType;
+import 'default_ledger_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/db.dart';
 import '../data/repositories/local/local_repository.dart';
@@ -33,8 +35,9 @@ final repositoryProvider = Provider<BaseRepository>((ref) {
   return LocalRepository(
     db,
     changeTracker: tracker,
-    cloudExecutesRecurring: cloudStore.usesCloudRecurringRules,
-    recheckCloudExecutesRecurring: () =>
+    // Scheduling runs before the first home snapshot and must never wait
+    // on /version. Unknown Cloud capabilities defer local generation.
+    cloudExecutesRecurring: () =>
         cloudStore.usesCloudRecurringRules(allowNetworkProbe: false),
   );
 });
@@ -77,13 +80,30 @@ final _currentLedgerPersist = Provider<Future<void>>((ref) {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getInt('current_ledger_id');
-      if (saved != null) {
-        final st = ref.read(currentLedgerIdProvider);
-        if (st != saved) {
-          ref.read(currentLedgerIdProvider.notifier).state = saved;
-        }
+      final config = await ref.read(activeCloudConfigProvider.future);
+      if (config.type == CloudBackendType.beecountCloud) {
+        // BeeCount restores the locally saved session here. Token refresh
+        // and /profile/me run separately and never gate the first frame.
+        await ref.read(activeCloudRuntimeProvider.future);
       }
-    } catch (_) {}
+      final (ledgers, preferred) = await (
+        ref.read(repositoryProvider).getAllLedgers(),
+        ref.read(defaultLedgerProvider.future),
+      ).wait;
+      final chosen = startupLedgerId(ledgers, preferred, saved);
+      if (chosen == null) return;
+      if (ref.read(currentLedgerIdProvider) != chosen) {
+        ref.read(currentLedgerIdProvider.notifier).state = chosen;
+      } else if (saved != chosen) {
+        // A startup default can equal the StateProvider initial value. No
+        // change event fires in that case, but shortcuts still read this key.
+        await prefs.setInt('current_ledger_id', chosen);
+      }
+    } catch (error) {
+      logger.warning('Startup', '恢复默认账本失败，使用上次账本', error);
+      final saved = (await SharedPreferences.getInstance()).getInt('current_ledger_id');
+      if (saved != null) ref.read(currentLedgerIdProvider.notifier).state = saved;
+    }
   }();
   // persist on change
   ref.listen<int>(currentLedgerIdProvider, (prev, next) async {

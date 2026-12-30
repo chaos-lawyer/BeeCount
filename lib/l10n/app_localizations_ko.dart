@@ -10122,6 +10122,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4HomeSummaryStyle => 'Home summary style';
 
   @override
+  String get ledgerSetDefault => 'Set as default ledger';
+
+  @override
+  String get ledgerClearDefault => 'Clear default ledger';
+
+  @override
+  String get ledgerSetDefaultHint => 'Open this ledger at startup';
+
+  @override
+  String get ledgerClearDefaultHint => 'Open the last used ledger at startup';
+
+  @override
   String get ledgerIconTitle => 'Ledger icon';
 
   @override
@@ -12409,14 +12421,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountExcludedTag => 'Excluded';
-
-  @override
-  String accountExcludedSummaryCount(int count) {
-    return '$count account(s) excluded from net worth';
-  }
-
-  @override
-  String get accountGroupHasExcluded => 'Contains excluded';
 
   @override
   String accountMoreAccountsCount(int count) {

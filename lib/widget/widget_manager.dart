@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
@@ -78,23 +79,28 @@ List<WidgetSpec> orderCatalogForWarmUp(List<WidgetSpec> installedFirst) {
   ];
 }
 
-final _widgetDateFormats = initializeDateFormatting();
-
 class WidgetManager {
   static final WidgetManager _instance = WidgetManager._internal();
   factory WidgetManager() => _instance;
-  WidgetManager._internal();
+  WidgetManager._internal() : _android = Platform.isAndroid;
+  @visibleForTesting
+  WidgetManager.forTesting({required bool android}) : _android = android;
 
+  final bool _android;
+  AppLifecycleListener? _onPause;
+  Timer? _warmUpTimer;
   Future<void>? _updating;
   Future<void> Function(bool warmUp)? _pending;
   bool _warmUpPending = false;
   final _pendingReloads = <HWType>{};
+  late final _widgetDateFormats = initializeDateFormatting();
   late final Future<String> _appVersion = PackageInfo.fromPlatform().then(
       (info) => '${info.version}+${info.buildNumber}',
       onError: (Object _) => 'widget-v1');
 
   /// Keep only the latest inputs while a batch is drawing. A superseding
-  /// request inherits any unfinished full-catalog warm-up.
+  /// request inherits any unfinished full-catalog warm-up. With no Android
+  /// widgets installed, the returned Future covers scheduling the warm-up.
   Future<void> updateAllWidgetsLocalized(
     BaseRepository repository,
     int ledgerId,
@@ -106,7 +112,9 @@ class WidgetManager {
     String baseCurrency = 'CNY',
     bool warmUpAllSpecs = false,
   }) {
-    _warmUpPending |= warmUpAllSpecs;
+    // A resume, ledger switch or theme change replaces the delayed batch too.
+    _warmUpPending |= warmUpAllSpecs || _onPause != null;
+    _cancelDelayedWarmUp();
     _pending = (warmUp) => _update(
           WidgetGatherBatch(
               repository: repository,
@@ -125,6 +133,35 @@ class WidgetManager {
           warmUp,
         );
     return _updating ??= Future.microtask(_drainUpdates);
+  }
+
+  void _cancelDelayedWarmUp() {
+    _onPause?.dispose();
+    _onPause = null;
+    _warmUpTimer?.cancel();
+    _warmUpTimer = null;
+  }
+
+  // Leave the first frame and initial interactions free of catalog queries
+  // and PNG rendering. Going home early flushes the same work so a widget
+  // added while the app is closed can still use the prepared images.
+  void _delayWarmUp(Future<void> Function(bool) update) {
+    late final AppLifecycleListener listener;
+    void flush() {
+      if (!identical(_onPause, listener)) return;
+      _cancelDelayedWarmUp();
+      _warmUpPending = true;
+      _pending = update;
+      _updating ??= Future.microtask(_drainUpdates);
+    }
+
+    listener = AppLifecycleListener(onPause: flush);
+    _onPause = listener;
+    unawaited(WidgetsBinding.instance.endOfFrame.then((_) {
+      if (identical(_onPause, listener)) {
+        _warmUpTimer = Timer(const Duration(seconds: 2), flush);
+      }
+    }));
   }
 
   Future<void> _drainUpdates() async {
@@ -146,8 +183,23 @@ class WidgetManager {
   }
 
   Future<void> _update(WidgetGatherBatch batch, WidgetAppearance appearance,
-      Color lightColor, Color darkColor, bool redForIncome, bool warmUp) async {
+      Color lightColor, Color darkColor, bool redForIncome, bool warmUp,
+      {bool allowDelay = true}) async {
     final installed = await _resolveSpecsToRender();
+    if (_pending != null) {
+      _warmUpPending |= warmUp;
+      return;
+    }
+    if (_android &&
+        warmUp &&
+        installed.isEmpty &&
+        allowDelay &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) {
+      _delayWarmUp((_) => _update(
+          batch, appearance, lightColor, darkColor, redForIncome, true,
+          allowDelay: false));
+      return;
+    }
     final specs = warmUp ? orderCatalogForWarmUp(installed) : installed;
     if (specs.isEmpty) return;
     final version = await _appVersion;
@@ -167,7 +219,7 @@ class WidgetManager {
           break;
         }
         try {
-          final size = spec.canvasSize(android: Platform.isAndroid);
+          final size = spec.canvasSize(android: _android);
           final content = await prepareWidgetContent(
             spec: spec,
             batch: batch,

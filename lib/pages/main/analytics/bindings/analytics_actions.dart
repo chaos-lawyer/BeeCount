@@ -3,8 +3,6 @@ part of '../../analytics_page.dart';
 mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   String _scope = 'month', _type = 'expense';
   CustomDateRange? _customRange;
-  Object? _queryKey;
-  Future<Map<String, AnalyticsResult>>? _query;
 
   void _selectType(String value) => setState(() => _type = value);
 

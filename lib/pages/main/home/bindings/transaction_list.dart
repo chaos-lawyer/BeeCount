@@ -141,6 +141,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
   Map<int, ReimbursementBatch> _batches = const {};
   int _detailsGeneration = 0;
   int? _activeLedgerId;
+  Object? _activeRepository;
   bool _loadingDetails = false;
   Object? _detailsError;
   bool _publishedIsPreview = false;
@@ -307,7 +308,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
   @override
   void didUpdateWidget(covariant TransactionList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sourceReady != widget.sourceReady ||
+    if (!identical(_activeRepository, ref.read(repositoryProvider)) ||
+        oldWidget.sourceReady != widget.sourceReady ||
         oldWidget.previewDayTotals != widget.previewDayTotals ||
         oldWidget.previewReimbursementTotals !=
             widget.previewReimbursementTotals ||
@@ -337,8 +339,11 @@ class TransactionListState extends ConsumerState<TransactionList> {
     final generation = ++_detailsGeneration;
     final incoming = List.of(_incomingTransactions, growable: false);
     final ledger = widget.ledgerId ?? incoming.firstOrNull?.t.ledgerId;
-    if (_activeLedgerId != ledger) {
+    final repo = ref.read(repositoryProvider);
+    if (_activeLedgerId != ledger || !identical(_activeRepository, repo)) {
       _activeLedgerId = ledger;
+      _activeRepository = repo;
+      _usePreloadedData = true;
       _publishedTransactions = const [];
       _cachedTagsMap = {};
       _cachedAttachmentCounts = {};
@@ -368,7 +373,6 @@ class TransactionListState extends ConsumerState<TransactionList> {
     }
     try {
       if (missing.isNotEmpty) {
-        final repo = ref.read(repositoryProvider);
         final result = await readTransactionListMetadata(
             transactionIds: missing.toList(growable: false),
             isCurrent: () => mounted && generation == _detailsGeneration,
@@ -439,12 +443,12 @@ class TransactionListState extends ConsumerState<TransactionList> {
     }
   }
 
-  /// Leaving the page permits revalidation, but never makes a visible row
-  /// temporarily lose its tags/attachments while the fresh reads are pending.
+  /// Full rows are already live. Opening search or a detail page must not
+  /// read every tag and attachment again or restart an in-flight handoff.
   void switchToStreamMode() {
     if (!_usePreloadedData) return;
     _usePreloadedData = false;
-    _refreshDetails(force: true);
+    if (!widget.sourceReady && !_loadingDetails) _refreshDetails(force: true);
   }
 
   void forceStreamModeImmediate() {
@@ -506,14 +510,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
     // 按天分组
     final dateFmt = DateFormat('yyyy-MM-dd');
-    final groups = <String,
-        List<
-            ({
-              Transaction t,
-              Category? category,
-              Account? account,
-              Account? toAccount
-            })>>{};
+    final groups = <int, List<TransactionRowData>>{};
     _refunded.clear();
     _needsLedgerCurrency = false;
     for (final item in transactions) {
@@ -541,8 +538,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
           (dt.isBefore(period.start) || !dt.isBefore(period.end))) {
         continue;
       }
-      final key = dateFmt.format(DateTime(dt.year, dt.month, dt.day));
-      groups.putIfAbsent(key, () => []).add(item);
+      final day = dt.year * 10000 + dt.month * 100 + dt.day;
+      groups.putIfAbsent(day, () => []).add(item);
     }
     final sortedKeys = groups.keys.toList()..sort((a, b) => b.compareTo(a));
 
@@ -550,8 +547,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
     _flatItems = <dynamic>[];
     _dateIndexMap.clear();
 
-    for (final key in sortedKeys) {
-      final list = groups[key]!;
+    for (final day in sortedKeys) {
+      final list = groups[day]!;
+      final key = dateFmt.format(list.first.t.happenedAt.toLocal());
       final visible = _batches.isEmpty
           ? list
           : list.where((row) {

@@ -41,6 +41,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _HomeRecordingRepository extends LocalRepository {
   _HomeRecordingRepository(super.db);
 
+  Completer<void>? totalsGate;
+  bool failTotals = false;
+  final totalsReads = <DateTime>[];
+
+  @override
+  Future<(double, double)> monthlyTotals(
+      {required int ledgerId, required DateTime month}) async {
+    totalsReads.add(month);
+    await totalsGate?.future;
+    if (failTotals) throw StateError('Synthetic month unavailable');
+    return super.monthlyTotals(ledgerId: ledgerId, month: month);
+  }
+
   Completer<void>? releaseNewRow;
 
   @override
@@ -194,6 +207,73 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('历史月份读取期间不显示假零，分页写入更新汇总并保留同月数据', (tester) async {
+    await open(tester);
+    BeeSummaryCard card() =>
+        tester.widget<BeeSummaryCard>(find.byType(BeeSummaryCard));
+    expect(card().amount, '3,286.50');
+    final september = DateTime(2026, 9);
+    final october = DateTime(2026, 10);
+    repo.totalsGate = Completer<void>();
+    container.read(selectedMonthProvider.notifier).state = september;
+    await tester.pump();
+    expect((card().amount, card().income, card().expense), ('—', '—', '—'));
+    expect(card().onAmountTap, isNull);
+    repo.totalsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(card().amount, '0.00', reason: '已查明的空账期可以显示零');
+    // Simulate a committed history page. No explicit stats tick or completed
+    // cloud sync. The visible month must follow the same local write as rows.
+    repo.totalsReads.clear();
+    await db.transaction(() async {
+      for (final value in [14.9, 8.6, 8.1, 8.7]) {
+        await repo.addTransaction(
+            ledgerId: 1,
+            type: 'expense',
+            amount: value,
+            happenedAt: DateTime(2026, 9, 30, 12));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(card().amount, '40.30');
+    expect(card().expense, '-40.30');
+    expect(repo.totalsReads, [september], reason: '不为已经离开的月份保留查询');
+    repo.totalsGate = Completer<void>();
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'income',
+        amount: 100,
+        happenedAt: DateTime(2026, 9, 29));
+    await tester.pump();
+    expect(card().amount, '40.30');
+    repo.totalsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(card().expense, '59.70');
+    container.read(selectedMonthProvider.notifier).state = october;
+    await tester.pumpAndSettle();
+    final reads = repo.totalsReads.length;
+    container.read(selectedMonthProvider.notifier).state = september;
+    await tester.pump();
+    expect(card().amount, '40.30');
+    expect(repo.totalsReads.length, reads);
+    await close(tester);
+  });
+
+  testWidgets('月汇总失败不伪装成零收入，可原地重试', (tester) async {
+    repo.failTotals = true;
+    await open(tester);
+    final summary = find.byType(BeeSummaryCard);
+    expect(tester.widget<BeeSummaryCard>(summary).income, '—');
+    final retry = find.textContaining('重试');
+    expect(retry, findsOneWidget);
+    repo.failTotals = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeSummaryCard>(summary).income, '12,000.00');
+    expect(retry, findsNothing);
+    await close(tester);
+  });
 
   testWidgets('明细滚动收起卡片后，顶部月份仍可滑动，空月份也保留选中', (tester) async {
     for (var i = 0; i < 25; i++) {

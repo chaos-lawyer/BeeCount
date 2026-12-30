@@ -18948,6 +18948,30 @@ abstract class AppLocalizations {
   /// **'Home summary style'**
   String get v4HomeSummaryStyle;
 
+  /// No description provided for @ledgerSetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default ledger'**
+  String get ledgerSetDefault;
+
+  /// No description provided for @ledgerClearDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear default ledger'**
+  String get ledgerClearDefault;
+
+  /// No description provided for @ledgerSetDefaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this ledger at startup'**
+  String get ledgerSetDefaultHint;
+
+  /// No description provided for @ledgerClearDefaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the last used ledger at startup'**
+  String get ledgerClearDefaultHint;
+
   /// No description provided for @ledgerIconTitle.
   ///
   /// In en, this message translates to:
@@ -22937,18 +22961,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Excluded'**
   String get accountExcludedTag;
-
-  /// No description provided for @accountExcludedSummaryCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} account(s) excluded from net worth'**
-  String accountExcludedSummaryCount(int count);
-
-  /// No description provided for @accountGroupHasExcluded.
-  ///
-  /// In en, this message translates to:
-  /// **'Contains excluded'**
-  String get accountGroupHasExcluded;
 
   /// No description provided for @accountMoreAccountsCount.
   ///

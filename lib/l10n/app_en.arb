@@ -5310,6 +5310,10 @@
   "v4HomeUseCompactSummary": "Use compact summary",
   "v4HomeUseStandardSummary": "Use full summary",
   "v4HomeSummaryStyle": "Home summary style",
+  "ledgerSetDefault": "Set as default ledger",
+  "ledgerClearDefault": "Clear default ledger",
+  "ledgerSetDefaultHint": "Open this ledger at startup",
+  "ledgerClearDefaultHint": "Open the last used ledger at startup",
   "ledgerIconTitle": "Ledger icon",
   "homeDefaultBrandIcon": "Show default home icon",
   "ledgerAppearanceTitle": "Appearance",
@@ -6884,15 +6888,6 @@
   "accountExcludeFromTotal": "Exclude from total assets",
   "accountExcludeFromTotalDesc": "Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.",
   "accountExcludedTag": "Excluded",
-  "accountExcludedSummaryCount": "{count} account(s) excluded from net worth",
-  "@accountExcludedSummaryCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "accountGroupHasExcluded": "Contains excluded",
   "accountMoreAccountsCount": "More +{count}",
   "@accountMoreAccountsCount": {
     "placeholders": {

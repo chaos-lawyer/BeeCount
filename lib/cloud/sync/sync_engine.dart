@@ -103,7 +103,8 @@ class SyncEngine implements app.SyncService {
   StreamSubscription<BeeCountCloudRealtimeEvent>? _realtimeSubscription;
   Timer? _pullDebounce;
 
-  /// 当前正在自动拉取的 ledgerId（防止重复触发）
+  /// 用户级增量共用游标。null 表示没有待处理事件，空串表示事件没带账本。
+  String? _pendingPullLedgerId;
   bool _autoPulling = false;
 
   /// 当前是否在执行 WS 重连触发的自动 sync（push+pull），防止 ws reconnect
@@ -378,6 +379,7 @@ class SyncEngine implements app.SyncService {
   /// 释放资源。Runtime 在释放底层 provider 前等待 realtime listener 关闭。
   Future<void> dispose() async {
     _pendingAutoSyncReason = null;
+    _pendingPullLedgerId = null;
     _pullDebounce?.cancel();
     _pullDebounce = null;
     _autoSyncDebounce?.cancel();

@@ -325,6 +325,21 @@ class BeeCountCloudProvider implements CloudProvider {
     );
   }
 
+  Future<BeeCountCloudProfile> updateMyProfileDefaultLedger(
+    String? ledgerId, {
+    required String expectedUserId,
+  }) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileDefaultLedger(
+      ledgerId,
+      expectedUserId: expectedUserId,
+    );
+  }
+
   Future<BeeCountCloudProfile> updateMyProfileAccountGroups(
       Map<String, dynamic> layout) async {
     final storage = _storage;
@@ -2656,6 +2671,8 @@ class BeeCountCloudStorageService implements CloudStorageService {
     // Dedicated profile fields must never be replayed by an older appearance
     // snapshot, including the legacy category-sort fallback below.
     final settings = Map<String, dynamic>.of(appearance)
+      ..remove('default_ledger_id')
+      ..remove('default_ledger_id_version')
       ..remove('ledger_icons')
       ..remove('ledger_icons_version')
       ..remove('web_navigation')
@@ -2671,6 +2688,16 @@ class BeeCountCloudStorageService implements CloudStorageService {
   }) {
     return _patchMyProfile(
       body: {'ledger_icons': changes},
+      expectedUserId: expectedUserId,
+    );
+  }
+
+  Future<BeeCountCloudProfile> updateMyProfileDefaultLedger(
+    String? ledgerId, {
+    required String expectedUserId,
+  }) {
+    return _patchMyProfile(
+      body: {'default_ledger_id': ledgerId},
       expectedUserId: expectedUserId,
     );
   }
@@ -4818,7 +4845,7 @@ class BeeCountCloudRealtimeClient {
   Timer? _reconnectTimer;
   Timer? _heartbeatTimer;
   bool _running = false;
-  bool _connecting = false;
+  Object? _connectionAttempt;
 
   Stream<BeeCountCloudRealtimeEvent> get events => _events.stream;
 
@@ -4831,15 +4858,24 @@ class BeeCountCloudRealtimeClient {
   }
 
   Future<void> stop() async {
+    final handshaking = _connectionAttempt != null;
     _running = false;
+    _connectionAttempt = null;
     _reconnectTimer?.cancel();
     _heartbeatTimer?.cancel();
     _reconnectTimer = null;
     _heartbeatTimer = null;
-    await _channelSub?.cancel();
+    final subscription = _channelSub;
+    final channel = _channel;
     _channelSub = null;
-    await _channel?.sink.close();
     _channel = null;
+    await subscription?.cancel();
+    if (handshaking) {
+      // 握手前关闭会排队等服务器应答，不能让退出或切换账号也等它。
+      channel?.sink.close().ignore();
+    } else {
+      await channel?.sink.close();
+    }
   }
 
   void dispose() {
@@ -4847,13 +4883,14 @@ class BeeCountCloudRealtimeClient {
   }
 
   Future<void> _connect() async {
-    if (!_running || _connecting) {
+    if (!_running || _connectionAttempt != null || _channel != null) {
       return;
     }
-    _connecting = true;
+    final attempt = _connectionAttempt = Object();
 
     try {
       final token = await auth.requireAccessToken();
+      if (_connectionAttempt != attempt) return;
       final uri = _buildWebSocketUri(token);
       final channel = WebSocketChannel.connect(uri);
       _channel = channel;
@@ -4864,6 +4901,11 @@ class BeeCountCloudRealtimeClient {
         onError: (_, __) => _scheduleReconnect(),
         cancelOnError: true,
       );
+
+      // 握手失败会同时通知 stream 和 ready。两边都要接住错误，且仅在
+      // 当前连接握手成功后才通知同步引擎，避免离线时重复触发同步。
+      await channel.ready.timeout(const Duration(seconds: 15));
+      if (_connectionAttempt != attempt || _channel != channel) return;
 
       _heartbeatTimer?.cancel();
       _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) {
@@ -4877,9 +4919,9 @@ class BeeCountCloudRealtimeClient {
       // 期间用户改的东西要等下一次交易写入 / PostProcessor.sync() 才推出去。
       _events.add(const BeeCountCloudRealtimeEvent(type: 'connected'));
     } catch (_) {
-      _scheduleReconnect();
+      if (_connectionAttempt == attempt) _scheduleReconnect();
     } finally {
-      _connecting = false;
+      if (_connectionAttempt == attempt) _connectionAttempt = null;
     }
   }
 
@@ -4933,8 +4975,10 @@ class BeeCountCloudRealtimeClient {
 
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
+    _connectionAttempt = null;
     _channelSub?.cancel();
     _channelSub = null;
+    _channel?.sink.close().ignore();
     _channel = null;
 
     _reconnectTimer?.cancel();
