@@ -28,6 +28,23 @@ class AnalyticsTrend extends StatefulWidget {
 
 class _AnalyticsTrendState extends State<AnalyticsTrend> {
   int? selected;
+
+  @override
+  void didUpdateWidget(AnalyticsTrend oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 日、月序列按固定账期补齐，全部年份的起点则可能随补录或删除移动。
+    final index = selected;
+    final before = oldWidget.data.series;
+    final after = widget.data.series;
+    if (index != null &&
+        before is List<({int year, double total})> &&
+        after is List<({int year, double total})>) {
+      final year = before[index].year;
+      final next = after.indexWhere((point) => point.year == year);
+      selected = next < 0 ? null : next;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), theme = Theme.of(context);
