@@ -924,6 +924,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get analyticsYear => '年';
 
   @override
+  String get insightsDefaultScope => '洞察默认视图';
+
+  @override
+  String get insightsSwipeYear => '上滑到下一年，下滑到上一年';
+
+  @override
   String get analyticsAll => '全部';
 
   @override
@@ -14488,6 +14494,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get analyticsYear => '年';
+
+  @override
+  String get insightsDefaultScope => '洞察預設檢視';
+
+  @override
+  String get insightsSwipeYear => '上滑到下一年，下滑到上一年';
 
   @override
   String get analyticsAll => '全部';

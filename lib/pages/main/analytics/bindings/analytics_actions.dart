@@ -11,6 +11,13 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   DateTime get _latestPeriod =>
       labelForDate(DateTime.now(), ref.read(currentMonthStartDayProvider));
 
+  bool get _canGoPrevious {
+    final selected = ref.read(selectedMonthProvider);
+    return _scope == 'month'
+        ? DateTime(selected.year, selected.month).isAfter(DateTime(2000))
+        : _scope == 'year' && selected.year > 2000;
+  }
+
   bool get _canGoNext {
     if (_scope == 'all' || _scope == 'custom') return false;
     final selected = ref.read(selectedMonthProvider), latest = _latestPeriod;
@@ -47,8 +54,9 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
   }
 
   void _movePeriod(int delta) {
-    if (_scope == 'all' || _scope == 'custom' || (delta > 0 && !_canGoNext)) {
-      return;
+    if (delta > 0 ? !_canGoNext : !_canGoPrevious) return;
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      HapticFeedback.selectionClick();
     }
     final selected = ref.read(selectedMonthProvider);
     ref.read(selectedMonthProvider.notifier).state = _scope == 'year'

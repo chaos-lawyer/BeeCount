@@ -1740,6 +1740,18 @@ abstract class AppLocalizations {
   /// **'Year'**
   String get analyticsYear;
 
+  /// No description provided for @insightsDefaultScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Insights view'**
+  String get insightsDefaultScope;
+
+  /// No description provided for @insightsSwipeYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up for the next year or down for the previous year'**
+  String get insightsSwipeYear;
+
   /// No description provided for @analyticsAll.
   ///
   /// In en, this message translates to:

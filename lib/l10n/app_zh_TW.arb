@@ -387,6 +387,8 @@
     "analyticsTotalExpense": "總支出： ",
     "analyticsTotalIncome": "總收入： ",
     "analyticsYear": "年",
+    "insightsDefaultScope": "洞察預設檢視",
+    "insightsSwipeYear": "上滑到下一年，下滑到上一年",
     "androidShortcutStep1": "下載支援建立捷徑的應用程式（如 Shortcut Maker）",
     "androidShortcutStep2": "選擇「URL 捷徑」",
     "androidShortcutStep3": "貼上上方複製的連結（如 beecount://voice）",

@@ -592,6 +592,8 @@
   "searchDateEnd": "End",
   "analyticsMonth": "Month",
   "analyticsYear": "Year",
+  "insightsDefaultScope": "Default Insights view",
+  "insightsSwipeYear": "Swipe up for the next year or down for the previous year",
   "analyticsAll": "All",
   "analyticsCategoryRanking": "Category Ranking",
   "analyticsTotalAmount": "Total",

@@ -15,6 +15,9 @@ class BeeAnalyticsSummary extends StatelessWidget {
       required this.averageLabel,
       required this.average,
       this.onPeriod,
+      this.onPeriodStep,
+      this.periodStepHint = '',
+      this.periodStepDistance = BeeVerticalStepper.defaultThreshold,
       this.onTotal,
       this.onView,
       this.views,
@@ -33,6 +36,9 @@ class BeeAnalyticsSummary extends StatelessWidget {
   final String? ledgerLabel, selectedView;
   final List<BeeSegment<String>>? views;
   final ValueChanged<String>? onViewChanged;
+  final ValueChanged<int>? onPeriodStep;
+  final String periodStepHint;
+  final double periodStepDistance;
   final VoidCallback? onPeriod, onView, onAverage, onTotal;
 
   @override
@@ -100,6 +106,17 @@ class BeeAnalyticsSummary extends StatelessWidget {
                     child: BeeLineIcon('ChevronDown',
                         size: 12, color: android ? muted : null))
             ]));
+        final periodButton = selector(period, onPeriod);
+        final periodControl = onPeriodStep == null
+            ? periodButton
+            : BeeVerticalStepper(
+                key: const ValueKey('analytics-period-stepper'),
+                value: period,
+                hint: periodStepHint,
+                threshold: periodStepDistance,
+                onStep: onPeriodStep!,
+                child: periodButton,
+              );
         Widget metric(String label, String value, {VoidCallback? action}) =>
             Expanded(
                 child: Column(
@@ -152,8 +169,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
                 children: [
                   if (stacked) ...[
                     Align(
-                        alignment: Alignment.centerLeft,
-                        child: selector(period, onPeriod)),
+                        alignment: Alignment.centerLeft, child: periodControl),
                     tabs!,
                     const SizedBox(height: 7)
                   ] else
@@ -161,7 +177,7 @@ class BeeAnalyticsSummary extends StatelessWidget {
                       Expanded(
                           child: Align(
                               alignment: Alignment.centerLeft,
-                              child: selector(period, onPeriod))),
+                              child: periodControl)),
                       const SizedBox(width: 8),
                       if (tabs != null)
                         SizedBox(width: tabWidth, child: tabs)

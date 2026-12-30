@@ -1,10 +1,11 @@
 import '../ai/ai_chat_page.dart';
-import '../report/annual_report_page.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/insights_preferences.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import '../../services/export/share_poster_service.dart';
 import '../../utils/month_range.dart';
@@ -25,8 +26,27 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     with _AnalyticsActions {
   final _results = <Object, Map<String, AnalyticsResult>>{};
 
+  bool _scopeReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The tab stays mounted while settings are open. Apply an explicit
+    // preference change, but never persist temporary tab selections.
+    ref.listenManual(insightsDefaultScopeProvider, (_, value) {
+      if (value.isLoading) return;
+      setState(() {
+        _scope = value.valueOrNull ?? 'month';
+        _scopeReady = true;
+      });
+    }, fireImmediately: true);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_scopeReady) {
+      return const V4PageScaffold(body: SizedBox.shrink());
+    }
     final compact = MediaQuery.sizeOf(context).width < 350;
     final l = AppLocalizations.of(context),
         repo = ref.watch(repositoryProvider),
@@ -133,11 +153,13 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
           ])),
       Expanded(
           child: FutureBuilder<Map<String, AnalyticsResult>>(
-              key: ValueKey(periodKey),
-              initialData: _results[periodKey],
+              // Retain the date control and its gesture animation across
+              // adjacent periods. The cache below is still keyed by date.
+              key: ValueKey((repo, id, _scope, activeCustomRange, sd)),
               future: _query,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
+                final done = snapshot.connectionState == ConnectionState.done;
+                if (done && snapshot.hasError) {
                   return BeeEmptyState(
                       title: l.commonError,
                       message: '${snapshot.error}',
@@ -145,8 +167,8 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                           label: l.v4RecordingRetry,
                           onPressed: () => setState(() => _queryKey = null)));
                 }
-                if (!snapshot.hasData) {
-                  // Keep navigation stable without showing a different period's amounts.
+                final views = done ? snapshot.data : _results[periodKey];
+                if (views == null && !snapshot.hasData) {
                   return Align(
                       alignment: Alignment.topCenter,
                       child: Padding(
@@ -163,20 +185,17 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                 }
                 final isPaged = _scope == 'month' || _scope == 'year';
                 return AnalyticsContent(
-                    data: snapshot.requireData[_type]!,
+                    data: (views ?? snapshot.requireData)[_type]!,
+                    changingPeriod: views == null,
                     scope: _scope,
                     type: _type,
                     month: month,
                     onTypeChanged: _selectType,
-                    onAnnual: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) =>
-                                AnnualReportPage(initialYear: month.year))),
-                    onShare: _share,
                     onPeriod: _scope == 'all' ? null : _showPeriodPicker,
                     onRecalculate: _runRecalcForeignTx,
-                    onPrevious: isPaged ? () => _movePeriod(-1) : null,
+                    onPrevious: isPaged && _canGoPrevious
+                        ? () => _movePeriod(-1)
+                        : null,
                     onNext: _canGoNext ? () => _movePeriod(1) : null);
               }))
     ]));

@@ -508,6 +508,8 @@
   "searchDateEnd": "结束",
   "analyticsMonth": "月",
   "analyticsYear": "年",
+  "insightsDefaultScope": "洞察默认视图",
+  "insightsSwipeYear": "上滑到下一年，下滑到上一年",
   "analyticsAll": "全部",
   "analyticsCategoryRanking": "分类排行",
   "analyticsTotalAmount": "总计",

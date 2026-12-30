@@ -924,6 +924,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get analyticsYear => '년';
 
   @override
+  String get insightsDefaultScope => 'Default Insights view';
+
+  @override
+  String get insightsSwipeYear => 'Swipe up for the next year or down for the previous year';
+
+  @override
   String get analyticsAll => '전체';
 
   @override

@@ -12,6 +12,8 @@ import 'package:beecount/pages/main/analytics/widgets/analytics_content.dart';
 import 'package:beecount/pages/main/analytics/bindings/analytics_data.dart';
 import 'package:beecount/pages/main/analytics/widgets/analytics_ranking.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/insights_preferences.dart';
+import 'package:beecount/providers/transaction_gesture_preferences.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -301,15 +303,129 @@ void main() {
     await t.pumpAndSettle();
     await close(t);
   });
+  final period = find.byKey(const ValueKey('analytics-period-stepper'));
+  final loaded = find.byWidgetPredicate(
+      (widget) => widget is AnalyticsContent && !widget.changingPeriod);
+
+  testWidgets('按年偏好只决定初始视图，临时查看月份不改默认，设置变更立即生效', (t) async {
+    SharedPreferences.setMockInitialValues({'insights.defaultScope': 'year'});
+    await open(t);
+    String scope() => t.widget<AnalyticsContent>(loaded).scope;
+    expect(scope(), 'year');
+    expect(repo.countReads, greaterThan(0));
+    await t.tap(find.text('月'));
+    await ready(t, loaded);
+    expect(scope(), 'month');
+    expect(c.read(insightsDefaultScopeProvider).requireValue, 'year');
+    await close(t);
+    await open(t);
+    expect(scope(), 'year');
+    await c.read(insightsDefaultScopeProvider.notifier).setScope('month');
+    await ready(t, loaded);
+    expect(scope(), 'month');
+    expect(c.read(selectedMonthProvider), month);
+    await close(t);
+  });
+
+  testWidgets('月年标题上下滑共用距离，跨年、回拉、取消和边界不误触', (t) async {
+    await c
+        .read(swipeDistancesProvider.notifier)
+        .save(const SwipeDistances(vertical: 64));
+    c.read(selectedMonthProvider.notifier).state = DateTime(2024);
+    await open(t);
+    DateTime current() => c.read(selectedMonthProvider);
+    Future<void> step(double dy, DateTime target) async {
+      await t.drag(period, Offset(0, dy));
+      await ready(t, loaded);
+      expect(current(), target);
+      expect(t.widget<AnalyticsContent>(loaded).month, target);
+    }
+
+    expect(t.widget<BeeVerticalStepper>(period).threshold, 64);
+    await step(55, DateTime(2024));
+    final finger = await t.startGesture(t.getCenter(period));
+    await finger.moveBy(const Offset(0, 92));
+    await t.pump();
+    await finger.cancel();
+    await t.pumpAndSettle();
+    expect(current(), DateTime(2024));
+    await step(120, DateTime(2023, 12));
+    await step(-80, DateTime(2024));
+    await t.tap(find.text('年'));
+    await ready(t, loaded);
+    expect(t.widget<AnalyticsContent>(loaded).scope, 'year');
+    await step(120, DateTime(2023));
+    await step(-82, DateTime(2024));
+    await step(35, DateTime(2024));
+    c.read(selectedMonthProvider.notifier).state = DateTime(2000);
+    await ready(t, loaded);
+    await step(88, DateTime(2000));
+    c.read(selectedMonthProvider.notifier).state = month;
+    await ready(t, loaded);
+    await step(-88, month);
+    await t.tap(find.text('月'));
+    await ready(t, loaded);
+    await step(-88, month);
+    await t.tap(period);
+    await t.pumpAndSettle();
+    expect(find.byType(BeeDateWheels), findsOneWidget);
+    await t.tap(find.byType(CloseButton).last);
+    await t.pumpAndSettle();
+    expect(current(), month);
+    await close(t);
+  });
+
+  testWidgets('连续换月保持标题跟手，查询期间不显示上期金额或可点击的旧明细', (t) async {
+    await open(t);
+    final element = t.element(period);
+    final control =
+        find.descendant(of: period, matching: find.byType(TextButton));
+    final before = t.getCenter(control).dy;
+    repo.gate = Completer<void>();
+    final finger = await t.startGesture(t.getCenter(period));
+    await finger.moveBy(const Offset(0, 76));
+    await t.pump();
+    expect(t.getCenter(control).dy, greaterThan(before));
+    expect(c.read(selectedMonthProvider), month);
+    await finger.up();
+    await t.pump();
+    expect(t.getCenter(control).dy, lessThan(before));
+    expect(t.element(period), same(element));
+    final summary =
+        t.widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary));
+    expect(summary.total, '—');
+    expect(summary.onTotal, isNull);
+    expect(summary.onAverage, isNull);
+    expect(find.byType(AnalyticsRanking), findsNothing);
+    await t.drag(period, const Offset(0, 92));
+    await t.pump();
+    final target = DateTime(month.year, month.month - 2);
+    expect(c.read(selectedMonthProvider), target);
+    repo.gate!.complete();
+    await ready(t, loaded);
+    final result = t.widget<AnalyticsContent>(loaded);
+    expect(result.data.start, target);
+    expect(result.data.count, 0);
+    expect(t.element(period), same(element));
+    await close(t);
+  });
+
   testWidgets('月年全部切换、原年月滚轮取消与不允许未来', (t) async {
     await open(t);
     final l = AppLocalizations.of(t.element(find.byType(AnalyticsContent)));
+    void noFooter() {
+      expect(find.text(l.annualReportTitle), findsNothing);
+      expect(find.text(l.annualReportShareButton), findsNothing);
+    }
+
+    noFooter();
     expect(find.byTooltip(l.sharePosterShare), findsNothing);
     expect(find.text(l.annualReportShareButton), findsNothing);
     await t.tap(find.text('年'));
     await ready(t, find.byType(BeeAnalyticsSummary));
     expect(t.widget<AnalyticsContent>(find.byType(AnalyticsContent)).scope,
         'year');
+    noFooter();
     expect(find.byTooltip(l.sharePosterShare), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, '${now.year}年'));
     await t.pumpAndSettle();
@@ -318,6 +434,8 @@ void main() {
     expect(c.read(selectedMonthProvider), month);
     await t.tap(find.text('全部'));
     await ready(t, find.byType(BeeAnalyticsSummary));
+    noFooter();
+    expect(period, findsNothing);
     expect(
         t
             .widget<BeeAnalyticsSummary>(find.byType(BeeAnalyticsSummary))
@@ -521,8 +639,6 @@ void main() {
                     type: 'expense',
                     month: month,
                     onTypeChanged: (_) {},
-                    onAnnual: () {},
-                    onShare: () {},
                     onRecalculate: (_) {})))));
     await t.pump();
     await t.tap(find.byKey(const ValueKey('column-average-label')));

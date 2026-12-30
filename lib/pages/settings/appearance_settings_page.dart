@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../providers/android_palette_provider.dart';
+import '../../providers/insights_preferences.dart';
 import '../../providers/recording_preferences.dart';
 import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
@@ -289,6 +290,7 @@ class _AppearanceSettingsPageState
                   (v) => ref
                       .read(incomeExpenseColorSchemeProvider.notifier)
                       .state = v)),
+          if (_android) _insightsDefaultScopeRow(l),
         ],
         [
           entry(
@@ -298,6 +300,44 @@ class _AppearanceSettingsPageState
               () => showTransactionGestureSettings(context)),
         ],
       ];
+
+  Widget _insightsDefaultScopeRow(AppLocalizations l) {
+    final scope = ref.watch(insightsDefaultScopeProvider).valueOrNull;
+    return BeeMenuRow(
+        title: l.insightsDefaultScope,
+        leading: const BeeLineIcon('ChartColumn'),
+        subtitle: switch (scope) {
+          'year' => l.v4InsightsBucketYear,
+          'month' => l.v4InsightsBucketMonth,
+          _ => '—',
+        },
+        onTap: scope == null
+            ? null
+            : () => choose(l.insightsDefaultScope, scope, [
+                  (
+                    value: 'month',
+                    title: l.v4InsightsBucketMonth,
+                    subtitle: null,
+                    icon: 'CalendarDays'
+                  ),
+                  (
+                    value: 'year',
+                    title: l.v4InsightsBucketYear,
+                    subtitle: null,
+                    icon: 'Calendar'
+                  ),
+                ], (value) async {
+                  try {
+                    await ref
+                        .read(insightsDefaultScopeProvider.notifier)
+                        .setScope(value);
+                  } catch (_) {
+                    if (mounted) {
+                      showBeeToast(context, l.commonError, tone: BeeTone.error);
+                    }
+                  }
+                }));
+  }
 
   List<List<Widget>> _currency(AppLocalizations l) => [
         [
