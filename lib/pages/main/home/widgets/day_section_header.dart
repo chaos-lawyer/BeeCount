@@ -7,6 +7,7 @@ import '../../../../styles/tokens.dart';
 import '../../../../providers/local_day_provider.dart';
 import '../../../../providers/theme_providers.dart';
 import '../../../../utils/format_money.dart';
+import '../../../shared/transactions/transaction_day_card_row.dart';
 import '../../../transaction/transaction_editor_page.dart';
 
 // 保留原有首页日期时钟入口，与信用卡账单共享自然日。
@@ -88,7 +89,12 @@ class DaySectionHeader extends ConsumerWidget {
         ),
     ];
     final header = Padding(
-        padding: EdgeInsets.symmetric(horizontal: flatSurface ? 0 : 21),
+        padding: EdgeInsets.symmetric(
+            horizontal: prominent
+                ? TransactionDayCardRow.horizontalInset
+                : flatSurface
+                    ? 0
+                    : 21),
         child: BeeTransactionDayHeader(
             prominent: prominent,
             title: day == null ? '' : _dayTitle(l10n, day, today),
@@ -105,9 +111,11 @@ class DaySectionHeader extends ConsumerWidget {
     return Semantics(
       button: true,
       hint: l10n.widgetQuickAddLabel,
-      child: InkWell(
+      child: BeeRowPress(
         key: ValueKey('add-transaction-$dateText'),
-        borderRadius: BorderRadius.circular(8),
+        feedbackKey: ValueKey('transaction-day-press-$dateText'),
+        immediate: Theme.of(context).platform == TargetPlatform.android,
+        borderRadius: prominent ? BorderRadius.zero : BorderRadius.circular(8),
         onTap: () {
           if (ModalRoute.isCurrentOf(context) == false) return;
           final initialDate = recordingTimeForDay(ref, day);

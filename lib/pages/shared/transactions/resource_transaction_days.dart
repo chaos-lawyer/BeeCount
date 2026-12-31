@@ -131,22 +131,21 @@ class ResourceTransactionDays {
       first: first,
       last: last,
       separated: first && index > 0,
+      header: byDay && first
+          ? DaySectionHeader(
+              dateText: day.toIso8601String().split('T').first,
+              prominent: true,
+              flatSurface: true,
+              expenseLabel: expenseLabel,
+              expense: total?.expense ?? 0,
+              income: total?.income ?? 0,
+              advances: total?.advances ?? 0,
+              receipts: total?.receipts ?? 0,
+              hide: hideTotals,
+              onQuickAdd: onRecord,
+            )
+          : null,
       child: Column(children: [
-        if (byDay && first) ...[
-          DaySectionHeader(
-            dateText: day.toIso8601String().split('T').first,
-            prominent: true,
-            flatSurface: true,
-            expenseLabel: expenseLabel,
-            expense: total?.expense ?? 0,
-            income: total?.income ?? 0,
-            advances: total?.advances ?? 0,
-            receipts: total?.receipts ?? 0,
-            hide: hideTotals,
-            onQuickAdd: onRecord,
-          ),
-          const Divider(height: 1, thickness: .6),
-        ],
         child,
         if (!last) const Divider(height: 1, thickness: .6, indent: 48),
       ]),

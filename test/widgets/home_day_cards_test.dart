@@ -266,6 +266,28 @@ void main() {
         tiles.last
       ].map(surface).toList();
       final rects = parts.map(tester.getRect).toList();
+      final feedback = find.byKey(
+          const ValueKey('transaction-day-press-2026-12-29'),
+          skipOffstage: false);
+      final gesture = await tester.startGesture(tester.getCenter(heads.first));
+      await tester.pump();
+      final press = tester.getRect(feedback);
+      final theme = Theme.of(tester.element(feedback));
+      final overlay =
+          tester.widget<DecoratedBox>(feedback).decoration as BoxDecoration;
+      expect(
+          overlay.color,
+          theme.colorScheme.onSurface.withValues(
+              alpha: theme.brightness == Brightness.dark ? .12 : .065));
+      expect(overlay.borderRadius, BorderRadius.zero);
+      expect(press.left, rects.first.left);
+      expect(press.right, rects.first.right);
+      expect(press.top, rects.first.top);
+      expect(press.bottom, closeTo(rects.first.bottom - 1, .01));
+      expect(
+          tester.widget<Material>(parts.first).clipBehavior, isNot(Clip.none));
+      await gesture.cancel();
+      await tester.pump();
       for (var i = 0; i < parts.length; i++) {
         final rect = rects[i];
         expect(rect.left, 16);

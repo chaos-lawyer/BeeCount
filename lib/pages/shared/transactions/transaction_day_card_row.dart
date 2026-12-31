@@ -5,18 +5,31 @@ import 'package:flutter/material.dart';
 class TransactionDayCardRow extends StatelessWidget {
   const TransactionDayCardRow({
     super.key,
-    required this.child,
+    this.header,
+    this.child,
     required this.first,
     required this.last,
     this.separated = false,
-  });
+  })  : assert(header != null || child != null),
+        assert(header == null || first);
 
-  final Widget child;
+  static const horizontalInset = 12.0;
+
+  /// A day can have a separate virtual header row, or a header above its
+  /// first transaction. Keep the header outside the transaction padding so
+  /// the card itself clips its press feedback to the two top corners.
+  final Widget? header;
+  final Widget? child;
   final bool first, last, separated;
 
   @override
   Widget build(BuildContext context) {
     const corner = Radius.circular(16);
+    final body = Padding(
+      padding: EdgeInsets.fromLTRB(
+          horizontalInset, 0, horizontalInset, last && !first ? 5 : 0),
+      child: child,
+    );
     return Padding(
       padding: EdgeInsets.only(top: separated ? 12 : 0),
       child: Material(
@@ -28,10 +41,18 @@ class TransactionDayCardRow extends StatelessWidget {
         clipBehavior: first || last ? Clip.antiAlias : Clip.none,
         child: SizedBox(
           width: double.infinity,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(12, 0, 12, last && !first ? 5 : 0),
-            child: child,
-          ),
+          child: header == null
+              ? body
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  header!,
+                  const Divider(
+                    height: 1,
+                    thickness: .6,
+                    indent: horizontalInset,
+                    endIndent: horizontalInset,
+                  ),
+                  if (child != null) body,
+                ]),
         ),
       ),
     );
