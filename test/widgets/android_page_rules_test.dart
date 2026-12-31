@@ -241,6 +241,91 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  RuleMap withReceiptCategory(RuleMap sample, String category) {
+    (sample['candidates'] as List).add({
+      'field': 'category',
+      'label': '交易分类',
+      'selector': 's-category',
+      'value': category,
+    });
+    return sample;
+  }
+
+  testWidgets('规则录制前列明回单字段和记账必填项，点选回单分类可映射到本地分类', (t) async {
+    final l = await open(t);
+    await tap(t, key('rules-add'));
+    expect(find.text(l.pageRulesReceiptChecklist), findsOneWidget);
+    expect(find.text(l.pageRulesLocalChecklist), findsOneWidget);
+    await capture(
+        t,
+        withReceiptCategory(
+            picked('category', fields: ['amount', 'category', 'time']), '美食'),
+        tile: true);
+    for (final field in [
+      'amount',
+      'category',
+      'merchant',
+      'channel',
+      'time',
+      'order'
+    ]) {
+      expect(key('field-$field'), findsOneWidget);
+    }
+    expect(find.text(l.pageRulesReceiptCategoryHint), findsOneWidget);
+    expect(find.text('交易分类 · 美食'), findsOneWidget);
+    await pick(t, 'category', 2);
+    await tap(t, key('rules-save'));
+    final saved = ruleRows(state['rules']).single;
+    expect(saved['receiptCategory'], '美食');
+    expect(saved['fields']['category'], 's-category');
+    expect(saved['categoryKey'], 'c');
+    expect(find.textContaining('美食 → 午餐'), findsOneWidget);
+  });
+
+  testWidgets('回单分类位置相同但值改变时，旧复测失效', (t) async {
+    final rule = stored()..['receiptCategory'] = '美食';
+    rule['fields']['category'] = 's-category';
+    state['rules'] = [rule];
+    final l = await open(t);
+    await tap(t, key('rules-edit-r'));
+    expect(find.text('美食'), findsOneWidget);
+    final fields = (rule['fields'] as Map).keys.cast<String>().toList();
+    await capture(t, withReceiptCategory(picked('new', fields: fields), '购物'),
+        tile: true);
+    expect(find.text(l.pageRulesVerified), findsNothing);
+    expect(find.text(l.pageRulesVerifyHint), findsOneWidget);
+    await capture(t, withReceiptCategory(picked('more', fields: fields), '购物'),
+        tile: true);
+    expect(find.text(l.pageRulesVerified), findsOneWidget);
+  });
+
+  testWidgets('倒计时不自动限定回单分类，切换账本前也能看到所有本地选项', (t) async {
+    final ledger = ruleRows(options['ledgers']).first;
+    options['ledgers'] = [
+      ledger,
+      {...ledger, 'id': 2, 'key': 'another'}
+    ];
+    final l = await open(t);
+    await tap(t, key('rules-add'));
+    await capture(t, withReceiptCategory(sample('timer'), '购物'));
+    expect(find.text(l.pageRulesReceiptCategoryHint), findsNothing);
+    for (final field in ['ledger', 'category', 'account']) {
+      expect(key('destination-$field'), findsOneWidget);
+    }
+    await pick(t, 'ledger', 1);
+    await pick(t, 'category', 4);
+    await tap(t, key('field-category'));
+    await tap(t, key('candidate-s-category'));
+    expect(find.text(l.pageRulesReceiptCategoryHint), findsOneWidget);
+    await tap(t, key('field-category'));
+    await tap(t, find.text(l.pageRulesUnbound).last);
+    await tap(t, key('rules-save'));
+    final saved = ruleRows(state['rules']).single;
+    expect(saved['fields'].containsKey('category'), isFalse);
+    expect(saved.containsKey('receiptCategory'), isFalse);
+    expect(saved['categoryKey'], 'c2');
+  });
+
   testWidgets('复制规则只创建编辑副本，不采集也能修改付款方式，保存后按账户区分', (t) async {
     final source = {
       ...stored(),

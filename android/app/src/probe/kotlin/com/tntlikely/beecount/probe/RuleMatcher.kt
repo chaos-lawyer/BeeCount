@@ -71,6 +71,14 @@ internal object RuleMatcher {
                     receipt.bound(rule, "time").singleOrNull()?.instant?.let { it > 0 } != true)) {
                 return@filter false
             }
+            // Binding a wallet category is optional. Once selected it is a
+            // condition, independent of the user's local expense category ID.
+            val expected = rule["receiptCategory"].toStringOrEmpty()
+            if (expected.isNotEmpty() || (rule["fields"] as? Map<*, *>)?.containsKey("category") == true) {
+                if (expected.isBlank() || receipt.bound(rule, "category").singleOrNull()?.value != expected) {
+                    return@filter false
+                }
+            }
             val keyword = rule["keyword"].toStringOrEmpty().trim()
             if (keyword.isEmpty()) return@filter true
             val merchant = receipt.bound(rule, "merchant").singleOrNull()
@@ -78,16 +86,18 @@ internal object RuleMatcher {
         }
         if (matching.isEmpty()) return null
         val specific = matching.filter { it["keyword"].toStringOrEmpty().isNotBlank() }
-        val candidates = specific.ifEmpty { matching }
+        val scoped = specific.ifEmpty { matching }
         // A page can have separate mappings for several bank cards. Use only
         // the explicitly paired channel value at its saved element. Ties still
         // conflict, and an unknown card cannot select an arbitrary mapping.
-        val (mapped, fallback) = candidates.partition { it.hasChannelMapping() }
+        val (mapped, fallback) = scoped.partition { it.hasChannelMapping() }
         val paired = mapped.filter { rule ->
             val actual = receipt.bound(rule, "channel").singleOrNull()?.value
             actual != null && channelKey(actual) == channelKey(rule["channel"])
         }
-        val applicable = paired.ifEmpty { fallback }.ifEmpty { candidates }
+        val candidates = paired.ifEmpty { fallback }.ifEmpty { scoped }
+        val applicable = candidates.filter { it["receiptCategory"].toStringOrEmpty().isNotEmpty() }
+            .ifEmpty { candidates }
 
         val rule = applicable.first()
         val fields = rule["fields"] as? Map<*, *> ?: emptyMap<Any, Any>()

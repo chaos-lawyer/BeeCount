@@ -13330,6 +13330,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageRulesSampleExpired => '样本已过期，请重新采集。';
 
   @override
+  String get pageRulesReceiptCategory => '回单分类';
+
+  @override
+  String get pageRulesReceiptChecklist => '金额必选。无标题的详情还需交易时间。可选回单分类、商户、付款方式和单号。';
+
+  @override
+  String get pageRulesLocalChecklist => '请选择账本和支出分类。记账账户可选。';
+
+  @override
+  String get pageRulesReceiptCategoryHint => '只匹配相同的回单分类。下方可选名称不同的本地支出分类。';
+
+  @override
   String get pageRulesBindings => '字段对应关系';
 
   @override
@@ -26916,6 +26928,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageRulesSampleExpired => '樣本已過期，請重新擷取。';
+
+  @override
+  String get pageRulesReceiptCategory => '收據分類';
+
+  @override
+  String get pageRulesReceiptChecklist => '金額必選。沒有標題的明細還需交易時間。可選收據分類、商家、付款方式和單號。';
+
+  @override
+  String get pageRulesLocalChecklist => '請選擇帳本和支出分類。記帳帳戶可選。';
+
+  @override
+  String get pageRulesReceiptCategoryHint => '只比對相同的收據分類。下方可選名稱不同的本機支出分類。';
 
   @override
   String get pageRulesBindings => '欄位對應關係';

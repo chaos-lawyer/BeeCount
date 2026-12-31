@@ -32,7 +32,8 @@ internal class RulePicker(private val service: PageRulesService) {
 
     private val names = linkedMapOf(
         "amount" to R.string.picker_amount, "merchant" to R.string.picker_merchant,
-        "channel" to R.string.picker_channel, "time" to R.string.picker_time, "order" to R.string.picker_order,
+        "channel" to R.string.picker_channel, "category" to R.string.picker_category,
+        "time" to R.string.picker_time, "order" to R.string.picker_order,
     )
 
     private class Target(val field: String, val selector: String, val preview: String, val areas: List<Rect>)
@@ -106,7 +107,8 @@ internal class RulePicker(private val service: PageRulesService) {
         }
         private val strip = HorizontalScrollView(service).apply {
             isFillViewport = true
-            isHorizontalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
         }
         private val buttons = names.mapValues { (key, name) -> FieldButton(key, name) }
         private val cancel = action(R.string.picker_cancel) { finish(false) }
@@ -129,17 +131,23 @@ internal class RulePicker(private val service: PageRulesService) {
             isClickable = true
             addView(markers, MATCH_PARENT, MATCH_PARENT)
             val content = column().apply {
-                setPadding(dp(10), dp(6), dp(10), dp(if (compact) 8 else 4))
+                setPadding(dp(8), dp(6), dp(8), dp(8))
                 isClickable = true
             }
             val title = label(16, bold = true).apply {
                 setText(R.string.picker_title)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
             }
+            val scrollHint = label(11).apply {
+                setText(R.string.picker_scroll)
+                setPadding(dp(6), 0, 0, 0)
+                setTextColor(muted)
+                visibility = GONE
+            }
             val heading = column().apply {
-                setPadding(dp(6), 0, dp(4), 0)
-                addView(title)
-                if (compact) addView(hint)
+                setPadding(dp(4), 0, dp(4), 0)
+                addView(row().apply { addView(title); addView(scrollHint) })
+                addView(caption(if ("time" in required) R.string.picker_receipt_time else R.string.picker_receipt))
             }
             content.addView(row().apply {
                 addView(heading, weighted())
@@ -148,13 +156,17 @@ internal class RulePicker(private val service: PageRulesService) {
                 addView(done)
             })
             strip.addView(row().apply {
-                setPadding(0, dp(5), 0, dp(3))
+                setPadding(0, dp(4), 0, dp(4))
                 for (button in buttons.values) {
                     addView(button, LinearLayout.LayoutParams(button.minimumWidth, WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), 0, dp(2), 0)
+                        setMargins(dp(1), 0, dp(1), 0)
                     })
                 }
             })
+            strip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val overflow = strip.canScrollHorizontally(1) || strip.canScrollHorizontally(-1)
+                scrollHint.visibility = if (overflow) VISIBLE else GONE
+            }
             content.addView(strip, MATCH_PARENT, WRAP_CONTENT)
             if (!compact) content.addView(row().apply {
                 setPadding(dp(6), 0, 0, 0)
@@ -162,15 +174,35 @@ internal class RulePicker(private val service: PageRulesService) {
                 addView(clear)
                 addView(move)
             })
+            // Wallet labels are optional selectors. The ledger, expense category and account
+            // are local choices in the editor, never tap targets on the payment page.
+            content.addView(View(service).apply { setBackgroundColor(soft) }, MATCH_PARENT, dp(1))
+            content.addView(LinearLayout(service).apply {
+                orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(5), dp(4), 0)
+                val localTitle = caption(R.string.picker_local, bold = true)
+                val fields = caption(R.string.picker_local_fields)
+                if (compact) {
+                    localTitle.setPadding(0, 0, dp(8), 0)
+                    addView(localTitle, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                    addView(fields, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2.4f))
+                } else {
+                    addView(localTitle)
+                    addView(fields)
+                }
+            })
             card.apply {
                 background = rounded(surface, 20)
                 clipToOutline = true
                 elevation = dp(10).toFloat()
                 isClickable = true
+                isVerticalScrollBarEnabled = true
+                isScrollbarFadingEnabled = false
                 addView(content)
             }
             addView(card, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                setMargins(dp(10), dp(8), dp(10), dp(8))
+                setMargins(dp(8), dp(8), dp(8), dp(8))
             })
             refresh()
         }
@@ -221,9 +253,9 @@ internal class RulePicker(private val service: PageRulesService) {
             init {
                 orientation = VERTICAL
                 gravity = Gravity.CENTER
-                minimumHeight = dp(52)
-                minimumWidth = dp(12) + maxOf(dp(40), title.paint.measureText(title.text.toString()).roundToInt(),
-                    value.paint.measureText(service.getString(R.string.picker_required)).roundToInt())
+                minimumHeight = dp(48)
+                minimumWidth = maxOf(dp(48), dp(8) + maxOf(title.paint.measureText(title.text.toString()),
+                    value.paint.measureText(service.getString(R.string.picker_required))).roundToInt())
                 setPadding(dp(4), dp(5), dp(4), dp(5))
                 addView(title, MATCH_PARENT, WRAP_CONTENT)
                 addView(value, MATCH_PARENT, WRAP_CONTENT)
@@ -305,6 +337,13 @@ internal class RulePicker(private val service: PageRulesService) {
         private fun column() = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
         private fun row() = LinearLayout(service).apply { gravity = Gravity.CENTER_VERTICAL }
         private fun weighted() = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        private fun caption(name: Int, bold: Boolean = false) = label(12, bold).apply {
+            setText(name)
+            if (!bold) setTextColor(muted)
+            gravity = Gravity.START
+            maxLines = Integer.MAX_VALUE
+            ellipsize = null
+        }
         private fun label(sp: Int, bold: Boolean = false) = TextView(service).apply {
             textSize = sp.toFloat()
             setTextColor(ink)

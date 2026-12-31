@@ -7,9 +7,15 @@
     <string name="picker_clear">Clear</string>
     <string name="picker_amount">Amount</string>
     <string name="picker_merchant">Merchant</string>
-    <string name="picker_channel">Method</string>
+    <string name="picker_channel">Payment method</string>
+    <string name="picker_category">Receipt category</string>
     <string name="picker_time">Time</string>
     <string name="picker_order">Order ID</string>
+    <string name="picker_receipt">Only the amount is required on the receipt.</string>
+    <string name="picker_receipt_time">Only the amount and time are required on the receipt.</string>
+    <string name="picker_scroll">↔ Swipe</string>
+    <string name="picker_local">Choose in BeeCount after returning</string>
+    <string name="picker_local_fields">Ledger and expense category are required. The account is optional.</string>
     <string name="picker_required">Required</string>
     <string name="picker_optional">Optional</string>
     <string name="picker_unavailable">None</string>

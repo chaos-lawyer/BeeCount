@@ -278,6 +278,8 @@ class _PageRulesPageState extends State<PageRulesPage>
                 title: rule['name'],
                 subtitle: [
                   mapping,
+                  if (rule['receiptCategory'] != null)
+                    "${rule['receiptCategory']} → ${_choice(ruleRows(ledger?['categories']), rule, 'category')?['name'] ?? l.pageRulesMissing}",
                   [
                     _source(l, rule),
                     ledger?['name'] ?? l.pageRulesMissing,
@@ -466,6 +468,7 @@ bool _conflicts(RuleMap rule, List<RuleMap> rules) {
       item['page'] == rule['page'] &&
       (item['inferredDetail'] == true) == (rule['inferredDetail'] == true) &&
       keyword(item) == keyword(rule) &&
+      item['receiptCategory'] == rule['receiptCategory'] &&
       _routeChannel(item) == channel);
 }
 

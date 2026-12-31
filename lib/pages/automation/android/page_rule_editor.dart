@@ -80,6 +80,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
       field == 'amount' || (_inferredDetail && field == 'time');
   Map<String, String> get _labels => {
         'amount': _paid ? l.pageProbePaid : l.importFieldAmount,
+        'category': l.pageRulesReceiptCategory,
         'merchant': l.pageProbeMerchant,
         'channel': l.pageProbeChannel,
         'time': l.pageProbeTime,
@@ -234,6 +235,18 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
     final channel = _selected('channel')?['value'] ?? '';
     if (changed || channel != _rule['channel']) _resetVerification();
     _setChannel(channel);
+    _bindReceiptCategory();
+  }
+
+  void _bindReceiptCategory() {
+    final value = _selected('category')?['value'];
+    // Two receipts can expose the same selector with different categories.
+    if (value != _rule['receiptCategory']) _resetVerification();
+    if (value == null) {
+      _rule.remove('receiptCategory');
+    } else {
+      _rule['receiptCategory'] = value;
+    }
   }
 
   static bool _validChannel(String text) {
@@ -345,6 +358,9 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
           _applyPicks(picks);
         } else if (first) {
           for (final field in _labels.keys) {
+            // A receipt category narrows matching. Only bind it on explicit
+            // selection, even when a timed sample offers a single candidate.
+            if (field == 'category') continue;
             final options = _candidates(field);
             if (options.length == 1) {
               _fields[field] = options.single['selector'];
@@ -468,6 +484,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         _fields[field] = result['selector'];
       }
       if (field == 'channel') _setChannel(result['value'] ?? '');
+      if (field == 'category') _bindReceiptCategory();
     });
   }
 
@@ -575,6 +592,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
       }
       if (!_hasReceipt ||
           _fields['amount'] == null ||
+          (_fields['category'] != null && _rule['receiptCategory'] == null) ||
           (_inferredDetail && _fields['time'] == null) ||
           (_defaultAccount && _account == null) ||
           _name.text.trim().isEmpty ||
@@ -629,7 +647,11 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
   }
 
   Widget _captureCard() => _Group([
-        if (_hasReceipt) _Hint(_source(l, _rule)),
+        if (!_hasReceipt) ...[
+          _Hint(l.pageRulesReceiptChecklist),
+          _Hint(l.pageRulesLocalChecklist),
+        ] else
+          _Hint(_source(l, _rule)),
         if (_inferredDetail)
           _Hint(l.pageRulesInferredDetailHint, warning: true)
         else if (_rule['page'] == 'detail')
@@ -690,10 +712,13 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
             : _sample == null
                 ? l.pageRulesBound
                 : l.pageRulesMissing;
+    final saved = field == 'category' && _sample == null
+        ? _rule['receiptCategory'] as String?
+        : null;
     return BeeMenuRow(
         key: ValueKey('field-$field'),
         title: title,
-        subtitle: value,
+        subtitle: saved ?? value,
         onTap: _sample == null ? null : () => _pickField(field));
   }
 
@@ -708,7 +733,9 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                 : field == 'account'
                     ? l.pageRulesNoAccount
                     : l.pageRulesChoose),
-        onTap: () => _pickDestination(field, title, rows));
+        onTap: field != 'ledger' && _ledger == null
+            ? null
+            : () => _pickDestination(field, title, rows));
   }
 
   Widget _previewCard() {
@@ -722,13 +749,15 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                 style: const TextStyle(
                     fontSize: 25, fontWeight: FontWeight.bold))),
         _Hint([
+          if (_rule['receiptCategory'] != null && _category != null)
+            "${_rule['receiptCategory']} → ${_category!['name']}",
           preview['merchant'],
           preview['channel'],
           if (time is int && time > 0)
             DateFormat('yyyy-MM-dd HH:mm')
                 .format(DateTime.fromMillisecondsSinceEpoch(time)),
           _ledger?['name'],
-          _category?['name'],
+          if (_rule['receiptCategory'] == null) _category?['name'],
           _account?['name'],
         ].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
         if (preview['safe'] != true &&
@@ -782,6 +811,9 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                     _Hint(l.pageRulesBindingsHint),
                     for (final entry in _labels.entries) ...[
                       _field(entry.key, entry.value),
+                      if (entry.key == 'category' &&
+                          _fields['category'] != null)
+                        _Hint(l.pageRulesReceiptCategoryHint),
                       if (entry.key == 'channel' &&
                           _fields['channel'] != null) ...[
                         BeeField(
@@ -814,12 +846,13 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                   _Group([
                     if (_ledgers.isEmpty)
                       _Hint(l.pageRulesLedgerEmpty, warning: true),
+                    _Hint(l.pageRulesLocalChecklist),
                     _target('ledger', l.transactionReceiptLedger, _ledgers),
+                    _target('category', l.importFieldCategory,
+                        ruleRows(_ledger?['categories'])),
+                    _target('account', l.importFieldAccount,
+                        ruleRows(_ledger?['accounts'])),
                     if (_ledger != null) ...[
-                      _target('category', l.importFieldCategory,
-                          ruleRows(_ledger!['categories'])),
-                      _target('account', l.importFieldAccount,
-                          ruleRows(_ledger!['accounts'])),
                       if (_account != null)
                         BeeToggleRow(
                             key: const ValueKey('rules-default-account'),

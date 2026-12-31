@@ -544,30 +544,116 @@ void main() {
         find.byKey(const ValueKey('recording-save'))).onPressed, isNull);
   });
 
-  recordingTest('安卓默认分类按本账本的使用次数排序，换账本重新选取', (tester) async {
+  int? draftCategory(WidgetTester tester) =>
+      tester.widget<AmountEditorSheet>(find.byType(AmountEditorSheet)).categoryId;
+
+  Future<void> saveCategory(WidgetTester tester, int id,
+      {bool again = false}) async {
+    if (id == lunchId) await category(tester, foodId);
+    await category(tester, id);
+    await key(tester, '6');
+    await press(tester, again ? 'recording-save-next' : 'recording-save');
+    await tester.pumpAndSettle();
+  }
+
+  recordingTest('安卓分类记忆按账本和收支分开，仅首次按使用次数选取', (tester) async {
     await db.customStatement(
         "INSERT INTO ledgers (id,name,currency) VALUES(2,'家庭账本','CNY')");
     final shopping =
         (await repo.getAllCategories()).singleWhere((c) => c.name == '购物');
-    await repo.addTransaction(
-        ledgerId: 1,
-        type: 'expense',
-        amount: 1,
-        categoryId: shopping.id,
-        happenedAt: DateTime(2026));
+    final bonus = await repo.createCategory(
+        name: '奖金', kind: 'income', sortOrder: 1);
+    for (var i = 0; i < 2; i++) {
+      for (final (kind, id) in [('expense', shopping.id), ('income', incomeId)]) {
+        await repo.addTransaction(ledgerId: 1, type: kind, amount: 1,
+            categoryId: id, happenedAt: DateTime(2026));
+      }
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         RecordingCategorySortPreference.preferenceKey, 'count');
 
     await open(tester, platform: TargetPlatform.android);
-    int? selected() => tester
-        .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-        .categoryId;
-    expect(selected(), shopping.id);
+    expect(draftCategory(tester), shopping.id);
+    await saveCategory(tester, lunchId, again: true);
+    expect(draftCategory(tester), lunchId);
+    expect(find.byKey(ValueKey('recording-category-$lunchId')).hitTestable(),
+        findsOneWidget);
+    await tester.tap(find.text('收入'));
+    await tester.pumpAndSettle();
+    expect(draftCategory(tester), incomeId);
+    await saveCategory(tester, bonus, again: true);
+    expect(draftCategory(tester), bonus);
+    await tester.tap(find.text('支出'));
+    await tester.pumpAndSettle();
+    expect(draftCategory(tester), lunchId);
     await openLedgerPicker(tester, '日常生活');
     await tester.tap(find.text('家庭账本'));
     await tester.pumpAndSettle();
-    expect(selected(), foodId);
+    expect(draftCategory(tester), foodId);
+    await openLedgerPicker(tester, '家庭账本');
+    await tester.tap(find.text('日常生活'));
+    await tester.pumpAndSettle();
+    expect(draftCategory(tester), lunchId);
+    await tester.tap(find.text('收入'));
+    await tester.pumpAndSettle();
+    expect(draftCategory(tester), bonus);
+  });
+
+  recordingTest('安卓分类记忆仅保存成功后更新，放弃不覆盖，停用父类后回退', (tester) async {
+    await open(tester, platform: TargetPlatform.android);
+    await saveCategory(tester, lunchId);
+    await tester.tap(find.text('打开记账'));
+    await tester.pumpAndSettle();
+    expect(draftCategory(tester), lunchId);
+    final travel =
+        (await repo.getAllCategories()).singleWhere((c) => c.name == '交通');
+    await category(tester, travel.id);
+    await key(tester, '3');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open(tester, platform: TargetPlatform.android);
+    expect(draftCategory(tester), lunchId);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('打开记账'), findsOneWidget);
+    final food = (await repo.getCategoryById(foodId))!;
+    await saveLedgerCategoryPreferences(repo, 1, LedgerCategoryPreferences(
+        disabled: [food.syncId!], order: [travel.syncId!]));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open(tester, platform: TargetPlatform.android);
+    expect(draftCategory(tester), travel.id);
+    expect((await db.select(db.transactions).getSingle()).categoryId, lunchId);
+  });
+
+  recordingTest('安卓分类记忆让位于编辑、复制和入口预填，编辑复制不改普通新建偏好', (tester) async {
+    final id = await repo.addTransaction(ledgerId: 1, type: 'expense',
+        amount: 1, categoryId: foodId, happenedAt: DateTime(2026));
+    final source = (await repo.getTransactionById(id))!;
+    final travel =
+        (await repo.getAllCategories()).singleWhere((c) => c.name == '交通');
+    await open(tester, platform: TargetPlatform.android);
+    await saveCategory(tester, travel.id);
+    for (final page in [
+      TransactionEditorPage(initialKind: 'expense', initialCategoryId: foodId,
+          initialAmount: 1, editingTransactionId: id),
+      TransactionEditorPage.copy(source: source, tagIds: const []),
+      TransactionEditorPage(initialKind: 'expense', initialCategoryId: lunchId,
+          initialAmount: 2),
+      const TransactionEditorPage(initialKind: 'expense'),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await open(tester, platform: TargetPlatform.android, page: page);
+      expect(draftCategory(tester), page.initialCategoryId ?? travel.id);
+      if (page.initialAmount != null) {
+        await press(tester, 'recording-save');
+        await tester.pumpAndSettle();
+        expect(find.text('打开记账'), findsOneWidget);
+      }
+    }
   });
 
   recordingTest('安卓新建保留入口预填的二级分类', (tester) async {
@@ -1718,7 +1804,7 @@ void main() {
     await press(tester, 'recording-save-next');
     await tester.pumpAndSettle();
     expect(parents().take(3), ['餐饮', '购物', '交通']);
-    expect(tester.widget<AmountEditorSheet>(editor).categoryId, foodId);
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, lunchId);
     await capture(tester, 'category-sort-next');
     final transactions = await db.select(db.transactions).get();
     final saved = transactions.singleWhere((tx) => tx.note == '分类排序前的草稿');

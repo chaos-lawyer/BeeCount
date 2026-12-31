@@ -60,6 +60,9 @@ internal class RuleSettings(context: Context) {
             require(r.optString("mode", "inherit") in modes + "inherit")
             val fields = r.getJSONObject("fields")
             require(fields.optString("amount").isNotBlank())
+            if (fields.has("category") || r.has("receiptCategory")) {
+                require(fields.optString("category").isNotBlank() && r.getString("receiptCategory").isNotBlank())
+            }
             if (r.optBoolean("inferredDetail")) {
                 require(r.getString("page") == "detail" && fields.optString("time").isNotBlank())
             }

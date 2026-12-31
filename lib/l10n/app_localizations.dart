@@ -24840,6 +24840,30 @@ abstract class AppLocalizations {
   /// **'This sample has expired. Capture the receipt again.'**
   String get pageRulesSampleExpired;
 
+  /// No description provided for @pageRulesReceiptCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt category'**
+  String get pageRulesReceiptCategory;
+
+  /// No description provided for @pageRulesReceiptChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the amount. A detail page without a title also needs the transaction time. Receipt category, merchant, payment method and order ID are optional.'**
+  String get pageRulesReceiptChecklist;
+
+  /// No description provided for @pageRulesLocalChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a ledger and an expense category. The account is optional.'**
+  String get pageRulesLocalChecklist;
+
+  /// No description provided for @pageRulesReceiptCategoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only match receipts with this category. You can choose a differently named expense category below.'**
+  String get pageRulesReceiptCategoryHint;
+
   /// No description provided for @pageRulesBindings.
   ///
   /// In en, this message translates to:

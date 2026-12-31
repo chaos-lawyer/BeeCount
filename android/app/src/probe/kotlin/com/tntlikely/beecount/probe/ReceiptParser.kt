@@ -65,6 +65,7 @@ internal object ReceiptParser {
         "paid" to "实付金额|实际付款金额|实际支付金额|实际付款|实际支付|实付款|实付|實付金額|實付|实际扣款|实扣金额",
         "amount" to "交易金额|支付金额|付款金额|订单金额|消费金额|金额|金額",
         "merchant" to "商户全称|商家全称|商户名称|商家名称|收款商户|收款商家|交易对方|收款方|收款人|店铺名称|商户|商家|商戶名稱|收款单位",
+        "category" to "交易分类|账单分类|消费分类|支出分类|交易分類|帳單分類|消費分類|支出分類|分类|分類",
         "channel" to "支付方式|付款方式|扣款方式|付款渠道|支付渠道|支付工具|付款银行|付款账户|支付账户|支付卡号",
         "time" to "支付时间|付款时间|交易时间|完成时间|扣款时间|支付時間|交易時間",
         "order" to "交易号|交易单号|交易單號|交易流水号|交易编号|交易订单号|支付宝交易号|微信支付单号|支付单号|流水号",
@@ -79,6 +80,7 @@ internal object ReceiptParser {
     // turn all of the page's short strings into candidate names or descriptions.
     private fun resourceLabel(id: String?): String? = when (id?.substringAfterLast('/')) {
         "merchant", "merchant_name", "payee_name", "shop_name", "seller_name" -> "商户名称"
+        "bill_category", "trade_category", "transaction_category" -> "交易分类"
         "pay_channel", "pay_method", "payment_channel", "payment_method" -> "付款方式"
         "pay_time", "paid_time", "payment_time" -> "支付时间"
         "trade_no", "transaction_id", "trade_number" -> "交易单号"
@@ -245,6 +247,9 @@ internal object ReceiptParser {
         private fun scan(value: String, source: String, pending: String?, resourceLabel: String?): String? {
             val markers = mutableListOf<MatchResult>()
             for (match in marker.findAll(value)) {
+                // Do not split a merchant name on an embedded generic "分类".
+                if (match.value in setOf("分类", "分類") && match.range.first > 0 &&
+                    !value[match.range.first - 1].isWhitespace()) continue
                 val before = markers.lastOrNull()
                 val preceding = before?.value ?: pending
                 if (labels[preceding] == "channel" && match.value in setOf("余额", "餘額") &&
@@ -288,6 +293,12 @@ internal object ReceiptParser {
                 }
                 kind == null && bank.matches(value) ->
                     ReceiptField("channel", key("channel"), "", value, bounds = bounds)
+                kind == "category" -> {
+                    if (value.length > 32 || value.none(Char::isLetter) ||
+                        value.any { !it.isLetter() && it !in " ·&/、-（）()" } ||
+                        value in setOf("未分类", "未分類", "选择分类", "修改分类")) return
+                    ReceiptField(kind, key(kind), label, value, bounds = bounds)
+                }
                 kind == "merchant" || kind == "channel" -> {
                     if (value.length > 72 || value.none(Char::isLetter) || digits.containsMatchIn(value) ||
                         value.any { it in "\n\r\u0000" } || status.containsMatchIn(value) || detail.containsMatchIn(value)) return

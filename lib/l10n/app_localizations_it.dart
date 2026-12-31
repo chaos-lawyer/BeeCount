@@ -13416,6 +13416,18 @@ class AppLocalizationsIt extends AppLocalizations {
   String get pageRulesSampleExpired => 'This sample has expired. Capture the receipt again.';
 
   @override
+  String get pageRulesReceiptCategory => 'Receipt category';
+
+  @override
+  String get pageRulesReceiptChecklist => 'Pick the amount. A detail page without a title also needs the transaction time. Receipt category, merchant, payment method and order ID are optional.';
+
+  @override
+  String get pageRulesLocalChecklist => 'Choose a ledger and an expense category. The account is optional.';
+
+  @override
+  String get pageRulesReceiptCategoryHint => 'Only match receipts with this category. You can choose a differently named expense category below.';
+
+  @override
   String get pageRulesBindings => 'Field mapping';
 
   @override

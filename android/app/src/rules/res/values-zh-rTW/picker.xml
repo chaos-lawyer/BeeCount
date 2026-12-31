@@ -8,8 +8,14 @@
     <string name="picker_amount">金額</string>
     <string name="picker_merchant">商家</string>
     <string name="picker_channel">付款方式</string>
+    <string name="picker_category">收據分類</string>
     <string name="picker_time">時間</string>
     <string name="picker_order">單號</string>
+    <string name="picker_receipt">收據欄位 · 金額必選，其餘選填</string>
+    <string name="picker_receipt_time">收據欄位 · 金額、時間必選，其餘選填</string>
+    <string name="picker_scroll">↔ 左右滑動</string>
+    <string name="picker_local">返回蜜蜂記帳後選擇</string>
+    <string name="picker_local_fields">帳本（必選）· 支出分類（必填）· 記帳帳戶（選填）</string>
     <string name="picker_required">必選</string>
     <string name="picker_optional">選填</string>
     <string name="picker_unavailable">無候選</string>

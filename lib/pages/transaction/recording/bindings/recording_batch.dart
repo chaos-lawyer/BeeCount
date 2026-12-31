@@ -34,6 +34,51 @@ String _resource(int id, String? sync) =>
 String _category(Category category) => _resource(category.id, category.syncId);
 String _account(Account account) => _resource(account.id, account.syncId);
 
+/// The last ordinary entry is local to the device, ledger and direction.
+/// Keep references only. A remote import or backdated edit is not a choice.
+class RecordingCategoryMemory {
+  RecordingCategoryMemory._(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  static Future<RecordingCategoryMemory?> load() async {
+    try {
+      return RecordingCategoryMemory._(await SharedPreferences.getInstance());
+    } catch (_) {
+      return null; // Unavailable preferences must not block recording.
+    }
+  }
+
+  String _key(Ledger ledger, String kind) {
+    final book = _resource(ledger.id, ledger.syncId);
+    final local = book.startsWith('local:')
+        ? '.${ledger.createdAt.millisecondsSinceEpoch}'
+        : '';
+    return 'recording.lastCategory.v1.$book$local.$kind';
+  }
+
+  Category? read(Ledger ledger, String kind, List<Category> choices) {
+    final value = _prefs.get(_key(ledger, kind));
+    if (value is! String) return null;
+    return choices
+        .where((c) => c.kind == kind && _category(c) == value)
+        .firstOrNull;
+  }
+
+  Future<void> remember(Ledger ledger, Category category) async {
+    final key = _key(ledger, category.kind);
+    final value = _category(category);
+    if (_prefs.get(key) == value) return;
+    try {
+      // SharedPreferences updates its in-memory cache before the disk write.
+      // Save & Next can therefore read this choice immediately.
+      await _prefs.setString(key, value);
+    } catch (_) {
+      // The entry has already committed. Never invite a second submission.
+    }
+  }
+}
+
 String pairLabel(BuildContext context, RecordingPair pair) =>
     '${CategoryUtils.getDisplayName(pair.category.name, context)} · ${pair.account.name}';
 

@@ -224,4 +224,27 @@ class TitlelessReceiptTest {
         assertTrue(channels(page(bank) + ProbeNode(31, text = "工商银行")).isEmpty())
         assertEquals("工商银行", channels(page(bank) + ProbeNode(31, text = "支付方式：工商银行")).single()["value"])
     }
+
+    @Test fun explicitlyChosenCategoryMustMatchAtTheSameElement() {
+        val app = "wechat"
+        fun page(text: String) = sample(app) + ProbeNode(31, text = text)
+        val nodes = page("交易分类：美食")
+        val slot = candidates(requireNotNull(RuleMatcher.capture(nodes, app, now)))
+            .single { it["field"] == "category" }
+        assertEquals("美食", slot["value"])
+        val fields = bindings(app) + ("category" to slot["selector"] as String)
+        val food = rule(app, fields) + mapOf("receiptCategory" to "美食", "id" to "food")
+        val travel = food + mapOf("receiptCategory" to "交通", "id" to "travel")
+        val fallback = rule(app)
+        assertEquals("food", RuleMatcher.match(nodes, app, listOf(fallback, travel, food), now)?.get("ruleId"))
+        assertEquals("travel", RuleMatcher.match(page("交易分类：交通"), app, listOf(food, travel), now)?.get("ruleId"))
+        assertNull(RuleMatcher.match(sample(app), app, listOf(food), now))
+        assertNull(RuleMatcher.match(nodes + ProbeNode(31, text = "交易分类：美食"), app, listOf(food), now))
+        assertNull(RuleMatcher.match(page("交易分类：交通"), app, listOf(food), now))
+        assertEquals("review", RuleMatcher.match(page("交易分类：交通"), app, listOf(food, fallback), now)?.get("ruleId"))
+        assertNull(RuleMatcher.match(nodes, app, listOf(food - "receiptCategory"), now))
+        for (bad in listOf("分类：123456789", "交易分类：美食 123456", "分类：未分类")) {
+            assertFalse(candidates(requireNotNull(RuleMatcher.capture(page(bad), app, now))).any { it["field"] == "category" })
+        }
+    }
 }
