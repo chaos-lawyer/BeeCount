@@ -23502,6 +23502,12 @@ abstract class AppLocalizations {
   /// **'Automatically open the add-transaction screen when the app launches'**
   String get recordingOpenOnLaunchDesc;
 
+  /// No description provided for @recordingOpenOnAndroidEntryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the transaction editor when you launch or return to the app'**
+  String get recordingOpenOnAndroidEntryDesc;
+
   /// No description provided for @recordingRefund.
   ///
   /// In en, this message translates to:

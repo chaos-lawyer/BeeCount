@@ -12655,6 +12655,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingOpenOnLaunchDesc => '启动应用时自动进入记一笔页面';
 
   @override
+  String get recordingOpenOnAndroidEntryDesc => '启动应用或从后台返回时，自动打开记账页';
+
+  @override
   String get recordingRefund => '退款';
 
   @override
@@ -26293,6 +26296,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingOpenOnLaunchDesc => '啟動應用程式時自動進入記一筆頁面';
+
+  @override
+  String get recordingOpenOnAndroidEntryDesc => '啟動應用程式或從背景返回時，自動開啟記帳頁面';
 
   @override
   String get recordingRefund => '退款';

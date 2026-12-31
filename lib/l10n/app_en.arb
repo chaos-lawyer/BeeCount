@@ -7134,6 +7134,7 @@
   "recordingKeypadHeightReset": "Reset",
   "recordingOpenOnLaunch": "Open recording on launch",
   "recordingOpenOnLaunchDesc": "Automatically open the add-transaction screen when the app launches",
+  "recordingOpenOnAndroidEntryDesc": "Open the transaction editor when you launch or return to the app",
   "recordingRefund": "Refund",
   "recordingReimbursementReceipt": "Reimbursement payment",
   "recordingReimbursementClose": "Close reimbursement",

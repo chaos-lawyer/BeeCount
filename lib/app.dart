@@ -76,6 +76,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // 冷启动自动打开记账页仅执行一次，避免主题切换/锁屏解锁重建 BeeApp 时重复弹出
   static bool _handledOpenRecordingOnLaunch = false;
 
+  // 0 is the cold entry. Each Android background trip is a separate request,
+  // independent of the sync debounce and preserved until the app is unlocked.
+  int _entry = 0;
+  int? _pendingRecording = _handledOpenRecordingOnLaunch ? null : 0;
+  static const _taskChannel = MethodChannel('com.beecount.task');
+  bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   bool _wasPaused = false;
   DateTime? _lastResumeSync;
 
@@ -97,7 +104,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (_android) {
       _statementReminders = ref.read(statementRemindersProvider.notifier);
     }
 
@@ -125,11 +132,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
     // 延迟监听 AppLink，确保 context 可用
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _handledOpenRecordingOnLaunch = true;
       _refreshLedgersStatusInBackground();
       _setupAppLinkListener();
       _setupQuickActions();
       _setupAiTaskToastListener();
-      unawaited(_maybeOpenRecordingOnLaunch());
+      unawaited(_openPendingReminders());
     });
   }
 
@@ -148,33 +156,63 @@ class _BeeAppState extends ConsumerState<BeeApp>
     logger.info('QuickActions', 'BeeApp: 快捷操作服务已设置');
   }
 
-  /// 如用户开启「打开应用直接记账」，冷启动首帧完成后自动进入记账页（不抢占深链/快捷操作）。
-  Future<void> _maybeOpenRecordingOnLaunch() async {
+  Future<bool> _taskFlag(String method) async {
+    try {
+      return await _taskChannel.invokeMethod<bool>(method) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (error) {
+      logger.warning('App', '无法确认安卓入口', error);
+      return method == 'hasEntryTarget';
+    }
+  }
+
+  Future<bool> _hasAndroidEntryTarget() async {
+    if (!_android) return false;
+    if (await _taskFlag('hasEntryTarget')) return true;
+    // A second pause may have interrupted the delayed deep-link dispatch.
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || _readPendingDeepLink(prefs) == null) return false;
+    _drainPendingDeepLink(trigger: 'entry');
+    return true;
+  }
+
+  Future<void> _openPendingReminders() async {
+    final entry = _entry;
     if (await PageRulesRuntime.openPending(context, ref) ||
         await _resumeStatementReminders()) {
-      _handledOpenRecordingOnLaunch = true;
+      if (entry == _entry) _pendingRecording = null;
       return;
     }
-    if (!mounted) return;
-    if (_handledOpenRecordingOnLaunch) return;
+    if (!mounted || _pendingRecording != entry) return;
     final enabled = await ref.read(openRecordingOnLaunchProvider.future);
-    _handledOpenRecordingOnLaunch = true;
-    if (!enabled || !mounted) return;
-    if (_isHandlingAppLink ||
-        ref.read(pendingAppLinkActionProvider) != null ||
-        ref.read(isAppLockedProvider)) {
+    final targeted = enabled && await _hasAndroidEntryTarget();
+    if (!mounted ||
+        _pendingRecording != entry ||
+        ref.read(isAppLockedProvider) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+
+    // Consume once even when a picker, shortcut or existing draft takes
+    // precedence. A later focus change alone must not open another editor.
+    _pendingRecording = null;
+    if (!enabled ||
+        targeted ||
+        _isHandlingAppLink ||
+        ref.read(pendingAppLinkActionProvider) != null) {
       return;
     }
     final nav = Navigator.of(context);
-    if (nav.canPop()) return;
-    await nav.push(
-      MaterialPageRoute(
-        builder: (_) => const TransactionEditorPage(
-          initialKind: 'expense',
-          quickAdd: true,
-        ),
+    if ((entry == 0 && nav.canPop()) || TransactionEditorPage.isOpenIn(nav)) {
+      return;
+    }
+    unawaited(nav.push<void>(MaterialPageRoute(
+      builder: (_) => const TransactionEditorPage(
+        initialKind: 'expense',
+        quickAdd: true,
       ),
-    );
+    )));
   }
 
   void _setupAiTaskToastListener() {
@@ -226,6 +264,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
         logger.info('AppLink',
             'BeeApp: 监听触发 previous=$previous, next=$next, mounted=$mounted');
         if (next != null && mounted) {
+          _pendingRecording = null;
           // 不在此处直接 push：冷启动 / 厂商主题变更(themeChanged)会重建页面树,
           // 此刻多半处于 inactive/hidden,push 的路由会被丢弃(deep-link「没打开」根因)。
           // 改为持久化待处理深链,等 ready + 前台 resumed 后在最终页面树上认领打开。
@@ -274,6 +313,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   /// (URL deep-link / 桌面小组件走 _persistPendingDeepLink → _drainPendingDeepLink
   ///  的「重建可恢复」路径;两条路径最终都汇到 [_openDeepLink] 统一派发。)
   void _handleAppLinkAction(AppLinkAction action) {
+    _pendingRecording = null;
     // 防止重复执行（使用时间戳和标志双重检查）
     final now = DateTime.now();
     if (_isHandlingAppLink ||
@@ -358,6 +398,29 @@ class _BeeAppState extends ConsumerState<BeeApp>
         Timer(const Duration(milliseconds: 700), () => _executeDrain(trigger));
   }
 
+  /// 入口判断和延迟派发共用有效期，避免过期深链阻止普通记账。
+  ({int ts, AppLinkAction action, Map<String, dynamic> data})?
+      _readPendingDeepLink(SharedPreferences prefs) {
+    final raw = prefs.getString(_kPendingDeepLink);
+    if (raw == null) return null;
+    try {
+      final data = jsonDecode(raw);
+      if (data is! Map<String, dynamic>) return null;
+      final ts = data['ts'];
+      if (ts is! int) return null;
+      final ageMs = DateTime.now().millisecondsSinceEpoch - ts;
+      if (ageMs < 0 || ageMs > 20000) return null;
+      for (final action in AppLinkAction.values) {
+        if (action.name == data['action']) {
+          return (ts: ts, action: action, data: data);
+        }
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
   Future<void> _executeDrain(String trigger) async {
     if (!mounted) return;
     // 必须就绪 + 前台稳定:冷启动/主题变更的重建窗口(inactive/hidden)里打开会被丢弃
@@ -376,40 +439,19 @@ class _BeeAppState extends ConsumerState<BeeApp>
       return;
     }
     if (!mounted) return;
-    final raw = prefs.getString(_kPendingDeepLink);
-    if (raw == null) return;
-
-    Map<String, dynamic> data;
-    try {
-      data = jsonDecode(raw) as Map<String, dynamic>;
-    } catch (_) {
-      await prefs.remove(_kPendingDeepLink);
+    final pending = _readPendingDeepLink(prefs);
+    if (pending == null) {
+      if (prefs.containsKey(_kPendingDeepLink)) {
+        await prefs.remove(_kPendingDeepLink);
+      }
       return;
     }
-    final ts = (data['ts'] as num?)?.toInt() ?? 0;
-    final ageMs = DateTime.now().millisecondsSinceEpoch - ts;
-    // 过期(>20s)或时间异常 → 丢弃,避免历史深链在普通启动时误触发
-    if (ageMs < 0 || ageMs > 20000) {
-      await prefs.remove(_kPendingDeepLink);
-      return;
-    }
+    final (:ts, :action, :data) = pending;
     // 同一条只认领一次(listener / resumed 多次触发去重)
     if (_lastDrainedDeepLinkTs == ts) return;
 
-    AppLinkAction? action;
-    final actionName = data['action'] as String?;
-    for (final a in AppLinkAction.values) {
-      if (a.name == actionName) {
-        action = a;
-        break;
-      }
-    }
-    if (action == null) {
-      await prefs.remove(_kPendingDeepLink);
-      return;
-    }
-
     // 认领成功:打标 + 清持久化,再打开(用根 Navigator,落在最终稳定的页面树上)
+    _pendingRecording = null;
     _lastDrainedDeepLinkTs = ts;
     await prefs.remove(_kPendingDeepLink);
     if (!mounted) return;
@@ -652,6 +694,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _expandController.value = 0;
       // 记录进入后台时间
       _wasPaused = true;
+      if (_android) _pendingRecording = ++_entry;
       AppLockService.recordBackgroundTime();
     } else if (state == AppLifecycleState.resumed) {
       // Keep the privacy cover until the background timeout is resolved.
@@ -702,19 +745,22 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   Future<void> _checkAppLockOnResume() async {
+    final entry = _entry;
+    // Home → app can finish before Android sends onStop. Only a native
+    // task switch or launcher action counts, never a focus change alone.
+    final quickReturn = _android && await _taskFlag('consumeQuickReturn');
     final shouldLock = await AppLockService.shouldLockOnResume();
-    if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (!mounted ||
+        entry != _entry ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    if (quickReturn && _pendingRecording == null) _pendingRecording = ++_entry;
     if (shouldLock) ref.read(isAppLockedProvider.notifier).state = true;
     ref.read(showPrivacyScreenProvider.notifier).state = false;
     if (ref.read(isAppLockedProvider)) return;
     _drainPendingDeepLink(trigger: 'resumed');
     await _openPendingReminders();
-  }
-
-  Future<void> _openPendingReminders() async {
-    if (!await PageRulesRuntime.openPending(context, ref)) {
-      await _resumeStatementReminders();
-    }
   }
 
   Future<bool> _resumeStatementReminders() async {
@@ -735,8 +781,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   Future<void> _backgroundTask() async {
     try {
-      const channel = MethodChannel('com.beecount.task');
-      if (await channel.invokeMethod<bool>('background') == true) return;
+      if (await _taskChannel.invokeMethod<bool>('background') == true) return;
     } on PlatformException catch (error) {
       logger.warning('App', '无法将任务移至后台', error);
     } on MissingPluginException {

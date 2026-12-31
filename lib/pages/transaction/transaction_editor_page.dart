@@ -26,6 +26,11 @@ import 'recording/bindings/transfer_inline_accounts.dart';
 /// 交易编辑器页面
 /// 支持创建/编辑收入、支出和转账记录
 class TransactionEditorPage extends ConsumerStatefulWidget {
+  // Include manually opened editors and drafts with a picker on top.
+  static final _routes = <ModalRoute<dynamic>>{};
+  static bool isOpenIn(NavigatorState navigator) =>
+      _routes.any((route) => route.navigator == navigator && route.isActive);
+
   final bool isCopy;
   final String initialKind; // 'expense', 'income', or 'transfer'
   // Retained for existing callers; recording now opens the full editor.
@@ -127,6 +132,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
 
 class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     with SingleTickerProviderStateMixin {
+  ModalRoute<dynamic>? _editorRoute;
   late final AnimationController _typePosition;
   bool _typeDragging = false;
   bool _edgeDrag = false;
@@ -168,6 +174,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
 
   @override
   void dispose() {
+    TransactionEditorPage._routes.remove(_editorRoute);
     _typePosition.dispose();
     _moreCategoriesFallback.dispose();
     super.dispose();
@@ -191,6 +198,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_cardStarted) {
+      _editorRoute = ModalRoute.of(context);
+      if (_editorRoute != null) TransactionEditorPage._routes.add(_editorRoute!);
       _cardStarted = true;
       final now = DateTime.now();
       _cardInitialDate = widget.initialDate ??

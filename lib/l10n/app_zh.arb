@@ -5903,6 +5903,7 @@
   "recordingKeypadHeightReset": "恢复默认",
   "recordingOpenOnLaunch": "打开应用直接记账",
   "recordingOpenOnLaunchDesc": "启动应用时自动进入记一笔页面",
+  "recordingOpenOnAndroidEntryDesc": "启动应用或从后台返回时，自动打开记账页",
   "recordingRefund": "退款",
   "recordingReimbursementReceipt": "报销到账",
   "recordingReimbursementClose": "结清报销",

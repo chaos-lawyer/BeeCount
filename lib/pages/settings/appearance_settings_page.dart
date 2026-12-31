@@ -183,7 +183,9 @@ class _AppearanceSettingsPageState
       [
         BeeToggleRow(
             title: l.recordingOpenOnLaunch,
-            subtitle: l.recordingOpenOnLaunchDesc,
+            subtitle: _android
+                ? l.recordingOpenOnAndroidEntryDesc
+                : l.recordingOpenOnLaunchDesc,
             leading: const BeeLineIcon('Plus'),
             value:
                 ref.watch(openRecordingOnLaunchProvider).valueOrNull ?? false,
