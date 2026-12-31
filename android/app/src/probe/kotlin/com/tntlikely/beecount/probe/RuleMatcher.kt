@@ -4,7 +4,7 @@ package com.tntlikely.beecount.probe
  * freshness, ownership, duplicate, account and user-preference checks. */
 internal object RuleMatcher {
     fun capture(nodes: List<ProbeNode>, app: String, now: Long): Map<String, Any>? {
-        val receipt = ReceiptParser.parse(nodes, app) ?: return null
+        val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = true) ?: return null
         return captureReceipt(receipt, app, now)
     }
 
@@ -15,12 +15,31 @@ internal object RuleMatcher {
         // Reopening a receipt (including a later recapture) must not count as a second trial.
         val sample = order ?: ruleDigest("sample", app,
             receipt.fields.map { it.field + ":" + it.value }.sorted().joinToString("\u0000"))
-        return mapOf(
-            "app" to app, "page" to receipt.page, "capturedAt" to now, "sampleHash" to sample,
-            "candidates" to receipt.fields.map {
-                mapOf("field" to it.field, "selector" to it.selector, "label" to it.label, "value" to it.value)
-            },
-        )
+        return buildMap {
+            put("app", app)
+            put("page", receipt.page)
+            put("capturedAt", now)
+            put("sampleHash", sample)
+            if (receipt.inferredDetail) put("inferredDetail", true)
+            put("candidates", receipt.fields.map { field ->
+                buildMap<String, Any> {
+                    put("field", field.field)
+                    put("selector", field.selector)
+                    put("label", field.label)
+                    put("value", field.value)
+                    if (field.paid) put("paid", true)
+                }
+            })
+        }
+    }
+
+    /** Picker results may only bind one unambiguous, typed element per field. */
+    fun validPick(receipt: Receipt, picked: Map<String, String>): Boolean {
+        if ("amount" !in picked || (receipt.inferredDetail && "time" !in picked)) return false
+        return picked.all { (name, selector) ->
+            val field = receipt.fields.singleOrNull { it.selector == selector } ?: return@all false
+            field.field == name && field.bounds != null
+        }
     }
 
     fun match(
@@ -30,7 +49,10 @@ internal object RuleMatcher {
         now: Long,
     ): Map<String, Any>? {
         if (rules.none { it["enabled"] == true && it["app"] == app }) return null
-        val receipt = ReceiptParser.parse(nodes, app) ?: return null
+        val allowInferred = rules.any {
+            it["enabled"] == true && it["app"] == app && it["page"] == "detail" && it["inferredDetail"] == true
+        }
+        val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = allowInferred) ?: return null
         return matchReceipt(receipt, app, rules, now)
     }
 
@@ -44,6 +66,11 @@ internal object RuleMatcher {
         val enabled = rules.filter { it["app"] == app && it["enabled"] == true && it["id"].toStringOrEmpty().isNotBlank() }
         if (enabled.isEmpty()) return null
         val matching = enabled.filter { it["page"] == receipt.page }.filter { rule ->
+            if ((rule["inferredDetail"] == true) != receipt.inferredDetail) return@filter false
+            if (receipt.inferredDetail && (receipt.bound(rule, "amount").size != 1 ||
+                    receipt.bound(rule, "time").singleOrNull()?.instant?.let { it > 0 } != true)) {
+                return@filter false
+            }
             val keyword = rule["keyword"].toStringOrEmpty().trim()
             if (keyword.isEmpty()) return@filter true
             val merchant = receipt.bound(rule, "merchant").singleOrNull()
@@ -51,7 +78,16 @@ internal object RuleMatcher {
         }
         if (matching.isEmpty()) return null
         val specific = matching.filter { it["keyword"].toStringOrEmpty().isNotBlank() }
-        val applicable = specific.ifEmpty { matching }
+        val candidates = specific.ifEmpty { matching }
+        // A page can have separate mappings for several bank cards. Use only
+        // the explicitly paired channel value at its saved element. Ties still
+        // conflict, and an unknown card cannot select an arbitrary mapping.
+        val (mapped, fallback) = candidates.partition { it.hasChannelMapping() }
+        val paired = mapped.filter { rule ->
+            val actual = receipt.bound(rule, "channel").singleOrNull()?.value
+            actual != null && channelKey(actual) == channelKey(rule["channel"])
+        }
+        val applicable = paired.ifEmpty { fallback }.ifEmpty { candidates }
 
         val rule = applicable.first()
         val fields = rule["fields"] as? Map<*, *> ?: emptyMap<Any, Any>()
@@ -77,7 +113,7 @@ internal object RuleMatcher {
         }
         val reason = when {
             error.isNotEmpty() -> error
-            !receipt.success -> "history"
+            receipt.inferredDetail || !receipt.success -> "history"
             amount == null || !amount.explicitCurrency -> "currency"
             !amount.paid && amount.label !in setOf("支付金额", "付款金额", "交易金额") -> "amount"
             listOf("channel", "time", "order", "merchant").any {
@@ -85,7 +121,8 @@ internal object RuleMatcher {
             } -> "changed"
             time == null || time.instant <= 0 -> "missingTime"
             order == null || order.orderHash.isEmpty() -> "missingOrder"
-            channel == null || channel.value != rule["channel"] -> "channel"
+            channel == null || channel.label.isEmpty() || channelKey(channel.value) != channelKey(rule["channel"]) ||
+                rule["defaultAccount"] == true -> "channel"
             else -> ""
         }
         val valid = error.isEmpty()
@@ -101,6 +138,16 @@ internal object RuleMatcher {
     }
 
     private fun Any?.toStringOrEmpty() = this as? String ?: ""
+
+    // Keep this in sync with page_rule_mapping.dart and the editor. Names
+    // and the bank card suffix are significant. Only typography is ignored.
+    private fun channelKey(value: Any?) = value.toStringOrEmpty()
+        .filterNot { it.isWhitespace() }.replace('（', '(').replace('）', ')').lowercase()
+
+    private fun Map<String, Any>.hasChannelMapping() =
+        this["defaultAccount"] != true && ((this["accountId"] as? Number)?.toLong() ?: 0) != 0L &&
+            (this["fields"] as? Map<*, *>)?.get("channel").toStringOrEmpty().isNotBlank() &&
+            channelKey(this["channel"]).isNotEmpty()
 
     private fun Receipt.bound(rule: Map<String, Any>, field: String): List<ReceiptField> {
         val selector = (rule["fields"] as? Map<*, *>)?.get(field) as? String ?: return emptyList()

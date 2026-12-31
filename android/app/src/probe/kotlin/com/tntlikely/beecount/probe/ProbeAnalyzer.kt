@@ -1,5 +1,8 @@
 package com.tntlikely.beecount.probe
 
+/** Screen coordinates never leave the temporary picker or enter a selector/report. */
+internal class FieldBounds(val window: Int, val left: Int, val top: Int, val right: Int, val bottom: Int)
+
 /** A single in-memory sample. parent is an earlier index in the same traversal. */
 internal data class ProbeNode(
     val parent: Int = -1,
@@ -9,6 +12,7 @@ internal data class ProbeNode(
     val hasId: Boolean = false,
     val sensitive: Boolean = false,
     val resourceId: String? = null,
+    val bounds: FieldBounds? = null,
 ) {
     override fun toString() = "ProbeNode(redacted)"
 }

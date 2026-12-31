@@ -1,0 +1,19 @@
+<resources>
+    <string name="picker_title">選取記帳欄位</string>
+    <string name="picker_cancel">取消</string>
+    <string name="picker_done">完成</string>
+    <string name="picker_move_up">↑ 移到上方</string>
+    <string name="picker_move_down">↓ 移到下方</string>
+    <string name="picker_clear">清除</string>
+    <string name="picker_amount">金額</string>
+    <string name="picker_merchant">商家</string>
+    <string name="picker_channel">付款方式</string>
+    <string name="picker_time">時間</string>
+    <string name="picker_order">單號</string>
+    <string name="picker_required">必選</string>
+    <string name="picker_optional">選填</string>
+    <string name="picker_unavailable">無候選</string>
+    <string name="picker_hint">請點選框內的%1$s</string>
+    <string name="picker_selected">已選%1$s · %2$s</string>
+    <string name="picker_target">%1$s · %2$s</string>
+</resources>

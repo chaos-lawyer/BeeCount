@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- No event subscriptions. Only an explicit timer or tile can request the active root. -->
-<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/probe_description"
-    android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds"
-    android:packageNames="com.tencent.mm,com.eg.android.AlipayGphone"
-    android:isAccessibilityTool="false"
-    android:canRetrieveWindowContent="true" />

@@ -5,10 +5,14 @@ part of 'page_rules_page.dart';
 class _RuleEditor extends StatefulWidget {
   const _RuleEditor(
       {required this.initial,
+      required this.copy,
+      required this.pickedAt,
       required this.settings,
       required this.options,
       required this.operation});
   final RuleMap? initial;
+  final bool copy;
+  final int? pickedAt;
   final RuleMap settings, options;
   final RuleOperation operation;
   @override
@@ -19,6 +23,8 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
   AppLocalizations get l => AppLocalizations.of(context);
   late final _name = TextEditingController(text: widget.initial?['name']);
   late final _keyword = TextEditingController(text: widget.initial?['keyword']);
+  late final _channelText =
+      TextEditingController(text: widget.initial?['channel']);
   late final RuleMap _rule = {
     'id': const Uuid().v4(),
     'owner': widget.options['owner'],
@@ -47,15 +53,33 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
       _sameSample = false,
       _tile = false;
   int _seconds = 10, _generation = 0;
+  int? _pausedAt;
   Timer? _poll, _expiry, _debounce;
   String? _error;
-  bool get _verified => _rule['verified'] == true;
-  bool get _trial => _rule['sampleHash']?.isNotEmpty == true;
+  bool get _reviewOnly => _rule['page'] == 'detail' || _defaultAccount;
+  bool get _verified => !_reviewOnly && _rule['verified'] == true;
+  bool get _trial => !_reviewOnly && _rule['sampleHash']?.isNotEmpty == true;
   String get _modeValue => _ruleMode(_rule, widget.settings);
   bool get _previewValid => (_preview?['amountCents'] ?? 0) > 0;
   bool get _hasReceipt => _rule['app'] != null;
+  bool get _blank =>
+      widget.initial == null && !_hasReceipt && !_dirty && !_busy && !_waiting;
+  bool get _picked => _sample?['pickedFields'] != null;
+  bool get _showFieldsFirst =>
+      _picked ||
+      (_hasReceipt && !_waiting && _sample == null && _error == null);
+  bool get _inferredDetail => _rule['inferredDetail'] == true;
+  bool get _defaultAccount => _rule['defaultAccount'] == true;
+  bool get _hasChannel => _fields['channel'] != null && _rule['channel'] != '';
+  bool get _invalidChannel =>
+      _fields['channel'] != null && !_validChannel(_channelText.text);
+  bool get _conflict =>
+      _conflicts(_serialized, ruleRows(widget.settings['rules']));
+  bool get _paid => _selected('amount')?['paid'] == true;
+  bool _required(String field) =>
+      field == 'amount' || (_inferredDetail && field == 'time');
   Map<String, String> get _labels => {
-        'amount': l.pageProbePaid,
+        'amount': _paid ? l.pageProbePaid : l.importFieldAmount,
         'merchant': l.pageProbeMerchant,
         'channel': l.pageProbeChannel,
         'time': l.pageProbeTime,
@@ -69,6 +93,10 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
     if (widget.initial == null && _ledgers.length == 1) {
       _bind('ledger', _ledgers.first);
     }
+    if (widget.pickedAt != null) {
+      _waiting = true;
+      _readCapture(_generation, pickedAt: widget.pickedAt);
+    }
   }
 
   @override
@@ -79,6 +107,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
     _expiry?.cancel();
     _name.dispose();
     _keyword.dispose();
+    _channelText.dispose();
     if (_waiting || _sample != null) unawaited(_cancelNative());
     super.dispose();
   }
@@ -92,8 +121,40 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _poll?.cancel();
-    if (state == AppLifecycleState.resumed && _waiting) {
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = _blank ? DateTime.now().millisecondsSinceEpoch : null;
+    }
+    if (state != AppLifecycleState.resumed) return;
+    final pausedAt = _pausedAt;
+    _pausedAt = null;
+    if (_waiting) {
       _readCapture(_generation);
+    } else if (pausedAt != null &&
+        _blank &&
+        ModalRoute.isCurrentOf(context) == true) {
+      _resumePick(pausedAt);
+    }
+  }
+
+  Future<void> _resumePick(int pausedAt) async {
+    final id = ++_generation;
+    try {
+      final state = await PageRulesChannel.state();
+      final pickedAt = state.pickedAt;
+      if (!mounted ||
+          id != _generation ||
+          !_blank ||
+          !state.ready ||
+          state.capturing ||
+          state.issue.isNotEmpty ||
+          pickedAt == null ||
+          pickedAt < pausedAt) {
+        return;
+      }
+      // Fetch the sample separately and verify the same pick is still current.
+      await _readCapture(id, pickedAt: pickedAt);
+    } catch (_) {
+      // No capture was requested in this editor. Leave manual capture available.
     }
   }
 
@@ -145,26 +206,125 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
     _poll = Timer(const Duration(seconds: 1), () => _readCapture(id));
   }
 
-  Future<void> _readCapture(int id) async {
+  bool _validPicks(RuleMap sample) {
+    if (!sample.containsKey('pickedFields')) return true;
+    final picks = sample['pickedFields'];
+    if (picks is! RuleMap ||
+        !picks.containsKey('amount') ||
+        (sample['inferredDetail'] == true && !picks.containsKey('time'))) {
+      return false;
+    }
+    final candidates = ruleRows(sample['candidates']);
+    return picks.entries.every((e) =>
+        _labels.containsKey(e.key) &&
+        e.value is String &&
+        e.value.isNotEmpty &&
+        candidates
+                .where((row) =>
+                    row['field'] == e.key && row['selector'] == e.value)
+                .length ==
+            1);
+  }
+
+  void _applyPicks(RuleMap picks) {
+    final changed = !mapEquals(picks, _fields);
+    _fields
+      ..clear()
+      ..addAll(picks);
+    final channel = _selected('channel')?['value'] ?? '';
+    if (changed || channel != _rule['channel']) _resetVerification();
+    _setChannel(channel);
+  }
+
+  static bool _validChannel(String text) {
+    if (text.length > 72 ||
+        !RegExp(r'\p{L}', unicode: true).hasMatch(text) ||
+        RegExp(r'\p{Nd}', unicode: true).allMatches(text).length > 4 ||
+        RegExp(r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|://', unicode: true)
+            .hasMatch(text)) {
+      return false;
+    }
+    return !RegExp(
+            r'密码|密碼|口令|验证码|驗證碼|校验码|校驗碼|安全码|安全碼|动态码|動態碼|password|passcode|verificationcode|securitycode|cvv|cvc|otp|pin(?:$|[^a-z])')
+        .hasMatch(_channelKey(text));
+  }
+
+  void _setChannel(String channel, {bool typing = false}) {
+    if (!typing) _channelText.text = channel;
+    if (!_validChannel(channel)) channel = '';
+    channel = channel.trim();
+    if (_rule['channel'] == channel) return;
+    _rule['channel'] = channel;
+    if (!_defaultAccount) _bind('account', null);
+  }
+
+  String? get _sampleChannel {
+    final rows = _candidates('channel')
+        .where((row) => row['selector'] == _fields['channel']);
+    if (rows.length != 1) return null;
+    final value = rows.single['value'];
+    return value is String &&
+            _validChannel(value) &&
+            _channelKey(value) != _channelKey(_rule['channel'])
+        ? value
+        : null;
+  }
+
+  Future<void> _readCapture(int id, {int? pickedAt}) async {
     try {
       final state = await PageRulesChannel.state(includeSample: true);
-      if (!mounted || id != _generation || !_waiting) return;
+      if (!mounted || id != _generation) return;
+      if (!_waiting &&
+          (pickedAt == null ||
+              !_blank ||
+              ModalRoute.isCurrentOf(context) != true ||
+              WidgetsBinding.instance.lifecycleState !=
+                  AppLifecycleState.resumed)) {
+        return;
+      }
+      final sample = state.sample;
+      const ttl = PageRulesSnapshot.sampleLifetime;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final age = now - (sample?['capturedAt'] as int? ?? now);
+      if (pickedAt != null &&
+          (state.pickedAt != pickedAt ||
+              state.capturing ||
+              !state.ready ||
+              state.issue.isNotEmpty ||
+              age < 0 ||
+              age >= ttl.inMilliseconds)) {
+        // A newer sample belongs to a different user action. Leave it intact.
+        setState(() {
+          _waiting = false;
+          _error = l.pageRulesSampleExpired;
+        });
+        return;
+      }
       if (state.capturing) {
         _schedule(id);
         return;
       }
-      final sample = state.sample;
+      final inferred = sample?['inferredDetail'] == true;
+      final differentPage = sample != null &&
+          _hasReceipt &&
+          (_rule['app'] != sample['app'] ||
+              _rule['page'] != sample['page'] ||
+              _inferredDetail != inferred);
       if (sample == null ||
           !state.ready ||
           sample['sampleHash'] is! String ||
-          (_hasReceipt &&
-              (_rule['app'] != sample['app'] ||
-                  _rule['page'] != sample['page']))) {
+          (inferred && sample['page'] != 'detail') ||
+          !_validPicks(sample) ||
+          differentPage) {
         setState(() {
           _waiting = false;
-          _error = sample == null && state.issue.isNotEmpty
-              ? _issue(l, state.issue)
-              : l.pageRulesCaptureFailed;
+          if (sample == null && state.issue.isNotEmpty) {
+            _error = _issue(l, state.issue, capture: true);
+          } else if (differentPage) {
+            _error = l.pageRulesDifferentPage;
+          } else {
+            _error = l.pageRulesCaptureFailed;
+          }
         });
         await _cancelNative();
         return;
@@ -177,21 +337,23 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         if (first) {
           _rule['app'] = sample['app'];
           _rule['page'] = sample['page'];
+          if (inferred) _rule['inferredDetail'] = true;
           _name.text = _source(l, _rule);
           if (sample['page'] == 'detail') _rule['mode'] = 'silent';
+        }
+        if (sample['pickedFields'] case final RuleMap picks) {
+          _applyPicks(picks);
+        } else if (first) {
           for (final field in _labels.keys) {
             final options = _candidates(field);
             if (options.length == 1) {
               _fields[field] = options.single['selector'];
             }
           }
-          _rule['channel'] = _selected('channel')?['value'] ?? '';
+          _setChannel(_selected('channel')?['value'] ?? '');
         }
       });
       _expiry?.cancel();
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final age = now - (sample['capturedAt'] as int? ?? now);
-      const ttl = Duration(minutes: 5);
       _expiry = Timer(
           ttl - Duration(milliseconds: age.clamp(0, ttl.inMilliseconds)), () {
         if (!mounted) return;
@@ -199,7 +361,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         setState(() {
           _sample = null;
           _preview = null;
-          _error = l.pageRulesCaptureFailed;
+          _error = l.pageRulesSampleExpired;
         });
       });
       await _tryPreview(secondTrial: true);
@@ -215,12 +377,17 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
 
   RuleMap get _serialized => {
         ..._rule,
+        if (_reviewOnly) ...{
+          'verified': false,
+          'sampleHash': '',
+          if (_rule['mode'] == 'auto') 'mode': 'notify',
+        },
         'name': _name.text.trim(),
         'keyword': _keyword.text.trim(),
       };
 
   Future<void> _tryPreview({bool secondTrial = false}) async {
-    if (_sample == null || !mounted) return;
+    if (_sample == null || !mounted || _invalidChannel) return;
     _debounce?.cancel();
     final id = ++_generation;
     try {
@@ -232,11 +399,14 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         _preview = result;
         _error = null;
         if (_rule['page'] != 'success' ||
+            _defaultAccount ||
+            !_hasChannel ||
             result['safe'] != true ||
             hash.isEmpty ||
             _account == null ||
             _category == null ||
-            _rule['channel'] != result['channel']) {
+            _channelKey(_rule['channel']) !=
+                _channelKey(result['channel'] ?? '')) {
           _resetVerification();
         } else {
           if (secondTrial && _trial) {
@@ -276,7 +446,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
     final result = await showBeeSheet<RuleMap>(context,
         title: _labels[field]!,
         child: ListView(shrinkWrap: true, children: [
-          if (field != 'amount')
+          if (!_required(field))
             BeeMenuRow(
                 title: l.pageRulesUnbound,
                 selected: _fields[field] == null,
@@ -297,16 +467,14 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
       } else {
         _fields[field] = result['selector'];
       }
-      if (field == 'channel' && _rule['channel'] != result['value']) {
-        _rule['channel'] = result['value'] ?? '';
-        _bind('account', null);
-      }
+      if (field == 'channel') _setChannel(result['value'] ?? '');
     });
   }
 
   void _bind(String field, RuleMap? row) {
     _rule['${field}Id'] = row?['id'] ?? 0;
     _rule['${field}Key'] = row?['key'] ?? '';
+    if (field == 'account' && row == null) _rule.remove('defaultAccount');
     if (field == 'ledger') {
       _rule['currency'] = row?['currency'] ?? 'CNY';
       _bind('account', null);
@@ -347,7 +515,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
 
   Future<void> _pickAction() async {
     final result = await _pickMode(context, _rule['mode'],
-        allowInherit: true, allowAuto: _rule['page'] == 'success');
+        allowInherit: true, allowAuto: !_reviewOnly);
     if (result != null && mounted) {
       setState(() {
         _dirty = true;
@@ -367,6 +535,13 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
             danger: true)) {
       return;
     }
+    if (!mounted) return;
+    if (_picked) {
+      // The rules list refreshes before this route is disposed.
+      setState(() => _busy = true);
+      await _cancelNative();
+      _sample = null;
+    }
     if (mounted) Navigator.pop(context, false);
   }
 
@@ -382,14 +557,26 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         return;
       }
     } else {
+      if (_invalidChannel || _conflict) {
+        showBeeToast(context,
+            _invalidChannel ? l.pageRulesChannelInvalid : l.pageRulesDuplicate,
+            tone: BeeTone.warning);
+        return;
+      }
       if (_sample != null) {
         setState(() => _busy = true);
         await _tryPreview();
         if (!mounted) return;
         setState(() => _busy = false);
       }
+      if (_account != null && !_defaultAccount && !_hasChannel) {
+        showBeeToast(context, l.pageRulesNoChannel, tone: BeeTone.warning);
+        return;
+      }
       if (!_hasReceipt ||
           _fields['amount'] == null ||
+          (_inferredDetail && _fields['time'] == null) ||
+          (_defaultAccount && _account == null) ||
           _name.text.trim().isEmpty ||
           _category == null ||
           (_rule['accountId'] != 0 && _account == null) ||
@@ -443,7 +630,10 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
 
   Widget _captureCard() => _Group([
         if (_hasReceipt) _Hint(_source(l, _rule)),
-        if (_rule['page'] == 'detail') _Hint(l.pageRulesDetailsHint),
+        if (_inferredDetail)
+          _Hint(l.pageRulesInferredDetailHint, warning: true)
+        else if (_rule['page'] == 'detail')
+          _Hint(l.pageRulesDetailsHint),
         if (_error != null) _Hint(_error!, warning: true),
         if (_waiting) ...[
           _Hint(_tile ? l.pageRulesWaiting : l.pageRulesWaitingTimer),
@@ -456,30 +646,37 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                 await _cancelNative();
                 if (mounted) setState(() => _waiting = false);
               }),
-        ] else ...[
-          _Hint(l.pageRulesCaptureHint),
-          Wrap(spacing: 6, runSpacing: 4, children: [
-            for (final s in [5, 10, 20, 30])
-              BeeChoiceChip(
-                  label: l.pageProbeSeconds(s),
-                  selected: s == _seconds,
-                  compact: true,
-                  onSelected: (_) => setState(() => _seconds = s)),
-          ]),
-          const SizedBox(height: 8),
-          BeeButton(
-              key: const ValueKey('rules-capture'),
-              label: _trial ? l.pageRulesCheckAgain : l.pageRulesCapture,
-              onPressed: () => _capture(_seconds)),
-          const SizedBox(height: 8),
-          BeeButton(
-              key: const ValueKey('rules-tile'),
-              label: l.pageRulesArmTile,
-              kind: BeeButtonKind.secondary,
-              icon: const BeeLineIcon('Grid2x2', size: 18),
-              onPressed: () => _capture(0)),
-        ],
+        ] else if (_picked)
+          _Hint(l.pageRulesPickedApplied)
+        else if (widget.copy && _showFieldsFirst)
+          _Hint(l.pageRulesCopyHint)
+        else if (!_showFieldsFirst)
+          ..._captureActions(),
       ], title: l.pageRulesSource);
+
+  List<Widget> _captureActions() => [
+        _Hint(l.pageRulesTileHint),
+        BeeButton(
+            key: const ValueKey('rules-tile'),
+            label: l.pageRulesArmTile,
+            icon: const BeeLineIcon('Grid2x2', size: 18),
+            onPressed: () => _capture(0)),
+        _Hint(l.pageRulesCaptureHint),
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final s in [5, 10, 20, 30])
+            BeeChoiceChip(
+                label: l.pageProbeSeconds(s),
+                selected: s == _seconds,
+                compact: true,
+                onSelected: (_) => setState(() => _seconds = s)),
+        ]),
+        const SizedBox(height: 8),
+        BeeButton(
+            key: const ValueKey('rules-capture'),
+            label: _trial ? l.pageRulesCheckAgain : l.pageRulesCapture,
+            kind: BeeButtonKind.secondary,
+            onPressed: () => _capture(_seconds)),
+      ];
 
   Widget _field(String field, String title) {
     final selected = _selected(field);
@@ -489,9 +686,9 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
             selected['value'],
           ].join(' · ')
         : _fields[field] == null
-            ? (field == 'amount' ? l.pageRulesChoose : l.pageRulesUnbound)
+            ? (_required(field) ? l.pageRulesChoose : l.pageRulesUnbound)
             : _sample == null
-                ? (field == 'channel' ? _rule['channel'] : l.pageRulesBound)
+                ? l.pageRulesBound
                 : l.pageRulesMissing;
     return BeeMenuRow(
         key: ValueKey('field-$field'),
@@ -534,7 +731,9 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
           _category?['name'],
           _account?['name'],
         ].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
-        if (preview['safe'] != true)
+        if (preview['safe'] != true &&
+            !(preview['reason'] == 'channel' && _defaultAccount) &&
+            !(preview['reason'] == 'history' && _rule['page'] == 'detail'))
           _Hint(_issue(l, preview['reason']), warning: true),
       ] else if (preview != null)
         _Hint(
@@ -545,7 +744,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         BeeStatus(label: l.pageRulesVerified, tone: BeeTone.success)
       else if (_trial)
         _Hint(l.pageRulesVerifyHint)
-      else
+      else if (!_reviewOnly)
         _Hint(l.pageRulesReviewOnly),
     ], title: l.pageRulesPreview);
   }
@@ -559,7 +758,11 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
       child: AbsorbPointer(
           absorbing: _busy,
           child: _Scaffold(
-              title: widget.initial == null ? l.pageRulesAdd : l.pageRulesEdit,
+              title: widget.copy
+                  ? l.pageRulesCopy
+                  : widget.initial == null
+                      ? l.pageRulesAdd
+                      : l.pageRulesEdit,
               children: [
                 _captureCard(),
                 if (_hasReceipt && !_waiting) ...[
@@ -572,12 +775,41 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                         onChanged: (_) => setState(() => _dirty = true)),
                     BeeField(
                         label: l.pageRulesKeyword,
+                        key: const ValueKey('rules-keyword'),
                         controller: _keyword,
                         maxLength: 40,
                         onChanged: (_) => _change(() {})),
                     _Hint(l.pageRulesBindingsHint),
-                    for (final entry in _labels.entries)
+                    for (final entry in _labels.entries) ...[
                       _field(entry.key, entry.value),
+                      if (entry.key == 'channel' &&
+                          _fields['channel'] != null) ...[
+                        BeeField(
+                            key: const ValueKey('rules-channel'),
+                            label: l.pageRulesExpectedChannel,
+                            controller: _channelText,
+                            minLines: 1,
+                            maxLines: 2,
+                            textInputAction: TextInputAction.done,
+                            onChanged: (value) => _change(
+                                () => _setChannel(value, typing: true))),
+                        _Hint(
+                            _invalidChannel
+                                ? l.pageRulesChannelInvalid
+                                : l.pageRulesChannelHint,
+                            warning: _invalidChannel),
+                        if (_sampleChannel case final String channel)
+                          TextButton(
+                              key: const ValueKey('rules-use-sample-channel'),
+                              onPressed: () =>
+                                  _change(() => _setChannel(channel)),
+                              child: Text(l.pageRulesUseSampleChannel)),
+                      ],
+                      if (entry.key == 'amount' &&
+                          _selected('amount') != null &&
+                          !_paid)
+                        _Hint(l.pageRulesCheckAmount, warning: true),
+                    ],
                   ], title: l.pageRulesBindings),
                   _Group([
                     if (_ledgers.isEmpty)
@@ -588,13 +820,32 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                           ruleRows(_ledger!['categories'])),
                       _target('account', l.importFieldAccount,
                           ruleRows(_ledger!['accounts'])),
-                      _Hint([
-                        if (_rule['channel'] != '') _rule['channel'],
-                        l.pageRulesAccountHint
-                      ].join(' · ')),
+                      if (_account != null)
+                        BeeToggleRow(
+                            key: const ValueKey('rules-default-account'),
+                            title: l.pageRulesDefaultAccount,
+                            subtitle: l.pageRulesDefaultAccountHint,
+                            value: _defaultAccount,
+                            onChanged: (enabled) => _change(() {
+                                  if (enabled) {
+                                    _rule['defaultAccount'] = true;
+                                    if (_rule['mode'] == 'auto') {
+                                      _rule['mode'] = 'notify';
+                                    }
+                                  } else {
+                                    _rule.remove('defaultAccount');
+                                  }
+                                })),
+                      if (!_defaultAccount && _hasChannel && _account != null)
+                        _Hint(l.pageRulesMappedAccount(
+                            _rule['channel'], _account!['name']))
+                      else if (!_defaultAccount)
+                        _Hint(_hasChannel
+                            ? '${_rule['channel']} · ${l.pageRulesAccountHint}'
+                            : l.pageRulesNoChannel),
                     ],
                   ], title: l.pageRulesDestination),
-                  _previewCard(),
+                  if (_preview != null || !_reviewOnly) _previewCard(),
                   _Group([
                     BeeMenuRow(
                         title: l.pageRulesAction,
@@ -617,11 +868,13 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                               _rule['enabled'] = v;
                             })),
                   ]),
+                  if (_conflict) _Hint(l.pageRulesDuplicate, warning: true),
                   BeeButton(
                       key: const ValueKey('rules-save'),
                       label: l.commonSave,
                       onPressed: _save),
-                  if (widget.initial != null)
+                  if (_showFieldsFirst) _Group(_captureActions()),
+                  if (widget.initial != null && !widget.copy)
                     TextButton(
                         key: const ValueKey('rules-delete'),
                         onPressed: () => _save(delete: true),

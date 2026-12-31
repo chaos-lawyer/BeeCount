@@ -1,5 +1,7 @@
 package com.tntlikely.beecount.probe
 
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,20 +18,29 @@ class PageRulesService : PageProbeService() {
     private val recent = linkedMapOf<String, Long>()
     private var active = emptyList<RuleData>()
     private var waitingTile = false
+    private var waitingForOwner = false
     private var armed = false
-    private var probing = false
+    internal val tileActive get() = waitingForOwner || (armed && !waitingTile)
     private var sample: Receipt? = null
-    private var sampleApp = ""
+    private val picker by lazy { RulePicker(this) }
+    private var captureOwner: String? = null
+    private var pickedFields = emptyMap<String, String>()
+    private var returningFromPicker = false
     private var sampleTime = 0L
     private var deadline = 0L
     private var scheduled = false
     private val expire = Runnable {
-        if (armed) settings.issue("timeout")
-        clearCapture()
+        if (armed || waitingForOwner) settings.issue("timeout")
+        cancel()
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // An old diagnostics-only installation may still have the Android service enabled.
+        if (!rulesConsented) {
+            disableSelf()
+            return
+        }
         refreshRules()
         RuleRunner.recover(applicationContext)
     }
@@ -37,6 +48,7 @@ class PageRulesService : PageProbeService() {
     private var activeOwner: String? = null
     internal fun refreshRules(ownerOnly: Boolean = false) {
         if (ownerOnly && activeOwner == RuleRunner.owner) return
+        val resumeTile = ownerOnly && waitingForOwner && !locked() && rulesConsented
         activeOwner = RuleRunner.owner
         cancel()
         recent.clear()
@@ -44,29 +56,27 @@ class PageRulesService : PageProbeService() {
             it["enabled"] == true && it["owner"] == RuleRunner.owner
         } else emptyList()
         updateSubscription()
-    }
-
-    internal override fun manualProbeChanged(running: Boolean) {
-        probing = running
-        updateSubscription()
+        if (resumeTile && capture(0)) {
+            waitingTile = false
+            if (!readSample(0, true)) toast(R.string.rule_miss)
+        }
     }
 
     private fun updateSubscription() {
         val info = serviceInfo ?: return
         // Android can also apply the event package filter to getRootInActiveWindow.
         // Pause automatic delivery and allow either wallet during a manual sample.
-        val manual = armed || probing
-        val packages = if (manual) targets.keys else
+        val packages = if (armed) targets.keys else
             targets.filterValues { app -> active.any { it["app"] == app } }.keys
         info.packageNames = packages.toTypedArray()
-        info.eventTypes = if (manual || packages.isEmpty()) 0 else
+        info.eventTypes = if (armed || packages.isEmpty()) 0 else
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         info.notificationTimeout = 160
         serviceInfo = info
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || active.isEmpty() || !settings.enabled || armed || probing || sample != null ||
+        if (event == null || active.isEmpty() || !settings.enabled || armed || sample != null ||
             scheduled || locked()) return
         val app = targets[event.packageName?.toString()] ?: return
         if (active.none { it["app"] == app }) return
@@ -74,15 +84,15 @@ class PageRulesService : PageProbeService() {
         scheduled = true
         main.postDelayed({
             scheduled = false
-            if (armed || probing || sample != null || !settings.enabled || locked()) return@postDelayed
-            if (remainingMs > 0) {
-                main.postDelayed({ if (remainingMs == 0L) observe(app) }, 400)
+            if (armed || sample != null || !settings.enabled || locked()) return@postDelayed
+            if (sampling) {
+                main.postDelayed({ if (!sampling) observe(app) }, 400)
             } else observe(app)
         }, 390)
     }
 
     private fun observe(expected: String) {
-        if (armed || probing || sample != null || !settings.enabled || locked()) return
+        if (armed || sample != null || !settings.enabled || locked()) return
         val rules = active
         val inspect: (String, List<ProbeNode>) -> RuleData = { app, nodes ->
             if (expected != app) emptyMap() else RuleMatcher.match(nodes, app, rules,
@@ -120,7 +130,9 @@ class PageRulesService : PageProbeService() {
 
     internal fun capture(seconds: Int): Boolean {
         if (!rulesConsented || locked() || seconds !in listOf(0, 5, 10, 20, 30)) return false
+        val owner = RuleRunner.owner?.takeIf { it.isNotBlank() } ?: return false
         cancel()
+        captureOwner = owner
         armed = true
         updateSubscription()
         settings.issue("")
@@ -132,71 +144,168 @@ class PageRulesService : PageProbeService() {
         return readSample(seconds * 1000L, false)
     }
 
-    internal override fun handleRuleTile(): Boolean {
+    internal fun handleRuleTile(): Boolean {
         if (!rulesConsented) return false
-        if (waitingTile) {
-            waitingTile = false
-            toast(if (readSample(850, true)) R.string.probe_collapse else R.string.rule_miss)
-            return true
-        }
-        if (armed) {
+        if (tileActive) {
             cancel()
-            toast(R.string.probe_cancel)
+            toast(R.string.rule_capture_cancel)
             return true
         }
-        if (ProbeReports(this).consented) return false
-        // A direct tile press without an editor is a manual run of enabled rules.
-        if (active.isEmpty() || !settings.enabled || sample != null) {
+        // The system can recreate only the accessibility service. Resolve
+        // the local session on demand, even if no automatic rules are enabled.
+        // Do not retain or read a wallet page before the owner is known.
+        if (RuleRunner.owner == null) {
+            cancel()
+            waitingForOwner = true
+            armExpiry(15000)
+            toast(R.string.rule_capture_collapse)
+            RuleRunner.recover(applicationContext, forPicker = true)
+            return true
+        }
+        // A direct tile press starts a picker even before the first rule exists.
+        if (!waitingTile && !capture(0)) {
             toast(R.string.rule_setup)
             return true
         }
-        val rules = active
-        if (remainingMs > 0) super.cancel()
-        val started = sampleOnce(850, true, { app, nodes ->
-            RuleMatcher.match(nodes, app, rules, System.currentTimeMillis()).orEmpty()
-        }) {
-            if (rules === active && settings.enabled && it.containsKey("ruleId")) handle(it)
-            else toast(R.string.rule_miss)
-        }
-        toast(if (started) R.string.probe_collapse else R.string.rule_miss)
+        waitingTile = false
+        toast(if (readSample(850, true)) R.string.rule_capture_collapse else R.string.rule_miss)
         return true
+    }
+
+    private fun parseSample(app: String, nodes: List<ProbeNode>): RuleData {
+        var issue = "empty"
+        val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = true) { issue = it }
+        return when {
+            receipt == null -> mapOf("status" to issue)
+            receipt.amountError.isNotEmpty() -> mapOf("status" to receipt.amountError)
+            receipt.fields.none { it.field == "amount" } -> mapOf("status" to "amount")
+            else -> mapOf("receipt" to receipt)
+        }
     }
 
     private fun readSample(delay: Long, tile: Boolean): Boolean {
         armExpiry(delay + 15000)
-        val started = sampleOnce(delay, tile, { app, nodes ->
-            val receipt = ReceiptParser.parse(nodes, app)
-            if (receipt == null || RuleMatcher.captureReceipt(receipt, app, System.currentTimeMillis()) == null)
-                mapOf("status" to if (ProbeAnalyzer.analyze(nodes)["page"] == "blocked") "blocked" else "empty")
-            else mapOf("receipt" to receipt, "app" to app)
-        }) { result ->
-            if (!armed) return@sampleOnce
-            clearCapture()
+        val started = sampleOnce(delay, tile, ::parseSample) { result ->
+            if (!canCapture()) return@sampleOnce
             val receipt = result["receipt"] as? Receipt
-            if (receipt == null) {
-                settings.issue(when (result["status"]) {
-                    "blocked" -> "blocked"
-                    "timeout" -> "timeout"
-                    else -> "empty"
-                })
-                toast(R.string.rule_miss)
-            } else {
-                sample = receipt
-                sampleTime = System.currentTimeMillis()
-                sampleApp = result.getValue("app").toString()
-                armExpiry(300000)
-                toast(R.string.rule_captured)
+            when {
+                receipt == null -> reject(result["status"] as? String)
+                tile -> showPicker(receipt)
+                else -> accept(receipt, emptyMap())
             }
         }
         if (!started) clearCapture()
         return started
     }
 
+    private fun canCapture(): Boolean {
+        if (!armed) return false
+        if (rulesConsented && captureOwner == RuleRunner.owner && !locked()) return true
+        cancel()
+        return false
+    }
+
+    private fun reject(status: String?) {
+        clearCapture()
+        // Only fixed error codes leave the temporary sample.
+        settings.issue(when (status) {
+            "blocked", "timeout", "unsupported", "truncated", "unknownPage", "changed",
+            "amount", "ambiguous", "currency", "missingTime", "error", "picker" -> status
+            else -> "empty"
+        })
+        toast(R.string.rule_miss)
+    }
+
+    private fun accept(receipt: Receipt, picked: Map<String, String>) {
+        val owner = captureOwner
+        clearCapture()
+        captureOwner = owner
+        sample = receipt
+        sampleTime = System.currentTimeMillis()
+        pickedFields = picked.toMap()
+        returningFromPicker = picked.isNotEmpty()
+        armExpiry(300000)
+        toast(if (returningFromPicker) R.string.rule_picked else R.string.rule_captured)
+    }
+
+    internal fun consumePickerReturn(): Boolean {
+        checkExpiry()
+        val pending = returningFromPicker
+        returningFromPicker = false
+        return pending
+    }
+
+    private fun showPicker(receipt: Receipt) {
+        val window = receipt.fields.firstNotNullOfOrNull { it.bounds?.window }
+        if (window == null || !sameWindow(receipt.app, window)) return reject("changed")
+        val bounds = receipt.fields.mapNotNull { field ->
+            field.bounds?.let { field.selector to Rect(it.left, it.top, it.right, it.bottom) }
+        }.groupBy({ it.first }, { it.second })
+        val monitor = object : Runnable {
+            override fun run() {
+                if (!picker.showing || !canCapture()) return
+                if (!sameWindow(receipt.app, window)) return cancel()
+                main.postDelayed(this, 450)
+            }
+        }
+        armExpiry(120000)
+        if (!picker.show(receipt, bounds, onDone = { picked ->
+                // The overlay must never dispatch the touch to the wallet. After
+                // dismissing it, check the foreground and typed values again.
+                if (canCapture()) confirmPick(receipt, window, picked.toMap())
+            }, onCancel = { cancel() })) {
+            reject("picker")
+            return
+        }
+        main.postDelayed(monitor, 450)
+    }
+
+    private fun confirmPick(receipt: Receipt, window: Int, picked: Map<String, String>) {
+        if (!sameWindow(receipt.app, window) || !RuleMatcher.validPick(receipt, picked)) {
+            return reject("changed")
+        }
+        armExpiry(10000)
+        val started = sampleOnce(90, false, ::parseSample) { result ->
+            if (!canCapture()) return@sampleOnce
+            val check = result["receipt"] as? Receipt
+            if (check == null || !sameWindow(receipt.app, window) ||
+                RuleMatcher.captureReceipt(check, receipt.app, 0L) !=
+                RuleMatcher.captureReceipt(receipt, receipt.app, 0L)) {
+                reject("changed")
+            } else {
+                // The verification pass has no screen bounds. Keep only typed
+                // fields in memory until the user returns to the rule editor.
+                accept(check, picked)
+            }
+        }
+        if (!started) reject("changed")
+    }
+
+    private fun sameWindow(app: String, window: Int): Boolean = runCatching {
+        if (locked()) return false
+        val root = if (android.os.Build.VERSION.SDK_INT >= 33) getRootInActiveWindow(0) else rootInActiveWindow
+        if (root == null) return false
+        try {
+            root.windowId == window && targets[root.packageName?.toString()] == app
+        } finally {
+            @Suppress("DEPRECATION")
+            if (android.os.Build.VERSION.SDK_INT < 33) root.recycle()
+        }
+    }.getOrDefault(false)
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (picker.showing) cancel()
+    }
+
     internal fun state(out: JSONObject) {
         checkExpiry()
         out.put("capturing", armed)
         sample?.let { receipt ->
-            RuleMatcher.captureReceipt(receipt, sampleApp, sampleTime)?.let { out.put("sample", JSONObject(it)) }
+            val data = RuleMatcher.captureReceipt(receipt, receipt.app, sampleTime) ?: return
+            val json = JSONObject(data)
+            if (pickedFields.isNotEmpty()) json.put("pickedFields", JSONObject(pickedFields))
+            out.put("sample", json)
         }
     }
 
@@ -204,12 +313,15 @@ class PageRulesService : PageProbeService() {
         checkExpiry()
         val receipt = sample ?: return "{}"
         val trial = rule + mapOf("enabled" to true, "id" to "preview")
-        val data = RuleMatcher.matchReceipt(receipt, sampleApp, listOf(trial), sampleTime) ?: return "{}"
+        val data = RuleMatcher.matchReceipt(receipt, receipt.app, listOf(trial), sampleTime) ?: return "{}"
         return JSONObject(data).toString()
     }
 
     private fun checkExpiry() {
-        if (deadline > 0 && SystemClock.elapsedRealtime() >= deadline) expire.run()
+        if (deadline == 0L) return
+        if (locked() || !rulesConsented || captureOwner != RuleRunner.owner) {
+            cancel()
+        } else if (SystemClock.elapsedRealtime() >= deadline) expire.run()
     }
 
     private fun armExpiry(duration: Long) {
@@ -220,13 +332,17 @@ class PageRulesService : PageProbeService() {
 
     private fun clearCapture() {
         main.removeCallbacks(expire)
+        waitingForOwner = false
         if (armed) {
             armed = false
             updateSubscription()
         }
         waitingTile = false
         sample = null
-        sampleApp = ""
+        picker.dismiss()
+        pickedFields = emptyMap()
+        returningFromPicker = false
+        captureOwner = null
         sampleTime = 0L
         deadline = 0L
     }

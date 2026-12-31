@@ -92,6 +92,216 @@ void main() {
         if (edits != null) 'edits': edits,
       });
 
+  Future<int> selectAccount(String name, {String? channel}) async {
+    final id = await repo.createAccount(ledgerId: ledgerId, name: name);
+    final options = await service.handle({'op': 'options'});
+    final ledger = (options['ledgers'] as List).single as Map;
+    final account =
+        (ledger['accounts'] as List).singleWhere((a) => a['id'] == id);
+    rule.addAll({
+      if (channel == null) 'defaultAccount': true else 'channel': channel,
+      'accountId': id,
+      'accountKey': account['key'],
+    });
+    return id;
+  }
+
+  Future<int> selectDefaultAccount() => selectAccount('工商银行');
+
+  test('页面的中国银行映射到中行卡，改名后继续按稳定标识入账，不使用同名账户', () async {
+    final bank = await selectAccount('中行卡', channel: '中国银行');
+    await repo.createAccount(ledgerId: ledgerId, name: '中国银行');
+    final first = await service.handle(bill({
+      'channel': '中国银行',
+      'mode': 'popup',
+    }));
+    expect(first['account'], '中行卡');
+    expect(first['choices']['accountId'], bank);
+    expect((await action('confirm', first))['status'], 'booked');
+    await repo.updateAccount(bank, name: '中行工资卡');
+    await repo.createAccount(ledgerId: ledgerId, name: '中行卡');
+    final next = await service.handle(bill({
+      'channel': '中国银行',
+      'orderHash': 'b' * 64,
+      'amountCents': 450,
+    }));
+    expect(next['status'], 'booked');
+    expect(next['account'], '中行工资卡');
+    expect((await booked()).map((tx) => tx.accountId), [bank, bank]);
+  });
+
+  test('支付方式映射遇到其他银行、近似文本、本地账户名或空值均不套用', () async {
+    await selectAccount('中行卡', channel: '中国银行');
+    var n = 0;
+    for (final channel in ['工商银行', '中国银行(1234)', '中行卡', '', null]) {
+      n++;
+      final result = await service.handle(bill({
+        'channel': channel,
+        'amountCents': 500 + n,
+        'orderHash': '$n' * 64,
+      }));
+      expect(result['status'], 'pending');
+      expect(result['account'], isEmpty);
+      expect(result['canConfirm'], isFalse);
+      expect((await action('reviewed', result))['reason'], 'mapping');
+    }
+    expect(await booked(), isEmpty);
+  });
+
+  test('未指定默认账户也未做映射时留空，保留草稿供后续编辑选择', () async {
+    rule.addAll({'accountId': 0, 'accountKey': '', 'channel': '中国银行'});
+    await repo.createAccount(ledgerId: ledgerId, name: '中国银行');
+    final result = await service.handle(bill({'channel': '中国银行'}));
+    expect(result['status'], 'pending');
+    expect(result['account'], isEmpty);
+    expect(result['canConfirm'], isFalse);
+    expect((await action('confirm', result))['status'], 'pending');
+    expect((await action('beginEdit', result))['status'], 'editing');
+    final draft = await db.select(db.aiRecognitionDrafts).getSingle();
+    expect(draft.accountId, isNull);
+    expect(draft.accountName, isNull);
+    expect(draft.categoryId, categoryId);
+    expect(draft.warnings, contains(AiDraftWarning.missingAccount));
+    await action('endEdit', result);
+    expect((await action('get', result))['status'], 'pending');
+    expect(await booked(), isEmpty);
+  });
+
+  test('指定账户即使渠道吻合也只生成待核对草稿，批量确认跳过，单笔确认只生效一次', () async {
+    final bank = await selectDefaultAccount();
+    final result = await service.handle(bill());
+    expect(result['status'], 'pending');
+    expect(result['account'], '工商银行');
+    expect(result['canConfirm'], isTrue);
+    expect(result['reason'], 'review');
+    expect((await action('get', result))['canConfirm'], isTrue);
+    final queue = container.read(aiTaskQueueServiceProvider);
+    expect(await queue.confirmAllPending(), (confirmed: 0, skipped: 1));
+    expect(await booked(), isEmpty);
+    expect((await action('confirm', result))['status'], 'booked');
+    expect((await action('confirm', result))['status'], 'skipped');
+    expect((await service.handle(bill()))['status'], 'duplicate');
+    expect((await booked()).single.accountId, bank);
+  });
+
+  test('缺少渠道或渠道不匹配时弹窗预选指定账户，允许用户修改并确认', () async {
+    final bank = await selectDefaultAccount();
+    rule['channel'] = '';
+    for (final channel in ['', '其他银行']) {
+      final result = await service.handle(bill({
+        'mode': 'popup',
+        'channel': channel,
+        'safe': false,
+        'reason': 'channel',
+        'orderHash': (channel.isEmpty ? 'a' : 'b') * 64,
+        'amountCents': channel.isEmpty ? 2800 : 2900,
+      }));
+      expect(result['status'], 'pending');
+      expect(result['canConfirm'], isTrue);
+      expect(result['choices']['accountId'], bank);
+      expect(result['account'], '工商银行');
+      final selected = channel.isEmpty ? bank : accountId;
+      final response = await action('confirm', result, {
+        'accountId': selected,
+        'categoryId': categoryId,
+        'note': '核对后保存',
+      });
+      expect(response['status'], 'booked');
+      final tx = await repo.getTransactionById(response['transactionId']);
+      expect(tx!.accountId, selected);
+      expect(tx.note, '核对后保存');
+    }
+    expect(await booked(), hasLength(2));
+  });
+
+  test('无标题详情带入指定账户，仅任务中心逐笔核对可入账', () async {
+    final bank = await selectDefaultAccount();
+    rule.addAll({'page': 'detail', 'inferredDetail': true, 'channel': ''});
+    final result = await service.handle(bill({
+      'page': 'detail',
+      'channel': '',
+      'safe': false,
+      'reason': 'history',
+      'mode': 'popup',
+      'orderHash': '',
+    }));
+    expect(result['account'], '工商银行');
+    expect(result['canConfirm'], isFalse);
+    expect(result.containsKey('choices'), isFalse);
+    expect((await action('confirm', result))['status'], 'pending');
+    expect(await booked(), isEmpty);
+    final queue = container.read(aiTaskQueueServiceProvider);
+    expect(await queue.confirmDraft(result['taskId']), isNotNull);
+    expect((await booked()).single.accountId, bank);
+  });
+
+  test('指定账户不绕过用户、账本、时效、重复和弹窗修订检查', () async {
+    final bank = await selectDefaultAccount();
+    for (final extra in [
+      {
+        'rule': {...rule, 'owner': 'other'}
+      },
+      {
+        'rule': {...rule, 'ledgerKey': 'other'}
+      },
+      {
+        'rule': {...rule, 'defaultAccount': 'true'}
+      },
+      {'capturedAt': stamp - 3600000},
+      {'occurredAt': stamp - 3600000},
+    ]) {
+      expect((await service.handle(bill(extra)))['status'], 'skipped');
+    }
+    final first = await service.handle(bill({'mode': 'popup'}));
+    await repo.createAccount(ledgerId: ledgerId, name: '新增账户');
+    expect(
+        (await action('confirm', first,
+            {'accountId': bank, 'categoryId': categoryId}))['reason'],
+        'changed');
+    final second = await service.handle(bill({'orderHash': 'b' * 64}));
+    expect(second['reason'], 'duplicate');
+    expect((await action('get', second))['canConfirm'], isFalse);
+    expect((await action('confirm', first))['reason'], 'duplicate');
+    expect((await action('get', first))['canConfirm'], isFalse);
+    expect(await booked(), isEmpty);
+  });
+
+  test('指定账户失效、隐藏、异币或缺失分类时拒绝确认，不回退到其他账户', () async {
+    final bank = await selectDefaultAccount();
+    final pending = await service.handle(bill());
+    await (db.update(db.accounts)..where((a) => a.id.equals(bank)))
+        .write(const AccountsCompanion(hidden: Value(true)));
+    expect((await action('confirm', pending))['reason'], 'mapping');
+    expect((await action('reviewed', pending))['reason'], 'mapping');
+    final hidden =
+        await service.handle(bill({'orderHash': 'b' * 64, 'amountCents': 1}));
+    expect(hidden['account'], isEmpty);
+    await (db.update(db.accounts)..where((a) => a.id.equals(bank))).write(
+        const AccountsCompanion(hidden: Value(false), currency: Value('USD')));
+    final usd =
+        await service.handle(bill({'orderHash': 'c' * 64, 'amountCents': 2}));
+    expect(usd['account'], isEmpty);
+    await (db.update(db.accounts)..where((a) => a.id.equals(bank)))
+        .write(const AccountsCompanion(currency: Value('CNY')));
+    final stale = await service.handle(bill({
+      'rule': {...rule, 'accountId': accountId},
+      'orderHash': 'd' * 64,
+      'amountCents': 3,
+    }));
+    expect(stale['account'], isEmpty);
+    final noCategory = await service.handle(bill({
+      'rule': {...rule, 'categoryKey': 'bad'},
+      'orderHash': 'e' * 64,
+      'amountCents': 4,
+    }));
+    for (final result in [hidden, usd, stale, noCategory]) {
+      expect(result['reason'], 'mapping');
+      expect(result['canConfirm'], isFalse);
+      expect((await action('reviewed', result))['reason'], 'mapping');
+    }
+    expect(await booked(), isEmpty);
+  });
+
   test('同一笔成功页、详情页和并发触发只写一次，撤销保留去重历史', () async {
     final answers =
         await Future.wait([service.handle(bill()), service.handle(bill())]);

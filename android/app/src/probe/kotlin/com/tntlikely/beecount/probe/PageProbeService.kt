@@ -6,20 +6,18 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.tntlikely.beecount.R
 import java.util.concurrent.Executors
 
-/** A bounded reader shared by the manual probe and the opted-in rules variant. */
-open class PageProbeService : AccessibilityService() {
+/** Bounded active-window reader for the sole registered service, PageRulesService. */
+abstract class PageProbeService : AccessibilityService() {
     companion object {
         internal var connected: PageProbeService? = null
             private set
@@ -32,7 +30,6 @@ open class PageProbeService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val reports by lazy { ProbeReports(this) }
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) cancel()
@@ -40,17 +37,15 @@ open class PageProbeService : AccessibilityService() {
     }
     private var registered = false
 
-    internal open val rulesConsented get() = false
-    internal open fun manualProbeChanged(running: Boolean) = Unit
-    internal open fun handleRuleTile() = false
+    internal abstract val rulesConsented: Boolean
     private class Request(
-        val trigger: String, val due: Long, val expires: Long,
-        val analyze: ((String, List<ProbeNode>) -> Map<String, Any>)? = null,
-        val complete: ((Map<String, Any>) -> Unit)? = null
+        val fromTile: Boolean,
+        val expires: Long,
+        val analyze: (String, List<ProbeNode>) -> Map<String, Any>,
+        val complete: (Map<String, Any>) -> Unit,
     )
     @Volatile private var pending: Request? = null
-    internal val remainingMs: Long
-        get() = pending?.let { (it.due - SystemClock.elapsedRealtime()).coerceAtLeast(1) } ?: 0
+    protected val sampling: Boolean get() = pending != null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -64,7 +59,6 @@ open class PageProbeService : AccessibilityService() {
         connected = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = cancel()
 
     private fun detach() {
@@ -91,22 +85,8 @@ open class PageProbeService : AccessibilityService() {
         !getSystemService(PowerManager::class.java).isInteractive
 
     internal open fun cancel() {
-        if (pending?.let { it.analyze == null } == true) manualProbeChanged(false)
         pending = null
         handler.removeCallbacksAndMessages(null)
-    }
-
-    internal fun start(seconds: Int? = null): Boolean {
-        if (connected !== this || !reports.consented || locked() || pending != null) return false
-        if (seconds != null && seconds !in 5..60) return false
-        val now = SystemClock.elapsedRealtime()
-        val delay = seconds?.times(1000L) ?: 850L
-        val request = Request(if (seconds == null) "tile" else "timer", now + delay,
-            if (seconds == null) now + 10000L else now + delay + 2000L)
-        pending = request
-        manualProbeChanged(true)
-        schedule(request, delay)
-        return true
     }
 
     internal fun sampleOnce(
@@ -116,8 +96,7 @@ open class PageProbeService : AccessibilityService() {
     ): Boolean {
         if (connected !== this || !rulesConsented || locked() || pending != null) return false
         val due = SystemClock.elapsedRealtime() + delay
-        val request = Request(if (fromTile) "tile" else "rule", due,
-            due + if (fromTile) 9000L else 2000L, analyze, complete)
+        val request = Request(fromTile, due + if (fromTile) 9000L else 2000L, analyze, complete)
         pending = request
         schedule(request, delay)
         return true
@@ -131,7 +110,7 @@ open class PageProbeService : AccessibilityService() {
                 val result = try {
                     inspect(request)
                 } catch (_: Exception) {
-                    // Neither accessibility exceptions nor their messages belong in the log/report.
+                    // Never expose accessibility exceptions or their messages.
                     mapOf("status" to "error")
                 }
                 handler.post {
@@ -141,20 +120,7 @@ open class PageProbeService : AccessibilityService() {
                         return@post
                     }
                     pending = null
-                    if (request.complete != null) {
-                        if (rulesConsented && !locked()) request.complete.invoke(result)
-                        return@post
-                    }
-                    manualProbeChanged(false)
-                    if (!reports.consented) return@post
-                    val saved = runCatching {
-                        reports.add(mapOf(
-                            "trigger" to request.trigger, "capturedAt" to System.currentTimeMillis(),
-                            "sdk" to Build.VERSION.SDK_INT, "app" to "unknown", "truncated" to false
-                        ) + result)
-                    }.isSuccess
-                    Toast.makeText(this, if (saved && result["status"] == "ok") R.string.probe_done
-                        else R.string.probe_failed, Toast.LENGTH_SHORT).show()
+                    if (rulesConsented && !locked()) request.complete(result)
                 }
             }
         }, delay)
@@ -167,11 +133,11 @@ open class PageProbeService : AccessibilityService() {
         if (now >= request.expires) return mapOf("status" to "timeout")
         if (locked()) return mapOf("status" to "locked")
         val root = activeRoot()
-        if (root == null) return if (request.trigger == "tile") null else mapOf("status" to "unsupported")
+        if (root == null) return if (request.fromTile) null else mapOf("status" to "unsupported")
         try {
             val pkg = root.packageName?.toString()
             val app = targets[pkg] ?: return when {
-                request.trigger == "tile" && (pkg == null || pkg == "android" ||
+                request.fromTile && (pkg == null || pkg == "android" ||
                     pkg == "com.android.systemui" || pkg == "com.miui.systemui" ||
                     pkg == "com.huawei.android.systemui") -> null
                 else -> mapOf("status" to "unsupported")
@@ -189,22 +155,9 @@ open class PageProbeService : AccessibilityService() {
             } finally {
                 end?.release()
             }
-            if (request.analyze != null) {
-                if (sample.truncated) return mapOf("status" to "truncated")
-                if (sample.nodes.any { it.sensitive }) return mapOf("status" to "blocked")
-                return request.analyze.invoke(app, sample.nodes)
-            }
-            val diagnostics = ProbeAnalyzer.analyze(sample.nodes)
-            val version = runCatching {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(pkg, 0).versionName?.takeIf {
-                    it.matches(Regex("[0-9.]{1,32}"))
-                }
-            }.getOrNull().orEmpty()
-            return diagnostics + mapOf(
-                "app" to app, "version" to version, "truncated" to sample.truncated,
-                "status" to if (diagnostics["page"] == "blocked") "blocked" else "ok"
-            )
+            if (sample.truncated) return mapOf("status" to "truncated")
+            if (sample.nodes.any { it.sensitive }) return mapOf("status" to "blocked")
+            return request.analyze(app, sample.nodes)
         } finally {
             root.release()
         }
@@ -254,7 +207,12 @@ open class PageProbeService : AccessibilityService() {
                 text = if (canRead) limit(n.text) else null,
                 description = if (canRead) limit(n.contentDescription) else null,
                 className = type, hasId = !n.viewIdResourceName.isNullOrBlank(),
-                resourceId = if (request.analyze != null) n.viewIdResourceName else null
+                resourceId = n.viewIdResourceName,
+                bounds = if (canRead && request.fromTile) {
+                    val rect = Rect()
+                    n.getBoundsInScreen(rect)
+                    if (rect.isEmpty) null else FieldBounds(window, rect.left, rect.top, rect.right, rect.bottom)
+                } else null,
             ))
             for (i in 0 until n.childCount) {
                 if (stop()) break

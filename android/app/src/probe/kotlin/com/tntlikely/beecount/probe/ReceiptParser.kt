@@ -16,6 +16,7 @@ internal class ReceiptField(
     val orderHash: String = "",
     val explicitCurrency: Boolean = false,
     val paid: Boolean = false,
+    val bounds: FieldBounds? = null,
 )
 
 internal class Receipt(
@@ -24,6 +25,7 @@ internal class Receipt(
     val success: Boolean,
     val fields: List<ReceiptField>,
     val amountError: String,
+    val inferredDetail: Boolean = false,
 )
 
 internal fun ruleDigest(vararg parts: String): String {
@@ -93,13 +95,28 @@ internal object ReceiptParser {
     private val dateOnly = Regex("""\d{4}-\d{1,2}-\d{1,2}""")
     private val masked = Regex("""[*＊•●…]|\.{3,}|[xX]{3,}""")
     private val digits = Regex("""\d{6,}""")
+    // Some wallet WebViews expose just a bank name, without the payment label.
+    // Never offer arbitrary strings or full card numbers as account identifiers.
+    private val bank = Regex(
+        """(?:[\u4e00-\u9fff]{2,14}银行|(?i:BOC|ICBC|CCB|ABC|CMB|PSBC|BOCOM|CITIC|SPDB|CIB|CMBC|CEB))""" +
+            """(?:\s*(?:储蓄卡|借记卡|信用卡|贷记卡))?(?:\s*(?:\(\d{4}\)|（\d{4}）|尾号\s*\d{4}))?""",
+    )
     private val invisible = Regex("""[\u200b-\u200f\ufeff]""")
     private val spaces = Regex("""[\t \u00a0\u3000]+""")
     private val notValues = setOf("复制", "详情", "返回", "完成", "查看", "展开", "关闭", "更多", "查看详情", "未知", "其他")
     private fun clean(raw: String?) = raw.orEmpty().replace(invisible, "").replace(spaces, " ").trim()
     private fun String.slot() = trim { it.isWhitespace() || it in ":：,，;；|、" }
 
-    fun parse(nodes: List<ProbeNode>, app: String): Receipt? {
+    fun parse(
+        nodes: List<ProbeNode>,
+        app: String,
+        allowInferredDetail: Boolean = false,
+        onIssue: (String) -> Unit = {},
+    ): Receipt? {
+        fun reject(issue: String): Receipt? {
+            onIssue(issue)
+            return null
+        }
         if (app !in setOf("wechat", "alipay") || nodes.size !in 1..501) return null
         var size = 0
         var success = false
@@ -107,12 +124,12 @@ internal object ReceiptParser {
         var nonCny = false
         var heading = ""
         for (node in nodes) {
-            if (node.sensitive) return null
+            if (node.sensitive) return reject("blocked")
             for (raw in listOfNotNull(node.text, node.description)) {
                 size += raw.length
-                if (raw.length > 4096 || size > 32768) return null
+                if (raw.length > 4096 || size > 32768) return reject("truncated")
                 val value = clean(raw)
-                if (excluded.containsMatchIn(value)) return null
+                if (excluded.containsMatchIn(value)) return reject("unknownPage")
                 if (node.className?.endsWith("EditText") == true) continue
                 val matched = status.find(value)
                 if (matched != null) success = true
@@ -123,26 +140,57 @@ internal object ReceiptParser {
                 }
             }
         }
-        if (!success && !isDetail) return null
-        // Also apply P0's whole-window sensitive/negative screen checks before extracting fields.
+        val inferred = !success && !isDetail
+        if (inferred && !allowInferredDetail) return null
+        // Run whole-window checks even when the wallet omitted its toolbar in the WebView.
         val diagnostic = ProbeAnalyzer.analyze(nodes)
-        if (diagnostic["page"] !in setOf("success", "detail")) return null
-        val page = if (isDetail) "detail" else "success"
-        val collector = Collector(app, page, heading)
+        when (diagnostic["page"]) {
+            "blocked" -> return reject("blocked")
+            "success", "detail" -> if (inferred) return reject("unknownPage")
+            "unknown" -> if (!inferred || diagnostic["web"] != true) return reject("unknownPage")
+            else -> return reject("unknownPage")
+        }
+
+        val page = if (isDetail || inferred) "detail" else "success"
+        val collector = Collector(app, page, if (inferred) "web-detail-v1" else heading, inferred)
         collector.read(nodes)
-        if (collector.fields.size > 48) return null
+        if (collector.fields.size > 48) return reject("truncated")
+        if (inferred) {
+            // A diagnostic hit can be a substring of a balance, list, or promotion.
+            // Require a single typed amount and one timestamp, never the reported
+            // count, a manual page label or a numeric node position alone.
+            if (nonCny) return reject("currency")
+            val counts = diagnostic["counts"] as Map<*, *>
+            val prices = (counts["paid"] as Int) + (counts["amount"] as Int)
+            val amounts = collector.fields.filter { it.field == "amount" }
+            val times = collector.fields.filter { it.field == "time" }
+            if (prices > 1 || amounts.size > 1 || times.size > 1) return reject("ambiguous")
+            if (prices != 1 || amounts.size != 1 || collector.amountError.isNotEmpty()) return reject("amount")
+            if (times.singleOrNull()?.instant?.let { it > 0 } != true) return reject("missingTime")
+            if (collector.fields.count { it.field == "merchant" } > 1 ||
+                collector.fields.count { it.field == "order" } > 1) return reject("ambiguous")
+        }
         return Receipt(app, page, success, collector.fields.sortedByDescending { it.paid },
-            if (nonCny) "currency" else collector.amountError)
+            if (nonCny) "currency" else collector.amountError, inferred)
     }
 
-    private class Collector(val app: String, val page: String, val heading: String) {
+    private class Collector(
+        val app: String,
+        val page: String,
+        val heading: String,
+        val inferred: Boolean,
+    ) {
         val fields = mutableListOf<ReceiptField>()
         var amountError = ""
         private var nodeShape = ""
+        private var bounds: FieldBounds? = null
         private var start = 0
         private var mirrorEnd = 0
 
         fun read(nodes: List<ProbeNode>) {
+            // A WebView may expose one timestamp on both a group and its child.
+            // Do not collapse amounts or two independent transaction rows.
+            val parentTimes = mutableMapOf<Int, Long>()
             var previous = -1
             var pending: String? = null
             for ((i, node) in nodes.withIndex()) {
@@ -159,6 +207,7 @@ internal object ReceiptParser {
                 val adjacent = pending.takeIf { near }
                 pending = null
                 previous = i
+                bounds = node.bounds
                 nodeShape = ruleDigest(app, page, heading, node.resourceId.orEmpty(),
                     node.className.orEmpty(), parent?.resourceId.orEmpty(), parent?.className.orEmpty())
                 start = fields.size
@@ -171,6 +220,14 @@ internal object ReceiptParser {
                     val next = scan(value, source, label, resourceLabel(node.resourceId))
                     if (next != null) pending = next
                 }
+                if (inferred && fields.size > start) {
+                    val added = fields.subList(start, fields.size)
+                    val time = added.singleOrNull { it.field == "time" }
+                    if (time != null && time.instant > 0) {
+                        parentTimes[i] = time.instant
+                        if (parentTimes[node.parent] == time.instant) added.remove(time)
+                    }
+                }
                 if (pending != null && fields.size > start) {
                     val key = labels[pending]
                     if (fields.subList(start, fields.size).any {
@@ -179,6 +236,10 @@ internal object ReceiptParser {
                 }
                 if (fields.size > 48) return
             }
+            // Prefer labelled payment information. A standalone bank could also
+            // be the payee. Never infer a mapping when the page lists two banks.
+            val channels = fields.filter { it.field == "channel" }
+            if (channels.size > 1) fields.removeAll { it.field == "channel" && it.label.isEmpty() }
         }
 
         private fun scan(value: String, source: String, pending: String?, resourceLabel: String?): String? {
@@ -223,12 +284,14 @@ internal object ReceiptParser {
                     if (!partial && (!orderNumber.matches(value) || value.none(Char::isDigit) || dateOnly.matches(value))) return
                     if (value.length !in 8..96 || !value.takeLast(4).all { it.isLetterOrDigit() }) return
                     val hash = if (partial || kind == "localOrder") "" else ruleDigest("payment", app, value)
-                    ReceiptField("order", key("order"), label, "•••• " + value.takeLast(4), orderHash = hash)
+                    ReceiptField("order", key("order"), label, "•••• " + value.takeLast(4), orderHash = hash, bounds = bounds)
                 }
+                kind == null && bank.matches(value) ->
+                    ReceiptField("channel", key("channel"), "", value, bounds = bounds)
                 kind == "merchant" || kind == "channel" -> {
                     if (value.length > 72 || value.none(Char::isLetter) || digits.containsMatchIn(value) ||
                         value.any { it in "\n\r\u0000" } || status.containsMatchIn(value) || detail.containsMatchIn(value)) return
-                    ReceiptField(kind, key(kind), label, value)
+                    ReceiptField(kind, key(kind), label, value, bounds = bounds)
                 }
                 kind == "time" || (kind == null && date.matches(value)) -> {
                     val parts = date.matchEntire(value)?.groupValues ?: return
@@ -237,7 +300,7 @@ internal object ReceiptParser {
                             parts[5].toInt(), parts[6].toIntOrNull() ?: 0).atZone(ZoneId.systemDefault())
                             .toInstant().toEpochMilli()
                     }.getOrDefault(0)
-                    ReceiptField("time", key("time"), label, value, instant = instant)
+                    ReceiptField("time", key("time"), label, value, instant = instant, bounds = bounds)
                 }
                 else -> {
                     val parts = if (value.length <= 40) money.matchEntire(value)?.groupValues else null
@@ -254,7 +317,7 @@ internal object ReceiptParser {
                     }
                     ReceiptField("amount", key("amount"), label, amount.toPlainString(),
                         cents = amount.movePointRight(2).longValueExact(), explicitCurrency = explicit,
-                        paid = kind == "paid")
+                        paid = kind == "paid", bounds = bounds)
                 }
             }
             // Collapse mirrored properties of one control, never repeated slots within one property.

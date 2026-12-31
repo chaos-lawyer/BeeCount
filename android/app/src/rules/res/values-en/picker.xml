@@ -1,0 +1,19 @@
+<resources>
+    <string name="picker_title">Pick bill fields</string>
+    <string name="picker_cancel">Cancel</string>
+    <string name="picker_done">Done</string>
+    <string name="picker_move_up">↑ Move up</string>
+    <string name="picker_move_down">↓ Move down</string>
+    <string name="picker_clear">Clear</string>
+    <string name="picker_amount">Amount</string>
+    <string name="picker_merchant">Merchant</string>
+    <string name="picker_channel">Method</string>
+    <string name="picker_time">Time</string>
+    <string name="picker_order">Order ID</string>
+    <string name="picker_required">Required</string>
+    <string name="picker_optional">Optional</string>
+    <string name="picker_unavailable">None</string>
+    <string name="picker_hint">Tap a highlighted field for %1$s</string>
+    <string name="picker_selected">%1$s selected · %2$s</string>
+    <string name="picker_target">%1$s · %2$s</string>
+</resources>

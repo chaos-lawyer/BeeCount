@@ -58,7 +58,15 @@ internal class RuleSettings(context: Context) {
             require(r.getString("app") in setOf("wechat", "alipay"))
             require(r.getString("page") in setOf("detail", "success"))
             require(r.optString("mode", "inherit") in modes + "inherit")
-            require(r.getJSONObject("fields").optString("amount").isNotBlank())
+            val fields = r.getJSONObject("fields")
+            require(fields.optString("amount").isNotBlank())
+            if (r.optBoolean("inferredDetail")) {
+                require(r.getString("page") == "detail" && fields.optString("time").isNotBlank())
+            }
+            if (r.optBoolean("defaultAccount")) require(r.optInt("accountId") != 0)
+            if (r.optBoolean("inferredDetail") || r.optBoolean("defaultAccount")) {
+                require(!r.optBoolean("verified") && r.optString("mode") != "auto")
+            }
         }
         // A save from the active account must never drop another user's rules.
         val previous = entries()
