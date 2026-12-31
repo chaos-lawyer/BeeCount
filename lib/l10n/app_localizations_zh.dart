@@ -12733,6 +12733,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reimbursementBatchUnavailable => '请先升级云端服务再使用批量报销';
 
   @override
+  String get reimbursementBatchDue => '不含本笔时待收';
+
+  @override
+  String get reimbursementBatchEdit => '批量修改';
+
+  @override
+  String get reimbursementBatchKeepAccounts => '保留各笔原账户';
+
+  @override
+  String get reimbursementBatchKeepTimes => '保留各笔原时间';
+
+  @override
+  String get reimbursementBatchInferred => '这些旧记录按账户和到账时间合并。请核对每笔账单后再保存。';
+
+  @override
+  String get reimbursementBatchEditTitle => '修改报销到账';
+
+  @override
   String get reimbursementBatchEntry => '批量报销';
 
   @override
@@ -26353,6 +26371,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reimbursementBatchUnavailable => '請先升級雲端服務再使用批次報銷';
+
+  @override
+  String get reimbursementBatchDue => '不含本筆時待收';
+
+  @override
+  String get reimbursementBatchEdit => '批次修改';
+
+  @override
+  String get reimbursementBatchKeepAccounts => '保留各筆原帳戶';
+
+  @override
+  String get reimbursementBatchKeepTimes => '保留各筆原時間';
+
+  @override
+  String get reimbursementBatchInferred => '這些舊紀錄按帳戶和入帳時間合併。請核對每筆帳單後再儲存。';
+
+  @override
+  String get reimbursementBatchEditTitle => '修改報銷入帳';
 
   @override
   String get reimbursementBatchEntry => '批次報銷';

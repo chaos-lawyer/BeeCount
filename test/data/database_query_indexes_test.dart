@@ -24,6 +24,7 @@ const _queryIndexes = {
   'idx_budgets_ledger_type',
   'idx_transactions_ledger_happened_at',
   'idx_transactions_ledger_type',
+  'idx_transactions_reimbursement_batch',
   'idx_transactions_category_id',
   'idx_transactions_account_id',
   'idx_transactions_to_account_id',
@@ -103,6 +104,11 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
       'SELECT * FROM transactions WHERE ledger_id=7 ORDER BY happened_at DESC');
   expect(home, contains('idx_transactions_ledger_happened_at'));
   expect(home, isNot(contains('TEMP B-TREE')));
+  expect(
+      await plan(r"""SELECT * FROM transactions WHERE ledger_id=7
+          AND type = 'income' AND json_extract(financial_details_json, '$.settlement_kind') = 'reimbursement_receipt'
+          AND trim(json_extract(financial_details_json, '$.reimbursement_batch_id')) = 'batch'"""),
+      contains('idx_transactions_reimbursement_batch (ledger_id=? AND <expr>=?)'));
   final categoryUsage = await db.customSelect(
     'EXPLAIN QUERY PLAN $recordingCategoryUsageSql',
     variables: [Variable.withInt(7), Variable.withString('expense')],

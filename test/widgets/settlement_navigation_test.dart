@@ -188,6 +188,20 @@ void main() {
     await close(t);
   });
 
+  testWidgets('从单条到账详情打开整批编辑，返回时保留原账单入口', (t) async {
+    await open(t,
+        list: TransactionDetailControls(
+            transactionId: firstReceipt, ledgerId: 1));
+    await waitFor(t, find.text('批量修改'));
+    await t.tap(find.text('批量修改'));
+    await waitFor(t, find.text('修改报销到账'));
+    expect(find.textContaining('合计 ¥449.50'), findsOneWidget);
+    expect(find.textContaining('不含本笔时待收'), findsNWidgets(3));
+    await t.tap(find.byType(BackButton));
+    await waitFor(t, find.text('原垫付账单'));
+    await close(t);
+  });
+
   testWidgets(
       'batch center and receipt detail both provide access to the original',
       (t) async {

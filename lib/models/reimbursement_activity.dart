@@ -1,3 +1,4 @@
+import '../data/db.dart' show Transaction;
 import 'financial_amounts.dart';
 import 'home_transaction_preview.dart';
 import 'reimbursement_batch.dart';
@@ -9,9 +10,14 @@ typedef ReimbursementBalance = ({
   bool closed,
 });
 
+typedef ReimbursementEditEntry = ({
+  TransactionRowData row,
+  Transaction receipt,
+  int remainingMinor,
+});
+
 class ReimbursementActivity {
   ReimbursementActivity(this._rows) {
-    final receivedByOrigin = <String, int>{};
     final reimbursedByOrigin = <String, int>{};
     for (final row in _rows) {
       final details = FinancialDetails.fromStorage(row.t.financialDetailsJson);
@@ -30,7 +36,7 @@ class ReimbursementActivity {
             ifAbsent: () => _minor(row));
       }
       if (origin != null && details.settlementKind != null) {
-        receivedByOrigin.update(origin, (value) => value + _minor(row),
+        _receivedByOrigin.update(origin, (value) => value + _minor(row),
             ifAbsent: () => _minor(row));
       }
       if (row.t.type == 'expense' && details.reimbursable) {
@@ -39,7 +45,7 @@ class ReimbursementActivity {
     }
     for (final row in advances) {
       final details = FinancialDetails.fromStorage(row.t.financialDetailsJson);
-      final received = receivedByOrigin[row.t.syncId] ?? 0;
+      final received = _receivedByOrigin[row.t.syncId] ?? 0;
       final remaining = settleAmount(_minor(row), received).remaining;
       balances[row.t.id] = (
         received: reimbursedByOrigin[row.t.syncId] ?? 0,
@@ -52,6 +58,7 @@ class ReimbursementActivity {
   // Filtered transaction lists need the original and all of its receipts,
   // even when they cross a page, account, tag or month boundary.
   final List<TransactionRowData> _rows;
+  final _receivedByOrigin = <String, int>{};
   late final ReportingPostings postings =
       ReportingPostings(_rows.map((row) => row.t));
 
@@ -82,6 +89,40 @@ class ReimbursementActivity {
   late final batches = ReimbursementBatch.index(receipts.map((row) => row.t));
   static int _minor(TransactionRowData row) =>
       (row.t.amount.abs() * 100).round();
+
+  /// Recompute each suggestion without this receipt, including other batches
+  /// and refunds even when the original is already settled or overpaid.
+  List<ReimbursementEditEntry> batchEntries(ReimbursementBatch batch) {
+    final current = batches[batch.receipts.first.id];
+    if (current == null || current.receipts.length != batch.receipts.length) {
+      return const [];
+    }
+    final entries = <ReimbursementEditEntry>[];
+    final used = <String>{};
+    for (final receipt in batch.receipts) {
+      final origin = FinancialDetails.fromStorage(receipt.financialDetailsJson)
+          .originalTransactionId;
+      final row = origins[origin];
+      if (origin == null ||
+          !used.add(origin) ||
+          row == null ||
+          row.t.ledgerId != receipt.ledgerId ||
+          !balances.containsKey(row.t.id) ||
+          (receipt.syncId?.isEmpty ?? true) ||
+          batches[receipt.id] != current ||
+          receiptsById[receipt.id]?.t != receipt) {
+        return const [];
+      }
+      final others =
+          _receivedByOrigin[origin]! - (receipt.amount.abs() * 100).round();
+      entries.add((
+        row: row,
+        receipt: receipt,
+        remainingMinor: settleAmount(_minor(row), others).remaining,
+      ));
+    }
+    return List.unmodifiable(entries);
+  }
 
   static void _add(Map<String, double> totals, TransactionRowData row,
       double originalAmount, String ledgerCurrency) {

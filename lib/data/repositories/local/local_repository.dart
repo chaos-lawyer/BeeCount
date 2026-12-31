@@ -17,6 +17,7 @@ import '../../../utils/credit_card_statement.dart';
 import '../../../utils/format_money.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../models/financial_amounts.dart';
+import '../../../models/reimbursement_batch.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
 import '../base_repository.dart';

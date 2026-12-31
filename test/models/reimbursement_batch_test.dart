@@ -1,5 +1,6 @@
 import 'package:beecount/data/db.dart';
 import 'package:beecount/models/financial_amounts.dart';
+import 'package:beecount/models/reimbursement_activity.dart';
 import 'package:beecount/models/reimbursement_batch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -90,5 +91,67 @@ void main() {
     expect(index.keys, [1, 7]);
     expect(index[1]!.totalMinor, 58);
     expect(index[1], same(index[7]));
+  });
+
+  Transaction expense(int id) => Transaction(
+        id: -id,
+        ledgerId: 1,
+        type: 'expense',
+        syncId: 'expense-$id',
+        amount: 1.00,
+        happenedAt: DateTime(2026, 11),
+        excludeFromStats: false,
+        excludeFromBudget: false,
+        financialDetailsJson:
+            const FinancialDetails(reimbursable: true).toStorage(),
+      );
+
+  ReimbursementActivity activity(List<Transaction> transactions) =>
+      ReimbursementActivity([
+        for (final tx in transactions)
+          (t: tx, category: null, account: null, toAccount: null),
+      ]);
+
+  test(
+      'edit rows preserve the selected order and exclude only their own receipt',
+      () {
+    final receipts = [row(1, batch: 'trip'), row(2, batch: 'trip')];
+    final data = activity([
+      expense(1),
+      expense(2),
+      ...receipts,
+      row(3, origin: 'expense-1', kind: 'refund'),
+      row(4, origin: 'expense-1', batch: 'other'),
+      row(5, origin: 'expense-2', kind: 'refund').copyWith(amount: 1.50),
+    ]);
+    final reverse = ReimbursementBatch.index(receipts.reversed)[2]!;
+    final entries = data.batchEntries(reverse);
+    expect(entries.map((e) => e.row.t.id), [-2, -1]);
+    expect(entries.map((e) => e.receipt), receipts.reversed);
+    expect(entries.map((e) => e.remainingMinor), [0, 42]);
+    expect(reverse.batchId, 'trip');
+  });
+
+  test(
+      'missing origins, duplicate originals and clipped or stale groups cannot be edited',
+      () {
+    final receipts = [row(1, batch: 'trip'), row(2, batch: 'trip')];
+    final batch = ReimbursementBatch.index(receipts)[1]!;
+    expect(activity([expense(1), ...receipts]).batchEntries(batch), isEmpty);
+    final origins = [expense(1), expense(2), expense(3)];
+    expect(
+        activity([...origins, ...receipts, row(3, batch: 'trip')])
+            .batchEntries(batch),
+        isEmpty);
+    expect(
+        activity([
+          ...origins,
+          receipts.first,
+          receipts.last.copyWith(amount: 3.2)
+        ]).batchEntries(batch),
+        isEmpty);
+    final duplicate = activity(
+        [...origins, ...receipts, row(3, batch: 'trip', origin: 'expense-2')]);
+    expect(duplicate.batchEntries(duplicate.batches[1]!), isEmpty);
   });
 }

@@ -12813,6 +12813,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reimbursementBatchUnavailable => 'Update your cloud server to use batch reimbursements.';
 
   @override
+  String get reimbursementBatchDue => 'Due without this receipt';
+
+  @override
+  String get reimbursementBatchEdit => 'Edit batch';
+
+  @override
+  String get reimbursementBatchKeepAccounts => 'Keep original accounts';
+
+  @override
+  String get reimbursementBatchKeepTimes => 'Keep original times';
+
+  @override
+  String get reimbursementBatchInferred => 'These older receipts were grouped by account and time. Check each item before saving.';
+
+  @override
+  String get reimbursementBatchEditTitle => 'Edit reimbursements';
+
+  @override
   String get reimbursementBatchEntry => 'Batch reimbursement';
 
   @override

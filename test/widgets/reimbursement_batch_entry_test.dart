@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:beecount/pages/shared/selectors/account_selector.dart';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -168,6 +171,130 @@ void main() {
         hasLength(2));
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
+  });
+
+  testWidgets('从到账清单修改原批次的账户、日期、时间和分摊，保存后原地刷新', (t) async {
+    final newId = await repo.createAccount(ledgerId: 1, name: '备用卡');
+    await mount(t);
+    await choose(t);
+    await t.enterText(key('batch-amount-$first'), '90.00');
+    await t.pumpAndSettle();
+    await tap(t, key('batch-confirm'));
+    final batch = t
+        .widget<ReimbursementBatchTile>(find.byType(ReimbursementBatchTile))
+        .batch;
+    final before = batch.receipts;
+    expect(before, hasLength(2));
+    final previous = before.first.happenedAt.toLocal();
+    await tap(t, find.byType(ReimbursementBatchTile));
+    await tap(t, key('edit-reimbursement-batch'));
+    expect(find.text('修改报销到账'), findsOneWidget);
+    expect(field(t, first).controller!.text, '90.00');
+    expect(field(t, second).controller!.text, '18.00');
+    expect(
+        t
+            .widget<AccountSelector>(find.byType(AccountSelector))
+            .selectedAccountId,
+        before.first.accountId);
+    expect(
+        find.text(TimeOfDay.fromDateTime(previous)
+            .format(t.element(key('batch-time')))),
+        findsOneWidget);
+    expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNull);
+    await tap(t, find.text('备用卡'));
+    await tap(t, key('batch-date'));
+    Navigator.of(t.element(find.byType(DatePickerDialog)))
+        .pop(DateTime(2026, 8, 23));
+    await t.pumpAndSettle();
+    await tap(t, key('batch-time'));
+    Navigator.of(t.element(find.byType(TimePickerDialog)))
+        .pop(const TimeOfDay(hour: 13, minute: 46));
+    await t.pumpAndSettle();
+    await t.enterText(key('batch-amount-$second'), '');
+    await t.pumpAndSettle();
+    expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNull);
+    await t.enterText(key('batch-amount-$second'), '12.50');
+    await t.pumpAndSettle();
+    expect(find.textContaining('合计 ¥102.50'), findsOneWidget);
+    await tap(t, key('batch-confirm'));
+    expect(find.byType(ReimbursementBatchPage), findsOneWidget);
+    expect(find.text('¥102.50'), findsOneWidget);
+    final activity = ProviderScope.containerOf(
+            t.element(find.byType(ReimbursementBatchPage)),
+            listen: false)
+        .read(reimbursementActivityProvider(1))
+        .requireValue;
+    expect(activity.receipts, hasLength(2));
+    expect(activity.balances[first]!.remaining, 1050);
+    expect(activity.balances[second]!.remaining, 550);
+    for (final original in before) {
+      final row = (await repo.getTransactionById(original.id))!;
+      expect(row.syncId, original.syncId);
+      expect(row.financialDetailsJson, original.financialDetailsJson);
+      expect(row.accountId, newId);
+      expect(row.happenedAt.toLocal(), DateTime(2026, 8, 23, 13, 46));
+    }
+    expect((await remembered())?.name, '收款卡');
+    await tap(t, key('edit-reimbursement-batch'));
+    expect(field(t, second).controller!.text, '12.50');
+    expect(
+        t
+            .widget<AccountSelector>(find.byType(AccountSelector))
+            .selectedAccountId,
+        newId);
+    await t.enterText(key('batch-amount-$second'), '99');
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('¥102.50'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('修改金额保留各笔原有的不同账户和时间', (t) async {
+    final bank = await repo.createAccount(ledgerId: 1, name: '另一张卡');
+    for (final originalId in [first, second]) {
+      final original = (await repo.getTransactionById(originalId))!;
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'income',
+          amount: 10,
+          happenedAt: DateTime(2026, 12, originalId == first ? 23 : 24, 14, 13),
+          accountId: originalId == first ? bank : null,
+          financialDetailsJson: FinancialDetails(
+                  settlementKind: 'reimbursement_receipt',
+                  reimbursementBatchId: 'trip',
+                  originalTransactionId: original.syncId)
+              .toStorage());
+    }
+    await mount(t);
+    final container = ProviderScope.containerOf(
+        t.element(find.byType(ReimbursementPage)),
+        listen: false);
+    final batch = container
+        .read(reimbursementActivityProvider(1))
+        .requireValue
+        .batches
+        .values
+        .first;
+    unawaited(Navigator.of(t.element(find.byType(ReimbursementPage)))
+        .push<void>(MaterialPageRoute(
+            builder: (_) => ReimbursementBatchPage(batch: batch))));
+    await t.pumpAndSettle();
+    await tap(t, key('edit-reimbursement-batch'));
+    expect(find.text('保留各笔原账户'), findsOneWidget);
+    expect(find.textContaining('保留各笔原时间'), findsOneWidget);
+    await t.enterText(key('batch-amount-$first'), '21');
+    await t.pumpAndSettle();
+    await tap(t, key('batch-confirm'));
+    for (final original in batch.receipts) {
+      final current = (await repo.getTransactionById(original.id))!;
+      expect(current.accountId, original.accountId);
+      expect(current.happenedAt, original.happenedAt);
+    }
+    expect(find.text('¥31.00'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 3));
   });
 
   testWidgets('back navigation never posts or loses the selected rows',

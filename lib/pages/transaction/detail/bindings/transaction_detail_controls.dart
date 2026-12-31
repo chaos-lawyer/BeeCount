@@ -14,11 +14,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../styles/tokens.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../providers/recording_preferences.dart';
+import '../../../../providers/reimbursement_provider.dart';
 import '../../../../services/billing/post_processor.dart';
 import '../../../account/account_detail_page.dart';
 import '../../../attachment/attachment_preview_page.dart';
 import '../../../tag/tag_detail_page.dart';
 import '../../category_detail_page.dart';
+import '../../reimbursement/reimbursement_batch_entry.dart';
 import '../../transaction_move.dart';
 import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
@@ -268,6 +270,13 @@ class _TransactionDetailControlsState
         happenedAt.minute != 0 ||
         happenedAt.second != 0;
     final original = data.settlementOrigin;
+    // A filtered list may show just one member of a larger batch.
+    final activity = financial.settlementKind == 'reimbursement_receipt' &&
+            data.canWrite &&
+            !widget.previewOnly
+        ? ref.watch(reimbursementActivityProvider(tx.ledgerId)).valueOrNull
+        : null;
+    final batch = activity?.batches[tx.id];
     final refunded = data.settlementReceipts
         .where((r) =>
             FinancialDetails.fromStorage(r.financialDetailsJson)
@@ -315,6 +324,18 @@ class _TransactionDetailControlsState
               ? null
               : () => _open(TransactionDetailControls(
                   transactionId: original.id, ledgerId: original.ledgerId)),
+        ),
+      if (batch != null && activity!.receiptsById[tx.id]?.t.syncId == tx.syncId)
+        BeeDetailItem(
+          label: l.reimbursementBatchTitle(batch.receipts.length),
+          value: Text(l.reimbursementBatchEdit),
+          onTap: _busy
+              ? null
+              : () async {
+                  final saved = await editReimbursementBatch(context,
+                      ledger: data.ledger, activity: activity, batch: batch);
+                  if (mounted && saved) _refresh();
+                },
         ),
       if (financial.settlementKind != null && original == null)
         BeeDetailItem(

@@ -23658,6 +23658,42 @@ abstract class AppLocalizations {
   /// **'Update your cloud server to use batch reimbursements.'**
   String get reimbursementBatchUnavailable;
 
+  /// No description provided for @reimbursementBatchDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due without this receipt'**
+  String get reimbursementBatchDue;
+
+  /// No description provided for @reimbursementBatchEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit batch'**
+  String get reimbursementBatchEdit;
+
+  /// No description provided for @reimbursementBatchKeepAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep original accounts'**
+  String get reimbursementBatchKeepAccounts;
+
+  /// No description provided for @reimbursementBatchKeepTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep original times'**
+  String get reimbursementBatchKeepTimes;
+
+  /// No description provided for @reimbursementBatchInferred.
+  ///
+  /// In en, this message translates to:
+  /// **'These older receipts were grouped by account and time. Check each item before saving.'**
+  String get reimbursementBatchInferred;
+
+  /// No description provided for @reimbursementBatchEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit reimbursements'**
+  String get reimbursementBatchEditTitle;
+
   /// No description provided for @reimbursementBatchEntry.
   ///
   /// In en, this message translates to:
