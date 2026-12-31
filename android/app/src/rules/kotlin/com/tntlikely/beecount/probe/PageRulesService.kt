@@ -1,5 +1,6 @@
 package com.tntlikely.beecount.probe
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Handler
@@ -64,6 +65,9 @@ class PageRulesService : PageProbeService() {
 
     private fun updateSubscription() {
         val info = serviceInfo ?: return
+        info.flags = info.flags or
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+            AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         // During manual capture, allow reading any foreground app.
         // Outside capture, subscribe only to packages with enabled rules.
         if (armed) {
@@ -301,8 +305,7 @@ class PageRulesService : PageProbeService() {
 
     private fun sameWindow(app: String, window: Int): Boolean = runCatching {
         if (locked()) return false
-        val root = if (android.os.Build.VERSION.SDK_INT >= 33) getRootInActiveWindow(0) else rootInActiveWindow
-        if (root == null) return false
+        val root = findTargetRoot() ?: return false
         try {
             val pkg = root.packageName?.toString() ?: return false
             root.windowId == window && appIdForPackage(pkg) == app

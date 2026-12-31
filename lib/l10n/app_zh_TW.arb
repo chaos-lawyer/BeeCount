@@ -5384,7 +5384,7 @@
     "recordingKeypadHeightReset": "還原預設值",
     "recordingOpenOnLaunch": "開啟應用程式直接記帳",
     "recordingOpenOnLaunchDesc": "啟動應用程式時自動進入記一筆頁面",
-    "recordingOpenOnAndroidEntryDesc": "啟動應用程式或從背景返回時，自動開啟記帳頁面",
+    "recordingOpenOnAndroidEntryDesc": "啟動或按返回鍵退出後重開時直接記帳，切換應用程式時保留原頁面",
     "recordingRefund": "退款",
   "recordingReimbursementReceipt": "報銷入帳",
   "recordingReimbursementClose": "結清報銷",

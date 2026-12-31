@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import java.io.File
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -30,19 +31,14 @@ class MainActivity: FlutterFragmentActivity() {
     // The Activity keeps its last Intent when resumed from Recents. Track
     // only this entry, including external picker results and cancellations.
     private var hasEntryTarget = false
-    private var leftTask = false
+    // Only a successful Back at the Flutter root arms the next entry.
+    // Home, Recents and launcher intents alone must preserve the current page.
+    private var exitedByBack = false
+    private var addedSecureFlag = false
     // Returning from the wallet should show the pending sample in the
     // editor, even when "open recording on launch" is enabled.
     internal var awaitingPageSample = false
     internal var consumePickerReturn: () -> Boolean = { false }
-
-    // If the user switches back before the Home animation finishes there
-    // may be no onStop (Flutter paused). Focus loss alone is not a leave.
-    override fun onUserLeaveHint() {
-        leftTask = true
-        hasEntryTarget = false
-        super.onUserLeaveHint()
-    }
 
     private fun hasTarget(intent: Intent): Boolean {
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false
@@ -52,7 +48,6 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onStop() {
-        leftTask = false
         hasEntryTarget = false
         super.onStop()
     }
@@ -62,8 +57,18 @@ class MainActivity: FlutterFragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onSaveInstanceState(outState: android.os.Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("beecount.exitedByBack", exitedByBack)
+    }
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
-        hasEntryTarget = hasTarget(intent)
+        // A task restored after process death is still a task switch unless
+        // the user actually left it via Back. Cold entry is handled in Dart.
+        val restoringTask = savedInstanceState != null ||
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        hasEntryTarget = hasTarget(intent) ||
+            (restoringTask && savedInstanceState?.getBoolean("beecount.exitedByBack") != true)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         handleNotificationIntent(intent)
@@ -84,8 +89,6 @@ class MainActivity: FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         if (hasTarget(intent)) {
             hasEntryTarget = true
-        } else if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
-            leftTask = true
         }
         super.onNewIntent(intent)
         setIntent(intent) // 重要：更新当前intent
@@ -93,22 +96,47 @@ class MainActivity: FlutterFragmentActivity() {
         handleSharedImage(intent)
     }
 
+    // The launcher can animate the *exit* snapshot over Flutter's first frame.
+    // Suppress only that snapshot, leaving normal task switching unchanged.
+    private fun suppressExitSnapshot(suppress: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!suppress)
+        } else {
+            val secure = WindowManager.LayoutParams.FLAG_SECURE
+            if (suppress && (window.attributes.flags and secure) == 0) {
+                window.addFlags(secure)
+                addedSecureFlag = true
+            } else if (!suppress && addedSecureFlag) {
+                window.clearFlags(secure)
+                addedSecureFlag = false
+            }
+        }
+    }
+
+    private fun exitToBackground(openRecording: Boolean): Boolean {
+        if (openRecording) suppressExitSnapshot(true)
+        try {
+            val moved = moveTaskToBack(false)
+            exitedByBack = moved && openRecording
+            if (moved) hasEntryTarget = false
+            return moved
+        } finally {
+            if (openRecording && !exitedByBack) suppressExitSnapshot(false)
+        }
+    }
+
     override fun onResume() {
         if (consumePickerReturn() || awaitingPageSample) {
             hasEntryTarget = true
             awaitingPageSample = false
         }
-        val quickReturn = leftTask && !hasEntryTarget
-        leftTask = false
-        // Deliver entry flags before Flutter's resumed lifecycle message so
-        // BeeApp can push the recording editor synchronously on the first frame.
-        taskChannel?.invokeMethod(
-            "onAndroidResume",
-            mapOf(
-                "hasEntryTarget" to hasEntryTarget,
-                "quickReturn" to quickReturn
-            )
-        )
+        // Consume even on a targeted return. Flutter can draw while inactive,
+        // before the window gets focus, so send this before super.onResume().
+        if (exitedByBack) {
+            exitedByBack = false
+            suppressExitSnapshot(false)
+            if (!hasEntryTarget) taskChannel?.invokeMethod("onBackExitReturn", null)
+        }
         super.onResume()
         clearReadNotificationBadges()
     }
@@ -243,14 +271,9 @@ class MainActivity: FlutterFragmentActivity() {
             setMethodCallHandler { call, result ->
                 if (call.method == "hasEntryTarget") {
                     result.success(hasEntryTarget)
-                } else if (call.method == "consumeQuickReturn") {
-                    result.success(leftTask && !hasEntryTarget)
-                    leftTask = false
                 } else if (call.method == "background") {
                     // Only the root of our own task may send it to the background.
-                    val moved = moveTaskToBack(false)
-                    if (moved) leftTask = true
-                    result.success(moved)
+                    result.success(exitToBackground(call.arguments == true))
                 } else {
                     result.notImplemented()
                 }

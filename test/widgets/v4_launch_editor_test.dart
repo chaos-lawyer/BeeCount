@@ -1,3 +1,5 @@
+import 'package:beecount/pages/auth/splash_page.dart';
+import 'package:beecount/pages/main/home_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/app.dart';
 import 'package:beecount/cloud/sync_service.dart';
@@ -46,22 +48,21 @@ void main() {
     container.dispose();
     await db.close();
   });
-  testWidgets('安卓直接记账：冷启动一次，真正从后台返回时打开，保留已有草稿和子页', (tester) async {
+  testWidgets('安卓直接记账：冷启动和返回键退出后首帧打开，切换任务保留原页和草稿', (tester) async {
     final oldInterval = VisibilityDetectorController.instance.updateInterval;
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     const quickActions = MethodChannel('plugins.flutter.io/quick_actions');
     const homeWidget = MethodChannel('home_widget');
     const task = MethodChannel('com.beecount.task');
-    var hasEntryTarget = false;
-    var quickReturn = false;
+    final backgroundCalls = <bool>[];
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(quickActions, (_) async => null);
     messenger.setMockMethodCallHandler(task, (call) async {
-      if (call.method == 'hasEntryTarget') return hasEntryTarget;
-      if (call.method != 'consumeQuickReturn') return null;
-      final result = quickReturn;
-      quickReturn = false;
-      return result;
+      if (call.method == 'background') {
+        backgroundCalls.add(call.arguments as bool);
+        return true;
+      }
+      return false;
     });
     messenger.setMockMethodCallHandler(
         homeWidget,
@@ -82,17 +83,34 @@ void main() {
       }
     }
 
-    Future<void> resume({bool paused = true, VoidCallback? whilePaused}) async {
-      final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+
+    Future<void> resume({
+      bool paused = true,
+      bool fromBackExit = false,
+      VoidCallback? whilePaused,
+      VoidCallback? onFirstFrame,
+    }) async {
       lifecycle(AppLifecycleState.inactive);
       if (paused) {
         lifecycle(AppLifecycleState.hidden);
         lifecycle(AppLifecycleState.paused);
         whilePaused?.call();
         await tester.pump(const Duration(milliseconds: 100));
+      }
+      // MainActivity 在 super.onResume 之前通知 Flutter，窗口稍后才获焦。
+      if (fromBackExit) {
+        const codec = StandardMethodCodec();
+        final data =
+            codec.encodeMethodCall(const MethodCall('onBackExitReturn'));
+        await messenger.handlePlatformMessage(task.name, data, (_) {});
+      }
+      if (paused) {
         lifecycle(AppLifecycleState.hidden);
         lifecycle(AppLifecycleState.inactive);
       }
+      await tester.pump();
+      onFirstFrame?.call();
       lifecycle(AppLifecycleState.resumed);
       await settle();
     }
@@ -106,7 +124,9 @@ void main() {
     }
 
     try {
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      // 生产启动阶段已预读开关。即使初始化早于窗口获焦，也不能先显示首页。
+      await container.read(openRecordingOnLaunchProvider.future);
+      lifecycle(AppLifecycleState.inactive);
       await tester.pumpWidget(UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
@@ -116,70 +136,99 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: const BeeApp())));
       await settle();
+      expect(find.byType(SplashPage), findsOneWidget);
+      expect(find.byType(HomePage), findsNothing);
+      lifecycle(AppLifecycleState.resumed);
+      await settle();
       expect(editors, findsOneWidget, reason: '冷启动只打开一个编辑器');
       await back();
       await resume(paused: false);
       expect(editors, findsNothing, reason: '短暂失焦后恢复不应打开记账页');
+      await resume();
+      expect(editors, findsNothing, reason: 'Home 或最近任务切换后应保留首页');
 
-      quickReturn = true;
-      await resume(paused: false);
-      expect(editors, findsOneWidget, reason: '桌面动画结束前快速返回也应打开记账页');
-      await back();
-      await resume(paused: false);
-      expect(editors, findsNothing, reason: '一次快速返回仅触发一次');
-
-      for (var i = 1; i <= 2; i++) {
-        await resume();
-        expect(editors, findsOneWidget, reason: '第 $i 次从后台恢复');
+      for (final paused in [true, false]) {
+        final calls = backgroundCalls.length;
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(backgroundCalls.length, calls + 1, reason: '只有首页返回才将任务移到后台');
+        expect(backgroundCalls.last, isTrue, reason: '重开要记账时不应保存首页快照');
+        await resume(
+          paused: paused,
+          fromBackExit: true,
+          onFirstFrame: () {
+            expect(find.byType(TransactionEditorPage), findsOneWidget,
+                reason: '窗口获焦前第一帧就应显示记账页');
+            expect(find.byType(HomePage), findsNothing, reason: '不能闪现首页');
+            final route =
+                ModalRoute.of(tester.element(editors))! as TransitionRoute;
+            expect(route.transitionDuration, Duration.zero);
+            expect(route.reverseTransitionDuration,
+                const Duration(milliseconds: 300));
+          },
+        );
+        expect(editors, findsOneWidget, reason: '获焦时不可再次打开记账页');
         await back();
+        await resume();
+        expect(editors, findsNothing, reason: '返回退出只消费一次');
       }
 
       final nav = Navigator.of(tester.element(find.byType(BeeApp)));
       nav.push(MaterialPageRoute<void>(
           builder: (_) => const Scaffold(body: Text('普通子页'))));
       await settle();
+      await resume(onFirstFrame: () {
+        expect(find.text('普通子页'), findsOneWidget);
+      });
+      expect(editors, findsNothing, reason: '切换应用不能抢占子页');
       expect(find.text('普通子页'), findsOneWidget);
-      await resume();
-      expect(editors, findsOneWidget, reason: '后台前位于子页也应打开记账页');
-      expect(find.text('普通子页'), findsNothing);
       await back();
-      expect(find.text('普通子页'), findsOneWidget, reason: '关闭后回到原子页');
-      await back();
+      expect(backgroundCalls, [true, true], reason: '返回上一级不等于退出应用');
 
       final setting = container.read(openRecordingOnLaunchProvider.notifier);
       await setting.setEnabled(false);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(backgroundCalls.last, isFalse, reason: '关闭直接记账时保留系统任务预览');
       await resume();
       expect(editors, findsNothing, reason: '关闭直接记账后应立即生效');
-
       await setting.setEnabled(true);
-      hasEntryTarget = true;
-      await resume();
-      expect(editors, findsNothing, reason: '选择器返回有指定目标，不抢占页面');
-      hasEntryTarget = false;
-      await resume();
-      expect(editors, findsOneWidget, reason: '下一次普通恢复仍应打开记账页');
-      await back();
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('app_lock_enabled', true);
       container.read(appLockEnabledProvider.notifier).state = true;
-      await resume();
+      await resume(
+          fromBackExit: true,
+          onFirstFrame: () {
+            expect(editors, findsNothing, reason: '未完成应用锁检查前不得抢先进入记账页');
+          });
       expect(container.read(isAppLockedProvider), isTrue);
       expect(editors, findsNothing, reason: '锁定期间不能在锁屏下方打开记账页');
       container.read(isAppLockedProvider.notifier).state = false;
+      await tester.pump();
+      expect(find.byType(TransactionEditorPage), findsOneWidget,
+          reason: '解锁第一帧直接记账');
+      expect(find.byType(HomePage), findsNothing);
       await settle();
       expect(editors, findsOneWidget, reason: '解锁后只补开一次');
       await back();
+      await resume();
+      expect(container.read(isAppLockedProvider), isTrue);
+      container.read(isAppLockedProvider.notifier).state = false;
+      await settle();
+      expect(editors, findsNothing, reason: '切换应用再解锁仍应显示原页');
       container.read(appLockEnabledProvider.notifier).state = false;
       await prefs.setBool('app_lock_enabled', false);
 
       for (final interrupted in [false, true]) {
-        await resume(whilePaused: () {
-          container.read(pendingNewTransactionTypeProvider.notifier).state =
-              'income';
-          container.read(pendingAppLinkActionProvider.notifier).state =
-              AppLinkAction.newTransaction;
-        });
+        await resume(
+            fromBackExit: true,
+            whilePaused: () {
+              container.read(pendingNewTransactionTypeProvider.notifier).state =
+                  'income';
+              container.read(pendingAppLinkActionProvider.notifier).state =
+                  AppLinkAction.newTransaction;
+            });
         if (interrupted) {
           // 首次恢复只推进 600 ms，深链已经落盘，尚未到 700 ms 的派发时间。
           expect(container.read(pendingAppLinkActionProvider), isNull);
@@ -196,7 +245,7 @@ void main() {
         await back();
       }
 
-      await resume();
+      await resume(fromBackExit: true);
       expect(editors, findsOneWidget);
       expect(
           tester.widget<TransactionEditorPage>(editors).initialKind, 'expense',
@@ -227,62 +276,6 @@ void main() {
       await settle();
       expect(editors, findsNothing);
 
-      // 原生 onResume 提前推送入口标志时，应在 resumed 同步无动画切入记账页，不先闪旧页。
-      Future<void> sendAndroidResume({
-        required bool hasEntryTarget,
-        required bool quickReturn,
-      }) async {
-        const codec = StandardMethodCodec();
-        final data = codec.encodeMethodCall(MethodCall('onAndroidResume', {
-          'hasEntryTarget': hasEntryTarget,
-          'quickReturn': quickReturn,
-        }));
-        await messenger.handlePlatformMessage(task.name, data, (_) {});
-      }
-
-      nav.push(MaterialPageRoute<void>(
-          builder: (_) => const Scaffold(body: Text('返回前页面'))));
-      await settle();
-      expect(find.text('返回前页面'), findsOneWidget);
-
-      final lifecycle = tester.binding.handleAppLifecycleStateChanged;
-      lifecycle(AppLifecycleState.inactive);
-      lifecycle(AppLifecycleState.hidden);
-      lifecycle(AppLifecycleState.paused);
-      lifecycle(AppLifecycleState.hidden);
-      lifecycle(AppLifecycleState.inactive);
-      await sendAndroidResume(hasEntryTarget: false, quickReturn: false);
-      lifecycle(AppLifecycleState.resumed);
-      await tester.pump();
-      expect(editors, findsOneWidget, reason: '应在 resumed 首帧同步打开记账页，不经过异步等待');
-      expect(find.text('返回前页面'), findsNothing, reason: '首帧不应闪现之前退出的页面');
-      final route = ModalRoute.of(tester.element(editors))! as TransitionRoute;
-      expect(route.transitionDuration, Duration.zero,
-          reason: '自动进入记账页不应播放从旧页过渡的入场动画');
-      expect(route.reverseTransitionDuration, const Duration(milliseconds: 300),
-          reason: '关闭记账页返回旧页时仍保留标准退场动画');
-      await back();
-      expect(find.text('返回前页面'), findsOneWidget);
-
-      // 快速返回（未触发 paused）也应在首帧同步打开记账页。
-      lifecycle(AppLifecycleState.inactive);
-      await sendAndroidResume(hasEntryTarget: false, quickReturn: true);
-      lifecycle(AppLifecycleState.resumed);
-      await tester.pump();
-      expect(editors, findsOneWidget, reason: '快速返回也应首帧同步打开记账页');
-      await back();
-
-      // 有明确入口目标时（如选择器返回/通知/深链）不抢占页面。
-      lifecycle(AppLifecycleState.inactive);
-      lifecycle(AppLifecycleState.hidden);
-      lifecycle(AppLifecycleState.paused);
-      lifecycle(AppLifecycleState.hidden);
-      lifecycle(AppLifecycleState.inactive);
-      await sendAndroidResume(hasEntryTarget: true, quickReturn: false);
-      lifecycle(AppLifecycleState.resumed);
-      await settle();
-      expect(editors, findsNothing, reason: '原生标记有入口目标时不应打开默认记账页');
-      await back();
       expect(tester.takeException(), isNull);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());

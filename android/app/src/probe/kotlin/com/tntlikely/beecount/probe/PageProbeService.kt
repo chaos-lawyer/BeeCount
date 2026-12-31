@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 
@@ -136,13 +137,13 @@ abstract class PageProbeService : AccessibilityService() {
         }, delay)
     }
 
-    // Null means the quick-settings shade is still on top. Only check the root identity
-    // while waiting. Never look through the shade or enumerate background windows.
+    // Null means the quick-settings shade or our own app is still on top.
+    // Wait until the target payment app is visible or the capture window expires.
     private fun inspect(request: Request): Map<String, Any>? {
         val now = SystemClock.elapsedRealtime()
         if (now >= request.expires) return mapOf("status" to "timeout")
         if (locked()) return mapOf("status" to "locked")
-        val root = activeRoot()
+        val root = findTargetRoot()
         if (root == null) return if (request.fromTile) null else mapOf("status" to "unsupported")
         try {
             val pkg = root.packageName?.toString()
@@ -155,10 +156,10 @@ abstract class PageProbeService : AccessibilityService() {
             sample.read(root, -1, 0)
             if (pending !== request || locked()) return mapOf("status" to "locked")
             // Reject mixed samples if a transition has happened during a slow WebView traversal.
-            val end = activeRoot()
+            val end = findTargetRoot()
             try {
                 if (end == null || end.packageName?.toString() != pkg || end.windowId != root.windowId) {
-                    return mapOf("status" to "unsupported", "app" to app)
+                    return if (request.fromTile) null else mapOf("status" to "unsupported", "app" to app)
                 }
             } finally {
                 end?.release()
@@ -167,6 +168,29 @@ abstract class PageProbeService : AccessibilityService() {
         } finally {
             root.release()
         }
+    }
+
+    protected fun findTargetRoot(): AccessibilityNodeInfo? {
+        val active = activeRoot()
+        if (active != null) {
+            val pkg = active.packageName?.toString()
+            if (!pkg.isNullOrBlank() && !isSystemShade(pkg) && pkg != packageName) {
+                return active
+            }
+            active.release()
+        }
+        val appWindows = runCatching { windows }.getOrNull().orEmpty()
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .sortedByDescending { it.layer }
+        for (win in appWindows) {
+            val node = runCatching { win.root }.getOrNull() ?: continue
+            val pkg = node.packageName?.toString()
+            if (!pkg.isNullOrBlank() && !isSystemShade(pkg) && pkg != packageName) {
+                return node
+            }
+            node.release()
+        }
+        return null
     }
 
     private fun activeRoot() =

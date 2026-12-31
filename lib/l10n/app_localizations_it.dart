@@ -12741,7 +12741,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get recordingOpenOnLaunchDesc => 'Automatically open the add-transaction screen when the app launches';
 
   @override
-  String get recordingOpenOnAndroidEntryDesc => 'Open the transaction editor when you launch or return to the app';
+  String get recordingOpenOnAndroidEntryDesc => 'Open the editor on launch or after exiting with Back. Switching apps keeps your place.';
 
   @override
   String get recordingRefund => 'Refund';

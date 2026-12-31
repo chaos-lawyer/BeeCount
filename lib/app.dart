@@ -77,13 +77,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // 冷启动自动打开记账页仅执行一次，避免主题切换/锁屏解锁重建 BeeApp 时重复弹出
   static bool _handledOpenRecordingOnLaunch = false;
 
-  // 0 is the cold entry. Each Android background trip is a separate request,
-  // independent of the sync debounce and preserved until the app is unlocked.
+  // 0 is the cold entry. Only a confirmed Android root Back exit can
+  // request another editor. The generation also invalidates stale async work.
   int _entry = 0;
   int? _pendingRecording = _handledOpenRecordingOnLaunch ? null : 0;
   static const _taskChannel = MethodChannel('com.beecount.task');
   bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  ({bool hasEntryTarget, bool quickReturn})? _nativeResume;
   int? _pendingDeepLinkTs;
   bool _holdingColdLaunchCover = false;
 
@@ -134,6 +133,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
     ref.listenManual<bool>(isAppLockedProvider, (previous, locked) {
       if (!locked && previous == true) {
+        if (_entry > 0 &&
+            _pendingRecording == _entry &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          _tryOpenRecordingBeforeFirstFrame(unlocked: true);
+        }
         _drainPendingDeepLink(trigger: 'unlock');
         unawaited(_openPendingReminders());
       }
@@ -170,25 +174,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   Future<dynamic> _handleTaskCall(MethodCall call) async {
-    if (call.method == 'onAndroidResume' && call.arguments is Map) {
-      final args = call.arguments as Map;
-      _nativeResume = (
-        hasEntryTarget: args['hasEntryTarget'] == true,
-        quickReturn: args['quickReturn'] == true,
-      );
+    if (call.method == 'onBackExitReturn') {
+      // Android sends this before Flutter enables frames, even when the
+      // user comes straight back and never reaches the paused state.
+      _pendingRecording = ++_entry;
+      _tryOpenRecordingBeforeFirstFrame();
     }
     return null;
-  }
-
-  Future<bool> _taskFlag(String method) async {
-    try {
-      return await _taskChannel.invokeMethod<bool>(method) ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException catch (error) {
-      logger.warning('App', '无法确认安卓入口', error);
-      return method == 'hasEntryTarget';
-    }
   }
 
   bool _hasActivePendingDeepLinkSync() {
@@ -207,35 +199,36 @@ class _BeeAppState extends ConsumerState<BeeApp>
     )));
   }
 
-  bool _tryOpenRecordingOnResumeSync(
-      ({bool hasEntryTarget, bool quickReturn})? nativeResume) {
-    if (!_android || nativeResume == null) return false;
-    final fromQuickReturn = nativeResume.quickReturn && _pendingRecording == null;
-    final shouldTrigger = _pendingRecording == _entry || fromQuickReturn;
-    if (!shouldTrigger || nativeResume.hasEntryTarget) return false;
-    if (ref.read(appLockEnabledProvider) || ref.read(isAppLockedProvider)) {
-      return false;
-    }
-    if (ref.read(openRecordingOnLaunchProvider).valueOrNull != true) {
-      return false;
-    }
-    if (_isHandlingAppLink ||
+  void _tryOpenRecordingBeforeFirstFrame({bool unlocked = false}) {
+    // The resumed/unlock path handles a pending lock, unresolved settings
+    // and deep links. Never push an editor underneath a lock screen.
+    if ((!unlocked && ref.read(appLockEnabledProvider)) ||
+        ref.read(isAppLockedProvider) ||
+        ref.read(openRecordingOnLaunchProvider).valueOrNull != true ||
+        _isHandlingAppLink ||
         ref.read(pendingAppLinkActionProvider) != null ||
         _hasActivePendingDeepLinkSync()) {
-      return false;
+      return;
     }
-    final nav = Navigator.of(context);
-    if (fromQuickReturn) _entry++;
     _pendingRecording = null;
+    final nav = Navigator.of(context);
     if (!TransactionEditorPage.isOpenIn(nav)) {
       _pushLaunchRecordingPage(nav);
     }
-    return true;
   }
 
-  Future<bool> _hasAndroidEntryTarget({bool? nativeHasEntryTarget}) async {
+  Future<bool> _hasAndroidEntryTarget() async {
     if (!_android) return false;
-    if (nativeHasEntryTarget ?? await _taskFlag('hasEntryTarget')) return true;
+    try {
+      if (await _taskChannel.invokeMethod<bool>('hasEntryTarget') == true) {
+        return true;
+      }
+    } on MissingPluginException {
+      // Flutter hosts without the Android task channel can still have a link.
+    } on PlatformException catch (error) {
+      logger.warning('App', '无法确认安卓入口', error);
+      return true;
+    }
     // A second pause may have interrupted the delayed deep-link dispatch.
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || _readPendingDeepLink(prefs) == null) return false;
@@ -243,7 +236,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     return true;
   }
 
-  Future<void> _openPendingReminders({bool? nativeHasEntryTarget}) async {
+  Future<void> _openPendingReminders() async {
     final entry = _entry;
     try {
       if (await PageRulesRuntime.openPending(context, ref) ||
@@ -254,9 +247,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
       if (!mounted || _pendingRecording != entry) return;
       final enabled = ref.read(openRecordingOnLaunchProvider).valueOrNull ??
           await ref.read(openRecordingOnLaunchProvider.future) == true;
-      final targeted = enabled &&
-          await _hasAndroidEntryTarget(
-              nativeHasEntryTarget: nativeHasEntryTarget);
+      final targeted = enabled && await _hasAndroidEntryTarget();
       if (!mounted ||
           _pendingRecording != entry ||
           ref.read(isAppLockedProvider) ||
@@ -279,7 +270,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
       }
       _pushLaunchRecordingPage(nav);
     } finally {
-      if (_holdingColdLaunchCover && mounted) {
+      // Initialization can finish before Android grants window focus.
+      // Keep Splash until the cold request is resolved on resume.
+      if (_holdingColdLaunchCover &&
+          mounted &&
+          (_pendingRecording != 0 ||
+              WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed)) {
         setState(() => _holdingColdLaunchCover = false);
       }
     }
@@ -760,32 +757,25 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.inactive) {
-      _nativeResume = null;
       _statementReminders?.pause();
       // 多任务切换时显示隐私模糊屏（仅在应用锁启用时）
       if (ref.read(appLockEnabledProvider)) {
         ref.read(showPrivacyScreenProvider.notifier).state = true;
       }
     } else if (state == AppLifecycleState.paused) {
-      _nativeResume = null;
       // 系统拖拽/侧边栏弹出时，强制关闭扇形菜单
       _removeOverlay();
       _expandController.value = 0;
       // 记录进入后台时间
       _wasPaused = true;
-      if (_android) _pendingRecording = ++_entry;
+      if (_android) {
+        _entry++;
+        _pendingRecording = null;
+      }
       AppLockService.recordBackgroundTime();
     } else if (state == AppLifecycleState.resumed) {
-      final nativeResume = _nativeResume;
-      _nativeResume = null;
-      if (_tryOpenRecordingOnResumeSync(nativeResume)) {
-        ref.read(showPrivacyScreenProvider.notifier).state = false;
-        _drainPendingDeepLink(trigger: 'resumed');
-        unawaited(_resumeStatementReminders());
-      } else {
-        // Keep the privacy cover until the background timeout is resolved.
-        unawaited(_checkAppLockOnResume(nativeResume: nativeResume));
-      }
+      // Keep the privacy cover until the background timeout is resolved.
+      unawaited(_checkAppLockOnResume());
       // 跨自然日切回前台时自动补扫到期周期账单（解决常驻后台不冷启动不触发问题）
       unawaited(_scanRecurringOnResumeIfNeeded());
       // Permission sheets only enter inactive. For a real return, debounce
@@ -831,20 +821,14 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  Future<void> _checkAppLockOnResume(
-      {({bool hasEntryTarget, bool quickReturn})? nativeResume}) async {
+  Future<void> _checkAppLockOnResume() async {
     final entry = _entry;
-    // Home → app can finish before Android sends onStop. Only a native
-    // task switch or launcher action counts, never a focus change alone.
-    final quickReturn = _android &&
-        (nativeResume?.quickReturn ?? await _taskFlag('consumeQuickReturn'));
     final shouldLock = await AppLockService.shouldLockOnResume();
     if (!mounted ||
         entry != _entry ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    if (quickReturn && _pendingRecording == null) _pendingRecording = ++_entry;
     if (shouldLock) {
       ref.read(isAppLockedProvider.notifier).state = true;
       ref.read(showPrivacyScreenProvider.notifier).state = false;
@@ -856,10 +840,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
     _drainPendingDeepLink(trigger: 'resumed');
     try {
-      await _openPendingReminders(
-          nativeHasEntryTarget: nativeResume?.hasEntryTarget);
+      await _openPendingReminders();
     } finally {
-      if (mounted) {
+      if (mounted &&
+          entry == _entry &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         ref.read(showPrivacyScreenProvider.notifier).state = false;
       }
     }
@@ -883,7 +868,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   Future<void> _backgroundTask() async {
     try {
-      if (await _taskChannel.invokeMethod<bool>('background') == true) return;
+      final record = ref.read(openRecordingOnLaunchProvider).valueOrNull == true;
+      if (await _taskChannel.invokeMethod<bool>('background', record) == true) {
+        return;
+      }
     } on PlatformException catch (error) {
       logger.warning('App', '无法将任务移至后台', error);
     } on MissingPluginException {
@@ -895,12 +883,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
   @override
   Widget build(BuildContext context) {
     ref.watch(openRecordingOnLaunchProvider);
+    ref.listen(recordingPreloadProvider(ref.watch(currentLedgerIdProvider)),
+        (_, __) {});
     if (_holdingColdLaunchCover) {
       return const SplashPage();
     }
     final idx = ref.watch(bottomTabIndexProvider);
     _visitedTabs.add(idx);
-    ref.listen(recordingPreloadProvider(ref.watch(currentLedgerIdProvider)), (_, __) {});
     final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final l10n = AppLocalizations.of(context);
     final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
