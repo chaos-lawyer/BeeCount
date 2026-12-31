@@ -25,6 +25,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     private var screenshotObserver: ScreenshotObserver? = null
     private var statementChannel: MethodChannel? = null
+    private var taskChannel: MethodChannel? = null
 
     // The Activity keeps its last Intent when resumed from Recents. Track
     // only this entry, including external picker results and cancellations.
@@ -97,6 +98,17 @@ class MainActivity: FlutterFragmentActivity() {
             hasEntryTarget = true
             awaitingPageSample = false
         }
+        val quickReturn = leftTask && !hasEntryTarget
+        leftTask = false
+        // Deliver entry flags before Flutter's resumed lifecycle message so
+        // BeeApp can push the recording editor synchronously on the first frame.
+        taskChannel?.invokeMethod(
+            "onAndroidResume",
+            mapOf(
+                "hasEntryTarget" to hasEntryTarget,
+                "quickReturn" to quickReturn
+            )
+        )
         super.onResume()
         clearReadNotificationBadges()
     }
@@ -227,8 +239,8 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.task")
-            .setMethodCallHandler { call, result ->
+        taskChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.task").apply {
+            setMethodCallHandler { call, result ->
                 if (call.method == "hasEntryTarget") {
                     result.success(hasEntryTarget)
                 } else if (call.method == "consumeQuickReturn") {
@@ -243,6 +255,7 @@ class MainActivity: FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
+        }
         bindPageProbe(flutterEngine)
         AutoBookingNotifications.attach(applicationContext, flutterEngine)
 
@@ -675,6 +688,8 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        taskChannel?.setMethodCallHandler(null)
+        taskChannel = null
         statementChannel?.setMethodCallHandler(null)
         statementChannel = null
         super.onDestroy()

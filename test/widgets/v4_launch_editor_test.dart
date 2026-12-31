@@ -223,6 +223,66 @@ void main() {
       expect(tester.state(editors), same(editor));
       expect(tester.widget<Text>(amount).data, value);
       expect(tester.widget<TextField>(note).controller!.text, '未保存的午餐');
+      nav.pop();
+      await settle();
+      expect(editors, findsNothing);
+
+      // 原生 onResume 提前推送入口标志时，应在 resumed 同步无动画切入记账页，不先闪旧页。
+      Future<void> sendAndroidResume({
+        required bool hasEntryTarget,
+        required bool quickReturn,
+      }) async {
+        const codec = StandardMethodCodec();
+        final data = codec.encodeMethodCall(MethodCall('onAndroidResume', {
+          'hasEntryTarget': hasEntryTarget,
+          'quickReturn': quickReturn,
+        }));
+        await messenger.handlePlatformMessage(task.name, data, (_) {});
+      }
+
+      nav.push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('返回前页面'))));
+      await settle();
+      expect(find.text('返回前页面'), findsOneWidget);
+
+      final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.paused);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.inactive);
+      await sendAndroidResume(hasEntryTarget: false, quickReturn: false);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(editors, findsOneWidget, reason: '应在 resumed 首帧同步打开记账页，不经过异步等待');
+      expect(find.text('返回前页面'), findsNothing, reason: '首帧不应闪现之前退出的页面');
+      final route = ModalRoute.of(tester.element(editors))! as TransitionRoute;
+      expect(route.transitionDuration, Duration.zero,
+          reason: '自动进入记账页不应播放从旧页过渡的入场动画');
+      expect(route.reverseTransitionDuration, const Duration(milliseconds: 300),
+          reason: '关闭记账页返回旧页时仍保留标准退场动画');
+      await back();
+      expect(find.text('返回前页面'), findsOneWidget);
+
+      // 快速返回（未触发 paused）也应在首帧同步打开记账页。
+      lifecycle(AppLifecycleState.inactive);
+      await sendAndroidResume(hasEntryTarget: false, quickReturn: true);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(editors, findsOneWidget, reason: '快速返回也应首帧同步打开记账页');
+      await back();
+
+      // 有明确入口目标时（如选择器返回/通知/深链）不抢占页面。
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.paused);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.inactive);
+      await sendAndroidResume(hasEntryTarget: true, quickReturn: false);
+      lifecycle(AppLifecycleState.resumed);
+      await settle();
+      expect(editors, findsNothing, reason: '原生标记有入口目标时不应打开默认记账页');
+      await back();
       expect(tester.takeException(), isNull);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());

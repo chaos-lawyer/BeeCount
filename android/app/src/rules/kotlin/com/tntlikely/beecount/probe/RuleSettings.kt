@@ -11,7 +11,9 @@ internal fun JSONObject.asData(): RuleData = keys().asSequence().mapNotNull { ke
     val value = get(key)
     if (value == JSONObject.NULL) null else key to when (value) {
         is JSONObject -> value.asData()
-        is JSONArray -> (0 until value.length()).mapNotNull { value.optJSONObject(it)?.asData() }
+        is JSONArray -> (0 until value.length()).mapNotNull {
+            value.optJSONObject(it)?.asData() ?: value.optString(it).takeIf { s -> s.isNotEmpty() }
+        }
         else -> value
     }
 }.toMap()
@@ -55,8 +57,8 @@ internal class RuleSettings(context: Context) {
             val r = records.getJSONObject(i)
             require(r.optString("owner") == owner)
             require(r.getString("id").isNotBlank() && ids.add(r.getString("id")))
-            require(r.getString("app") in setOf("wechat", "alipay"))
-            require(r.getString("page") in setOf("detail", "success"))
+            require(r.getString("app").isNotBlank())
+            require(r.getString("page") in setOf("detail", "success", "custom"))
             require(r.optString("mode", "inherit") in modes + "inherit")
             val fields = r.getJSONObject("fields")
             require(fields.optString("amount").isNotBlank())
@@ -65,11 +67,9 @@ internal class RuleSettings(context: Context) {
             }
             if (r.optBoolean("inferredDetail")) {
                 require(r.getString("page") == "detail" && fields.optString("time").isNotBlank())
-            }
-            if (r.optBoolean("defaultAccount")) require(r.optInt("accountId") != 0)
-            if (r.optBoolean("inferredDetail") || r.optBoolean("defaultAccount")) {
                 require(!r.optBoolean("verified") && r.optString("mode") != "auto")
             }
+            if (r.optBoolean("defaultAccount")) require(r.optInt("accountId") != 0)
         }
         // A save from the active account must never drop another user's rules.
         val previous = entries()

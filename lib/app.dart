@@ -13,6 +13,7 @@ import 'pages/main/analytics_page.dart';
 import 'pages/account/accounts_page.dart';
 import 'pages/budget/budget_page.dart';
 import 'pages/main/mine_page.dart';
+import 'pages/auth/splash_page.dart';
 import 'pages/transaction/transaction_editor_page.dart';
 import 'pages/transaction/recording/bindings/recording_category_section.dart';
 import 'providers.dart';
@@ -82,6 +83,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
   int? _pendingRecording = _handledOpenRecordingOnLaunch ? null : 0;
   static const _taskChannel = MethodChannel('com.beecount.task');
   bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  ({bool hasEntryTarget, bool quickReturn})? _nativeResume;
+  int? _pendingDeepLinkTs;
+  bool _holdingColdLaunchCover = false;
 
   bool _wasPaused = false;
   DateTime? _lastResumeSync;
@@ -106,6 +110,15 @@ class _BeeAppState extends ConsumerState<BeeApp>
     WidgetsBinding.instance.addObserver(this);
     if (_android) {
       _statementReminders = ref.read(statementRemindersProvider.notifier);
+      _taskChannel.setMethodCallHandler(_handleTaskCall);
+    }
+    if (_pendingRecording == 0 &&
+        !_handledOpenRecordingOnLaunch &&
+        ref.read(openRecordingOnLaunchProvider).valueOrNull == true &&
+        !ref.read(isAppLockedProvider) &&
+        !_isHandlingAppLink &&
+        ref.read(pendingAppLinkActionProvider) == null) {
+      _holdingColdLaunchCover = true;
     }
 
     // 初始化记账按钮动画控制器
@@ -156,6 +169,17 @@ class _BeeAppState extends ConsumerState<BeeApp>
     logger.info('QuickActions', 'BeeApp: 快捷操作服务已设置');
   }
 
+  Future<dynamic> _handleTaskCall(MethodCall call) async {
+    if (call.method == 'onAndroidResume' && call.arguments is Map) {
+      final args = call.arguments as Map;
+      _nativeResume = (
+        hasEntryTarget: args['hasEntryTarget'] == true,
+        quickReturn: args['quickReturn'] == true,
+      );
+    }
+    return null;
+  }
+
   Future<bool> _taskFlag(String method) async {
     try {
       return await _taskChannel.invokeMethod<bool>(method) ?? false;
@@ -167,9 +191,51 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  Future<bool> _hasAndroidEntryTarget() async {
+  bool _hasActivePendingDeepLinkSync() {
+    final ts = _pendingDeepLinkTs;
+    if (ts == null) return false;
+    final ageMs = DateTime.now().millisecondsSinceEpoch - ts;
+    return ageMs >= 0 && ageMs <= 20000;
+  }
+
+  void _pushLaunchRecordingPage(NavigatorState nav) {
+    unawaited(nav.push<void>(_InstantEnterMaterialPageRoute(
+      builder: (_) => const TransactionEditorPage(
+        initialKind: 'expense',
+        quickAdd: true,
+      ),
+    )));
+  }
+
+  bool _tryOpenRecordingOnResumeSync(
+      ({bool hasEntryTarget, bool quickReturn})? nativeResume) {
+    if (!_android || nativeResume == null) return false;
+    final fromQuickReturn = nativeResume.quickReturn && _pendingRecording == null;
+    final shouldTrigger = _pendingRecording == _entry || fromQuickReturn;
+    if (!shouldTrigger || nativeResume.hasEntryTarget) return false;
+    if (ref.read(appLockEnabledProvider) || ref.read(isAppLockedProvider)) {
+      return false;
+    }
+    if (ref.read(openRecordingOnLaunchProvider).valueOrNull != true) {
+      return false;
+    }
+    if (_isHandlingAppLink ||
+        ref.read(pendingAppLinkActionProvider) != null ||
+        _hasActivePendingDeepLinkSync()) {
+      return false;
+    }
+    final nav = Navigator.of(context);
+    if (fromQuickReturn) _entry++;
+    _pendingRecording = null;
+    if (!TransactionEditorPage.isOpenIn(nav)) {
+      _pushLaunchRecordingPage(nav);
+    }
+    return true;
+  }
+
+  Future<bool> _hasAndroidEntryTarget({bool? nativeHasEntryTarget}) async {
     if (!_android) return false;
-    if (await _taskFlag('hasEntryTarget')) return true;
+    if (nativeHasEntryTarget ?? await _taskFlag('hasEntryTarget')) return true;
     // A second pause may have interrupted the delayed deep-link dispatch.
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || _readPendingDeepLink(prefs) == null) return false;
@@ -177,42 +243,46 @@ class _BeeAppState extends ConsumerState<BeeApp>
     return true;
   }
 
-  Future<void> _openPendingReminders() async {
+  Future<void> _openPendingReminders({bool? nativeHasEntryTarget}) async {
     final entry = _entry;
-    if (await PageRulesRuntime.openPending(context, ref) ||
-        await _resumeStatementReminders()) {
-      if (entry == _entry) _pendingRecording = null;
-      return;
-    }
-    if (!mounted || _pendingRecording != entry) return;
-    final enabled = await ref.read(openRecordingOnLaunchProvider.future);
-    final targeted = enabled && await _hasAndroidEntryTarget();
-    if (!mounted ||
-        _pendingRecording != entry ||
-        ref.read(isAppLockedProvider) ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      return;
-    }
+    try {
+      if (await PageRulesRuntime.openPending(context, ref) ||
+          await _resumeStatementReminders()) {
+        if (entry == _entry) _pendingRecording = null;
+        return;
+      }
+      if (!mounted || _pendingRecording != entry) return;
+      final enabled = ref.read(openRecordingOnLaunchProvider).valueOrNull ??
+          await ref.read(openRecordingOnLaunchProvider.future) == true;
+      final targeted = enabled &&
+          await _hasAndroidEntryTarget(
+              nativeHasEntryTarget: nativeHasEntryTarget);
+      if (!mounted ||
+          _pendingRecording != entry ||
+          ref.read(isAppLockedProvider) ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
 
-    // Consume once even when a picker, shortcut or existing draft takes
-    // precedence. A later focus change alone must not open another editor.
-    _pendingRecording = null;
-    if (!enabled ||
-        targeted ||
-        _isHandlingAppLink ||
-        ref.read(pendingAppLinkActionProvider) != null) {
-      return;
+      // Consume once even when a picker, shortcut or existing draft takes
+      // precedence. A later focus change alone must not open another editor.
+      _pendingRecording = null;
+      if (!enabled ||
+          targeted ||
+          _isHandlingAppLink ||
+          ref.read(pendingAppLinkActionProvider) != null) {
+        return;
+      }
+      final nav = Navigator.of(context);
+      if ((entry == 0 && nav.canPop()) || TransactionEditorPage.isOpenIn(nav)) {
+        return;
+      }
+      _pushLaunchRecordingPage(nav);
+    } finally {
+      if (_holdingColdLaunchCover && mounted) {
+        setState(() => _holdingColdLaunchCover = false);
+      }
     }
-    final nav = Navigator.of(context);
-    if ((entry == 0 && nav.canPop()) || TransactionEditorPage.isOpenIn(nav)) {
-      return;
-    }
-    unawaited(nav.push<void>(MaterialPageRoute(
-      builder: (_) => const TransactionEditorPage(
-        initialKind: 'expense',
-        quickAdd: true,
-      ),
-    )));
   }
 
   void _setupAiTaskToastListener() {
@@ -367,6 +437,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
     String? page,
     String? taskId,
   }) {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    _pendingDeepLinkTs = ts;
     SharedPreferences.getInstance().then((p) {
       p.setString(
           _kPendingDeepLink,
@@ -376,7 +448,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
             if (categoryId != null) 'categoryId': categoryId,
             if (page != null) 'page': page,
             if (taskId != null) 'taskId': taskId,
-            'ts': DateTime.now().millisecondsSinceEpoch,
+            'ts': ts,
           }));
     }).catchError((_) {});
   }
@@ -441,6 +513,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     if (!mounted) return;
     final pending = _readPendingDeepLink(prefs);
     if (pending == null) {
+      _pendingDeepLinkTs = null;
       if (prefs.containsKey(_kPendingDeepLink)) {
         await prefs.remove(_kPendingDeepLink);
       }
@@ -452,6 +525,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
     // 认领成功:打标 + 清持久化,再打开(用根 Navigator,落在最终稳定的页面树上)
     _pendingRecording = null;
+    _pendingDeepLinkTs = null;
     _lastDrainedDeepLinkTs = ts;
     await prefs.remove(_kPendingDeepLink);
     if (!mounted) return;
@@ -547,6 +621,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   @override
   void dispose() {
+    if (_android) {
+      _taskChannel.setMethodCallHandler(null);
+    }
     _statementReminders?.pause();
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
@@ -683,12 +760,14 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.inactive) {
+      _nativeResume = null;
       _statementReminders?.pause();
       // 多任务切换时显示隐私模糊屏（仅在应用锁启用时）
       if (ref.read(appLockEnabledProvider)) {
         ref.read(showPrivacyScreenProvider.notifier).state = true;
       }
     } else if (state == AppLifecycleState.paused) {
+      _nativeResume = null;
       // 系统拖拽/侧边栏弹出时，强制关闭扇形菜单
       _removeOverlay();
       _expandController.value = 0;
@@ -697,8 +776,16 @@ class _BeeAppState extends ConsumerState<BeeApp>
       if (_android) _pendingRecording = ++_entry;
       AppLockService.recordBackgroundTime();
     } else if (state == AppLifecycleState.resumed) {
-      // Keep the privacy cover until the background timeout is resolved.
-      unawaited(_checkAppLockOnResume());
+      final nativeResume = _nativeResume;
+      _nativeResume = null;
+      if (_tryOpenRecordingOnResumeSync(nativeResume)) {
+        ref.read(showPrivacyScreenProvider.notifier).state = false;
+        _drainPendingDeepLink(trigger: 'resumed');
+        unawaited(_resumeStatementReminders());
+      } else {
+        // Keep the privacy cover until the background timeout is resolved.
+        unawaited(_checkAppLockOnResume(nativeResume: nativeResume));
+      }
       // 跨自然日切回前台时自动补扫到期周期账单（解决常驻后台不冷启动不触发问题）
       unawaited(_scanRecurringOnResumeIfNeeded());
       // Permission sheets only enter inactive. For a real return, debounce
@@ -744,11 +831,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  Future<void> _checkAppLockOnResume() async {
+  Future<void> _checkAppLockOnResume(
+      {({bool hasEntryTarget, bool quickReturn})? nativeResume}) async {
     final entry = _entry;
     // Home → app can finish before Android sends onStop. Only a native
     // task switch or launcher action counts, never a focus change alone.
-    final quickReturn = _android && await _taskFlag('consumeQuickReturn');
+    final quickReturn = _android &&
+        (nativeResume?.quickReturn ?? await _taskFlag('consumeQuickReturn'));
     final shouldLock = await AppLockService.shouldLockOnResume();
     if (!mounted ||
         entry != _entry ||
@@ -756,11 +845,24 @@ class _BeeAppState extends ConsumerState<BeeApp>
       return;
     }
     if (quickReturn && _pendingRecording == null) _pendingRecording = ++_entry;
-    if (shouldLock) ref.read(isAppLockedProvider.notifier).state = true;
-    ref.read(showPrivacyScreenProvider.notifier).state = false;
-    if (ref.read(isAppLockedProvider)) return;
+    if (shouldLock) {
+      ref.read(isAppLockedProvider.notifier).state = true;
+      ref.read(showPrivacyScreenProvider.notifier).state = false;
+      return;
+    }
+    if (ref.read(isAppLockedProvider)) {
+      ref.read(showPrivacyScreenProvider.notifier).state = false;
+      return;
+    }
     _drainPendingDeepLink(trigger: 'resumed');
-    await _openPendingReminders();
+    try {
+      await _openPendingReminders(
+          nativeHasEntryTarget: nativeResume?.hasEntryTarget);
+    } finally {
+      if (mounted) {
+        ref.read(showPrivacyScreenProvider.notifier).state = false;
+      }
+    }
   }
 
   Future<bool> _resumeStatementReminders() async {
@@ -792,6 +894,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(openRecordingOnLaunchProvider);
+    if (_holdingColdLaunchCover) {
+      return const SplashPage();
+    }
     final idx = ref.watch(bottomTabIndexProvider);
     _visitedTabs.add(idx);
     ref.listen(recordingPreloadProvider(ref.watch(currentLedgerIdProvider)), (_, __) {});
@@ -913,6 +1019,18 @@ class _BeeAppState extends ConsumerState<BeeApp>
       ),
     );
   }
+}
+
+/// Opens immediately without animating over the previous route while keeping
+/// the standard Material exit animation when popped.
+class _InstantEnterMaterialPageRoute<T> extends MaterialPageRoute<T> {
+  _InstantEnterMaterialPageRoute({required super.builder});
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
 }
 
 /// Adapts original platform actions/animation to the shared controlled fan.

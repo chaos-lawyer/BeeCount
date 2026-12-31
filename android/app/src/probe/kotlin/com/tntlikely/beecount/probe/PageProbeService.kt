@@ -23,9 +23,19 @@ abstract class PageProbeService : AccessibilityService() {
             private set
 
         internal val targets = mapOf("com.tencent.mm" to "wechat", "com.eg.android.AlipayGphone" to "alipay")
-        private const val MAX_NODES = 500
+        private val reverseTargets = targets.entries.associate { (k, v) -> v to k }
+        private const val MAX_NODES = 1200
         private const val MAX_CHARS = 4096
         private const val SAMPLE_MS = 3000L
+
+        internal fun appIdForPackage(pkg: String): String = targets[pkg] ?: pkg
+        internal fun packageForAppId(app: String): String = reverseTargets[app] ?: app
+        internal fun isSystemShade(pkg: String?): Boolean {
+            if (pkg.isNullOrBlank() || pkg == "android") return true
+            val lower = pkg.lowercase()
+            return lower.contains("systemui") || lower == "com.android.launcher" ||
+                lower.endsWith(".launcher") || lower.endsWith(".launcher3")
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -136,14 +146,12 @@ abstract class PageProbeService : AccessibilityService() {
         if (root == null) return if (request.fromTile) null else mapOf("status" to "unsupported")
         try {
             val pkg = root.packageName?.toString()
-            val app = targets[pkg] ?: return when {
-                request.fromTile && (pkg == null || pkg == "android" ||
-                    pkg == "com.android.systemui" || pkg == "com.miui.systemui" ||
-                    pkg == "com.huawei.android.systemui") -> null
-                else -> mapOf("status" to "unsupported")
+            if (pkg.isNullOrBlank() || isSystemShade(pkg) || pkg == packageName) {
+                return if (request.fromTile) null else mapOf("status" to "unsupported")
             }
+            val app = appIdForPackage(pkg)
             if (pending !== request || locked()) return mapOf("status" to "locked")
-            val sample = Sample(request, pkg!!, root.windowId, now + SAMPLE_MS)
+            val sample = Sample(request, pkg, root.windowId, now + SAMPLE_MS)
             sample.read(root, -1, 0)
             if (pending !== request || locked()) return mapOf("status" to "locked")
             // Reject mixed samples if a transition has happened during a slow WebView traversal.
@@ -155,8 +163,6 @@ abstract class PageProbeService : AccessibilityService() {
             } finally {
                 end?.release()
             }
-            if (sample.truncated) return mapOf("status" to "truncated")
-            if (sample.nodes.any { it.sensitive }) return mapOf("status" to "blocked")
             return request.analyze(app, sample.nodes)
         } finally {
             root.release()
@@ -190,13 +196,11 @@ abstract class PageProbeService : AccessibilityService() {
 
         fun read(n: AccessibilityNodeInfo, parent: Int, depth: Int) {
             if (stop()) return
-            if (depth > 45) { truncated = true; return }
+            if (depth > 60) return
             val nodePackage = n.packageName?.toString()
             if (n.windowId != window || (nodePackage != null && nodePackage != pkg)) return
             if (n.isPassword || (Build.VERSION.SDK_INT >= 34 && n.isAccessibilityDataSensitive)) {
-                blocked = true
-                nodes.clear()
-                nodes.add(ProbeNode(sensitive = true))
+                // Skip sensitive / password fields without aborting the entire screen.
                 return
             }
             val type = n.className?.toString()

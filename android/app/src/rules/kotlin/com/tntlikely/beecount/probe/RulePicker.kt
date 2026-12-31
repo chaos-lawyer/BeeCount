@@ -46,14 +46,15 @@ internal class RulePicker(private val service: PageRulesService) {
     ): Boolean {
         if (showing || !service.rulesConsented || service.screenLocked()) return false
         val required = if (receipt.inferredDetail) setOf("amount", "time") else setOf("amount")
-        val targets = receipt.fields.groupBy { it.selector }.mapNotNull { (selector, fields) ->
-            // One selector must resolve to exactly one typed value, even when several nodes mirror it.
-            val entry = fields.singleOrNull() ?: return@mapNotNull null
-            if (selector.isBlank() || entry.field !in names) return@mapNotNull null
-            val areas = bounds[selector].orEmpty().filterNot { it.isEmpty }.distinct().map { Rect(it) }
-            if (areas.isEmpty()) return@mapNotNull null
-            Target(entry.field, selector, entry.value, areas)
-        }.groupBy { it.field }
+        val targets = receipt.fields.groupBy { it.field }.mapValues { (_, entries) ->
+            entries.groupBy { it.selector }.mapNotNull { (selector, items) ->
+                val entry = items.firstOrNull() ?: return@mapNotNull null
+                if (selector.isBlank() || entry.field !in names) return@mapNotNull null
+                val areas = bounds[selector].orEmpty().filterNot { it.isEmpty }.distinct().map { Rect(it) }
+                if (areas.isEmpty()) return@mapNotNull null
+                Target(entry.field, selector, entry.value, areas)
+            }
+        }.filterValues { it.isNotEmpty() }
         if (!targets.keys.containsAll(required)) return false
         return runCatching {
             val picker = PickerWindow(targets, required, onDone, onCancel)

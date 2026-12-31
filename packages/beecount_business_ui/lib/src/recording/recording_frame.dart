@@ -313,11 +313,13 @@ class RecordingLegacyKeypad extends StatelessWidget {
                 child: Material(
                     color: color ?? keyColor,
                     borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
+                    clipBehavior: Clip.antiAlias,
+                    child: BeePressable(
                         onTap: tap,
-                        onDoubleTap: alternate,
                         onLongPress: alternate,
                         borderRadius: BorderRadius.circular(12),
+                        pressedScale: 0.97,
+                        releaseDuration: const Duration(milliseconds: 80),
                         child: SizedBox(
                             height: 60,
                             child: Center(

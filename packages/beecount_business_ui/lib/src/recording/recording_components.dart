@@ -639,8 +639,9 @@ class _RecordingCategoryTileState extends State<RecordingCategoryTile> {
                   children: [
                     AnimatedScale(
                       scale: pressed ? .96 : 1,
-                      duration: BeeMotion.duration(context,
-                          pressed ? BeeMotion.press : BeeMotion.release),
+                      duration: pressed
+                          ? Duration.zero
+                          : BeeMotion.duration(context, BeeMotion.release),
                       curve: BeeMotion.curve,
                       child: Container(
                         width: android && !widget.imageIcon
@@ -921,9 +922,14 @@ class RecordingKeypad extends StatelessWidget {
           elevation: integrated ? 0 : .3,
           shadowColor: Colors.black.withValues(alpha: .08),
           borderRadius: radius,
-          child: InkWell(
+          clipBehavior: Clip.antiAlias,
+          child: BeePressable(
             key: ValueKey('$keyPrefix$value'),
             borderRadius: radius,
+            pressedScale: 0.97,
+            releaseDuration: const Duration(milliseconds: 80),
+            overlayColor: theme.colorScheme.onSurface.withValues(
+                alpha: theme.brightness == Brightness.dark ? .14 : .08),
             onLongPress: hold,
             onTap: tap,
             child: Stack(alignment: Alignment.center, children: [
@@ -1012,38 +1018,55 @@ class RecordingKeypadAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surface = BeeCardTheme.of(context).surface;
-    final foreground =
-        primary ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
-    return GestureDetector(
-        onLongPress: onLongPress,
-        child: FilledButton(
+    final enabled = onPressed != null;
+    final foreground = enabled
+        ? (primary ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface)
+        : theme.hintColor;
+    final background = enabled
+        ? (primary ? theme.colorScheme.primary : surface)
+        : (primary
+            ? Color.alphaBlend(
+                theme.colorScheme.primary.withValues(alpha: .4), surface)
+            : surface);
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Material(
+        color: background,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: BeePressable(
           key: buttonKey,
-          onPressed: onPressed,
-          style: FilledButton.styleFrom(
+          borderRadius: radius,
+          pressedScale: 0.97,
+          releaseDuration: const Duration(milliseconds: 80),
+          overlayColor: foreground.withValues(alpha: primary ? .14 : .08),
+          onTap: onPressed,
+          onLongPress: onLongPress,
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            backgroundColor: primary ? theme.colorScheme.primary : surface,
-            foregroundColor: foreground,
-            disabledForegroundColor: theme.hintColor,
-            disabledBackgroundColor: primary
-                ? Color.alphaBlend(
-                    theme.colorScheme.primary.withValues(alpha: .4), surface)
-                : surface,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Center(
+              child: saving
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                          color: foreground, strokeWidth: 2))
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: label == '=' ? 24 : 16,
+                            fontWeight:
+                                primary ? FontWeight.w600 : FontWeight.w500,
+                          ))),
+            ),
           ),
-          child: saving
-              ? SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                      color: foreground, strokeWidth: 2))
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: label == '=' ? 24 : 16,
-                        fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
-                      ))),
-        ));
+        ),
+      ),
+    );
   }
 }

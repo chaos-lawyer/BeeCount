@@ -4,13 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('applyAndroidMaterialPolish', () {
-    test('applies predictive back, padded tap targets, and sparkle on Android',
+    test('applies predictive back, padded tap targets, and crisp ripple on Android',
         () {
       final base = ThemeData(platform: TargetPlatform.android);
       final polished = applyAndroidMaterialPolish(base);
 
       expect(polished.materialTapTargetSize, MaterialTapTargetSize.padded);
-      expect(polished.splashFactory, InkSparkle.splashFactory);
+      expect(polished.splashFactory, InkRipple.splashFactory);
       expect(
         polished.pageTransitionsTheme.builders[TargetPlatform.android],
         isA<PredictiveBackPageTransitionsBuilder>(),

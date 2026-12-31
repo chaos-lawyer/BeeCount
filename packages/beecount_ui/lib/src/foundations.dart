@@ -95,40 +95,43 @@ class BeeButton extends StatelessWidget {
       BeeButtonKind.danger => scheme.onErrorContainer,
       _ => scheme.onSurface
     };
+    final button = FilledButton(
+        onPressed: loading ? null : onPressed,
+        style: FilledButton.styleFrom(
+            backgroundColor: bg,
+            foregroundColor: fg,
+            iconColor: fg,
+            disabledIconColor:
+                loading ? fg : scheme.onSurface.withValues(alpha: .35),
+            minimumSize: android ? const Size(48, 48) : const Size(44, 44),
+            disabledBackgroundColor:
+                loading ? bg : BeeCardTheme.of(context).soft,
+            disabledForegroundColor:
+                loading ? fg : scheme.onSurface.withValues(alpha: .35),
+            textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize:
+                    android ? (compact ? 12 : 14) : (compact ? 11 : 13),
+                fontWeight: FontWeight.w500),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(android ? 12 : 15))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (loading)
+            SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+          else if (icon != null)
+            icon!,
+          if (loading || icon != null) const SizedBox(width: 7),
+          Flexible(child: Text(label, textAlign: TextAlign.center)),
+        ]));
     return Semantics(
         liveRegion: loading,
-        child: FilledButton(
-            onPressed: loading ? null : onPressed,
-            style: FilledButton.styleFrom(
-                backgroundColor: bg,
-                foregroundColor: fg,
-                iconColor: fg,
-                disabledIconColor:
-                    loading ? fg : scheme.onSurface.withValues(alpha: .35),
-                minimumSize: android ? const Size(48, 48) : const Size(44, 44),
-                disabledBackgroundColor:
-                    loading ? bg : BeeCardTheme.of(context).soft,
-                disabledForegroundColor:
-                    loading ? fg : scheme.onSurface.withValues(alpha: .35),
-                textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontSize:
-                        android ? (compact ? 12 : 14) : (compact ? 11 : 13),
-                    fontWeight: FontWeight.w500),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(android ? 12 : 15))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (loading)
-                SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-              else if (icon != null)
-                icon!,
-              if (loading || icon != null) const SizedBox(width: 7),
-              Flexible(child: Text(label, textAlign: TextAlign.center)),
-            ])));
+        child: android
+            ? BeePressScale(enabled: !loading && onPressed != null, child: button)
+            : button);
   }
 }
 
@@ -315,9 +318,8 @@ class BeeSegmented<T> extends StatelessWidget {
                   child: Material(
                       type: MaterialType.transparency,
                       borderRadius: BorderRadius.circular(9),
-                      child: InkWell(
-                          splashFactory: NoSplash.splashFactory,
-                          highlightColor: Colors.transparent,
+                      child: BeePressable(
+                          releaseDuration: const Duration(milliseconds: 80),
                           onTap: enabled ? () => onChanged!(item.value) : null,
                           borderRadius: BorderRadius.circular(9),
                           child: ConstrainedBox(
@@ -464,7 +466,10 @@ class BeeMenuRow extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
       container: true,
       selected: selected,
-      child: InkWell(
+      child: BeePressable(
+          immediate: Theme.of(context).platform == TargetPlatform.android,
+          borderRadius: BorderRadius.zero,
+          releaseDuration: Duration.zero,
           onTap: onTap,
           onLongPress: onLongPress,
           child: Container(
@@ -923,9 +928,9 @@ class BeeBottomBar extends StatelessWidget {
                       .map((e) => Expanded(
                           child: Semantics(
                               selected: e.key == index,
-                              child: InkWell(
-                                  splashFactory: NoSplash.splashFactory,
-                                  highlightColor: Colors.transparent,
+                              child: BeePressable(
+                                  releaseDuration:
+                                      const Duration(milliseconds: 80),
                                   onTap: () => onChanged(e.key),
                                   onLongPress: e.key == items.length ~/ 2
                                       ? onRecordLongPress

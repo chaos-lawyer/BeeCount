@@ -44,9 +44,8 @@ class BeeCompactTabs<T> extends StatelessWidget {
                     inMutuallyExclusiveGroup: true,
                     child: Tooltip(
                       message: item.label,
-                      child: InkWell(
-                        splashFactory: NoSplash.splashFactory,
-                        highlightColor: Colors.transparent,
+                      child: BeePressable(
+                        releaseDuration: const Duration(milliseconds: 80),
                         borderRadius: BorderRadius.circular(10),
                         onTap: item.enabled && onChanged != null
                             ? () => onChanged!(item.value)

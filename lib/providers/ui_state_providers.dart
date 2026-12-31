@@ -209,6 +209,7 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       ref.read(recordingCategoryColumnsProvider.future),
       ref.read(recordingKeypadHeightProvider.future),
       ref.read(recordingCategorySortProvider.future),
+      ref.read(openRecordingOnLaunchProvider.future),
       ref.watch(skinAnimationInitProvider.future),
       ref.watch(skinCardMaterialInitProvider.future),
       ref.watch(featureHighlightInitProvider.future),

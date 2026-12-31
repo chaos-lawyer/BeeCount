@@ -576,4 +576,38 @@ void main() {
     expect((await service.handle({'op': 'history'}))['items'], isEmpty);
     expect(await booked(), hasLength(1));
   });
+
+  test('任意 App 自定义页面规则支持指定默认账户并直接自动记账', () async {
+    final customRule = {
+      ...rule,
+      'id': 'custom-meituan',
+      'app': 'com.sankuai.meituan',
+      'page': 'custom',
+      'verified': false,
+      'defaultAccount': true,
+      'channel': '',
+    };
+    final answer = await service.handle({
+      'op': 'bill',
+      'ruleId': 'custom-meituan',
+      'app': 'com.sankuai.meituan',
+      'page': 'custom',
+      'mode': 'auto',
+      'amountCents': 5200,
+      'merchant': '便利店晚餐',
+      'channel': '',
+      'occurredAt': 0,
+      'capturedAt': stamp,
+      'orderHash': '',
+      'safe': true,
+      'reason': '',
+      'rule': customRule,
+    });
+    expect(answer['status'], 'booked');
+    final tx = (await booked()).single;
+    expect(tx.amount, 52.0);
+    expect(tx.note, '便利店晚餐');
+    expect(tx.accountId, accountId);
+    expect(tx.categoryId, categoryId);
+  });
 }

@@ -26,6 +26,8 @@ internal class Receipt(
     val fields: List<ReceiptField>,
     val amountError: String,
     val inferredDetail: Boolean = false,
+    val screenTexts: Set<String> = emptySet(),
+    val pageAnchors: List<String> = emptyList(),
 )
 
 internal fun ruleDigest(vararg parts: String): String {
@@ -109,17 +111,31 @@ internal object ReceiptParser {
     private fun clean(raw: String?) = raw.orEmpty().replace(invisible, "").replace(spaces, " ").trim()
     private fun String.slot() = trim { it.isWhitespace() || it in ":：,，;；|、" }
 
+    private val anchorHint = Regex(
+        """支付成功|付款成功|交易成功|扣款成功|支付完成|付款完成|交易完成|已完成|已支付|已付款|交易详情|账单详情|订单详情|支付凭证|实付|消费"""
+    )
+
     fun parse(
         nodes: List<ProbeNode>,
         app: String,
         allowInferredDetail: Boolean = false,
+        allowGeneric: Boolean = false,
         onIssue: (String) -> Unit = {},
     ): Receipt? {
         fun reject(issue: String): Receipt? {
+            if (allowGeneric && issue != "blocked") {
+                return parseGeneric(nodes, app, onIssue)
+            }
             onIssue(issue)
             return null
         }
-        if (app !in setOf("wechat", "alipay") || nodes.size !in 1..501) return null
+        if (nodes.isEmpty()) return null
+        if (app !in setOf("wechat", "alipay")) {
+            return if (allowGeneric) parseGeneric(nodes, app, onIssue) else null
+        }
+        if (nodes.size > 501) {
+            return if (allowGeneric) parseGeneric(nodes, app, onIssue) else reject("truncated")
+        }
         var size = 0
         var success = false
         var isDetail = false
@@ -172,8 +188,153 @@ internal object ReceiptParser {
             if (collector.fields.count { it.field == "merchant" } > 1 ||
                 collector.fields.count { it.field == "order" } > 1) return reject("ambiguous")
         }
-        return Receipt(app, page, success, collector.fields.sortedByDescending { it.paid },
+        val structured = Receipt(app, page, success, collector.fields.sortedByDescending { it.paid },
             if (nonCny) "currency" else collector.amountError, inferred)
+        if (allowGeneric && (structured.fields.none { it.field == "amount" } || structured.amountError.isNotEmpty())) {
+            return parseGeneric(nodes, app, onIssue)
+        }
+        return structured
+    }
+
+    /** Arbitrary-screen parser: extracts every visible text / amount / time / order
+     * element with a stable structural selector so the user can tap any element on
+     * any app's payment success page and reuse the same rule automatically. */
+    fun parseGeneric(
+        nodes: List<ProbeNode>,
+        app: String,
+        onIssue: (String) -> Unit = {},
+    ): Receipt? {
+        if (app.isBlank() || nodes.isEmpty()) {
+            onIssue("empty")
+            return null
+        }
+        val fields = mutableListOf<ReceiptField>()
+        val screenTexts = linkedSetOf<String>()
+        val anchors = linkedSetOf<String>()
+        val siblingCounts = mutableMapOf<String, Int>()
+        val seenSelectors = mutableSetOf<String>()
+
+        fun addUnique(field: ReceiptField) {
+            val key = "${field.field}:${field.selector}"
+            if (seenSelectors.add(key)) fields.add(field)
+        }
+
+        for (node in nodes) {
+            if (node.sensitive || node.className?.endsWith("EditText") == true) continue
+            val text = clean(node.text)
+            val desc = clean(node.description)
+            if (text.isEmpty() && desc.isEmpty()) continue
+            val parent = nodes.getOrNull(node.parent)
+            val shapeKey = "${node.parent}|${node.resourceId.orEmpty()}|${node.className.orEmpty()}"
+            val rank = siblingCounts.getOrDefault(shapeKey, 0)
+            siblingCounts[shapeKey] = rank + 1
+            val nodeShape = ruleDigest(
+                "generic-v1", app, node.resourceId.orEmpty(), node.className.orEmpty(),
+                parent?.resourceId.orEmpty(), parent?.className.orEmpty(), rank.toString()
+            )
+            for ((source, raw) in listOf("text" to text, "desc" to desc)) {
+                if (raw.isEmpty() || (source == "desc" && raw == text)) continue
+                val value = raw.slot()
+                if (value.isEmpty()) continue
+                if (value.length in 2..36) screenTexts.add(value)
+                if (anchors.size < 4 && value.length in 2..24 && anchorHint.containsMatchIn(value)) {
+                    anchors.add(value)
+                }
+
+                val isTime = date.containsMatchIn(value) || dateOnly.matches(value)
+                val isOrder = value.length in 8..96 && orderNumber.matches(value) &&
+                    value.any(Char::isDigit) && !dateOnly.matches(value) &&
+                    value.takeLast(4).all { it.isLetterOrDigit() }
+
+                // 1. Amount candidate (supports ¥35.00, -35.00, 35.00元, 35.00, 35, $12.50, etc.)
+                val moneyMatch = if (!isTime && !isOrder && value.length <= 48) money.find(value) else null
+                if (moneyMatch != null) {
+                    val parts = moneyMatch.groupValues
+                    val numStr = parts[4].replace(",", "")
+                    val parsed = runCatching { BigDecimal(numStr).setScale(2) }.getOrNull()
+                    if (parsed != null && parsed.signum() > 0 && parsed <= BigDecimal("999999999.99")) {
+                        val explicit = parts[2].isNotEmpty() || parts[5].isNotEmpty()
+                        addUnique(ReceiptField(
+                            field = "amount",
+                            selector = ruleDigest("generic-v1", nodeShape, "amount", source),
+                            label = "",
+                            value = parsed.toPlainString(),
+                            cents = parsed.movePointRight(2).longValueExact(),
+                            explicitCurrency = explicit,
+                            paid = false,
+                            bounds = node.bounds,
+                        ))
+                    }
+                }
+
+                // 2. Time candidate
+                val dateMatch = date.find(value)
+                if (dateMatch != null) {
+                    val parts = dateMatch.groupValues
+                    val nowYear = java.time.LocalDate.now().year
+                    val year = parts[1].toIntOrNull() ?: nowYear
+                    val instant = runCatching {
+                        LocalDateTime.of(
+                            year, parts[2].toInt(), parts[3].toInt(),
+                            parts[4].toInt(), parts[5].toInt(), parts[6].toIntOrNull() ?: 0
+                        ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    }.getOrDefault(0L)
+                    if (instant > 0L) {
+                        addUnique(ReceiptField(
+                            field = "time",
+                            selector = ruleDigest("generic-v1", nodeShape, "time", source),
+                            label = "",
+                            value = dateMatch.value,
+                            instant = instant,
+                            bounds = node.bounds,
+                        ))
+                    }
+                }
+
+                // 3. Order candidate
+                if (value.length in 8..96 && orderNumber.matches(value) &&
+                    value.any(Char::isDigit) && !dateOnly.matches(value) &&
+                    value.takeLast(4).all { it.isLetterOrDigit() }) {
+                    addUnique(ReceiptField(
+                        field = "order",
+                        selector = ruleDigest("generic-v1", nodeShape, "order", source),
+                        label = "",
+                        value = "•••• " + value.takeLast(4),
+                        orderHash = ruleDigest("payment", app, value),
+                        bounds = node.bounds,
+                    ))
+                }
+
+                // 4. Any readable text element can be picked as merchant / channel / category
+                if (value.length in 1..72 && value.any { it.isLetterOrDigit() } &&
+                    value.none { it in "\n\r\u0000" }) {
+                    for (fieldName in listOf("merchant", "channel", "category")) {
+                        addUnique(ReceiptField(
+                            field = fieldName,
+                            selector = ruleDigest("generic-v1", nodeShape, fieldName, source),
+                            label = "",
+                            value = value,
+                            bounds = node.bounds,
+                        ))
+                    }
+                }
+            }
+        }
+
+        if (fields.none { it.field == "amount" }) {
+            onIssue("amount")
+            return null
+        }
+        return Receipt(
+            app = app,
+            page = "custom",
+            success = true,
+            fields = fields,
+            amountError = "",
+            inferredDetail = false,
+            screenTexts = screenTexts,
+            pageAnchors = anchors.toList(),
+        )
     }
 
     private class Collector(

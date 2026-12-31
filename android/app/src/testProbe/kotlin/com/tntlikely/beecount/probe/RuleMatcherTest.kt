@@ -320,4 +320,55 @@ class RuleMatcherTest {
         // An order survives switching between a merged and a split view, never between wallets.
         assertEquals(40, distinct.size)
     }
+
+    @Test fun arbitraryAppPaymentScreenCapturesAnyElementAndAutoMatchesNextPayment() {
+        val pkg = "com.sankuai.meituan"
+        val firstScreen = listOf(
+            ProbeNode(text = "支付成功", resourceId = "mt:id/title"),
+            ProbeNode(text = "¥38.50", resourceId = "mt:id/pay_amount"),
+            ProbeNode(text = "楼下咖啡馆", resourceId = "mt:id/shop"),
+            ProbeNode(text = "招商银行(8899)", resourceId = "mt:id/card"),
+            ProbeNode(text = "2026-12-31 16:50:00", resourceId = "mt:id/time"),
+            ProbeNode(text = "申请退款", resourceId = "mt:id/refund_btn"),
+        )
+        val sample = requireNotNull(RuleMatcher.capture(firstScreen, pkg, now, allowGeneric = true))
+        assertEquals(pkg, sample["app"])
+        assertEquals("custom", sample["page"])
+        val items = candidates(sample)
+        val amountSel = items.first { it["field"] == "amount" && it["value"] == "38.50" }["selector"] as String
+        val merchantSel = items.first { it["field"] == "merchant" && it["value"] == "楼下咖啡馆" }["selector"] as String
+        // Timestamp must not be offered as a fake amount candidate.
+        assertFalse(items.any { it["field"] == "amount" && it["value"] == "2026.00" })
+
+        val savedRule = mapOf(
+            "id" to "custom-mt",
+            "app" to pkg,
+            "page" to "custom",
+            "enabled" to true,
+            "defaultAccount" to true,
+            "accountId" to 1,
+            "pageAnchors" to sample["pageAnchors"]!!,
+            "fields" to mapOf("amount" to amountSel, "merchant" to merchantSel),
+        )
+        val nextPayment = listOf(
+            ProbeNode(text = "支付成功", resourceId = "mt:id/title"),
+            ProbeNode(text = "¥52.00", resourceId = "mt:id/pay_amount"),
+            ProbeNode(text = "便利店晚餐", resourceId = "mt:id/shop"),
+            ProbeNode(text = "申请退款", resourceId = "mt:id/refund_btn"),
+        )
+        val matched = requireNotNull(RuleMatcher.match(nextPayment, pkg, listOf(savedRule), now + 60000))
+        assertEquals("custom-mt", matched["ruleId"])
+        assertEquals(5200L, matched["amountCents"])
+        assertEquals("便利店晚餐", matched["merchant"])
+        assertEquals(true, matched["safe"])
+        assertEquals("", matched["reason"])
+
+        // Unrelated home feed in the same app without the page anchor must not fire.
+        val homeFeed = listOf(
+            ProbeNode(text = "首页推荐", resourceId = "mt:id/title"),
+            ProbeNode(text = "¥9.90", resourceId = "mt:id/pay_amount"),
+            ProbeNode(text = "广告", resourceId = "mt:id/shop"),
+        )
+        assertNull(RuleMatcher.match(homeFeed, pkg, listOf(savedRule), now + 120000))
+    }
 }
