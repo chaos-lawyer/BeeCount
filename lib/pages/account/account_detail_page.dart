@@ -497,29 +497,27 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                       first: first,
                                       last: last,
                                       separated: first && index > 1,
+                                      header: byDay && first
+                                          ? DaySectionHeader(
+                                              dateText: day
+                                                  .toIso8601String()
+                                                  .split('T')
+                                                  .first,
+                                              prominent: true,
+                                              flatSurface: true,
+                                              expenseLabel: l.homeExpense,
+                                              income: total?.income ?? 0,
+                                              expense: total?.expense ?? 0,
+                                              advances: total?.advances ?? 0,
+                                              receipts: total?.receipts ?? 0,
+                                              hide: hidden,
+                                              allowQuickAdd: !c.account.hidden &&
+                                                  c.account.id >= 0,
+                                              onQuickAdd: (date) => _perform(
+                                                  () => _record(date: date)),
+                                            )
+                                          : null,
                                       child: Column(children: [
-                                        if (byDay && first) ...[
-                                          DaySectionHeader(
-                                            dateText: day
-                                                .toIso8601String()
-                                                .split('T')
-                                                .first,
-                                            prominent: true,
-                                            flatSurface: true,
-                                            expenseLabel: l.homeExpense,
-                                            income: total?.income ?? 0,
-                                            expense: total?.expense ?? 0,
-                                            advances: total?.advances ?? 0,
-                                            receipts: total?.receipts ?? 0,
-                                            hide: hidden,
-                                            allowQuickAdd: !c.account.hidden &&
-                                                c.account.id >= 0,
-                                            onQuickAdd: (date) => _perform(
-                                                () => _record(date: date)),
-                                          ),
-                                          const Divider(
-                                              height: 1, thickness: .6),
-                                        ],
                                         TransactionTileBinding(
                                             key: ValueKey(
                                                 'account-transaction-${t.id}'),

@@ -209,7 +209,7 @@ void main() {
     }
   });
 
-  testWidgets('点击日期或合计可补记到该日，取消不写账，保存不强制返回顶部', (tester) async {
+  testWidgets('点击日期或合计可补记到该日，按压反馈不残留，取消不写账，保存不强制返回顶部', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -217,13 +217,42 @@ void main() {
     await open(tester);
     final header = find.byKey(const ValueKey('add-transaction-2026-10-26'),
         skipOffstage: false);
+    final press = find.byKey(const ValueKey('transaction-day-press-2026-10-26'),
+        skipOffstage: false);
+    Color? fill() =>
+        (tester.widget<DecoratedBox>(press).decoration as BoxDecoration).color;
+    Future<TestGesture> down({bool left = true}) async {
+      final day = tester.widget<BeeTransactionDayHeader>(find.descendant(
+          of: header,
+          matching: find.byType(BeeTransactionDayHeader, skipOffstage: false)));
+      final label = find.descendant(
+          of: header,
+          matching: find.text(left ? day.date : day.totals.last,
+              skipOffstage: false));
+      final gesture = await tester.startGesture(tester.getCenter(label));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(fill(), isNot(Colors.transparent));
+      return gesture;
+    }
+
     final initialScrollSignal = container.read(homeScrollToTopProvider);
     final before = await db.select(db.transactions).get();
+    expect(fill(), Colors.transparent);
+    await (await down()).cancel();
+    await tester.pump();
+    expect(fill(), Colors.transparent);
+    final drag = await down();
+    await drag.moveBy(const Offset(0, -30));
+    await tester.pump();
+    expect(fill(), Colors.transparent);
+    await drag.up();
+    await flush(tester);
+    expect(find.byType(TransactionEditorPage), findsNothing);
     for (final left in [true, false]) {
       now = DateTime(2026, 12, 30, left ? 9 : 21, 15, 23, 456);
-      final box = tester.getRect(header);
-      await tester
-          .tapAt(Offset(left ? box.left + 10 : box.right - 10, box.center.dy));
+      await (await down(left: left)).up();
+      await tester.pump();
+      expect(fill(), Colors.transparent);
       await flush(tester, 30);
       final editor = tester
           .widget<TransactionEditorPage>(find.byType(TransactionEditorPage));
@@ -231,7 +260,10 @@ void main() {
       expect(editor.editingTransactionId, isNull);
       if (left) {
         Navigator.pop(tester.element(find.byType(TransactionEditorPage)));
+        await tester.pump();
+        expect(fill(), Colors.transparent);
         await flush(tester, 30);
+        expect(fill(), Colors.transparent);
         expect(await db.select(db.transactions).get(), before);
       }
     }
@@ -247,6 +279,7 @@ void main() {
     }
     await flush(tester, 30);
     expect(find.byType(TransactionEditorPage), findsNothing);
+    expect(fill(), Colors.transparent);
     final after = await db.select(db.transactions).get();
     expect(after, hasLength(before.length + 1));
     final added = after.singleWhere((row) => row.amount == 8);

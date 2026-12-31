@@ -15,6 +15,10 @@ class PageRulesSnapshot {
         connected = data['connected'] == true,
         notifications = data['notifications'] == true,
         capturing = data['capturing'] == true,
+        pickedAt = switch (data['sample']) {
+          {'pickedFields': Map _, 'capturedAt': int timestamp} => timestamp,
+          _ => null,
+        },
         sample = includeSample ? data['sample'] as RuleMap? : null,
         issue = data['issue'] as String? ?? '',
         settings = {
@@ -26,6 +30,10 @@ class PageRulesSnapshot {
         };
 
   final bool consented, connected, notifications, capturing;
+  // Only keep a timestamp outside the editor. Never cache the receipt in
+  // the rules list, or let a later sample replace the one the user tapped.
+  static const sampleLifetime = Duration(minutes: 5);
+  final int? pickedAt;
   final RuleMap? sample;
   final String issue;
   final RuleMap settings;

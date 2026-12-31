@@ -26,7 +26,43 @@ class MainActivity: FlutterFragmentActivity() {
     private var screenshotObserver: ScreenshotObserver? = null
     private var statementChannel: MethodChannel? = null
 
+    // The Activity keeps its last Intent when resumed from Recents. Track
+    // only this entry, including external picker results and cancellations.
+    private var hasEntryTarget = false
+    private var leftTask = false
+    // Returning from the wallet should show the pending sample in the
+    // editor, even when "open recording on launch" is enabled.
+    internal var awaitingPageSample = false
+    internal var consumePickerReturn: () -> Boolean = { false }
+
+    // If the user switches back before the Home animation finishes there
+    // may be no onStop (Flutter paused). Focus loss alone is not a leave.
+    override fun onUserLeaveHint() {
+        leftTask = true
+        hasEntryTarget = false
+        super.onUserLeaveHint()
+    }
+
+    private fun hasTarget(intent: Intent): Boolean {
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false
+        return (intent.action != null && intent.action != Intent.ACTION_MAIN) ||
+            intent.data != null || intent.getBooleanExtra("from_notification", false) ||
+            intent.getBooleanExtra("from_notification_click", false)
+    }
+
+    override fun onStop() {
+        leftTask = false
+        hasEntryTarget = false
+        super.onStop()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        hasEntryTarget = true
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        hasEntryTarget = hasTarget(intent)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         handleNotificationIntent(intent)
@@ -45,6 +81,11 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        if (hasTarget(intent)) {
+            hasEntryTarget = true
+        } else if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            leftTask = true
+        }
         super.onNewIntent(intent)
         setIntent(intent) // 重要：更新当前intent
         handleNotificationIntent(intent)
@@ -52,6 +93,10 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onResume() {
+        if (consumePickerReturn() || awaitingPageSample) {
+            hasEntryTarget = true
+            awaitingPageSample = false
+        }
         super.onResume()
         clearReadNotificationBadges()
     }
@@ -184,9 +229,16 @@ class MainActivity: FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.task")
             .setMethodCallHandler { call, result ->
-                if (call.method == "background") {
+                if (call.method == "hasEntryTarget") {
+                    result.success(hasEntryTarget)
+                } else if (call.method == "consumeQuickReturn") {
+                    result.success(leftTask && !hasEntryTarget)
+                    leftTask = false
+                } else if (call.method == "background") {
                     // Only the root of our own task may send it to the background.
-                    result.success(moveTaskToBack(false))
+                    val moved = moveTaskToBack(false)
+                    if (moved) leftTask = true
+                    result.success(moved)
                 } else {
                     result.notImplemented()
                 }

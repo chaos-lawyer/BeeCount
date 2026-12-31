@@ -9,6 +9,8 @@ import '../../../data/db.dart' as db;
 import '../../../data/repositories/local/local_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../models/home_transaction_preview.dart';
+import '../../../models/reimbursement_activity.dart';
+import '../../../models/reimbursement_batch.dart';
 import '../../../providers/database_providers.dart';
 import '../../../providers/recording_preferences.dart';
 import '../../../providers/theme_providers.dart';
@@ -34,11 +36,47 @@ String formatPendingAmount(int cents, String currency, bool hidden) => hidden
     ? '•••'
     : '${getDistinctCurrencySymbol(currency)}${formatMoneyCompact(cents / 100, trimZeros: false)}';
 
+Future<bool> editReimbursementBatch(
+  BuildContext context, {
+  required db.Ledger ledger,
+  required ReimbursementActivity activity,
+  required ReimbursementBatch batch,
+}) async {
+  final l = AppLocalizations.of(context);
+  final entries = activity.batchEntries(batch);
+  if (entries.isEmpty) {
+    showBeeToast(context, l.transactionMoveChanged, tone: BeeTone.error);
+    return false;
+  }
+  final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    builder: (_) => ReimbursementBatchEntry.edit(
+        ledger: ledger, batch: batch, entries: entries),
+  ));
+  if (context.mounted && saved == true) {
+    showBeeToast(context, l.commonSaved, tone: BeeTone.success);
+  }
+  return saved == true;
+}
+
 /// The user's selected originals stay frozen while editing. A successful
 /// receipt returns true, stale selections return false and back returns null.
 class ReimbursementBatchEntry extends ConsumerStatefulWidget {
   const ReimbursementBatchEntry(
-      {super.key, required this.ledger, required this.pending});
+      {super.key, required this.ledger, required this.pending})
+      : originalBatch = null;
+
+  ReimbursementBatchEntry.edit({
+    super.key,
+    required this.ledger,
+    required ReimbursementBatch batch,
+    required List<ReimbursementEditEntry> entries,
+  })  : originalBatch = batch,
+        pending = [
+          for (final entry in entries)
+            (row: entry.row, remainingMinor: entry.remainingMinor)
+        ];
+
+  final ReimbursementBatch? originalBatch;
 
   final db.Ledger ledger;
   final List<PendingReimbursement> pending;
@@ -50,13 +88,35 @@ class ReimbursementBatchEntry extends ConsumerStatefulWidget {
 
 class _ReimbursementBatchEntryState
     extends ConsumerState<ReimbursementBatchEntry> {
-  late final _inputs = List.filled(widget.pending.length, '');
+  bool get _editing => widget.originalBatch != null;
+  late final _initialAmounts = [
+    for (final receipt
+        in widget.originalBatch?.receipts ?? const <db.Transaction>[])
+      (receipt.amount * 100).round()
+  ];
+  late final _inputs = _editing
+      ? [
+          for (final amount in _initialAmounts)
+            (amount / 100).toStringAsFixed(2)
+        ]
+      : List.filled(widget.pending.length, '');
   int _amount(int index) => settlementInputMinor(
-      _inputs[index], widget.pending[index].remainingMinor);
+      _inputs[index], _editing ? 0 : widget.pending[index].remainingMinor);
   late final _currency =
       (widget.pending.first.row.t.currencyCode ?? widget.ledger.currency)
           .toUpperCase();
   DateTime _date = DateTime.now();
+  bool _mixedTimes = false;
+  bool _keepTimes = false;
+  bool get _timeChanged =>
+      _editing &&
+      !_keepTimes &&
+      (_mixedTimes ||
+          !_date.isAtSameMomentAs(
+              widget.originalBatch!.receipts.first.happenedAt));
+  bool get _accountChanged =>
+      _editing && _selectedId != null && _selectedId != _restoredId;
+  bool get _inferred => _editing && widget.originalBatch!.batchId == null;
   db.Account? _account;
   int? _selectedId;
   int? _restoredId;
@@ -72,7 +132,26 @@ class _ReimbursementBatchEntryState
     _preference = ref
         .read(reimbursementUserProvider.future)
         .then((user) => ReimbursementAccountPreference(ledger, currency, user));
-    unawaited(_restoreAccount());
+    final batch = widget.originalBatch;
+    if (batch == null) {
+      unawaited(_restoreAccount());
+      return;
+    }
+    // An edit must never inherit the last account picked for a new receipt.
+    final first = batch.receipts.first;
+    _date = first.happenedAt.toLocal();
+    _mixedTimes =
+        batch.receipts.any((r) => !r.happenedAt.isAtSameMomentAs(_date));
+    _keepTimes = _mixedTimes;
+    if (batch.receipts.every((r) =>
+        r.accountId == first.accountId &&
+        r.accountSyncIdOverride == first.accountSyncIdOverride)) {
+      final shared = first.accountSyncIdOverride;
+      _restoredId = shared != null && shared.isNotEmpty
+          ? syntheticIdForSyncId(shared)
+          : first.accountId;
+      _selectedId = _restoredId;
+    }
   }
 
   Future<void> _restoreAccount() async {
@@ -98,7 +177,7 @@ class _ReimbursementBatchEntryState
   Future<void> _selectAccount(int? id) async {
     _accountTouched = true;
     setState(() {
-      _selectedId = id;
+      _selectedId = _editing && id == null ? _restoredId : id;
       _account = null;
     });
     final repo = ref.read(repositoryProvider);
@@ -116,26 +195,38 @@ class _ReimbursementBatchEntryState
         firstDate: DateTime(1900),
         lastDate: DateTime(2200));
     if (!mounted || day == null) return;
-    setState(
-        () => _date = day.copyWith(hour: _date.hour, minute: _date.minute));
+    if (_keepTimes) {
+      await _pickTime(day);
+    } else {
+      setState(() => _date =
+          _date.copyWith(year: day.year, month: day.month, day: day.day));
+    }
   }
 
-  Future<void> _pickTime() async {
+  Future<void> _pickTime([DateTime? day]) async {
     final time = await showTimePicker(
         context: context, initialTime: TimeOfDay.fromDateTime(_date));
     if (!mounted || time == null) return;
-    setState(() => _date = _date.copyWith(
-        hour: time.hour,
-        minute: time.minute,
-        second: 0,
-        millisecond: 0,
-        microsecond: 0));
+    if (day == null && time == TimeOfDay.fromDateTime(_date)) return;
+    setState(() {
+      _date = (day ?? _date).copyWith(
+          hour: time.hour,
+          minute: time.minute,
+          second: 0,
+          millisecond: 0,
+          microsecond: 0);
+      _keepTimes = false;
+    });
   }
 
   Future<void> _confirm() async {
     final account = _account;
     final repo = ref.read(repositoryProvider);
-    if (_saving || account == null || repo is! LocalRepository) return;
+    if (_saving ||
+        (!_editing || _accountChanged) && account == null ||
+        repo is! LocalRepository) {
+      return;
+    }
     final l = AppLocalizations.of(context);
     final entries = <ReimbursementAllocation>[
       for (final (index, entry) in widget.pending.indexed)
@@ -161,12 +252,22 @@ class _ReimbursementBatchEntryState
               ref.read(reimbursementUserProvider).asData?.value) {
         throw ReimbursementBatchIssue.stale;
       }
-      await repo.recordReimbursementBatch(
-          ledger: widget.ledger,
-          account: account,
-          happenedAt: _date,
-          allocations: entries);
-      await preference.remember(account);
+      final batch = widget.originalBatch;
+      if (batch != null) {
+        await repo.updateReimbursementBatch(
+            ledger: widget.ledger,
+            batch: batch,
+            account: _accountChanged ? account : null,
+            happenedAt: _timeChanged ? _date : null,
+            allocations: entries);
+      } else {
+        await repo.recordReimbursementBatch(
+            ledger: widget.ledger,
+            account: account!,
+            happenedAt: _date,
+            allocations: entries);
+        await preference.remember(account);
+      }
     } on ReimbursementBatchIssue catch (issue) {
       if (!mounted) return;
       final stale = issue == ReimbursementBatchIssue.stale;
@@ -210,7 +311,7 @@ class _ReimbursementBatchEntryState
                       .format(entry.row.t.happenedAt.toLocal()),
                   style: Theme.of(context).textTheme.bodySmall),
               Text(
-                  '${l.reimbursementOutstanding} ${formatPendingAmount(entry.remainingMinor, _currency, hidden)}',
+                  '${_editing ? l.reimbursementBatchDue : l.reimbursementOutstanding} ${formatPendingAmount(entry.remainingMinor, _currency, hidden)}',
                   style: Theme.of(context).textTheme.bodySmall),
               if (extra > 0)
                 Text(
@@ -236,7 +337,7 @@ class _ReimbursementBatchEntryState
               decoration: settlementDecoration(
                 context,
                 label: l.reimbursementBatchAmount,
-                suggestion: entry.remainingMinor,
+                suggestion: _editing ? 0 : entry.remainingMinor,
                 hidden: hidden,
               ).copyWith(
                 isDense: true,
@@ -260,6 +361,11 @@ class _ReimbursementBatchEntryState
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (_inferred)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(l.reimbursementBatchInferred, style: theme.bodySmall),
+            ),
           Text('${l.reimbursementBatchAccount} · $_currency',
               style: theme.titleSmall),
           const SizedBox(height: 6),
@@ -268,21 +374,36 @@ class _ReimbursementBatchEntryState
             filterCurrency: _currency,
             selectedAccountId: _selectedId,
             leadingAccountId: _restoredId,
+            pinnedAccountId: _editing ? _restoredId : null,
             onAccountSelected: _selectAccount,
           ),
+          if (_editing && _selectedId == null)
+            Text(l.reimbursementBatchKeepAccounts, style: theme.bodySmall),
           const SizedBox(height: 8),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(l.reimbursementBatchTime, style: theme.titleSmall),
-            TextButton(
-                style: style,
-                onPressed: _pickDate,
-                child: Text(
-                    DateFormat.yMd(Localizations.localeOf(context).toString())
-                        .format(_date))),
-            TextButton(
-                style: style,
-                onPressed: _pickTime,
-                child: Text(TimeOfDay.fromDateTime(_date).format(context))),
+            if (_keepTimes) ...[
+              Text(' · ${l.reimbursementBatchKeepTimes}',
+                  style: theme.bodySmall),
+              TextButton(onPressed: _pickDate, child: Text(l.commonEdit)),
+            ] else ...[
+              TextButton(
+                  key: const ValueKey('batch-date'),
+                  style: style,
+                  onPressed: _pickDate,
+                  child: Text(
+                      DateFormat.yMd(Localizations.localeOf(context).toString())
+                          .format(_date))),
+              TextButton(
+                  key: const ValueKey('batch-time'),
+                  style: style,
+                  onPressed: _pickTime,
+                  child: Text(TimeOfDay.fromDateTime(_date).format(context))),
+              if (_mixedTimes)
+                TextButton(
+                    onPressed: () => setState(() => _keepTimes = true),
+                    child: Text(l.reimbursementBatchKeepTimes)),
+            ],
           ]),
         ]),
       ),
@@ -295,13 +416,23 @@ class _ReimbursementBatchEntryState
     final l = AppLocalizations.of(context);
     final amounts = List.generate(_inputs.length, _amount);
     final valid = !amounts.contains(0);
+    final canSave = valid &&
+        (_editing
+            ? (!_accountChanged || _account != null) &&
+                (_accountChanged ||
+                    _timeChanged ||
+                    amounts.asMap().entries.any(
+                        (entry) => entry.value != _initialAmounts[entry.key]))
+            : _account != null);
     final total = amounts.fold<int>(0, (sum, value) => sum + value);
     return PopScope(
       canPop: !_saving,
       child: V4PageScaffold(
         body: Column(children: [
           BeePageHeader(
-              title: l.reimbursementBatchEntry,
+              title: _editing
+                  ? l.reimbursementBatchEditTitle
+                  : l.reimbursementBatchEntry,
               subtitle: widget.ledger.name,
               leading: const BackButton(),
               actions: [
@@ -341,8 +472,9 @@ class _ReimbursementBatchEntryState
                   BeeButton(
                     key: const ValueKey('batch-confirm'),
                     loading: _saving,
-                    label: l.reimbursementBatchConfirm,
-                    onPressed: _account == null || !valid ? null : _confirm,
+                    label:
+                        _editing ? l.commonSave : l.reimbursementBatchConfirm,
+                    onPressed: canSave ? _confirm : null,
                   ),
                 ]),
           ),

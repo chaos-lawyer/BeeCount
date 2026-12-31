@@ -19,8 +19,9 @@ import '../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../shared/transactions/bindings/transaction_tile.dart';
 import '../../shared/transactions/transaction_list_item.dart';
 import '../transaction_detail_page.dart';
+import 'reimbursement_batch_entry.dart';
 
-/// No edit or swipe on the aggregate: actions belong to an individual receipt.
+/// Always open the list first so the full set of receipts is visible before editing.
 class ReimbursementBatchTile extends ConsumerWidget {
   const ReimbursementBatchTile({
     super.key,
@@ -99,11 +100,23 @@ class ReimbursementBatchPage extends ConsumerWidget {
     final provider = reimbursementActivityProvider(ledgerId);
     final state = ref.watch(provider);
     final activity = state.valueOrNull;
-    final rows = <TransactionRowData>[];
-    for (final original in batch.receipts) {
-      final row = activity?.receiptsById[original.id];
-      if (row != null && row.t.syncId == original.syncId) rows.add(row);
-    }
+    final selected = <TransactionRowData>[
+      for (final original in batch.receipts)
+        if (activity?.receiptsById[original.id] case final row?
+            when row.t.syncId == original.syncId)
+          row,
+    ];
+    // A filtered list can contain only part of a batch. Expand from the live
+    // ledger, but never combine selections that have since split into groups.
+    final candidate =
+        selected.isEmpty ? null : activity?.batches[selected.first.t.id];
+    final liveBatch = candidate != null &&
+            selected.every((row) => activity!.batches[row.t.id] == candidate)
+        ? candidate
+        : null;
+    final rows = liveBatch == null
+        ? selected
+        : [for (final tx in liveBatch.receipts) activity!.receiptsById[tx.id]!];
     final total =
         rows.fold<int>(0, (sum, row) => sum + (row.t.amount * 100).round());
     final currency =
@@ -117,6 +130,13 @@ class ReimbursementBatchPage extends ConsumerWidget {
         leading: const BackButton(),
         title: l.reimbursementBatchList,
         actions: [
+          if (liveBatch != null && ledger != null && canRecordInLedger(ledger))
+            TextButton(
+              key: const ValueKey('edit-reimbursement-batch'),
+              onPressed: () => editReimbursementBatch(context,
+                  ledger: ledger, activity: activity!, batch: liveBatch),
+              child: Text(l.reimbursementBatchEdit),
+            ),
           BeeIconButton(
               label: hidden ? l.v4AmountsShow : l.v4AmountsHide,
               icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye'),

@@ -1,0 +1,25 @@
+<resources>
+    <string name="picker_title">选取记账字段</string>
+    <string name="picker_cancel">取消</string>
+    <string name="picker_done">完成</string>
+    <string name="picker_move_up">↑ 移到上方</string>
+    <string name="picker_move_down">↓ 移到下方</string>
+    <string name="picker_clear">清除</string>
+    <string name="picker_amount">金额</string>
+    <string name="picker_merchant">商户</string>
+    <string name="picker_channel">付款方式</string>
+    <string name="picker_category">回单分类</string>
+    <string name="picker_time">时间</string>
+    <string name="picker_order">单号</string>
+    <string name="picker_receipt">回单字段 · 金额必选，其余可选</string>
+    <string name="picker_receipt_time">回单字段 · 金额、时间必选，其余可选</string>
+    <string name="picker_scroll">↔ 左右滑动</string>
+    <string name="picker_local">返回蜜蜂记账后选择</string>
+    <string name="picker_local_fields">账本（必选）· 支出分类（必填）· 记账账户（可选）</string>
+    <string name="picker_required">必选</string>
+    <string name="picker_optional">可选</string>
+    <string name="picker_unavailable">无候选</string>
+    <string name="picker_hint">请点选框内的%1$s</string>
+    <string name="picker_selected">已选%1$s · %2$s</string>
+    <string name="picker_target">%1$s · %2$s</string>
+</resources>

@@ -15,6 +15,7 @@ export 'src/recording/recording_frame.dart';
 export 'src/resources/accounts/account_strip.dart';
 
 export 'src/shared/money.dart';
+export 'src/shared/row_press.dart';
 export 'src/resources/categories/category_icon.dart';
 export 'src/resources/ledgers/ledger_card.dart';
 export 'src/resources/ledgers/ledger_balance.dart';

@@ -115,15 +115,6 @@ final orderedRecordingCategoriesProvider = Provider.autoDispose
       orderRecordingCategories(all, usage.valueOrNull ?? const [], sort));
 });
 
-// Use the grid's ledger scope, ordering and usage snapshot, including when
-// its first parent has children. Parents are valid transaction categories.
-final firstRecordingCategoryProvider = Provider.autoDispose
-    .family<Category?, RecordingCategoryDraft>((ref, draft) {
-  final ordered = ref.watch(orderedRecordingCategoriesProvider(draft));
-  if (ordered.hasError) return null;
-  return ordered.valueOrNull?.where((c) => c.level == 1).firstOrNull;
-});
-
 /// Compact presentation when the viewport cannot accommodate a full grid tile.
 class RecordingMoreCategoriesButton extends StatelessWidget {
   const RecordingMoreCategoriesButton({super.key, required this.onPressed});
@@ -263,7 +254,8 @@ class _RecordingCategorySectionState
   @override
   void didUpdateWidget(covariant RecordingCategorySection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.kind != widget.kind ||
+    if (oldWidget.draft.session != widget.draft.session ||
+        oldWidget.kind != widget.kind ||
         oldWidget.ledgerId != widget.ledgerId) {
       _expandedId = null;
       _hasExpansionOverride = false;
@@ -471,7 +463,7 @@ class _RecordingCategorySectionState
     final promoted = parents
         .where((category) =>
             category.id ==
-            (_promotedParentId == widget.selectedId
+            (widget.automatic || _promotedParentId == widget.selectedId
                 ? activeParent
                 : _promotedParentId))
         .firstOrNull;

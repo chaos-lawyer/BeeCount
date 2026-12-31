@@ -2,5 +2,5 @@ package com.tntlikely.beecount
 
 import io.flutter.embedding.engine.FlutterEngine
 
-// The optional probe flavor supplies its own binding. No channel in regular APKs.
+// Only the optional rules build registers the page-rules channel.
 internal fun MainActivity.bindPageProbe(@Suppress("UNUSED_PARAMETER") engine: FlutterEngine) = Unit

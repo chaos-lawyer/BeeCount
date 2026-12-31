@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../services/automation/page_rule_ledger.dart';
 import '../../ai/task_center/ai_task_center_page.dart';
 import 'bindings/page_rules_channel.dart';
-import 'page_probe_page.dart';
 
 part 'page_rule_editor.dart';
 part 'page_rule_history.dart';
@@ -29,6 +29,8 @@ class _PageRulesPageState extends State<PageRulesPage>
     with WidgetsBindingObserver {
   PageRulesSnapshot? _state;
   RuleMap _options = {};
+  int? _pendingPick;
+  Timer? _pickExpiry;
   bool _failed = false, _busy = false;
   int _generation = 0;
   AppLocalizations get l => AppLocalizations.of(context);
@@ -48,6 +50,7 @@ class _PageRulesPageState extends State<PageRulesPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pickExpiry?.cancel();
     super.dispose();
   }
 
@@ -67,11 +70,26 @@ class _PageRulesPageState extends State<PageRulesPage>
       if (!mounted || id != _generation) return;
       final options = await _operation({'op': 'options'});
       if (!mounted || id != _generation) return;
+      _pickExpiry?.cancel();
+      final pickedAt = snapshot.pickedAt;
+      final age = DateTime.now().millisecondsSinceEpoch - (pickedAt ?? 0);
+      const lifetime = PageRulesSnapshot.sampleLifetime;
+      final ready = snapshot.ready &&
+          !snapshot.capturing &&
+          pickedAt != null &&
+          age >= 0 &&
+          age < lifetime.inMilliseconds;
       setState(() {
         _state = snapshot;
         _options = options;
+        _pendingPick = ready ? pickedAt : null;
         _failed = false;
       });
+      if (ready) {
+        _pickExpiry = Timer(lifetime - Duration(milliseconds: age), () {
+          if (mounted) setState(() => _pendingPick = null);
+        });
+      }
     } catch (_) {
       if (mounted && id == _generation) setState(() => _failed = true);
     }
@@ -129,14 +147,41 @@ class _PageRulesPageState extends State<PageRulesPage>
     if (mounted) await _refresh();
   }
 
-  Future<void> _edit([RuleMap? rule]) async {
+  RuleMap _copyRule(RuleMap source) {
+    final names = _rules.map((r) => r['name']).toSet();
+    final base = (source['name'] as String).characters;
+    var index = 1;
+    String name;
+    do {
+      final suffix =
+          ' · ${l.pageRulesCopySuffix}${index == 1 ? '' : ' $index'}';
+      name = '${base.take(40 - suffix.characters.length)}$suffix';
+      index++;
+    } while (names.contains(name));
+    return {
+      ...source,
+      'id': const Uuid().v4(),
+      'name': name,
+      'accountId': 0,
+      'accountKey': '',
+      'mode': source['page'] == 'detail' ? 'silent' : 'notify',
+      'verified': false,
+      'sampleHash': '',
+    }..remove('defaultAccount');
+  }
+
+  Future<void> _edit([RuleMap? rule, bool copy = false]) async {
     if (_busy) return;
     final snapshot = _state!;
+    final pickedAt = rule == null ? _pendingPick : null;
+    final initial = copy ? _copyRule(rule!) : rule;
     final changed = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
             builder: (_) => _RuleEditor(
-                initial: rule,
+                initial: initial,
+                copy: copy,
+                pickedAt: pickedAt,
                 settings: snapshot.settings,
                 options: _options,
                 operation: _operation)));
@@ -217,34 +262,60 @@ class _PageRulesPageState extends State<PageRulesPage>
 
   Widget _rule(RuleMap rule) {
     final ledger = _choice(ruleRows(_options['ledgers']), rule, 'ledger');
+    final account = _choice(ruleRows(ledger?['accounts']), rule, 'account');
+    final accountName = account?['name'] ?? l.pageRulesMissing;
+    final mapping = rule['defaultAccount'] == true
+        ? '${l.pageRulesDefaultLabel} · $accountName'
+        : _routeChannel(rule).isNotEmpty
+            ? '${rule['channel']} → $accountName'
+            : l.pageRulesNoAccount;
     final selected = _ruleMode(rule, _state!.settings);
-    return Row(children: [
-      Expanded(
-          child: BeeMenuRow(
-              key: ValueKey('rules-edit-${rule['id']}'),
-              title: rule['name'],
-              subtitle: [
-                _source(l, rule),
-                ledger?['name'] ?? l.pageRulesMissing,
-                _mode(l, selected),
-                if (selected == 'auto' && rule['verified'] != true)
-                  l.pageRulesNotVerified,
-              ].join(' · '),
-              onTap: _busy ? null : () => _edit(rule))),
-      Switch(
-          key: ValueKey('rules-active-${rule['id']}'),
-          value: rule['enabled'] == true,
-          onChanged: _busy
-              ? null
-              : (v) => _save({
-                    'rules': [
-                      for (final item in _state!.rules)
-                        if (identical(rule, item))
-                          {...item, 'enabled': v}
-                        else
-                          item,
-                    ]
-                  })),
+    return Column(children: [
+      Row(children: [
+        Expanded(
+            child: BeeMenuRow(
+                key: ValueKey('rules-edit-${rule['id']}'),
+                title: rule['name'],
+                subtitle: [
+                  mapping,
+                  if (rule['receiptCategory'] != null)
+                    "${rule['receiptCategory']} → ${_choice(ruleRows(ledger?['categories']), rule, 'category')?['name'] ?? l.pageRulesMissing}",
+                  [
+                    _source(l, rule),
+                    ledger?['name'] ?? l.pageRulesMissing,
+                    _mode(l, selected),
+                    if (selected == 'auto' && rule['verified'] != true)
+                      l.pageRulesNotVerified,
+                  ].join(' · '),
+                ].join('\n'),
+                onTap: _busy ? null : () => _edit(rule))),
+        Switch(
+            key: ValueKey('rules-active-${rule['id']}'),
+            value: rule['enabled'] == true,
+            onChanged: _busy
+                ? null
+                : (v) {
+                    final next = {...rule, 'enabled': v};
+                    if (_conflicts(next, _state!.rules)) {
+                      showBeeToast(context, l.pageRulesDuplicate,
+                          tone: BeeTone.warning);
+                      return;
+                    }
+                    _save({
+                      'rules': [
+                        for (final item in _state!.rules)
+                          if (identical(rule, item)) next else item,
+                      ]
+                    });
+                  }),
+      ]),
+      Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+              key: ValueKey('rules-copy-${rule['id']}'),
+              onPressed: _busy ? null : () => _edit(rule, true),
+              icon: const BeeLineIcon('Copy', size: 16),
+              label: Text(l.pageRulesCopy))),
     ]);
   }
 
@@ -269,8 +340,10 @@ class _PageRulesPageState extends State<PageRulesPage>
             _access(s),
             if (s.consented) ...[
               _Group([
-                if (_rules.isEmpty) _Hint(l.pageRulesEmpty),
+                if (_rules.isEmpty && _pendingPick == null)
+                  _Hint(l.pageRulesEmpty),
                 for (final r in _rules) _rule(r),
+                if (_pendingPick != null) _Hint(l.pageRulesPickedReady),
                 BeeButton(
                     label: l.pageRulesAdd,
                     key: const ValueKey('rules-add'),
@@ -291,8 +364,8 @@ class _PageRulesPageState extends State<PageRulesPage>
                   leading: const BeeLineIcon('Inbox', size: 20),
                   onTap: () => _open(const AiTaskCenterPage())),
             ], title: l.pageRulesReview),
-            _Group([
-              if (s.consented)
+            if (s.consented) ...[
+              _Group([
                 BeeMenuRow(
                     title: l.pageProbeTileAdd,
                     subtitle: l.pageRulesTileHint,
@@ -301,16 +374,11 @@ class _PageRulesPageState extends State<PageRulesPage>
                         ? null
                         : () => _run(() => PageRulesChannel.run('addTile'),
                             message: l.pageRulesTileHint)),
-              BeeMenuRow(
-                  title: l.pageProbeTitle,
-                  subtitle: l.pageProbeSubtitle,
-                  leading: const BeeLineIcon('MousePointerClick', size: 20),
-                  onTap: () => _open(const PageProbePage())),
-            ]),
-            if (s.consented)
+              ]),
               TextButton(
                   onPressed: _busy ? null : () => _consent(false),
                   child: Text(l.pageRulesRevoke)),
+            ],
           ],
         ]);
   }
@@ -370,9 +438,46 @@ class _Hint extends StatelessWidget {
                   : Theme.of(context).colorScheme.onSurfaceVariant)));
 }
 
+String _channelKey(String value) => value
+    .replaceAll(RegExp(r'\s+'), '')
+    .replaceAll('（', '(')
+    .replaceAll('）', ')')
+    .toLowerCase();
+
+// One fallback per screen and keyword. Account identity and ledger are
+// destinations, not conditions that can distinguish two matching receipts.
+String _routeChannel(RuleMap rule) {
+  if (rule['defaultAccount'] == true ||
+      (rule['accountId'] ?? 0) == 0 ||
+      (rule['fields']?['channel'] ?? '').trim().isEmpty) {
+    return '';
+  }
+  return _channelKey(rule['channel'] ?? '');
+}
+
+bool _conflicts(RuleMap rule, List<RuleMap> rules) {
+  if (rule['enabled'] != true) return false;
+  String keyword(RuleMap item) =>
+      (item['keyword'] as String? ?? '').trim().toLowerCase();
+  final channel = _routeChannel(rule);
+  return rules.any((item) =>
+      item['enabled'] == true &&
+      item['id'] != rule['id'] &&
+      item['owner'] == rule['owner'] &&
+      item['app'] == rule['app'] &&
+      item['page'] == rule['page'] &&
+      (item['inferredDetail'] == true) == (rule['inferredDetail'] == true) &&
+      keyword(item) == keyword(rule) &&
+      item['receiptCategory'] == rule['receiptCategory'] &&
+      _routeChannel(item) == channel);
+}
+
 String _source(AppLocalizations l, RuleMap r) => [
       r['app'] == 'wechat' ? l.importBillTypeWechat : l.importBillTypeAlipay,
-      r['page'] == 'success' ? l.pageProbeSuccessPage : l.pageProbeDetailPage
+      if (r['inferredDetail'] == true)
+        l.pageRulesInferredDetail
+      else
+        r['page'] == 'success' ? l.pageProbeSuccessPage : l.pageProbeDetailPage
     ].join(' · ');
 
 String _mode(AppLocalizations l, Object? mode) => switch (mode) {
@@ -383,17 +488,24 @@ String _mode(AppLocalizations l, Object? mode) => switch (mode) {
       _ => l.pageRulesNotify,
     };
 
-String _issue(AppLocalizations l, Object? code) => switch (code) {
+String _issue(AppLocalizations l, Object? code, {bool capture = false}) =>
+    switch (code) {
       'blocked' => l.pageProbeBlocked,
       'timeout' => l.pageProbeTimedOut,
-      'empty' => l.pageRulesCaptureFailed,
-      'ambiguous' => l.pageRulesAmbiguous,
-      'amount' => l.pageRulesAmountIssue,
+      'unsupported' => l.pageProbeUnsupported,
+      'picker' => l.pageRulesPickerUnavailable,
+      'truncated' => l.pageRulesCaptureTruncated,
+      'unknownPage' => l.pageRulesUnknownPage,
+      'empty' => l.pageRulesCaptureEmpty,
+      'ambiguous' =>
+        capture ? l.pageRulesCaptureAmbiguous : l.pageRulesAmbiguous,
+      'amount' => capture ? l.pageRulesCaptureAmount : l.pageRulesAmountIssue,
       'currency' => l.pageRulesCurrency,
       'conflict' => l.pageRulesConflict,
       'changed' => l.pageRulesStructure,
       'notifications' => l.pageRulesNoNotifications,
       'duplicate' => l.aiTaskWarningPossibleDuplicate,
+      'missingTime' when capture => l.pageRulesCaptureTime,
       'time' || 'missingTime' => l.pageRuleTimeWarning,
       'history' => l.pageRulesDetailsHint,
       'channel' || 'mapping' => l.pageRulesAccountHint,
@@ -404,7 +516,10 @@ String _issue(AppLocalizations l, Object? code) => switch (code) {
 
 String _ruleMode(RuleMap rule, RuleMap settings) {
   final mode = rule['mode'] == 'inherit' ? settings['mode'] : rule['mode'];
-  return mode == 'auto' && rule['page'] == 'detail' ? 'notify' : mode;
+  return mode == 'auto' &&
+          (rule['page'] == 'detail' || rule['defaultAccount'] == true)
+      ? 'notify'
+      : mode;
 }
 
 Future<String?> _pickMode(BuildContext context, String current,

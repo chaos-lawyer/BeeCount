@@ -1,13 +1,6 @@
 <resources>
-    <string name="probe_app_name">蜜蜂記帳探測版</string>
-    <string name="probe_service_name">蜜蜂記帳 · 頁面探測</string>
-    <string name="probe_tile">頁面探測</string>
-    <string name="probe_description">手動測試微信和支付寶付款結果或帳單詳情。只在你點選磁磚或倒數結束時讀取一次，儲存去識別化欄位統計，不截圖、不上傳、不記帳。</string>
-    <string name="probe_setup">請在「我的 → 頁面元素探測」中同意並開啟服務</string>
-    <string name="probe_collapse">請收起下拉面板，停留在目標頁</string>
-    <string name="probe_cancel">已取消探測</string>
-    <string name="probe_done">探測完成，回到「我的」查看去識別化結果</string>
-    <string name="probe_failed">未讀取頁面，回到「我的」查看原因</string>
-    <string name="probe_locked">請解鎖後再試</string>
-    <string name="probe_active">點選取消</string>
+    <string name="rule_capture_collapse">請收起下拉面板，停留在目標頁</string>
+    <string name="rule_capture_cancel">已取消擷取</string>
+    <string name="rule_capture_locked">請解鎖後再試</string>
+    <string name="rule_capture_active">點選取消</string>
 </resources>

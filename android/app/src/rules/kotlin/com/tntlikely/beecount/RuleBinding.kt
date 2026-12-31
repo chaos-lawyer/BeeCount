@@ -8,9 +8,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 
-internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesService> {
+internal fun MainActivity.bindPageProbe(engine: FlutterEngine) {
+    removeLegacyProbeData(applicationContext)
     val prefs = RuleSettings(applicationContext)
     RuleRunner.attach(applicationContext, engine)
+    consumePickerReturn = {
+        (PageProbeService.connected as? PageRulesService)?.consumePickerReturn() == true
+    }
     MethodChannel(engine.dartExecutor.binaryMessenger, "com.tntlikely.beecount/page_rules")
         .setMethodCallHandler { call, result ->
             val service = PageProbeService.connected as? PageRulesService
@@ -22,7 +26,7 @@ internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesServi
                         "connected" to (service != null)
                     )
                     "state" -> prefs.state().apply {
-                        put("notifications", RuleAlerts.allowed(this@bindRules))
+                        put("notifications", RuleAlerts.allowed(this@bindPageProbe))
                         put("connected", service != null)
                         put("capturing", false)
                         if (prefs.consented) service?.state(this)
@@ -35,11 +39,12 @@ internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesServi
                     }
                     "consent" -> { prefs.accept(); true }
                     "revoke" -> {
+                        awaitingPageSample = false
                         prefs.revoke()
                         RuleRunner.clear(applicationContext)
                         RuleAlerts.clear(this)
                         service?.refreshRules()
-                        if (!ProbeReports(this).consented) service?.disableSelf()
+                        service?.disableSelf()
                         true
                     }
                     "accessibility" -> {
@@ -55,10 +60,13 @@ internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesServi
                         startActivity(primary?.takeIf { it.resolveActivity(packageManager) != null } ?: fallback)
                         true
                     }
-                    "addTile" -> prefs.consented && requestProbeTile()
-                    "capture" -> service?.capture((call.arguments as Number).toInt()) == true
+                    "addTile" -> prefs.consented && requestRuleTile()
+                    "capture" -> {
+                        awaitingPageSample = service?.capture((call.arguments as Number).toInt()) == true
+                        awaitingPageSample
+                    }
                     "preview" -> service?.preview(JSONObject(call.arguments as String).asData()) ?: "{}"
-                    "cancel" -> { service?.cancel(); true }
+                    "cancel" -> { awaitingPageSample = false; service?.cancel(); true }
                     "popOpen" -> {
                         val key = intent?.getStringExtra(RuleAlerts.OPEN)
                         intent?.removeExtra(RuleAlerts.OPEN)
@@ -72,5 +80,4 @@ internal fun MainActivity.bindRules(engine: FlutterEngine): Class<PageRulesServi
                 result.error("rule_unavailable", null, null)
             }
         }
-    return PageRulesService::class.java
 }

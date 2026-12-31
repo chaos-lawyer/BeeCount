@@ -136,7 +136,7 @@ internal object RuleRunner {
         }
     }
 
-    fun recover(c: Context) {
+    fun recover(c: Context, forPicker: Boolean = false) {
         if (pending != null) return
         val prefs = RuleSettings(c)
         if (!prefs.consented) return
@@ -152,7 +152,8 @@ internal object RuleRunner {
             } else k to obj
         }
         main.removeCallbacks(stopWorker)
-        val needOwner = owner == null && prefs.switchedOn && prefs.rules().any { it["enabled"] == true }
+        val needOwner = owner == null &&
+            (forPicker || (prefs.switchedOn && prefs.rules().any { it["enabled"] == true }))
         if (entries.isEmpty() && !needOwner) {
             if (backgroundEngine != null) main.postDelayed(stopWorker, 12000)
             return

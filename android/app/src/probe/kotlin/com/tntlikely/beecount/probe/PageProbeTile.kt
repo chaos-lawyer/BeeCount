@@ -26,12 +26,12 @@ class PageProbeTile : TileService() {
     private fun update() {
         handler.removeCallbacksAndMessages(null)
         val tile = qsTile ?: return
-        val active = (PageProbeService.connected?.remainingMs ?: 0) > 0
+        val active = (PageProbeService.connected as? PageRulesService)?.tileActive == true
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = packageManager.getServiceInfo(android.content.ComponentName(this, javaClass), 0)
             .loadLabel(packageManager)
         if (Build.VERSION.SDK_INT >= 29) {
-            tile.subtitle = if (active) getString(R.string.probe_active) else null
+            tile.subtitle = if (active) getString(R.string.rule_capture_active) else null
         }
         tile.updateTile()
         if (active) handler.postDelayed({ update() }, 1000)
@@ -39,19 +39,12 @@ class PageProbeTile : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val service = PageProbeService.connected
-        val message = when {
-            isLocked -> R.string.probe_locked
-            service == null -> R.string.probe_setup
-            service.handleRuleTile() -> { update(); return }
-            service.remainingMs > 0 -> {
-                service.cancel()
-                R.string.probe_cancel
-            }
-            service.start() -> R.string.probe_collapse
-            else -> R.string.probe_setup
+        val service = PageProbeService.connected as? PageRulesService
+        if (isLocked) {
+            Toast.makeText(this, R.string.rule_capture_locked, Toast.LENGTH_SHORT).show()
+        } else if (service?.handleRuleTile() != true) {
+            Toast.makeText(this, R.string.rule_setup, Toast.LENGTH_SHORT).show()
         }
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         update()
     }
 }

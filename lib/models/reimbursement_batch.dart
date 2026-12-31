@@ -1,8 +1,8 @@
 import '../data/db.dart';
 import 'financial_amounts.dart';
 
-/// A list projection only. Cash flow, exports, sync and selections still operate
-/// on the individual income transactions linked to their original expenses.
+/// Cash flow, edits and sync operate on the individual income transactions
+/// linked to their original expenses.
 class ReimbursementBatch {
   ReimbursementBatch._(List<Transaction> rows)
       : receipts = List.unmodifiable(rows),
@@ -16,6 +16,13 @@ class ReimbursementBatch {
   final List<Transaction> receipts;
   final int totalMinor;
   final double? nativeAmount;
+
+  String? get batchId {
+    final id = FinancialDetails.fromStorage(receipts.first.financialDetailsJson)
+        .reimbursementBatchId
+        ?.trim();
+    return id == null || id.isEmpty ? null : id;
+  }
 
   /// Only older entries lack an operation ID. Match those conservatively at
   /// SQLite's timestamp resolution, never merely by day or merchant name.

@@ -12735,6 +12735,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingOpenOnLaunchDesc => 'Automatically open the add-transaction screen when the app launches';
 
   @override
+  String get recordingOpenOnAndroidEntryDesc => 'Open the transaction editor when you launch or return to the app';
+
+  @override
   String get recordingRefund => 'Refund';
 
   @override
@@ -12811,6 +12814,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reimbursementBatchUnavailable => 'Update your cloud server to use batch reimbursements.';
+
+  @override
+  String get reimbursementBatchDue => 'Due without this receipt';
+
+  @override
+  String get reimbursementBatchEdit => 'Edit batch';
+
+  @override
+  String get reimbursementBatchKeepAccounts => 'Keep original accounts';
+
+  @override
+  String get reimbursementBatchKeepTimes => 'Keep original times';
+
+  @override
+  String get reimbursementBatchInferred => 'These older receipts were grouped by account and time. Check each item before saving.';
+
+  @override
+  String get reimbursementBatchEditTitle => 'Edit reimbursements';
 
   @override
   String get reimbursementBatchEntry => 'Batch reimbursement';
@@ -13144,107 +13165,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSameBatch => 'Pending in this batch';
 
   @override
-  String get pageProbeTitle => 'Page probe';
-
-  @override
-  String get pageProbeSubtitle => 'Check WeChat and Alipay receipts and bill details';
-
-  @override
-  String get pageProbeDisabled => 'Probe off';
-
-  @override
-  String get pageProbeReady => 'Accessibility service connected';
-
-  @override
-  String get pageProbeDisconnected => 'Service not connected. Refresh or check accessibility settings.';
-
-  @override
-  String get pageProbeInfo => 'Checks once per tile tap or timer. No screenshots, uploads or ledger entries.';
-
-  @override
-  String get pageProbeEnable => 'Enable page probe';
-
-  @override
-  String get pageProbeConsentTitle => 'Allow accessibility access?';
-
-  @override
-  String get pageProbeConsentBody => 'Android accessibility services can read screen content. After you trigger a check, BeeCount inspects text, descriptions and layout on the current WeChat or Alipay screen to see whether the amount, merchant, time, payment method and transaction ID are readable. Use only on payment receipts or bill details.\n\nBeeCount will not operate other apps, take screenshots, create entries or upload data. The last 20 redacted reports stay on this device. They contain app versions, check times, field types and node statistics without page text. You can copy or clear reports and withdraw consent at any time.';
-
-  @override
   String get pageProbeAgree => 'Agree and open settings';
-
-  @override
-  String get pageProbeSettings => 'Enable the BeeCount page probe in Android accessibility settings, then return here.';
-
-  @override
-  String get pageProbeRevoke => 'Withdraw consent';
-
-  @override
-  String get pageProbeRevokeMessage => 'This stops checks, disables the service and clears local reports. Copies on your clipboard are unaffected.';
 
   @override
   String get pageProbeFailed => 'Action failed. Refresh and try again.';
 
   @override
-  String get pageProbeUnavailable => 'Cannot reach the probe. Check that you installed the probe build.';
-
-  @override
   String get pageProbeRefresh => 'Refresh status';
-
-  @override
-  String get pageProbeTile => 'Quick Settings tile';
-
-  @override
-  String get pageProbeTileHelp => 'Edit Quick Settings to add the Page probe tile. On the receipt or bill details screen, tap the tile, close the panel immediately and wait a moment before returning here.';
 
   @override
   String get pageProbeTileAdd => 'Add tile';
 
   @override
-  String get pageProbeTileManual => 'Edit Quick Settings to add the Page probe tile manually.';
-
-  @override
-  String get pageProbeTimer => 'Countdown';
-
-  @override
-  String get pageProbeTimerHelp => 'Prepare the target screen first. Start the timer here, switch back to WeChat or Alipay and keep the page visible.';
-
-  @override
   String pageProbeSeconds(int seconds) {
     return '$seconds s';
   }
-
-  @override
-  String get pageProbeStart => 'Start one check';
-
-  @override
-  String pageProbeCountdown(int seconds) {
-    return 'Return to the target screen within $seconds s';
-  }
-
-  @override
-  String get pageProbeHistory => 'Probe reports';
-
-  @override
-  String get pageProbeEmpty => 'No reports yet. Try the receipt and bill details screens in both WeChat and Alipay.';
-
-  @override
-  String get pageProbeHistoryHelp => 'The latest 20 reports are kept. Open each report to label the page you actually tested.';
-
-  @override
-  String get pageProbeCopyAll => 'Copy all reports';
-
-  @override
-  String get pageProbeCopy => 'Copy redacted report';
-
-  @override
-  String get pageProbeClear => 'Clear all probe reports on this device?';
-
-  @override
-  String get pageProbeUnknown => 'Unknown';
-
-  @override
-  String get pageProbeUnlabeled => 'Unlabeled';
 
   @override
   String get pageProbeSuccessPage => 'Payment receipt';
@@ -13253,62 +13188,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageProbeDetailPage => 'Bill details';
 
   @override
-  String get pageProbeActual => 'Page you tested';
+  String get pageProbeTimedOut => 'Timed out. Open the receipt, close Quick Settings and try again.';
 
   @override
-  String get pageProbeGuess => 'Estimated page';
+  String get pageProbeUnsupported => 'Switch to a receipt in WeChat or Alipay and try again.';
 
   @override
-  String get pageProbeTimedOut => 'Timed out waiting for a target screen. Close Quick Settings and retry.';
-
-  @override
-  String get pageProbeUnsupported => 'No active WeChat or Alipay screen found.';
-
-  @override
-  String get pageProbeLocked => 'Device locked. Check skipped.';
-
-  @override
-  String get pageProbeBlocked => 'Skipped this screen for privacy.';
-
-  @override
-  String get pageProbeUnreadable => 'No readable text or descriptions. The page may be protected.';
-
-  @override
-  String pageProbeReadable(int readable, int total) {
-    return 'Readable nodes $readable / $total';
-  }
-
-  @override
-  String pageProbeIdCount(int count) {
-    return 'Nodes with view IDs $count';
-  }
-
-  @override
-  String get pageProbeMerged => 'Merged text';
-
-  @override
-  String get pageProbeTruncated => 'Capture limit reached. Results may be incomplete.';
-
-  @override
-  String get pageProbeCandidates => 'Candidate counts indicate readability only. They do not confirm correct values.';
-
-  @override
-  String get pageProbePaymentStatus => 'Payment status';
+  String get pageProbeBlocked => 'Skipped this screen for privacy. Try again on a payment confirmation or transaction details screen.';
 
   @override
   String get pageProbePaid => 'Amount paid';
-
-  @override
-  String get pageProbeAmount => 'Other amounts';
-
-  @override
-  String get pageProbeDiscount => 'Discount';
-
-  @override
-  String get pageProbeBalance => 'Balance';
-
-  @override
-  String get pageProbeOriginal => 'Original price';
 
   @override
   String get pageProbeChannel => 'Payment method';
@@ -13321,9 +13210,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageProbeOrder => 'Full ID';
-
-  @override
-  String get pageProbeMaskedOrder => 'Masked ID';
 
   @override
   String get pageRulesTitle => 'Page rules';
@@ -13410,13 +13296,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageRulesEdit => 'Edit page rule';
 
   @override
+  String get pageRulesCopy => 'Copy and edit';
+
+  @override
+  String get pageRulesCopySuffix => 'Copy';
+
+  @override
+  String get pageRulesCopyHint => 'The copy has no linked account or verification history. Check the payment method and choose an account. The new rule is created when you save.';
+
+  @override
+  String get pageRulesExpectedChannel => 'Payment method to match';
+
+  @override
+  String get pageRulesChannelHint => 'Use the wording on the receipt. You can include the last four card digits. After changing it, link the account and verify again.';
+
+  @override
+  String get pageRulesChannelInvalid => 'Enter a payment method on one line with at most four digits. Never enter a full card number, password or verification code.';
+
+  @override
+  String get pageRulesUseSampleChannel => 'Use the payment method on this receipt';
+
+  @override
+  String get pageRulesDuplicate => 'Another enabled rule matches the same payment. Use a different payment method or merchant keyword, or disable one of the rules.';
+
+  @override
+  String get pageRulesDefaultLabel => 'Default account';
+
+  @override
   String get pageRulesName => 'Rule name';
 
   @override
   String get pageRulesActive => 'Enable this rule';
 
   @override
-  String get pageRulesEmpty => 'Start with a WeChat or Alipay receipt and select the amount, merchant and other fields.';
+  String get pageRulesEmpty => 'Open a WeChat or Alipay receipt, tap the Page billing tile and select fields. Then come back here to add a rule.';
 
   @override
   String get pageRulesDelete => 'Delete rule';
@@ -13455,13 +13368,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageRulesSource => 'Target screen';
 
   @override
-  String get pageRulesCapture => 'Capture sample';
+  String get pageRulesCapture => 'Capture with timer';
 
   @override
-  String get pageRulesCaptureHint => 'Open a receipt, then return here to start the timer. Switch back to the receipt before time runs out, wait and return. No entry is created during capture.';
+  String get pageRulesCaptureHint => 'If you cannot select fields on the receipt, use the timer. Switch back to the receipt before it ends. No entry is created during capture.';
 
   @override
   String get pageRulesCaptureFailed => 'No matching receipt found. Check the app and screen and try again.';
+
+  @override
+  String get pageRulesInferredDetail => 'Possible transaction details';
+
+  @override
+  String get pageRulesInferredDetailHint => 'No receipt title was detected. The amount and time suggest this may be a transaction details screen. Check that it is your expense. Entries require your confirmation.';
+
+  @override
+  String get pageRulesCheckAmount => 'The receipt does not label this as the amount paid. Check how much you actually paid.';
+
+  @override
+  String get pageRulesCaptureTruncated => 'The screen had too much content to read in full. Open a single receipt, collapse extra sections and try again.';
+
+  @override
+  String get pageRulesUnknownPage => 'Could not identify the receipt. Make sure the payment status or transaction details heading is fully visible and try again.';
+
+  @override
+  String get pageRulesCaptureEmpty => 'No usable receipt information was found. Wait for the screen to finish loading and try again.';
+
+  @override
+  String get pageRulesCaptureAmbiguous => 'More than one match was found. Open a single transaction with both its amount and time visible and try again.';
+
+  @override
+  String get pageRulesCaptureAmount => 'No usable payment amount was found. Make the full amount and currency visible and try again.';
+
+  @override
+  String get pageRulesCaptureTime => 'The transaction time is incomplete. Show the date, time and amount together and try again.';
+
+  @override
+  String get pageRulesDifferentPage => 'This rule uses a different app or screen type. Try the same type of receipt or create a new rule.';
+
+  @override
+  String get pageRulesSampleExpired => 'This sample has expired. Capture the receipt again.';
+
+  @override
+  String get pageRulesReceiptCategory => 'Receipt category';
+
+  @override
+  String get pageRulesReceiptChecklist => 'Pick the amount. A detail page without a title also needs the transaction time. Receipt category, merchant, payment method and order ID are optional.';
+
+  @override
+  String get pageRulesLocalChecklist => 'Choose a ledger and an expense category. The account is optional.';
+
+  @override
+  String get pageRulesReceiptCategoryHint => 'Only match receipts with this category. You can choose a differently named expense category below.';
 
   @override
   String get pageRulesBindings => 'Field mapping';
@@ -13524,13 +13482,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageRulesRevokeMessage => 'Disable and delete all page rules. Existing entries and drafts will be kept.';
 
   @override
-  String get pageRulesTileHint => 'You can also add Page billing in Quick Settings. Tap it during capture, then close the panel right away.';
+  String get pageRulesTileHint => 'On the receipt, tap the Page billing tile and close Quick Settings. Choose a field at the bottom and tap the matching value on the receipt. Tap Done when finished.';
+
+  @override
+  String get pageRulesPickedReady => 'Your selected fields are ready. Tap “Add a page rule” to continue. The sample is kept for five minutes.';
+
+  @override
+  String get pageRulesPickedApplied => 'Review the fields you selected on the receipt below.';
+
+  @override
+  String get pageRulesPickerUnavailable => 'The selector could not be shown on this screen. Use the timer to capture the receipt.';
+
+  @override
+  String get pageRulesDefaultAccount => 'Use as default account';
+
+  @override
+  String get pageRulesDefaultAccountHint => 'When enabled, this account replaces payment method matching for every entry. Each entry requires confirmation.';
+
+  @override
+  String get pageRulesNoChannel => 'No payment method is linked. To prefill an account, choose one and enable “Use as default account”. You can also leave it unlinked.';
 
   @override
   String get pageRulesArmTile => 'Capture with tile';
 
   @override
-  String get pageRulesWaiting => 'Open a receipt and tap the Page billing tile within two minutes.';
+  String get pageRulesWaiting => 'Within two minutes, open a receipt, tap the Page billing tile and close Quick Settings. Choose a field at the bottom, then tap its value on the receipt.';
 
   @override
   String get pageRulesWaitingTimer => 'Switch to the receipt and return when capture finishes.';
@@ -13560,7 +13536,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageRulesSameSample => 'This is the same payment. Try a different receipt.';
 
   @override
-  String get pageRulesAccountHint => 'Link the sample payment method to its account. Changes need review.';
+  String get pageRulesAccountHint => 'Link this payment method to a local account, even if the names differ. You can also leave it unlinked.';
+
+  @override
+  String pageRulesMappedAccount(String paymentMethod, String accountName) {
+    return '“$paymentMethod” is linked to “$accountName”. A change in payment method requires review.';
+  }
 
   @override
   String get pageRulesNoAccount => 'No account. Keep for review.';
@@ -13606,9 +13587,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageRulesResult => 'Recorded';
-
-  @override
-  String get pageRulesProbeNotice => 'One-time checks and page rules have separate consent. Withdrawing consent for checks clears their reports. Enabled page rules keep running.';
 
   @override
   String get recurringMode => 'When due';

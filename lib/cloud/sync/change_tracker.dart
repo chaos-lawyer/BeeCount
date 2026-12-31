@@ -174,14 +174,41 @@ class ChangeTracker {
   /// each ledger and the ordering of linked payments. A relation-only patch
   /// also preserves unrelated edits received on a different device.
   Future<void> recordAccountDeletionTransactions(
-      int sourceId, List<Transaction> rows, Map<int, Account> targets) =>
-      _recordReviewedTransactions(rows, sourceId: sourceId, targets: targets);
+          int sourceId, List<Transaction> rows, Map<int, Account> targets) =>
+      _recordReviewedTransactions(rows, patchFor: (tx) {
+        final target = targets[tx.id];
+        if (target != null && (target.syncId?.isEmpty ?? true)) {
+          throw StateError('Destination is missing its sync ID');
+        }
+        return target == null
+            ? null
+            : {
+                if (tx.accountId == sourceId) ...{
+                  'accountId': target.syncId,
+                  'accountName': target.name,
+                  if (tx.type == 'transfer') ...{
+                    'fromAccountId': target.syncId,
+                    'fromAccountName': target.name,
+                  },
+                },
+                if (tx.toAccountId == sourceId) ...{
+                  'toAccountId': target.syncId,
+                  'toAccountName': target.name,
+                },
+              };
+      });
 
   Future<void> recordTransactionDeletions(List<Transaction> rows) =>
       _recordReviewedTransactions(rows);
 
+  /// Validated in one local transaction, with all relationships preloaded.
+  Future<void> recordReimbursementEdits(
+          Map<Transaction, Map<String, dynamic>> patches) =>
+      _recordReviewedTransactions(patches.keys.toList(),
+          patchFor: (tx) => patches[tx]!);
+
   Future<void> _recordReviewedTransactions(List<Transaction> rows,
-      {int? sourceId, Map<int, Account> targets = const {}}) async {
+      {Map<String, dynamic>? Function(Transaction)? patchFor}) async {
     final table = db.localChanges;
     final latestWrite = table.writeMicros.max();
     for (final part in rows.slices(400)) {
@@ -201,26 +228,7 @@ class ChangeTracker {
         for (final tx in part) {
           final id = tx.syncId;
           if (id == null) continue;
-          final target = targets[tx.id];
-          if (target != null && (target.syncId?.isEmpty ?? true)) {
-            throw StateError('Destination is missing its sync ID');
-          }
-          final patch = target == null
-              ? null
-              : {
-                  if (tx.accountId == sourceId) ...{
-                    'accountId': target.syncId,
-                    'accountName': target.name,
-                    if (tx.type == 'transfer') ...{
-                      'fromAccountId': target.syncId,
-                      'fromAccountName': target.name,
-                    },
-                  },
-                  if (tx.toAccountId == sourceId) ...{
-                    'toAccountId': target.syncId,
-                    'toAccountName': target.name,
-                  },
-                };
+          final patch = patchFor?.call(tx);
           final now = DateTime.now().microsecondsSinceEpoch;
           final previous = last[id] ?? 0;
           batch.insert(
@@ -230,7 +238,7 @@ class ChangeTracker {
                   entityId: tx.id,
                   entitySyncId: id,
                   ledgerId: tx.ledgerId,
-                  action: target == null ? 'delete' : 'update',
+                  action: patch == null ? 'delete' : 'update',
                   payloadJson:
                       d.Value(patch == null ? null : jsonEncode(patch)),
                   operationId: d.Value(const Uuid().v4()),

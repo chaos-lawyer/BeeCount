@@ -229,7 +229,16 @@ class PageRuleLedger {
       AiTaskStatus.discarded => 'ignored',
       _ => 'pending',
     };
-    final canConfirm = d.status == AiDraftStatus.pending && d.warnings.isEmpty;
+    // A user-selected account still needs individual review. Its warning
+    // blocks bulk confirmation, but a single explicit tap is allowed when
+    // there is no other issue (including a later duplicate warning).
+    final warnings = d.warnings;
+    final canConfirm = t.status == AiTaskStatus.pendingReview &&
+        d.status == AiDraftStatus.pending &&
+        (warnings.isEmpty ||
+            (meta['confirmDefaultAccount'] == true &&
+                warnings.length == 1 &&
+                warnings.single == AiDraftWarning.pageReview));
     return {
       'taskId': t.id,
       'status': status,
@@ -245,7 +254,7 @@ class PageRuleLedger {
       'canConfirm': canConfirm,
       'canUndo': t.status == AiTaskStatus.autoBooked,
       'reason': status == 'pending'
-          ? (d.warnings.contains(AiDraftWarning.possibleDuplicate)
+          ? (warnings.contains(AiDraftWarning.possibleDuplicate)
               ? 'duplicate'
               : meta['reason'])
           : '',
@@ -273,6 +282,8 @@ class PageRuleLedger {
         _string(rule['id']).isEmpty ||
         rule['id'] != input['ruleId'] ||
         rule['enabled'] == false ||
+        (rule.containsKey('defaultAccount') &&
+            rule['defaultAccount'] is! bool) ||
         cents <= 0 ||
         cents > 999999999999 ||
         merchant.length > 256 ||
@@ -325,25 +336,26 @@ class PageRuleLedger {
     final target = await _target(ledgerId, rule, scope);
     if (target == null) return _reject('scope');
     final channel = _channel(input['channel']);
+    final defaultAccount = rule['defaultAccount'] == true;
     final mapped = channel.isNotEmpty && _channel(rule['channel']) == channel;
-    final account = !mapped
+    final account = !defaultAccount && !mapped
         ? null
         : target.find(target.accounts, rule['accountId'], rule['accountKey']);
     final category =
         target.find(target.categories, rule['categoryId'], rule['categoryKey']);
     final safe = input['safe'] == true && _string(input['reason']).isEmpty;
+    final missingOrder = !strong && input['reason'] == 'missingOrder';
     final warnings = <String>[
       if (account == null) AiDraftWarning.missingAccount,
       if (category == null) AiDraftWarning.fallbackCategory,
       if (happened <= 0) AiDraftWarning.pageTime,
-      if (!safe && (strong || input['reason'] != 'missingOrder'))
-        AiDraftWarning.pageReview,
+      if (defaultAccount || (!safe && !missingOrder)) AiDraftWarning.pageReview,
     ];
     final reason = account == null || category == null
         ? 'mapping'
         : happened <= 0
             ? 'time'
-            : !safe || !strong
+            : defaultAccount || !safe || !strong
                 ? 'review'
                 : '';
     final meta = {
@@ -354,6 +366,10 @@ class PageRuleLedger {
       'app': app,
       'page': page,
       'ruleId': rule['id'],
+      if (defaultAccount &&
+          rule['inferredDetail'] != true &&
+          (safe || missingOrder || input['reason'] == 'channel'))
+        'confirmDefaultAccount': true,
       if (input['mode'] == 'popup') 'popupRevision': target.revision,
       'capturedAt': captured,
       'occurredAt': happened,
@@ -406,6 +422,7 @@ class PageRuleLedger {
       };
     }
     final canAuto = input['mode'] == 'auto' &&
+        !defaultAccount &&
         rule['verified'] == true &&
         !scope.review &&
         !_container.read(smartBillingReviewBeforeSaveProvider) &&

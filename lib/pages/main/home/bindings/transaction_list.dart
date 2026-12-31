@@ -695,7 +695,6 @@ class TransactionListState extends ConsumerState<TransactionList> {
                   hide: widget.hideAmounts,
                   flatSurface: widget.flatSurface,
                 ),
-                if (journal) const Divider(height: 1, thickness: .6),
               ],
             );
 
@@ -714,7 +713,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
             }
 
             return _homeRow(context, header,
-                first: true, separated: !isFirst);
+                first: true, separated: !isFirst, dayHeader: journal);
           } else {
             // 渲染交易项
             final it = item.$2 as ({
@@ -936,7 +935,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
       SizedBox(height: MediaQuery.paddingOf(context).bottom + 16);
 
   Widget _homeRow(BuildContext context, Widget child,
-      {bool first = false, bool last = false, bool separated = false}) {
+      {bool first = false,
+      bool last = false,
+      bool separated = false,
+      bool dayHeader = false}) {
     if (widget.leading == null) return child;
     // Assemble the daily card from virtual rows, preserving per-row layout,
     // month jumps and the visibility detector on each individual header.
@@ -947,7 +949,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
           first: first,
           last: last,
           separated: separated,
-          child: child,
+          header: dayHeader ? child : null,
+          child: dayHeader ? null : child,
         ),
       );
     }

@@ -12655,6 +12655,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingOpenOnLaunchDesc => '启动应用时自动进入记一笔页面';
 
   @override
+  String get recordingOpenOnAndroidEntryDesc => '启动应用或从后台返回时，自动打开记账页';
+
+  @override
   String get recordingRefund => '退款';
 
   @override
@@ -12731,6 +12734,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reimbursementBatchUnavailable => '请先升级云端服务再使用批量报销';
+
+  @override
+  String get reimbursementBatchDue => '不含本笔时待收';
+
+  @override
+  String get reimbursementBatchEdit => '批量修改';
+
+  @override
+  String get reimbursementBatchKeepAccounts => '保留各笔原账户';
+
+  @override
+  String get reimbursementBatchKeepTimes => '保留各笔原时间';
+
+  @override
+  String get reimbursementBatchInferred => '这些旧记录按账户和到账时间合并。请核对每笔账单后再保存。';
+
+  @override
+  String get reimbursementBatchEditTitle => '修改报销到账';
 
   @override
   String get reimbursementBatchEntry => '批量报销';
@@ -13064,107 +13085,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiSameBatch => '同批待确认';
 
   @override
-  String get pageProbeTitle => '页面元素探测';
-
-  @override
-  String get pageProbeSubtitle => '测试微信和支付宝的支付成功页、账单详情页';
-
-  @override
-  String get pageProbeDisabled => '探测未开启';
-
-  @override
-  String get pageProbeReady => '无障碍服务已连接';
-
-  @override
-  String get pageProbeDisconnected => '无障碍服务尚未连接，请刷新或检查设置';
-
-  @override
-  String get pageProbeInfo => '仅在你点击磁贴或倒计时结束时探测一次。不会截图、上传或记账。';
-
-  @override
-  String get pageProbeEnable => '开启页面探测';
-
-  @override
-  String get pageProbeConsentTitle => '允许使用无障碍服务？';
-
-  @override
-  String get pageProbeConsentBody => '此服务有读取屏幕内容的能力。你主动触发后，蜜蜂记账只检查微信或支付宝当前页面的文字、控件描述与结构，判断金额、商户、时间、付款方式和单号等字段能否读取。请只在支付成功页或账单详情页使用。\n\n不会操作其他应用、截图、记账或上传。最近 20 份脱敏报告保存在本机，包含应用版本、探测时间、字段类型和节点统计，不含页面原文。你可以复制报告、清空记录或随时撤回同意。';
-
-  @override
   String get pageProbeAgree => '同意并前往设置';
-
-  @override
-  String get pageProbeSettings => '在系统无障碍设置中开启「蜜蜂记账 · 页面探测」，然后返回。';
-
-  @override
-  String get pageProbeRevoke => '撤回同意';
-
-  @override
-  String get pageProbeRevokeMessage => '将停止探测、关闭服务并清空本机报告。已复制到剪贴板的内容不受影响。';
 
   @override
   String get pageProbeFailed => '操作未完成，请刷新后重试。';
 
   @override
-  String get pageProbeUnavailable => '无法连接探测工具，请确认已安装探测版。';
-
-  @override
   String get pageProbeRefresh => '刷新状态';
-
-  @override
-  String get pageProbeTile => '快捷设置磁贴';
-
-  @override
-  String get pageProbeTileHelp => '下拉并编辑快捷设置，添加「页面探测」。停在目标页面，下拉点磁贴后立即收起面板，稍等片刻再回来查看报告。';
 
   @override
   String get pageProbeTileAdd => '添加磁贴';
 
   @override
-  String get pageProbeTileManual => '请下拉编辑快捷设置，手动添加「页面探测」。';
-
-  @override
-  String get pageProbeTimer => '倒计时探测';
-
-  @override
-  String get pageProbeTimerHelp => '先打开目标页面，再回来启动倒计时。结束前切回微信或支付宝，保持目标页面可见。';
-
-  @override
   String pageProbeSeconds(int seconds) {
     return '$seconds 秒';
   }
-
-  @override
-  String get pageProbeStart => '开始单次探测';
-
-  @override
-  String pageProbeCountdown(int seconds) {
-    return '还剩 $seconds 秒，请切回目标页面';
-  }
-
-  @override
-  String get pageProbeHistory => '探测报告';
-
-  @override
-  String get pageProbeEmpty => '暂无报告。请分别测试微信和支付宝的支付成功页、账单详情页。';
-
-  @override
-  String get pageProbeHistoryHelp => '仅保留最近 20 份。展开报告标注实际页面，便于对照探测结果。';
-
-  @override
-  String get pageProbeCopyAll => '复制全部报告';
-
-  @override
-  String get pageProbeCopy => '复制脱敏报告';
-
-  @override
-  String get pageProbeClear => '清空本机的全部探测报告？';
-
-  @override
-  String get pageProbeUnknown => '未识别';
-
-  @override
-  String get pageProbeUnlabeled => '未标注';
 
   @override
   String get pageProbeSuccessPage => '支付成功页';
@@ -13173,62 +13108,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageProbeDetailPage => '账单详情页';
 
   @override
-  String get pageProbeActual => '实际页面';
+  String get pageProbeTimedOut => '等待超时。请打开回单并收起快捷设置面板后重试。';
 
   @override
-  String get pageProbeGuess => '推测页面';
+  String get pageProbeUnsupported => '未找到目标应用。请切回微信或支付宝的回单后重试。';
 
   @override
-  String get pageProbeTimedOut => '未等到目标页面，请收起快捷面板后重试。';
-
-  @override
-  String get pageProbeUnsupported => '未找到微信或支付宝的活动页面。';
-
-  @override
-  String get pageProbeLocked => '设备已锁定，已跳过。';
-
-  @override
-  String get pageProbeBlocked => '为保护隐私，已跳过此页面。';
-
-  @override
-  String get pageProbeUnreadable => '未读到文字或控件描述，页面可能受保护。';
-
-  @override
-  String pageProbeReadable(int readable, int total) {
-    return '可读节点 $readable / $total';
-  }
-
-  @override
-  String pageProbeIdCount(int count) {
-    return '带控件 ID 的节点 $count 个';
-  }
-
-  @override
-  String get pageProbeMerged => '合并文本';
-
-  @override
-  String get pageProbeTruncated => '已达采集上限，结果可能不完整。';
-
-  @override
-  String get pageProbeCandidates => '字段候选数量仅供判断可读性，不代表内容正确。';
-
-  @override
-  String get pageProbePaymentStatus => '支付状态';
+  String get pageProbeBlocked => '为保护隐私，已跳过此页面。请在支付成功页或账单详情页重试。';
 
   @override
   String get pageProbePaid => '实付金额';
-
-  @override
-  String get pageProbeAmount => '其他金额';
-
-  @override
-  String get pageProbeDiscount => '优惠';
-
-  @override
-  String get pageProbeBalance => '余额';
-
-  @override
-  String get pageProbeOriginal => '原价';
 
   @override
   String get pageProbeChannel => '付款方式';
@@ -13241,9 +13130,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageProbeOrder => '完整单号';
-
-  @override
-  String get pageProbeMaskedOrder => '掩码单号';
 
   @override
   String get pageRulesTitle => '页面规则记账';
@@ -13330,13 +13216,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageRulesEdit => '编辑页面规则';
 
   @override
+  String get pageRulesCopy => '复制并修改';
+
+  @override
+  String get pageRulesCopySuffix => '副本';
+
+  @override
+  String get pageRulesCopyHint => '副本已清除关联账户和复测结果。请核对付款方式并选择账户，保存后才会新增规则。';
+
+  @override
+  String get pageRulesExpectedChannel => '匹配的付款方式';
+
+  @override
+  String get pageRulesChannelHint => '按回单上的文字填写，可含卡号后四位。修改后需重新关联账户并复测。';
+
+  @override
+  String get pageRulesChannelInvalid => '请填写一行付款方式名称，最多包含四位数字。请勿输入完整卡号、密码或验证码。';
+
+  @override
+  String get pageRulesUseSampleChannel => '改用本次回单的付款方式';
+
+  @override
+  String get pageRulesDuplicate => '已启用的规则会匹配同一笔付款。请区分付款方式或商户关键词，或停用其中一条。';
+
+  @override
+  String get pageRulesDefaultLabel => '默认账户';
+
+  @override
   String get pageRulesName => '规则名称';
 
   @override
   String get pageRulesActive => '启用这条规则';
 
   @override
-  String get pageRulesEmpty => '先添加一张微信或支付宝回单，选择实付金额、商户等字段。';
+  String get pageRulesEmpty => '在微信或支付宝的回单上点「页面记账」磁贴，选好字段后回到这里添加规则。';
 
   @override
   String get pageRulesDelete => '删除规则';
@@ -13375,13 +13288,58 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageRulesSource => '目标页面';
 
   @override
-  String get pageRulesCapture => '采集页面样本';
+  String get pageRulesCapture => '倒计时采集';
 
   @override
-  String get pageRulesCaptureHint => '打开一张回单，再回来开始倒计时。结束前切回回单，稍等后返回此页。采集时不会记账。';
+  String get pageRulesCaptureHint => '无法点选时可用倒计时采集。结束前切回回单，采集时不会记账。';
 
   @override
   String get pageRulesCaptureFailed => '未采集到匹配的回单，请核对应用和页面后重试。';
+
+  @override
+  String get pageRulesInferredDetail => '疑似账单详情';
+
+  @override
+  String get pageRulesInferredDetailHint => '未识别到回单标题，已按金额和时间找到疑似账单详情。请核对是否为本人支出，只能待确认。';
+
+  @override
+  String get pageRulesCheckAmount => '回单未标明实付金额，请核对实际付款数额。';
+
+  @override
+  String get pageRulesCaptureTruncated => '页面内容过多，未能完整读取。请打开单笔回单，收起无关内容后重试。';
+
+  @override
+  String get pageRulesUnknownPage => '无法判断回单类型。请让支付状态或账单详情标题完整显示后重试。';
+
+  @override
+  String get pageRulesCaptureEmpty => '未读到可用的回单内容。请等待页面加载完成后重试。';
+
+  @override
+  String get pageRulesCaptureAmbiguous => '回单信息不唯一。请打开单笔账单，让付款金额和交易时间同时可见后重试。';
+
+  @override
+  String get pageRulesCaptureAmount => '未找到可用的付款金额。请让回单上的金额和币种完整显示后重试。';
+
+  @override
+  String get pageRulesCaptureTime => '未读到完整交易时间。请让交易日期、时间和金额同时可见后重试。';
+
+  @override
+  String get pageRulesDifferentPage => '与原规则的应用或页面类型不一致。请切回同类回单重试，或另建规则。';
+
+  @override
+  String get pageRulesSampleExpired => '样本已过期，请重新采集。';
+
+  @override
+  String get pageRulesReceiptCategory => '回单分类';
+
+  @override
+  String get pageRulesReceiptChecklist => '金额必选。无标题的详情还需交易时间。可选回单分类、商户、付款方式和单号。';
+
+  @override
+  String get pageRulesLocalChecklist => '请选择账本和支出分类。记账账户可选。';
+
+  @override
+  String get pageRulesReceiptCategoryHint => '只匹配相同的回单分类。下方可选名称不同的本地支出分类。';
 
   @override
   String get pageRulesBindings => '字段对应关系';
@@ -13444,13 +13402,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageRulesRevokeMessage => '将停用并删除所有页面规则，已有账单和待确认记录会保留。';
 
   @override
-  String get pageRulesTileHint => '也可以在下拉面板添加「页面记账」磁贴，录制时点击并立即收起面板。';
+  String get pageRulesTileHint => '在回单上点「页面记账」磁贴，收起面板。在底部选择字段，再点回单上对应的内容。选好后点完成。';
+
+  @override
+  String get pageRulesPickedReady => '已收到你在回单上点选的字段。请点「添加页面规则」继续，样本仅保留 5 分钟。';
+
+  @override
+  String get pageRulesPickedApplied => '已带入你在回单上点选的字段，请在下方核对。';
+
+  @override
+  String get pageRulesPickerUnavailable => '无法在页面上显示选取框，请改用倒计时采集。';
+
+  @override
+  String get pageRulesDefaultAccount => '用作默认账户';
+
+  @override
+  String get pageRulesDefaultAccountHint => '开启后不按付款方式匹配，所有符合规则的账单都预填此账户，需确认后入账。';
+
+  @override
+  String get pageRulesNoChannel => '未绑定付款方式。如需预填账户，请选择账户并开启「用作默认账户」，也可以不关联账户。';
 
   @override
   String get pageRulesArmTile => '用磁贴采集';
 
   @override
-  String get pageRulesWaiting => '请在 2 分钟内打开回单并点按「页面记账」磁贴。';
+  String get pageRulesWaiting => '请在 2 分钟内打开回单，点「页面记账」磁贴并收起面板。在底部选择字段，再点回单上对应的内容。';
 
   @override
   String get pageRulesWaitingTimer => '请切回回单，采集完成后再返回。';
@@ -13480,7 +13456,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageRulesSameSample => '这是同一笔付款，请换一张回单。';
 
   @override
-  String get pageRulesAccountHint => '请把样本中的付款方式对应到账户。付款方式变化时需手动核对。';
+  String get pageRulesAccountHint => '可将此付款方式关联到名称不同的本地账户，也可以不关联。';
+
+  @override
+  String pageRulesMappedAccount(String paymentMethod, String accountName) {
+    return '付款方式「$paymentMethod」已关联到账户「$accountName」。付款方式变化时需核对。';
+  }
 
   @override
   String get pageRulesNoAccount => '不关联账户，保留待确认';
@@ -13526,9 +13507,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageRulesResult => '已记账';
-
-  @override
-  String get pageRulesProbeNotice => '单次探测与页面规则分别授权。撤回单次探测会清空报告，已启用的记账规则仍可运行。';
 
   @override
   String get recurringMode => '执行方式';
@@ -26277,6 +26255,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get recordingOpenOnLaunchDesc => '啟動應用程式時自動進入記一筆頁面';
 
   @override
+  String get recordingOpenOnAndroidEntryDesc => '啟動應用程式或從背景返回時，自動開啟記帳頁面';
+
+  @override
   String get recordingRefund => '退款';
 
   @override
@@ -26353,6 +26334,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reimbursementBatchUnavailable => '請先升級雲端服務再使用批次報銷';
+
+  @override
+  String get reimbursementBatchDue => '不含本筆時待收';
+
+  @override
+  String get reimbursementBatchEdit => '批次修改';
+
+  @override
+  String get reimbursementBatchKeepAccounts => '保留各筆原帳戶';
+
+  @override
+  String get reimbursementBatchKeepTimes => '保留各筆原時間';
+
+  @override
+  String get reimbursementBatchInferred => '這些舊紀錄按帳戶和入帳時間合併。請核對每筆帳單後再儲存。';
+
+  @override
+  String get reimbursementBatchEditTitle => '修改報銷入帳';
 
   @override
   String get reimbursementBatchEntry => '批次報銷';
@@ -26686,107 +26685,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiSameBatch => '同批待確認';
 
   @override
-  String get pageProbeTitle => '頁面元素探測';
-
-  @override
-  String get pageProbeSubtitle => '測試微信和支付寶的付款成功頁、帳單明細頁';
-
-  @override
-  String get pageProbeDisabled => '探測未開啟';
-
-  @override
-  String get pageProbeReady => '無障礙服務已連線';
-
-  @override
-  String get pageProbeDisconnected => '無障礙服務尚未連線，請重新整理或檢查設定';
-
-  @override
-  String get pageProbeInfo => '僅在你點按圖塊或倒數結束時探測一次。不會截圖、上傳或記帳。';
-
-  @override
-  String get pageProbeEnable => '開啟頁面探測';
-
-  @override
-  String get pageProbeConsentTitle => '允許使用無障礙服務？';
-
-  @override
-  String get pageProbeConsentBody => '此服務有讀取螢幕內容的能力。你主動觸發後，蜜蜂記帳只檢查微信或支付寶目前頁面的文字、控制項描述與結構，判斷金額、商戶、時間、付款方式和單號等欄位能否讀取。請只在付款成功頁或帳單明細頁使用。\n\n不會操作其他應用程式、截圖、記帳或上傳。最近 20 份去識別化報告儲存在本機，包含應用程式版本、探測時間、欄位類型和節點統計，不含頁面原文。你可以複製報告、清空紀錄或隨時撤回同意。';
-
-  @override
   String get pageProbeAgree => '同意並前往設定';
-
-  @override
-  String get pageProbeSettings => '在系統無障礙設定中開啟「蜜蜂記帳 · 頁面探測」，然後返回。';
-
-  @override
-  String get pageProbeRevoke => '撤回同意';
-
-  @override
-  String get pageProbeRevokeMessage => '將停止探測、關閉服務並清空本機報告。已複製到剪貼簿的內容不受影響。';
 
   @override
   String get pageProbeFailed => '操作未完成，請重新整理後重試。';
 
   @override
-  String get pageProbeUnavailable => '無法連接探測工具，請確認已安裝探測版。';
-
-  @override
   String get pageProbeRefresh => '重新整理狀態';
-
-  @override
-  String get pageProbeTile => '快速設定圖塊';
-
-  @override
-  String get pageProbeTileHelp => '下拉並編輯快速設定，新增「頁面探測」。停在目標頁面，下拉點按圖塊後立即收起面板，稍候再回來查看報告。';
 
   @override
   String get pageProbeTileAdd => '新增圖塊';
 
   @override
-  String get pageProbeTileManual => '請下拉編輯快速設定，手動新增「頁面探測」。';
-
-  @override
-  String get pageProbeTimer => '倒數探測';
-
-  @override
-  String get pageProbeTimerHelp => '先開啟目標頁面，再回來啟動倒數。結束前切回微信或支付寶，保持目標頁面可見。';
-
-  @override
   String pageProbeSeconds(int seconds) {
     return '$seconds 秒';
   }
-
-  @override
-  String get pageProbeStart => '開始單次探測';
-
-  @override
-  String pageProbeCountdown(int seconds) {
-    return '還剩 $seconds 秒，請切回目標頁面';
-  }
-
-  @override
-  String get pageProbeHistory => '探測報告';
-
-  @override
-  String get pageProbeEmpty => '尚無報告。請分別測試微信和支付寶的付款成功頁、帳單明細頁。';
-
-  @override
-  String get pageProbeHistoryHelp => '僅保留最近 20 份。展開報告標註實際頁面，方便對照探測結果。';
-
-  @override
-  String get pageProbeCopyAll => '複製全部報告';
-
-  @override
-  String get pageProbeCopy => '複製去識別化報告';
-
-  @override
-  String get pageProbeClear => '清空本機的所有探測報告？';
-
-  @override
-  String get pageProbeUnknown => '未辨識';
-
-  @override
-  String get pageProbeUnlabeled => '未標註';
 
   @override
   String get pageProbeSuccessPage => '付款成功頁';
@@ -26795,62 +26708,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageProbeDetailPage => '帳單明細頁';
 
   @override
-  String get pageProbeActual => '實際頁面';
+  String get pageProbeTimedOut => '等待逾時。請開啟收據並收起快速設定面板後重試。';
 
   @override
-  String get pageProbeGuess => '推測頁面';
+  String get pageProbeUnsupported => '找不到目標應用程式。請切回微信或支付寶的收據後重試。';
 
   @override
-  String get pageProbeTimedOut => '未等到目標頁面，請收起快速設定面板後重試。';
-
-  @override
-  String get pageProbeUnsupported => '未找到微信或支付寶的使用中頁面。';
-
-  @override
-  String get pageProbeLocked => '裝置已鎖定，已略過。';
-
-  @override
-  String get pageProbeBlocked => '為保護隱私，已略過此頁面。';
-
-  @override
-  String get pageProbeUnreadable => '未讀到文字或控制項描述，頁面可能受保護。';
-
-  @override
-  String pageProbeReadable(int readable, int total) {
-    return '可讀節點 $readable / $total';
-  }
-
-  @override
-  String pageProbeIdCount(int count) {
-    return '有控制項 ID 的節點 $count 個';
-  }
-
-  @override
-  String get pageProbeMerged => '合併文字';
-
-  @override
-  String get pageProbeTruncated => '已達擷取上限，結果可能不完整。';
-
-  @override
-  String get pageProbeCandidates => '欄位候選數量僅供判斷可讀性，不代表內容正確。';
-
-  @override
-  String get pageProbePaymentStatus => '付款狀態';
+  String get pageProbeBlocked => '為保護隱私，已略過此頁面。請在付款成功頁或帳單明細頁重試。';
 
   @override
   String get pageProbePaid => '實付金額';
-
-  @override
-  String get pageProbeAmount => '其他金額';
-
-  @override
-  String get pageProbeDiscount => '優惠';
-
-  @override
-  String get pageProbeBalance => '餘額';
-
-  @override
-  String get pageProbeOriginal => '原價';
 
   @override
   String get pageProbeChannel => '付款方式';
@@ -26863,9 +26730,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageProbeOrder => '完整單號';
-
-  @override
-  String get pageProbeMaskedOrder => '遮罩單號';
 
   @override
   String get pageRulesTitle => '頁面規則記帳';
@@ -26952,13 +26816,40 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageRulesEdit => '編輯頁面規則';
 
   @override
+  String get pageRulesCopy => '複製並修改';
+
+  @override
+  String get pageRulesCopySuffix => '副本';
+
+  @override
+  String get pageRulesCopyHint => '副本已清除關聯帳戶和複測結果。請核對付款方式並選擇帳戶，儲存後才會新增規則。';
+
+  @override
+  String get pageRulesExpectedChannel => '比對的付款方式';
+
+  @override
+  String get pageRulesChannelHint => '請依收據上的文字填寫，可含卡號末四碼。修改後需重新關聯帳戶並複測。';
+
+  @override
+  String get pageRulesChannelInvalid => '請填寫一行付款方式名稱，最多包含四位數字。請勿輸入完整卡號、密碼或驗證碼。';
+
+  @override
+  String get pageRulesUseSampleChannel => '改用這次收據的付款方式';
+
+  @override
+  String get pageRulesDuplicate => '已啟用的規則會符合相同付款。請區分付款方式或商戶關鍵字，或停用其中一條。';
+
+  @override
+  String get pageRulesDefaultLabel => '預設帳戶';
+
+  @override
   String get pageRulesName => '規則名稱';
 
   @override
   String get pageRulesActive => '啟用這條規則';
 
   @override
-  String get pageRulesEmpty => '先新增一張微信或支付寶收據，選擇實付金額、商戶等欄位。';
+  String get pageRulesEmpty => '在微信或支付寶的收據上點「頁面記帳」圖塊，選好欄位後回到這裡新增規則。';
 
   @override
   String get pageRulesDelete => '刪除規則';
@@ -26997,13 +26888,58 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageRulesSource => '目標頁面';
 
   @override
-  String get pageRulesCapture => '擷取頁面樣本';
+  String get pageRulesCapture => '倒數擷取';
 
   @override
-  String get pageRulesCaptureHint => '開啟一張收據，再回來開始倒數。結束前切回收據，稍候後返回此頁。擷取時不會記帳。';
+  String get pageRulesCaptureHint => '無法點選時可用倒數擷取。結束前切回收據，擷取時不會記帳。';
 
   @override
   String get pageRulesCaptureFailed => '未擷取到相符的收據，請核對應用程式和頁面後重試。';
+
+  @override
+  String get pageRulesInferredDetail => '疑似帳單明細';
+
+  @override
+  String get pageRulesInferredDetailHint => '未辨識到收據標題，已依金額和時間找到疑似帳單明細。請核對是否為本人支出，僅能列為待確認。';
+
+  @override
+  String get pageRulesCheckAmount => '收據未標明實付金額，請核對實際付款金額。';
+
+  @override
+  String get pageRulesCaptureTruncated => '頁面內容過多，無法完整讀取。請開啟單筆收據，收起無關內容後重試。';
+
+  @override
+  String get pageRulesUnknownPage => '無法判斷收據類型。請讓付款狀態或帳單明細標題完整顯示後重試。';
+
+  @override
+  String get pageRulesCaptureEmpty => '未讀到可用的收據內容。請等待頁面載入完成後重試。';
+
+  @override
+  String get pageRulesCaptureAmbiguous => '收據資訊不明確。請開啟單筆帳單，讓付款金額和交易時間同時可見後重試。';
+
+  @override
+  String get pageRulesCaptureAmount => '找不到可用的付款金額。請讓收據上的金額和幣別完整顯示後重試。';
+
+  @override
+  String get pageRulesCaptureTime => '未讀到完整的交易時間。請讓交易日期、時間和金額同時可見後重試。';
+
+  @override
+  String get pageRulesDifferentPage => '與原規則的應用程式或頁面類型不同。請切回同類收據重試，或另建規則。';
+
+  @override
+  String get pageRulesSampleExpired => '樣本已過期，請重新擷取。';
+
+  @override
+  String get pageRulesReceiptCategory => '收據分類';
+
+  @override
+  String get pageRulesReceiptChecklist => '金額必選。沒有標題的明細還需交易時間。可選收據分類、商家、付款方式和單號。';
+
+  @override
+  String get pageRulesLocalChecklist => '請選擇帳本和支出分類。記帳帳戶可選。';
+
+  @override
+  String get pageRulesReceiptCategoryHint => '只比對相同的收據分類。下方可選名稱不同的本機支出分類。';
 
   @override
   String get pageRulesBindings => '欄位對應關係';
@@ -27066,13 +27002,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageRulesRevokeMessage => '將停用並刪除所有頁面規則，已有帳單和待確認紀錄會保留。';
 
   @override
-  String get pageRulesTileHint => '也可以在下拉面板新增「頁面記帳」圖塊，錄製時點按並立即收起面板。';
+  String get pageRulesTileHint => '在收據上點「頁面記帳」圖塊，收起面板。在底部選擇欄位，再點收據上對應的內容。選好後點完成。';
+
+  @override
+  String get pageRulesPickedReady => '已收到你在收據上點選的欄位。請點「新增頁面規則」繼續，樣本僅保留 5 分鐘。';
+
+  @override
+  String get pageRulesPickedApplied => '已帶入你在收據上點選的欄位，請在下方核對。';
+
+  @override
+  String get pageRulesPickerUnavailable => '無法在頁面上顯示選取框，請改用倒數擷取。';
+
+  @override
+  String get pageRulesDefaultAccount => '用作預設帳戶';
+
+  @override
+  String get pageRulesDefaultAccountHint => '開啟後不依付款方式比對，所有符合規則的帳單都預填此帳戶，需確認後入帳。';
+
+  @override
+  String get pageRulesNoChannel => '未綁定付款方式。如需預填帳戶，請選擇帳戶並開啟「用作預設帳戶」，也可以不關聯帳戶。';
 
   @override
   String get pageRulesArmTile => '用圖塊擷取';
 
   @override
-  String get pageRulesWaiting => '請在 2 分鐘內開啟收據並點按「頁面記帳」圖塊。';
+  String get pageRulesWaiting => '請在 2 分鐘內開啟收據，點「頁面記帳」圖塊並收起面板。在底部選擇欄位，再點收據上對應的內容。';
 
   @override
   String get pageRulesWaitingTimer => '請切回收據，擷取完成後再返回。';
@@ -27102,7 +27056,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageRulesSameSample => '這是同一筆付款，請換一張收據。';
 
   @override
-  String get pageRulesAccountHint => '請將樣本中的付款方式對應至帳戶。付款方式變更時須手動核對。';
+  String get pageRulesAccountHint => '可將此付款方式關聯到名稱不同的本機帳戶，也可以不關聯。';
+
+  @override
+  String pageRulesMappedAccount(String paymentMethod, String accountName) {
+    return '付款方式「$paymentMethod」已關聯至帳戶「$accountName」。付款方式變更時需核對。';
+  }
 
   @override
   String get pageRulesNoAccount => '不關聯帳戶，保留待確認';
@@ -27148,9 +27107,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageRulesResult => '已記帳';
-
-  @override
-  String get pageRulesProbeNotice => '單次探測與頁面規則分別授權。撤回單次探測會清空報告，已啟用的記帳規則仍可執行。';
 
   @override
   String get recurringMode => '執行方式';

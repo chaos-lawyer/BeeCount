@@ -26,6 +26,11 @@ import 'recording/bindings/transfer_inline_accounts.dart';
 /// 交易编辑器页面
 /// 支持创建/编辑收入、支出和转账记录
 class TransactionEditorPage extends ConsumerStatefulWidget {
+  // Include manually opened editors and drafts with a picker on top.
+  static final _routes = <ModalRoute<dynamic>>{};
+  static bool isOpenIn(NavigatorState navigator) =>
+      _routes.any((route) => route.navigator == navigator && route.isActive);
+
   final bool isCopy;
   final String initialKind; // 'expense', 'income', or 'transfer'
   // Retained for existing callers; recording now opens the full editor.
@@ -127,6 +132,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
 
 class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     with SingleTickerProviderStateMixin {
+  ModalRoute<dynamic>? _editorRoute;
   late final AnimationController _typePosition;
   bool _typeDragging = false;
   bool _edgeDrag = false;
@@ -138,6 +144,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   // default at render time so it follows the current ledger and sort order.
   Category? _cardCategory;
   RecordingBatch _batch = RecordingBatch();
+  RecordingCategoryMemory? _categoryMemory;
 
   bool get _useDefaultCategory =>
       Theme.of(context).platform == TargetPlatform.android &&
@@ -168,6 +175,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
 
   @override
   void dispose() {
+    TransactionEditorPage._routes.remove(_editorRoute);
     _typePosition.dispose();
     _moreCategoriesFallback.dispose();
     super.dispose();
@@ -191,6 +199,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_cardStarted) {
+      _editorRoute = ModalRoute.of(context);
+      if (_editorRoute != null) TransactionEditorPage._routes.add(_editorRoute!);
       _cardStarted = true;
       final now = DateTime.now();
       _cardInitialDate = widget.initialDate ??
@@ -266,6 +276,10 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
       final useDefault = widget.editingTransactionId == null &&
           !widget.isCopy &&
           (!_androidRecording || widget.initialCurrencyCode == null);
+      final memory = _androidRecording && _useDefaultCategory &&
+              widget.onTransactionSaved == null
+          ? RecordingCategoryMemory.load()
+          : null;
       final repo = ref.read(repositoryProvider);
       final initialId = widget.initialCategoryId;
       final editingId = widget.editingTransactionId;
@@ -288,6 +302,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
               ? await defaultRecordingAccount(
                   ref, widget.initialKind, _cardLedgerId)
               : null);
+      _categoryMemory = await memory;
       if (!mounted) return;
       setState(() {
         _cardCategory = category;
@@ -297,6 +312,14 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     } catch (_) {
       if (mounted) setState(() => _cardInitFailed = true);
     }
+  }
+
+  Category? _defaultCategory(RecordingCategoryDraft draft, Ledger? ledger) {
+    final ordered = ref.watch(orderedRecordingCategoriesProvider(draft));
+    if (ordered.hasError) return null;
+    final choices = ordered.valueOrNull ?? const <Category>[];
+    final last = ledger == null ? null : _categoryMemory?.read(ledger, draft.kind, choices);
+    return last ?? choices.where((c) => c.level == 1).firstOrNull;
   }
 
   @override
@@ -323,6 +346,13 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     final transferPrefill = _resetTransferPrefill ? null : widget;
     final categoryDraft =
         (ledgerId: _cardLedgerId, kind: kind, session: _cardEditorKey);
+    final allowBatch = kind != 'transfer' &&
+        !widget.isCopy &&
+        widget.editingTransactionId == null &&
+        widget.onTransactionSaved == null;
+    final ledger = allowBatch
+        ? ref.watch(ledgerByIdProvider(_cardLedgerId)).valueOrNull
+        : null;
     final initial = _cardCategory;
     // An existing transaction keeps its original category even if the owner
     // later disabled it. Copies, shortcuts and new drafts must use live choices.
@@ -334,12 +364,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                 ?.where((entry) => entry.id == initial.id).firstOrNull))
         : initial ??
         (_cardReady && kind != 'transfer' && _useDefaultCategory
-            ? ref.watch(firstRecordingCategoryProvider(categoryDraft))
+            ? _defaultCategory(categoryDraft, ledger)
             : null);
-    final allowBatch = kind != 'transfer' &&
-        !widget.isCopy &&
-        widget.editingTransactionId == null &&
-        widget.onTransactionSaved == null;
     // Only suggest an account for a new, unpinned draft. Existing entries,
     // AI prefills, explicit "no account" and transfer drafts keep their choice.
     final suggestAccount = _androidRecording &&
@@ -362,9 +388,6 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         : null;
     final resolvingAccount = _updatingAccount ||
         (suggestion?.isLoading == true && suggestion?.hasValue != true);
-    final ledger = allowBatch
-        ? ref.watch(ledgerByIdProvider(_cardLedgerId)).valueOrNull
-        : null;
     final pairScope = ledger == null
         ? null
         : (ledger: ledger.id, syncId: ledger.syncId, kind: kind);
@@ -637,7 +660,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
                                   try {
                                     await _saveTransaction(
                                         category, kind, result,
-                                        targetLedgerId: _cardLedgerId);
+                                        targetLedgerId: _cardLedgerId,
+                                        rememberIn: ledger);
                                   } finally {
                                     if (mounted) {
                                       setState(() => _cardSaving = false);
@@ -950,6 +974,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
     String kind,
     AmountEditorResult res, {
     required int targetLedgerId,
+    required Ledger? rememberIn,
   }) async {
     int? createdTxId;
     await persistRecordingDraft(ref,
@@ -976,6 +1001,10 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage>
         note: res.note,
         ledgerId: targetLedgerId,
       );
+    }
+    if (c != null && rememberIn != null && rememberIn.id == targetLedgerId &&
+        (_cardReset || widget.initialCategoryId == null)) {
+      unawaited(_categoryMemory?.remember(rememberIn, c));
     }
     // 更新小组件数据（后台执行，不阻塞UI）
     if (mounted) {
