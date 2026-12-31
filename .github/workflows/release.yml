@@ -69,7 +69,7 @@ jobs:
             TARGET_TAG="$GITHUB_REF_NAME"
           elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             TARGET_TAG="$INPUT_TAG"
-          elif [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) ]]; then
+          elif [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
             echo "✅ Branch build enabled for $GITHUB_REF_NAME"
             exit 0
           else
@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
-          if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
             # 自用包始终使用同一偏移，避免旧分段规则跨过 300 时安装版本倒退。
             BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 400))
             if (( BUILD_NUMBER > 2100000000 )); then
@@ -259,7 +259,7 @@ jobs:
         run: |
           set -euo pipefail
           flavor=prod
-          if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/feat/financial-operations && "$GITHUB_EVENT_NAME" == push ]]; then
             flavor=rules
             # Keep the private upgrade's package ID, without enabling rules for store builds.
             export BEECOUNT_PAGE_RULES=1 BEECOUNT_SELF_USE_APK=1
