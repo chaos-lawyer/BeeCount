@@ -133,7 +133,9 @@ ThemeData applyAndroidMaterialPolish(ThemeData theme, {Color? systemSeed}) {
     inputDecorationTheme: theme.inputDecorationTheme.copyWith(
         floatingLabelStyle: TextStyle(color: action), focusColor: action),
     materialTapTargetSize: MaterialTapTargetSize.padded,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
+    highlightColor: ink.withValues(alpha: dark ? .10 : .06),
+    splashColor: ink.withValues(alpha: dark ? .14 : .08),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         ...theme.pageTransitionsTheme.builders,

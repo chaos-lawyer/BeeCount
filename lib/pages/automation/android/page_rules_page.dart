@@ -472,13 +472,21 @@ bool _conflicts(RuleMap rule, List<RuleMap> rules) {
       _routeChannel(item) == channel);
 }
 
-String _source(AppLocalizations l, RuleMap r) => [
-      r['app'] == 'wechat' ? l.importBillTypeWechat : l.importBillTypeAlipay,
-      if (r['inferredDetail'] == true)
-        l.pageRulesInferredDetail
-      else
-        r['page'] == 'success' ? l.pageProbeSuccessPage : l.pageProbeDetailPage
-    ].join(' · ');
+String _source(AppLocalizations l, RuleMap r) {
+  final app = switch (r['app']) {
+    'wechat' => l.importBillTypeWechat,
+    'alipay' => l.importBillTypeAlipay,
+    _ => (r['appName'] as String?)?.trim().isNotEmpty == true
+        ? r['appName'] as String
+        : (r['app'] as String? ?? ''),
+  };
+  final page = r['inferredDetail'] == true
+      ? l.pageRulesInferredDetail
+      : (r['page'] == 'success' || r['page'] == 'custom')
+          ? l.pageProbeSuccessPage
+          : l.pageProbeDetailPage;
+  return [if (app.isNotEmpty) app, page].join(' · ');
+}
 
 String _mode(AppLocalizations l, Object? mode) => switch (mode) {
       'auto' => l.pageRulesAuto,
@@ -516,10 +524,9 @@ String _issue(AppLocalizations l, Object? code, {bool capture = false}) =>
 
 String _ruleMode(RuleMap rule, RuleMap settings) {
   final mode = rule['mode'] == 'inherit' ? settings['mode'] : rule['mode'];
-  return mode == 'auto' &&
-          (rule['page'] == 'detail' || rule['defaultAccount'] == true)
-      ? 'notify'
-      : mode;
+  final reviewOnly = rule['page'] == 'detail' ||
+      (rule['page'] != 'custom' && rule['defaultAccount'] == true);
+  return mode == 'auto' && reviewOnly ? 'notify' : mode;
 }
 
 Future<String?> _pickMode(BuildContext context, String current,

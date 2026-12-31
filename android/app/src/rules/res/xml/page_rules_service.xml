@@ -3,7 +3,6 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/rule_description"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds"
-    android:packageNames="com.tencent.mm,com.eg.android.AlipayGphone"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
     android:isAccessibilityTool="false"
     android:canRetrieveWindowContent="true" />

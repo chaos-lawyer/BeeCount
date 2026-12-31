@@ -23505,7 +23505,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordingOpenOnAndroidEntryDesc.
   ///
   /// In en, this message translates to:
-  /// **'Open the transaction editor when you launch or return to the app'**
+  /// **'Open the editor on launch or after exiting with Back. Switching apps keeps your place.'**
   String get recordingOpenOnAndroidEntryDesc;
 
   /// No description provided for @recordingRefund.

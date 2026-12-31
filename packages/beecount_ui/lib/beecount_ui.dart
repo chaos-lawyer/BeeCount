@@ -29,6 +29,7 @@ export 'src/material_controls.dart';
 export 'src/motion/bee_motion.dart';
 export 'src/motion/page_motion.dart';
 export 'src/motion/typewriter_text.dart';
+export 'src/pressable.dart';
 
 /// Local v4 surfaces. The app supplies its existing accent and brightness.
 @immutable

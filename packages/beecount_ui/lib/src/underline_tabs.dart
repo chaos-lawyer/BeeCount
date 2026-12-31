@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'motion/selection_track.dart';
-import '../beecount_ui.dart' show BeeSegment;
+import '../beecount_ui.dart' show BeePressable, BeeSegment;
 
 /// Explicit compact choices with a small underline and full-height tap targets.
 /// Wraps at large font sizes; it never introduces horizontal swipe navigation.
@@ -29,9 +29,8 @@ class BeeUnderlineTabs<T> extends StatelessWidget {
                   inMutuallyExclusiveGroup: true,
                   child: Tooltip(
                       message: item.label,
-                      child: InkWell(
-                          splashFactory: NoSplash.splashFactory,
-                          highlightColor: Colors.transparent,
+                      child: BeePressable(
+                          releaseDuration: const Duration(milliseconds: 80),
                           onTap:
                               item.enabled ? () => onChanged(item.value) : null,
                           borderRadius: BorderRadius.circular(7),

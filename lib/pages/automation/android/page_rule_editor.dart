@@ -56,8 +56,10 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
   int? _pausedAt;
   Timer? _poll, _expiry, _debounce;
   String? _error;
-  bool get _reviewOnly => _rule['page'] == 'detail' || _defaultAccount;
-  bool get _verified => !_reviewOnly && _rule['verified'] == true;
+  bool get _isCustom => _rule['page'] == 'custom';
+  bool get _reviewOnly =>
+      _rule['page'] == 'detail' || (!_isCustom && _defaultAccount);
+  bool get _verified => !_reviewOnly && (_isCustom || _rule['verified'] == true);
   bool get _trial => !_reviewOnly && _rule['sampleHash']?.isNotEmpty == true;
   String get _modeValue => _ruleMode(_rule, widget.settings);
   bool get _previewValid => (_preview?['amountCents'] ?? 0) > 0;
@@ -349,7 +351,17 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         _sample = sample;
         if (first) {
           _rule['app'] = sample['app'];
+          if (sample['appName'] is String &&
+              (sample['appName'] as String).isNotEmpty) {
+            _rule['appName'] = sample['appName'];
+          }
           _rule['page'] = sample['page'];
+          if (sample['pageAnchors'] is List) {
+            _rule['pageAnchors'] = (sample['pageAnchors'] as List)
+                .whereType<String>()
+                .where((s) => s.isNotEmpty)
+                .toList();
+          }
           if (inferred) _rule['inferredDetail'] = true;
           _name.text = _source(l, _rule);
           if (sample['page'] == 'detail') _rule['mode'] = 'silent';
@@ -491,7 +503,13 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
   void _bind(String field, RuleMap? row) {
     _rule['${field}Id'] = row?['id'] ?? 0;
     _rule['${field}Key'] = row?['key'] ?? '';
-    if (field == 'account' && row == null) _rule.remove('defaultAccount');
+    if (field == 'account') {
+      if (row == null) {
+        _rule.remove('defaultAccount');
+      } else if (_isCustom && !_hasChannel) {
+        _rule['defaultAccount'] = true;
+      }
+    }
     if (field == 'ledger') {
       _rule['currency'] = row?['currency'] ?? 'CNY';
       _bind('account', null);
@@ -587,8 +605,12 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         setState(() => _busy = false);
       }
       if (_account != null && !_defaultAccount && !_hasChannel) {
-        showBeeToast(context, l.pageRulesNoChannel, tone: BeeTone.warning);
-        return;
+        if (_isCustom) {
+          _rule['defaultAccount'] = true;
+        } else {
+          showBeeToast(context, l.pageRulesNoChannel, tone: BeeTone.warning);
+          return;
+        }
       }
       if (!_hasReceipt ||
           _fields['amount'] == null ||
@@ -599,7 +621,9 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
           _category == null ||
           (_rule['accountId'] != 0 && _account == null) ||
           (_sample != null && !_previewValid) ||
-          (_keyword.text.trim().isNotEmpty && _fields['merchant'] == null)) {
+          (!_isCustom &&
+              _keyword.text.trim().isNotEmpty &&
+              _fields['merchant'] == null)) {
         showBeeToast(context, l.pageRulesInvalid, tone: BeeTone.warning);
         return;
       }
@@ -862,7 +886,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                             onChanged: (enabled) => _change(() {
                                   if (enabled) {
                                     _rule['defaultAccount'] = true;
-                                    if (_rule['mode'] == 'auto') {
+                                    if (!_isCustom && _rule['mode'] == 'auto') {
                                       _rule['mode'] = 'notify';
                                     }
                                   } else {

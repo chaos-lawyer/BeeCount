@@ -50,7 +50,7 @@ class SelectionTrack extends StatelessWidget {
     }
     return TweenAnimationBuilder<_Selection>(
         tween: _SelectionTween(target),
-        duration: BeeMotion.expand,
+        duration: BeeMotion.fade,
         curve: BeeMotion.curve,
         builder: (_, value, __) => track(value));
   }

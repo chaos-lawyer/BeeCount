@@ -273,9 +273,10 @@ class PageRuleLedger {
     final now = _now();
     final stamp = now.millisecondsSinceEpoch;
     final merchant = _string(input['merchant']);
+    final isCustom = page == 'custom';
     if (rule is! Map ||
-        !const {'wechat', 'alipay'}.contains(app) ||
-        !const {'success', 'detail'}.contains(page) ||
+        app.isEmpty ||
+        !const {'success', 'detail', 'custom'}.contains(page) ||
         rule['app'] != app ||
         rule['page'] != page ||
         rule['currency'] != 'CNY' ||
@@ -338,7 +339,7 @@ class PageRuleLedger {
     final channel = _channel(input['channel']);
     final defaultAccount = rule['defaultAccount'] == true;
     final mapped = channel.isNotEmpty && _channel(rule['channel']) == channel;
-    final account = !defaultAccount && !mapped
+    final account = !defaultAccount && !mapped && !(isCustom && _number(rule['accountId']) != 0)
         ? null
         : target.find(target.accounts, rule['accountId'], rule['accountKey']);
     final category =
@@ -348,14 +349,15 @@ class PageRuleLedger {
     final warnings = <String>[
       if (account == null) AiDraftWarning.missingAccount,
       if (category == null) AiDraftWarning.fallbackCategory,
-      if (happened <= 0) AiDraftWarning.pageTime,
-      if (defaultAccount || (!safe && !missingOrder)) AiDraftWarning.pageReview,
+      if (!isCustom && happened <= 0) AiDraftWarning.pageTime,
+      if (!isCustom && (defaultAccount || (!safe && !missingOrder)))
+        AiDraftWarning.pageReview,
     ];
     final reason = account == null || category == null
         ? 'mapping'
-        : happened <= 0
+        : !isCustom && happened <= 0
             ? 'time'
-            : defaultAccount || !safe || !strong
+            : !isCustom && (defaultAccount || !safe || !strong)
                 ? 'review'
                 : '';
     final meta = {
@@ -422,15 +424,17 @@ class PageRuleLedger {
       };
     }
     final canAuto = input['mode'] == 'auto' &&
-        !defaultAccount &&
-        rule['verified'] == true &&
         !scope.review &&
         !_container.read(smartBillingReviewBeforeSaveProvider) &&
-        page == 'success' &&
-        strong &&
         safe &&
         warnings.isEmpty &&
-        (captured - happened).abs() <= _freshMs;
+        (isCustom
+            ? (account != null && category != null)
+            : (!defaultAccount &&
+                rule['verified'] == true &&
+                page == 'success' &&
+                strong &&
+                (captured - happened).abs() <= _freshMs));
     if (canAuto) return _book(item.task, d, scope, automatic: true);
     final result = _result(item.task, d);
     if (input['mode'] == 'popup' && result['canConfirm'] == true) {

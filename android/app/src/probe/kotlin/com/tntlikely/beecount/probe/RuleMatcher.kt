@@ -3,8 +3,18 @@ package com.tntlikely.beecount.probe
 /** Only typed fields leave the matcher. Eligibility still depends on the ledger's
  * freshness, ownership, duplicate, account and user-preference checks. */
 internal object RuleMatcher {
-    fun capture(nodes: List<ProbeNode>, app: String, now: Long): Map<String, Any>? {
-        val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = true) ?: return null
+    fun capture(
+        nodes: List<ProbeNode>,
+        app: String,
+        now: Long,
+        allowGeneric: Boolean = false,
+    ): Map<String, Any>? {
+        val receipt = ReceiptParser.parse(
+            nodes,
+            app,
+            allowInferredDetail = true,
+            allowGeneric = allowGeneric,
+        ) ?: return null
         return captureReceipt(receipt, app, now)
     }
 
@@ -21,6 +31,7 @@ internal object RuleMatcher {
             put("capturedAt", now)
             put("sampleHash", sample)
             if (receipt.inferredDetail) put("inferredDetail", true)
+            if (receipt.pageAnchors.isNotEmpty()) put("pageAnchors", receipt.pageAnchors)
             put("candidates", receipt.fields.map { field ->
                 buildMap<String, Any> {
                     put("field", field.field)
@@ -37,8 +48,8 @@ internal object RuleMatcher {
     fun validPick(receipt: Receipt, picked: Map<String, String>): Boolean {
         if ("amount" !in picked || (receipt.inferredDetail && "time" !in picked)) return false
         return picked.all { (name, selector) ->
-            val field = receipt.fields.singleOrNull { it.selector == selector } ?: return@all false
-            field.field == name && field.bounds != null
+            val field = receipt.fields.singleOrNull { it.field == name && it.selector == selector } ?: return@all false
+            field.bounds != null
         }
     }
 
@@ -48,12 +59,22 @@ internal object RuleMatcher {
         rules: List<Map<String, Any>>,
         now: Long,
     ): Map<String, Any>? {
-        if (rules.none { it["enabled"] == true && it["app"] == app }) return null
-        val allowInferred = rules.any {
-            it["enabled"] == true && it["app"] == app && it["page"] == "detail" && it["inferredDetail"] == true
+        val enabled = rules.filter { it["enabled"] == true && it["app"] == app }
+        if (enabled.isEmpty()) return null
+        val (customRules, structuredRules) = enabled.partition { it["page"] == "custom" }
+        if (structuredRules.isNotEmpty()) {
+            val allowInferred = structuredRules.any { it["page"] == "detail" && it["inferredDetail"] == true }
+            val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = allowInferred)
+            if (receipt != null) {
+                val matched = matchReceipt(receipt, app, structuredRules, now)
+                if (matched != null) return matched
+            }
         }
-        val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = allowInferred) ?: return null
-        return matchReceipt(receipt, app, rules, now)
+        if (customRules.isNotEmpty()) {
+            val receipt = ReceiptParser.parseGeneric(nodes, app) ?: return null
+            return matchReceipt(receipt, app, customRules, now)
+        }
+        return null
     }
 
     fun matchReceipt(
@@ -66,10 +87,18 @@ internal object RuleMatcher {
         val enabled = rules.filter { it["app"] == app && it["enabled"] == true && it["id"].toStringOrEmpty().isNotBlank() }
         if (enabled.isEmpty()) return null
         val matching = enabled.filter { it["page"] == receipt.page }.filter { rule ->
-            if ((rule["inferredDetail"] == true) != receipt.inferredDetail) return@filter false
-            if (receipt.inferredDetail && (receipt.bound(rule, "amount").size != 1 ||
-                    receipt.bound(rule, "time").singleOrNull()?.instant?.let { it > 0 } != true)) {
-                return@filter false
+            if (receipt.page == "custom") {
+                val anchors = (rule["pageAnchors"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }.orEmpty()
+                if (anchors.isNotEmpty() && receipt.screenTexts.isNotEmpty() &&
+                    anchors.none { anchor -> receipt.screenTexts.any { it.contains(anchor, ignoreCase = true) } }) {
+                    return@filter false
+                }
+            } else {
+                if ((rule["inferredDetail"] == true) != receipt.inferredDetail) return@filter false
+                if (receipt.inferredDetail && (receipt.bound(rule, "amount").size != 1 ||
+                        receipt.bound(rule, "time").singleOrNull()?.instant?.let { it > 0 } != true)) {
+                    return@filter false
+                }
             }
             // Binding a wallet category is optional. Once selected it is a
             // condition, independent of the user's local expense category ID.
@@ -82,7 +111,8 @@ internal object RuleMatcher {
             val keyword = rule["keyword"].toStringOrEmpty().trim()
             if (keyword.isEmpty()) return@filter true
             val merchant = receipt.bound(rule, "merchant").singleOrNull()
-            merchant != null && merchant.value.contains(keyword, ignoreCase = true)
+            if (merchant != null) merchant.value.contains(keyword, ignoreCase = true)
+            else receipt.page == "custom" && receipt.screenTexts.any { it.contains(keyword, ignoreCase = true) }
         }
         if (matching.isEmpty()) return null
         val specific = matching.filter { it["keyword"].toStringOrEmpty().isNotBlank() }
@@ -110,19 +140,21 @@ internal object RuleMatcher {
         val time = receipt.bound(rule, "time").singleOrNull()
         val order = receipt.bound(rule, "order").singleOrNull()
 
+        val isCustom = receipt.page == "custom"
         // Ambiguous or moved amount slots cannot even be presented as payable drafts.
         val error = when {
             applicable.size > 1 -> "conflict"
-            receipt.amountError.isNotEmpty() -> receipt.amountError
+            !isCustom && receipt.amountError.isNotEmpty() -> receipt.amountError
             amounts.isEmpty() -> "amount"
-            selected.size > 1 || paid.size > 1 || (paid.isEmpty() && amounts.size > 1) -> "ambiguous"
-            receipt.fields.map { it.orderHash }.filter { it.isNotEmpty() }.distinct().size > 1 -> "ambiguous"
-            amount == null -> "changed"
-            paid.isNotEmpty() && !amount.paid -> "amount"
+            selected.size > 1 || (!isCustom && (paid.size > 1 || (paid.isEmpty() && amounts.size > 1))) -> "ambiguous"
+            !isCustom && receipt.fields.map { it.orderHash }.filter { it.isNotEmpty() }.distinct().size > 1 -> "ambiguous"
+            amount == null || amount.cents <= 0 -> "changed"
+            !isCustom && paid.isNotEmpty() && !amount.paid -> "amount"
             else -> ""
         }
         val reason = when {
             error.isNotEmpty() -> error
+            isCustom -> ""
             receipt.inferredDetail || !receipt.success -> "history"
             amount == null || !amount.explicitCurrency -> "currency"
             !amount.paid && amount.label !in setOf("支付金额", "付款金额", "交易金额") -> "amount"

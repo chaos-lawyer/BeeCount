@@ -22,6 +22,26 @@ class BeeIconButton extends StatelessWidget {
     final theme = Theme.of(context);
     final color =
         danger ? theme.colorScheme.error : theme.colorScheme.onSurface;
+    final android = theme.platform == TargetPlatform.android;
+    final button = IconButton(
+        tooltip: label,
+        onPressed: loading ? null : onPressed,
+        style: IconButton.styleFrom(
+            minimumSize: android ? const Size(48, 48) : const Size(44, 44),
+            foregroundColor: color,
+            backgroundColor: selected
+                ? theme.colorScheme.primary.withValues(alpha: .14)
+                : Colors.transparent,
+            disabledForegroundColor: color.withValues(alpha: .35),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13))),
+        icon: loading
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: color))
+            : icon);
     return Semantics(
         container: true,
         label: label,
@@ -31,27 +51,12 @@ class BeeIconButton extends StatelessWidget {
         selected: selected,
         liveRegion: loading,
         child: ExcludeSemantics(
-            child: IconButton(
-                tooltip: label,
-                onPressed: loading ? null : onPressed,
-                style: IconButton.styleFrom(
-                    minimumSize: theme.platform == TargetPlatform.android
-                        ? const Size(48, 48)
-                        : const Size(44, 44),
-                    foregroundColor: color,
-                    backgroundColor: selected
-                        ? theme.colorScheme.primary.withValues(alpha: .14)
-                        : Colors.transparent,
-                    disabledForegroundColor: color.withValues(alpha: .35),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13))),
-                icon: loading
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: color))
-                    : icon)));
+            child: android
+                ? BeePressScale(
+                    enabled: !loading && onPressed != null,
+                    pressedScale: 0.94,
+                    child: button)
+                : button));
   }
 }
 

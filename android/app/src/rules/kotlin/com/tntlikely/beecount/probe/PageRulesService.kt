@@ -1,5 +1,6 @@
 package com.tntlikely.beecount.probe
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Handler
@@ -64,13 +65,20 @@ class PageRulesService : PageProbeService() {
 
     private fun updateSubscription() {
         val info = serviceInfo ?: return
-        // Android can also apply the event package filter to getRootInActiveWindow.
-        // Pause automatic delivery and allow either wallet during a manual sample.
-        val packages = if (armed) targets.keys else
-            targets.filterValues { app -> active.any { it["app"] == app } }.keys
-        info.packageNames = packages.toTypedArray()
-        info.eventTypes = if (armed || packages.isEmpty()) 0 else
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        info.flags = info.flags or
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+            AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        // During manual capture, allow reading any foreground app.
+        // Outside capture, subscribe only to packages with enabled rules.
+        if (armed) {
+            info.packageNames = null
+            info.eventTypes = 0
+        } else {
+            val packages = active.map { packageForAppId(it["app"].toString()) }.distinct()
+            info.packageNames = packages.toTypedArray()
+            info.eventTypes = if (packages.isEmpty()) 0 else
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        }
         info.notificationTimeout = 160
         serviceInfo = info
     }
@@ -78,7 +86,8 @@ class PageRulesService : PageProbeService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || active.isEmpty() || !settings.enabled || armed || sample != null ||
             scheduled || locked()) return
-        val app = targets[event.packageName?.toString()] ?: return
+        val pkg = event.packageName?.toString() ?: return
+        val app = appIdForPackage(pkg)
         if (active.none { it["app"] == app }) return
         // Coalesce layout bursts without indefinitely postponing a continuously updating receipt.
         scheduled = true
@@ -174,7 +183,12 @@ class PageRulesService : PageProbeService() {
 
     private fun parseSample(app: String, nodes: List<ProbeNode>): RuleData {
         var issue = "empty"
-        val receipt = ReceiptParser.parse(nodes, app, allowInferredDetail = true) { issue = it }
+        val receipt = ReceiptParser.parse(
+            nodes,
+            app,
+            allowInferredDetail = true,
+            allowGeneric = true,
+        ) { issue = it }
         return when {
             receipt == null -> mapOf("status" to issue)
             receipt.amountError.isNotEmpty() -> mapOf("status" to receipt.amountError)
@@ -268,14 +282,22 @@ class PageRulesService : PageProbeService() {
         val started = sampleOnce(90, false, ::parseSample) { result ->
             if (!canCapture()) return@sampleOnce
             val check = result["receipt"] as? Receipt
-            if (check == null || !sameWindow(receipt.app, window) ||
-                RuleMatcher.captureReceipt(check, receipt.app, 0L) !=
-                RuleMatcher.captureReceipt(receipt, receipt.app, 0L)) {
+            val unchanged = check != null && sameWindow(receipt.app, window) && if (receipt.page == "custom") {
+                picked.all { (name, selector) ->
+                    val before = receipt.fields.singleOrNull { it.field == name && it.selector == selector }
+                    val after = check.fields.singleOrNull { it.field == name && it.selector == selector }
+                    before != null && after != null && before.value == after.value
+                }
+            } else {
+                RuleMatcher.captureReceipt(check, receipt.app, 0L) ==
+                    RuleMatcher.captureReceipt(receipt, receipt.app, 0L)
+            }
+            if (!unchanged) {
                 reject("changed")
             } else {
                 // The verification pass has no screen bounds. Keep only typed
                 // fields in memory until the user returns to the rule editor.
-                accept(check, picked)
+                accept(check!!, picked)
             }
         }
         if (!started) reject("changed")
@@ -283,15 +305,21 @@ class PageRulesService : PageProbeService() {
 
     private fun sameWindow(app: String, window: Int): Boolean = runCatching {
         if (locked()) return false
-        val root = if (android.os.Build.VERSION.SDK_INT >= 33) getRootInActiveWindow(0) else rootInActiveWindow
-        if (root == null) return false
+        val root = findTargetRoot() ?: return false
         try {
-            root.windowId == window && targets[root.packageName?.toString()] == app
+            val pkg = root.packageName?.toString() ?: return false
+            root.windowId == window && appIdForPackage(pkg) == app
         } finally {
             @Suppress("DEPRECATION")
             if (android.os.Build.VERSION.SDK_INT < 33) root.recycle()
         }
     }.getOrDefault(false)
+
+    private fun appLabel(app: String): String = runCatching {
+        val pkg = packageForAppId(app)
+        val info = packageManager.getApplicationInfo(pkg, 0)
+        packageManager.getApplicationLabel(info).toString().take(40)
+    }.getOrDefault(app)
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -304,6 +332,7 @@ class PageRulesService : PageProbeService() {
         sample?.let { receipt ->
             val data = RuleMatcher.captureReceipt(receipt, receipt.app, sampleTime) ?: return
             val json = JSONObject(data)
+            json.put("appName", appLabel(receipt.app))
             if (pickedFields.isNotEmpty()) json.put("pickedFields", JSONObject(pickedFields))
             out.put("sample", json)
         }
@@ -363,7 +392,7 @@ class PageRulesService : PageProbeService() {
         if (root == null) return false
         return try {
             val foreground = root.packageName?.toString()
-            targets[foreground] == app || (editing && foreground == packageName)
+            (foreground != null && appIdForPackage(foreground) == app) || (editing && foreground == packageName)
         }
         finally {
             @Suppress("DEPRECATION")
