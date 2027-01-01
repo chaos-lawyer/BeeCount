@@ -397,9 +397,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
       });
       if (!_publishedIsPreview && _pendingMonth != null) {
         final pending = _pendingMonth!;
-        _pendingMonth = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) jumpToMonth(pending.month, startDay: pending.startDay);
+          if (!mounted || _pendingMonth != pending) return;
+          jumpToMonth(pending.month, startDay: pending.startDay);
         });
       }
     } catch (error, stack) {
@@ -428,6 +428,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
   /// 跳转到列表顶部
   void jumpToTop({bool userInitiated = false}) {
+    _pendingMonth = null;
     if (!_controller.hasClients) return;
     final position = _controller.position;
     final target = position.minScrollExtent;
@@ -459,6 +460,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
   /// 跳转到指定周期标签月(按账本起始日的周期范围匹配,而非 yyyy-MM 前缀)
   bool jumpToMonth(DateTime targetMonth, {int startDay = 1}) {
+    _pendingMonth = null;
     final range = periodForLabel(targetMonth.year, targetMonth.month, startDay);
 
     // 查找该周期内的任意一天

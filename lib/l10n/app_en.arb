@@ -518,6 +518,7 @@
   "reportSubsequentRefunds": "Later refunds",
   "reportTransferFee": "Transfer fees",
   "reportThisPeriod": "This period only",
+  "homePeriodOnlyDescription": "Show only the selected period on Home. Switch automatically when a new period starts.",
   "reportCalendarMonth": "Calendar month",
   "searchBatchAllHistory": "All dates",
   "searchBatchBlocked": "The following entries have linked payments and cannot be deleted. Nothing has been deleted.",

@@ -1524,6 +1524,12 @@ abstract class AppLocalizations {
   /// **'This period only'**
   String get reportThisPeriod;
 
+  /// No description provided for @homePeriodOnlyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only the selected period on Home. Switch automatically when a new period starts.'**
+  String get homePeriodOnlyDescription;
+
   /// No description provided for @reportCalendarMonth.
   ///
   /// In en, this message translates to:

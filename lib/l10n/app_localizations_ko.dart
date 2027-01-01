@@ -794,6 +794,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportThisPeriod => 'This period only';
 
   @override
+  String get homePeriodOnlyDescription => 'Show only the selected period on Home. Switch automatically when a new period starts.';
+
+  @override
   String get reportCalendarMonth => 'Calendar month';
 
   @override

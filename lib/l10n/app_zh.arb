@@ -392,6 +392,7 @@
   "reportSubsequentRefunds": "后续退款",
   "reportTransferFee": "转账手续费",
   "reportThisPeriod": "只看本期",
+  "homePeriodOnlyDescription": "首页只显示所选账期的账单，进入新账期时自动切换",
   "reportCalendarMonth": "自然月",
   "searchBatchAllHistory": "全部历史",
   "searchBatchBlocked": "以下账单有关联款项，暂不能删除。本次尚未删除任何账单。",

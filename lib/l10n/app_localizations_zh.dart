@@ -794,6 +794,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reportThisPeriod => '只看本期';
 
   @override
+  String get homePeriodOnlyDescription => '首页只显示所选账期的账单，进入新账期时自动切换';
+
+  @override
   String get reportCalendarMonth => '自然月';
 
   @override
@@ -14392,6 +14395,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reportThisPeriod => '只看本期';
+
+  @override
+  String get homePeriodOnlyDescription => '首頁只顯示所選帳期的帳單，進入新帳期時自動切換';
 
   @override
   String get reportCalendarMonth => '自然月';

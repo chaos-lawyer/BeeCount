@@ -352,6 +352,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('回到顶部后完整流水到达，取消预览期间未完成的历史月份跳转', (tester) async {
+    repo.fullGates[1] = Completer<void>();
+    await open(tester);
+    expect(listKey.currentState!.showingPreview, isTrue);
+    expect(listKey.currentState!.jumpToMonth(DateTime(2026, 6)), isFalse);
+    listKey.currentState!.jumpToTop();
+    repo.fullGates[1]!.complete();
+    await flush(tester, 20);
+    expect(listKey.currentState!.loadedTransactionCount, 42);
+    expect(controller.offset, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('返回未变更的账本首帧有完整数据，修改后重新读取', (tester) async {
     await open(tester);
     final initial = repo.fullMetadataReads;
