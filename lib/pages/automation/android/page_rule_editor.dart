@@ -23,6 +23,8 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
   AppLocalizations get l => AppLocalizations.of(context);
   late final _name = TextEditingController(text: widget.initial?['name']);
   late final _keyword = TextEditingController(text: widget.initial?['keyword']);
+  late final _noteText =
+      TextEditingController(text: widget.initial?['defaultNote']);
   late final _channelText =
       TextEditingController(text: widget.initial?['channel']);
   late final RuleMap _rule = {
@@ -84,6 +86,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         'amount': _paid ? l.pageProbePaid : l.importFieldAmount,
         'category': l.pageRulesReceiptCategory,
         'merchant': l.pageProbeMerchant,
+        'note': l.importFieldNote,
         'channel': l.pageProbeChannel,
         'time': l.pageProbeTime,
         'order': l.pageProbeOrder,
@@ -110,6 +113,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
     _expiry?.cancel();
     _name.dispose();
     _keyword.dispose();
+    _noteText.dispose();
     _channelText.dispose();
     if (_waiting || _sample != null) unawaited(_cancelNative());
     super.dispose();
@@ -372,7 +376,7 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
           for (final field in _labels.keys) {
             // A receipt category narrows matching. Only bind it on explicit
             // selection, even when a timed sample offers a single candidate.
-            if (field == 'category') continue;
+            if (field == 'category' || field == 'note') continue;
             final options = _candidates(field);
             if (options.length == 1) {
               _fields[field] = options.single['selector'];
@@ -412,6 +416,10 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
         },
         'name': _name.text.trim(),
         'keyword': _keyword.text.trim(),
+        if (_noteText.text.trim().isNotEmpty)
+          'defaultNote': _noteText.text.trim()
+        else
+          'defaultNote': '',
       };
 
   Future<void> _tryPreview({bool secondTrial = false}) async {
@@ -776,6 +784,10 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
           if (_rule['receiptCategory'] != null && _category != null)
             "${_rule['receiptCategory']} → ${_category!['name']}",
           preview['merchant'],
+          if ((preview['note'] as String?)?.isNotEmpty == true)
+            preview['note']
+          else if (_noteText.text.trim().isNotEmpty)
+            _noteText.text.trim(),
           preview['channel'],
           if (time is int && time > 0)
             DateFormat('yyyy-MM-dd HH:mm')
@@ -876,6 +888,13 @@ class _RuleEditorState extends State<_RuleEditor> with WidgetsBindingObserver {
                         ruleRows(_ledger?['categories'])),
                     _target('account', l.importFieldAccount,
                         ruleRows(_ledger?['accounts'])),
+                    BeeField(
+                        key: const ValueKey('rules-default-note'),
+                        label: l.importFieldNote,
+                        hint: l.commonNoteHint,
+                        controller: _noteText,
+                        maxLength: 100,
+                        onChanged: (_) => setState(() => _dirty = true)),
                     if (_ledger != null) ...[
                       if (_account != null)
                         BeeToggleRow(

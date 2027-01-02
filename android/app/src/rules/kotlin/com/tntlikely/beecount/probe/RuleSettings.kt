@@ -2,10 +2,34 @@ package com.tntlikely.beecount.probe
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 internal typealias RuleData = Map<String, Any>
+
+/** Resolve a Context localized to the app's in-app language preference
+ * (FlutterSharedPreferences `flutter.selected_language` / `_country`).
+ * Falls back to the system locale when no override is configured. */
+internal fun Context.appLocalized(): Context {
+    val sp = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+    val lang = sp.getString("flutter.selected_language", null)?.trim().orEmpty()
+    if (lang.isEmpty()) return this
+    val country = sp.getString("flutter.selected_language_country", null)?.trim().orEmpty()
+    val locale = if (country.isNotEmpty()) Locale(lang, country) else Locale(lang)
+    val config = Configuration(resources.configuration)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        val list = if (lang == "zh") LocaleList(locale) else LocaleList(locale, Locale.ENGLISH)
+        config.setLocales(list)
+    } else {
+        @Suppress("DEPRECATION")
+        config.setLocale(locale)
+    }
+    return createConfigurationContext(config)
+}
 
 internal fun JSONObject.asData(): RuleData = keys().asSequence().mapNotNull { key ->
     val value = get(key)

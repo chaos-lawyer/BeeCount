@@ -43,6 +43,7 @@ internal object RulePopup {
     }
 
     private fun build(c: PageRulesService, item: JSONObject, app: String) {
+        val ui = c.appLocalized()
         val id = item.getString("taskId")
         val wm = c.getSystemService(WindowManager::class.java)
         val screen = c.resources.displayMetrics
@@ -89,7 +90,7 @@ internal object RulePopup {
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = dp(34)
-            title = c.getString(R.string.rule_tile)
+            title = ui.getString(R.string.rule_tile)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
         val timeout = Runnable { dismiss(id) }
@@ -105,7 +106,7 @@ internal object RulePopup {
         fun reset() { main.removeCallbacks(timeout); main.postDelayed(timeout, 60000) }
         val quick = item.optBoolean("canConfirm")
         val title = if (quick) R.string.rule_pending else R.string.rule_review
-        panel.addView(label(c.getString(R.string.rule_tile) + "   ·   " + c.getString(title), 14))
+        panel.addView(label(ui.getString(R.string.rule_tile) + "   ·   " + ui.getString(title), 14))
         panel.addView(label(RuleAlerts.amount(item), 26).apply { setTypeface(null, Typeface.BOLD) })
         panel.addView(label(RuleAlerts.summary(item)))
         val choices = item.optJSONObject("choices")
@@ -113,7 +114,7 @@ internal object RulePopup {
         val section = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val actions = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
         fun addAction(res: Int, highlight: Boolean, tap: () -> Unit) {
-            actions.addView(button(c.getString(res), highlight, tap),
+            actions.addView(button(ui.getString(res), highlight, tap),
                 LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2),dp(9),dp(2),0) })
         }
         var note: EditText? = null
@@ -131,7 +132,7 @@ internal object RulePopup {
                 for (i in 0 until options.length()) {
                     val option = options.getJSONObject(i)
                     fun select() {
-                        row.text = c.getString(res) + "     " + option.getString("name") + "   ⌄"
+                        row.text = ui.getString(res) + "     " + option.getString("name") + "   ⌄"
                         edits[key] = option.getLong("id")
                         list.visibility = View.GONE
                     }
@@ -146,7 +147,7 @@ internal object RulePopup {
             note = EditText(c).apply {
                 setTextColor(ink)
                 setHintTextColor(Color.GRAY)
-                hint = c.getString(R.string.rule_note)
+                hint = ui.getString(R.string.rule_note)
                 filters = arrayOf(InputFilter.LengthFilter(256))
                 setSingleLine()
                 textSize = 15f

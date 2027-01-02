@@ -561,6 +561,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   bool _noteFieldHasFocus = false;
   bool _noteImeOpen = false;
   bool _cardNoteExpanded = false;
+  bool _suppressKeypadAfterNoteSubmit = false;
 
   // 防重复提交标志
   bool _isSubmitting = false;
@@ -636,6 +637,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     _noteFocusNode.addListener(() {
       setState(() {
         _noteFieldHasFocus = _noteFocusNode.hasFocus;
+        if (_noteFieldHasFocus && _suppressKeypadAfterNoteSubmit) {
+          _suppressKeypadAfterNoteSubmit = false;
+        }
       });
     });
 
@@ -992,16 +996,36 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     SystemSound.play(SystemSoundType.click);
   }
 
-  Future<void> _submit({required bool continueAdding}) async {
-    if (_isSubmitting || !mounted || !widget.canSubmit) return;
+  bool _canSubmitNow() {
+    if (_isSubmitting || !mounted || !widget.canSubmit) return false;
     if (widget.cardLayout &&
         _selectedAccountId != null &&
         _selectedAccountCurrency == null) {
-      return;
+      return false;
+    }
+    final entered = _calc.effectiveTotal.abs();
+    return entered.isFinite && entered > 0;
+  }
+
+  Future<void> _handleNoteSubmitted(String _) async {
+    if (!_canSubmitNow()) return;
+    setState(() => _suppressKeypadAfterNoteSubmit = true);
+    final saved = await _submit(continueAdding: false);
+    if (!saved && mounted) {
+      setState(() => _suppressKeypadAfterNoteSubmit = false);
+    }
+  }
+
+  Future<bool> _submit({required bool continueAdding}) async {
+    if (_isSubmitting || !mounted || !widget.canSubmit) return false;
+    if (widget.cardLayout &&
+        _selectedAccountId != null &&
+        _selectedAccountCurrency == null) {
+      return false;
     }
 
     final entered = _calc.effectiveTotal.abs();
-    if (!entered.isFinite || entered <= 0) return;
+    if (!entered.isFinite || entered <= 0) return false;
     var total = entered;
     if (_financial.hasDetails) {
       try {
@@ -1012,7 +1036,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         showBeeToast(
             context, AppLocalizations.of(context).recordingInvalidAdjustment,
             tone: BeeTone.warning);
-        return;
+        return false;
       }
     }
 
@@ -1022,7 +1046,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       } on ArgumentError {
         showBeeToast(context, AppLocalizations.of(context).allocationInvalid,
             tone: BeeTone.warning);
-        return;
+        return false;
       }
     }
     setState(() => _isSubmitting = true);
@@ -1041,7 +1065,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           showBeeToast(context, AppLocalizations.of(context).txRateMissingHint,
               tone: BeeTone.warning);
         }
-        return;
+        return false;
       }
       nativeAmount = total.abs() * rate;
     }
@@ -1049,7 +1073,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       setState(() => _isSubmitting = false);
       showBeeToast(context, AppLocalizations.of(context).v4RecordingSaveFailed,
           tone: BeeTone.error);
-      return;
+      return false;
     }
 
     try {
@@ -1070,12 +1094,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         nativeAmount: nativeAmount,
       ));
       if (!widget.cardLayout) recordingSaveFeedback();
+      return true;
     } catch (_) {
       if (mounted) {
         showBeeToast(
             context, AppLocalizations.of(context).v4RecordingSaveFailed,
             tone: BeeTone.error);
       }
+      return false;
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -1318,6 +1344,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 focusNode: _noteFocusNode,
                 controller: _noteCtrl,
                 hint: AppLocalizations.of(context).commonNoteHint,
+                textInputAction: TextInputAction.done,
+                onSubmitted: _handleNoteSubmitted,
                 inline: false,
                 historyLabel:
                     AppLocalizations.of(context).appearanceNoteHistory,
@@ -1379,8 +1407,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             // 标签和附件选择区域（一行）
             const SizedBox(height: 8),
             _buildTagAndAttachmentRow(),
-            const SizedBox(height: 10),
-            RecordingLegacyKeypad(
+            if (!_suppressKeypadAfterNoteSubmit) ...[
+              const SizedBox(height: 10),
+              RecordingLegacyKeypad(
                 onDigit: _append,
                 onBackspace: _backspace,
                 onOperator: applyOp,
@@ -1418,12 +1447,13 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                     _submit(continueAdding: true);
                     return;
                   }
-                  _finishTapTimer =
-                      Timer(const Duration(milliseconds: 300), () {
-                    _finishTapTimer = null;
-                    _submit(continueAdding: false);
-                  });
-                }),
+                    _finishTapTimer =
+                        Timer(const Duration(milliseconds: 300), () {
+                      _finishTapTimer = null;
+                      _submit(continueAdding: false);
+                    });
+                  }),
+            ],
           ],
         ),
       ),
@@ -1747,7 +1777,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         focusNode: _noteFocusNode,
         controller: _noteCtrl,
         hint: l10n.commonNoteHint,
+        textInputAction: TextInputAction.done,
         onChanged: (_) => setState(() {}),
+        onSubmitted: _handleNoteSubmitted,
         historyLabel: l10n.appearanceNoteHistory,
         historyKey: const ValueKey('recording-note-history'),
         onHistory: _pickCardHistory);
@@ -2090,7 +2122,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               compact: compact,
               narrow: narrow,
               transfer: widget.transactionKind == 'transfer',
-              keyboardVisible: editingText,
+              keyboardVisible: editingText || _suppressKeypadAfterNoteSubmit,
               noteKeyboardInset:
                   inlineAmount && _noteImeOpen ? widget.systemKeyboardInset : 0,
               compactSpacing: recordedAmountHint != null,

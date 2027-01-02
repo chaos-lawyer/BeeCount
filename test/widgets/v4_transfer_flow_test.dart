@@ -211,8 +211,8 @@ void main() {
     expect((await repo.getTagsForTransaction(saved.id)).single.id, tagId);
     expect(
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
-            .onPressed,
+            .widget<BeePressable>(find.byKey(const ValueKey('recording-save')))
+            .onTap,
         isNull);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 3));
@@ -249,7 +249,7 @@ void main() {
       expect(tester.getRect(save), saveRect);
       expect(saveRect.top, greaterThan(size.height - 250));
       expect(tester.takeException(), isNull);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      FocusManager.instance.primaryFocus?.unfocus();
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('recording-key-7')), findsOneWidget);
@@ -258,7 +258,7 @@ void main() {
       expect(find.text('原位备注'), findsOneWidget);
       expect(tester.getRect(save), saveRect);
       expect(save.hitTestable(), findsOneWidget);
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(tester.widget<BeePressable>(save).onTap, isNotNull);
       await tester.tap(save);
       await tester.pumpAndSettle();
       final saved = (await db.select(db.transactions).get()).single;

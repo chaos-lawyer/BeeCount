@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,12 +16,12 @@ import '../../../providers/database_providers.dart';
 import '../../../providers/recording_preferences.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../services/billing/post_processor.dart';
+import '../../../utils/account_type_utils.dart';
 import '../../../utils/category_utils.dart';
 import '../../../utils/currencies.dart';
 import '../../../utils/format_money.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
-import '../../shared/selectors/account_selector.dart';
 import 'settlement_defaults.dart';
 
 typedef PendingReimbursement = ({TransactionRowData row, int remainingMinor});
@@ -117,12 +118,23 @@ class _ReimbursementBatchEntryState
   bool get _accountChanged =>
       _editing && _selectedId != null && _selectedId != _restoredId;
   bool get _inferred => _editing && widget.originalBatch!.batchId == null;
+  late final _noteController = TextEditingController();
+  String _initialNote = '';
+  bool _noteTouched = false;
+  bool get _noteChanged =>
+      _editing && _noteTouched && _noteController.text.trim() != _initialNote;
   db.Account? _account;
   int? _selectedId;
   int? _restoredId;
   bool _saving = false;
   bool _accountTouched = false;
   late final Future<ReimbursementAccountPreference> _preference;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -143,6 +155,11 @@ class _ReimbursementBatchEntryState
     _mixedTimes =
         batch.receipts.any((r) => !r.happenedAt.isAtSameMomentAs(_date));
     _keepTimes = _mixedTimes;
+    final sharedNote = first.note?.trim() ?? '';
+    if (batch.receipts.every((r) => (r.note?.trim() ?? '') == sharedNote)) {
+      _initialNote = sharedNote;
+      _noteController.text = sharedNote;
+    }
     if (batch.receipts.every((r) =>
         r.accountId == first.accountId &&
         r.accountSyncIdOverride == first.accountSyncIdOverride)) {
@@ -151,7 +168,19 @@ class _ReimbursementBatchEntryState
           ? syntheticIdForSyncId(shared)
           : first.accountId;
       _selectedId = _restoredId;
+      if (_restoredId != null) {
+        unawaited(_loadAccount(_restoredId!));
+      }
     }
+  }
+
+  Future<void> _loadAccount(int id) async {
+    final repo = ref.read(repositoryProvider);
+    if (repo is! LocalRepository) return;
+    final account = await repo.db
+        .findAccountBySyntheticId(id, ledgerSyncId: widget.ledger.syncId);
+    if (!mounted || id != _selectedId) return;
+    setState(() => _account = account);
   }
 
   Future<void> _restoreAccount() async {
@@ -188,33 +217,28 @@ class _ReimbursementBatchEntryState
     setState(() => _account = account);
   }
 
-  Future<void> _pickDate() async {
-    final day = await showDatePicker(
-        context: context,
-        initialDate: _date,
-        firstDate: DateTime(1900),
-        lastDate: DateTime(2200));
-    if (!mounted || day == null) return;
-    if (_keepTimes) {
-      await _pickTime(day);
-    } else {
-      setState(() => _date =
-          _date.copyWith(year: day.year, month: day.month, day: day.day));
-    }
+  Future<void> _pickAccount() async {
+    final res = await pickSettlementAccount(
+      context,
+      ledgerId: widget.ledger.id,
+      currency: _currency,
+      selectedAccountId: _selectedId,
+      leadingAccountId: _restoredId,
+      pinnedAccountId: _editing ? _restoredId : null,
+    );
+    if (!res.picked || !mounted) return;
+    await _selectAccount(res.id);
   }
 
-  Future<void> _pickTime([DateTime? day]) async {
-    final time = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(_date));
-    if (!mounted || time == null) return;
-    if (day == null && time == TimeOfDay.fromDateTime(_date)) return;
+  Future<void> _pickDateTime() async {
+    final picked = await pickSettlementDateTime(
+      context,
+      initial: _date,
+      hadTime: _keepTimes || _date.hour != 0 || _date.minute != 0,
+    );
+    if (!mounted || picked == null) return;
     setState(() {
-      _date = (day ?? _date).copyWith(
-          hour: time.hour,
-          minute: time.minute,
-          second: 0,
-          millisecond: 0,
-          microsecond: 0);
+      _date = picked;
       _keepTimes = false;
     });
   }
@@ -253,18 +277,22 @@ class _ReimbursementBatchEntryState
         throw ReimbursementBatchIssue.stale;
       }
       final batch = widget.originalBatch;
+      final note = _noteController.text.trim();
       if (batch != null) {
         await repo.updateReimbursementBatch(
             ledger: widget.ledger,
             batch: batch,
             account: _accountChanged ? account : null,
             happenedAt: _timeChanged ? _date : null,
+            note: note,
+            updateNote: _noteChanged,
             allocations: entries);
       } else {
         await repo.recordReimbursementBatch(
             ledger: widget.ledger,
             account: account!,
             happenedAt: _date,
+            note: note.isEmpty ? null : note,
             allocations: entries);
         await preference.remember(account);
       }
@@ -355,11 +383,16 @@ class _ReimbursementBatchEntryState
     final theme = Theme.of(context).textTheme;
     final style = TextButton.styleFrom(
         foregroundColor: Theme.of(context).colorScheme.onSurface);
+    final locale = Localizations.localeOf(context).toString();
+    final hasTime = _date.hour != 0 || _date.minute != 0;
+    final dateTimeLabel = hasTime
+        ? '${DateFormat.yMd(locale).format(_date)} ${DateFormat.Hm(locale).format(_date)}'
+        : DateFormat.yMd(locale).format(_date);
     return Material(
       color: BeeCardTheme.of(context).surface,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (_inferred)
             Padding(
@@ -368,43 +401,56 @@ class _ReimbursementBatchEntryState
             ),
           Text('${l.reimbursementBatchAccount} · $_currency',
               style: theme.titleSmall),
-          const SizedBox(height: 6),
-          AccountSelector(
-            ledgerId: widget.ledger.id,
-            filterCurrency: _currency,
-            selectedAccountId: _selectedId,
-            leadingAccountId: _restoredId,
-            pinnedAccountId: _editing ? _restoredId : null,
-            onAccountSelected: _selectAccount,
-          ),
-          if (_editing && _selectedId == null)
-            Text(l.reimbursementBatchKeepAccounts, style: theme.bodySmall),
           const SizedBox(height: 8),
+          RecordingAccountControl(
+            key: const ValueKey('batch-account'),
+            pill: true,
+            label: _account?.name ??
+                (_editing && _selectedId == null
+                    ? l.reimbursementBatchKeepAccounts
+                    : l.accountNone),
+            icon: _account == null
+                ? null
+                : AccountTypeIcon.forAccount(_account!, size: 18),
+            onTap: _pickAccount,
+          ),
+          const SizedBox(height: 10),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(l.reimbursementBatchTime, style: theme.titleSmall),
             if (_keepTimes) ...[
               Text(' · ${l.reimbursementBatchKeepTimes}',
                   style: theme.bodySmall),
-              TextButton(onPressed: _pickDate, child: Text(l.commonEdit)),
-            ] else ...[
               TextButton(
                   key: const ValueKey('batch-date'),
+                  onPressed: _pickDateTime,
+                  child: Text(l.commonEdit)),
+            ] else ...[
+              TextButton.icon(
+                  key: const ValueKey('batch-date'),
                   style: style,
-                  onPressed: _pickDate,
-                  child: Text(
-                      DateFormat.yMd(Localizations.localeOf(context).toString())
-                          .format(_date))),
-              TextButton(
-                  key: const ValueKey('batch-time'),
-                  style: style,
-                  onPressed: _pickTime,
-                  child: Text(TimeOfDay.fromDateTime(_date).format(context))),
+                  icon: const Icon(Icons.schedule, size: 16),
+                  onPressed: _pickDateTime,
+                  label: Text(dateTimeLabel)),
               if (_mixedTimes)
                 TextButton(
                     onPressed: () => setState(() => _keepTimes = true),
                     child: Text(l.reimbursementBatchKeepTimes)),
             ],
           ]),
+          const SizedBox(height: 6),
+          TextField(
+            key: const ValueKey('batch-note'),
+            controller: _noteController,
+            enabled: !_saving,
+            maxLength: 200,
+            decoration: InputDecoration(
+              labelText: l.importFieldNote,
+              hintText: l.commonNoteHint,
+              counterText: '',
+              isDense: true,
+            ),
+            onChanged: (_) => setState(() => _noteTouched = true),
+          ),
         ]),
       ),
     );
@@ -421,6 +467,7 @@ class _ReimbursementBatchEntryState
             ? (!_accountChanged || _account != null) &&
                 (_accountChanged ||
                     _timeChanged ||
+                    _noteChanged ||
                     amounts.asMap().entries.any(
                         (entry) => entry.value != _initialAmounts[entry.key]))
             : _account != null);

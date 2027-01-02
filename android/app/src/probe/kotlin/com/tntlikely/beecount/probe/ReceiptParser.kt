@@ -305,10 +305,10 @@ internal object ReceiptParser {
                     ))
                 }
 
-                // 4. Any readable text element can be picked as merchant / channel / category
+                // 4. Any readable text element can be picked as merchant / note / channel / category
                 if (value.length in 1..72 && value.any { it.isLetterOrDigit() } &&
                     value.none { it in "\n\r\u0000" }) {
-                    for (fieldName in listOf("merchant", "channel", "category")) {
+                    for (fieldName in listOf("merchant", "note", "channel", "category")) {
                         addUnique(ReceiptField(
                             field = fieldName,
                             selector = ruleDigest("generic-v1", nodeShape, fieldName, source),

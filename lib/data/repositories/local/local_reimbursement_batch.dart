@@ -19,8 +19,12 @@ extension LocalReimbursementBatch on LocalRepository {
     required Account account,
     required DateTime happenedAt,
     required List<ReimbursementAllocation> allocations,
+    String? note,
   }) {
     final selected = List<ReimbursementAllocation>.unmodifiable(allocations);
+    final cleanNote = note?.trim();
+    final effectiveNote =
+        cleanNote == null || cleanNote.isEmpty ? null : cleanNote;
     return db.transaction(() async {
       final current = await _checkReimbursementTarget(ledger, account);
       final editor = current.isShared && current.myRole != 'owner';
@@ -51,6 +55,7 @@ extension LocalReimbursementBatch on LocalRepository {
             happenedAt: d.Value(happenedAt),
             accountId: d.Value(editor ? null : account.id),
             accountSyncIdOverride: d.Value(editor ? account.syncId : null),
+            note: d.Value(effectiveNote),
             excludeFromBudget: const d.Value(true),
             excludeFromStats: const d.Value(true),
             financialDetailsJson: d.Value(FinancialDetails(
@@ -74,8 +79,13 @@ extension LocalReimbursementBatch on LocalRepository {
     required List<ReimbursementAllocation> allocations,
     Account? account,
     DateTime? happenedAt,
+    String? note,
+    bool updateNote = false,
   }) {
     final selected = List<ReimbursementAllocation>.unmodifiable(allocations);
+    final cleanNote = note?.trim();
+    final effectiveNote =
+        cleanNote == null || cleanNote.isEmpty ? null : cleanNote;
     return db.transaction(() async {
       const stale = ReimbursementBatchIssue.stale;
       final current = await _checkReimbursementTarget(ledger, account);
@@ -140,7 +150,13 @@ extension LocalReimbursementBatch on LocalRepository {
             (accountId != tx.accountId || override != tx.accountSyncIdOverride);
         final changedDate = date != null && date != tx.happenedAt;
         final changedAmount = entry.amountMinor != (tx.amount * 100).round();
-        if (!changedAmount && !changedAccount && !changedDate) continue;
+        final changedNote = updateNote && effectiveNote != tx.note;
+        if (!changedAmount &&
+            !changedAccount &&
+            !changedDate &&
+            !changedNote) {
+          continue;
+        }
 
         // Keep the original conversion rate, including historical overrides.
         final amount = entry.amountMinor / 100;
@@ -156,6 +172,7 @@ extension LocalReimbursementBatch on LocalRepository {
           nativeAmount: changedAmount && converted != null
               ? d.Value(converted)
               : const d.Value.absent(),
+          note: changedNote ? d.Value(effectiveNote) : const d.Value.absent(),
         );
         patches[tx] = {
           if (changedAccount) ...{
@@ -165,6 +182,7 @@ extension LocalReimbursementBatch on LocalRepository {
           if (changedDate) 'happenedAt': date.toUtc().toIso8601String(),
           if (changedAmount) 'amount': amount,
           if (changedAmount && converted != null) 'nativeAmount': converted,
+          if (changedNote) 'note': effectiveNote,
         };
       }
       if (changes.isEmpty) return;

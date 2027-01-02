@@ -173,6 +173,8 @@ class RecordingNoteField extends StatelessWidget {
       required this.hint,
       this.fieldKey,
       this.onChanged,
+      this.onSubmitted,
+      this.textInputAction,
       this.historyLabel,
       this.onHistory,
       this.historyKey,
@@ -182,6 +184,8 @@ class RecordingNoteField extends StatelessWidget {
   final String hint;
   final Key? fieldKey;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final TextInputAction? textInputAction;
   final String? historyLabel;
   final VoidCallback? onHistory;
   final Key? historyKey;
@@ -192,6 +196,8 @@ class RecordingNoteField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      textInputAction: textInputAction,
       style: TextStyle(fontSize: inline ? 12 : null),
       decoration: InputDecoration(
           hintText: hint,

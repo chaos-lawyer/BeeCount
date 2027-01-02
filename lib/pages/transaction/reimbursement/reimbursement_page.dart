@@ -342,11 +342,26 @@ class _ReimbursementPageState extends ConsumerState<ReimbursementPage> {
                           : l.searchSelectAll),
                     )
                   : hasBatch
-                      ? BeeButton(
+                      ? TextButton(
                           key: const ValueKey('batch-reimburse'),
-                          label: l.reimbursementBatchEntry,
-                          compact: true,
-                          onPressed: _start)
+                          style: TextButton.styleFrom(
+                            foregroundColor:
+                                Theme.of(context).colorScheme.onPrimaryContainer,
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w500),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onPressed: _start,
+                          child: Text(l.reimbursementBatchEntry),
+                        )
                       : null,
             ),
             if (selecting)

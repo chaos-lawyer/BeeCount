@@ -1,5 +1,6 @@
 package com.tntlikely.beecount.probe
 
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -32,8 +33,9 @@ internal class RulePicker(private val service: PageRulesService) {
 
     private val names = linkedMapOf(
         "amount" to R.string.picker_amount, "merchant" to R.string.picker_merchant,
-        "channel" to R.string.picker_channel, "category" to R.string.picker_category,
-        "time" to R.string.picker_time, "order" to R.string.picker_order,
+        "note" to R.string.picker_note, "channel" to R.string.picker_channel,
+        "category" to R.string.picker_category, "time" to R.string.picker_time,
+        "order" to R.string.picker_order,
     )
 
     private class Target(val field: String, val selector: String, val preview: String, val areas: List<Rect>)
@@ -57,13 +59,14 @@ internal class RulePicker(private val service: PageRulesService) {
         }.filterValues { it.isNotEmpty() }
         if (!targets.keys.containsAll(required)) return false
         return runCatching {
-            val picker = PickerWindow(targets, required, onDone, onCancel)
+            val ui = service.appLocalized()
+            val picker = PickerWindow(ui, targets, required, onDone, onCancel)
             val params = WindowManager.LayoutParams(
                 MATCH_PARENT, MATCH_PARENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT,
             ).apply {
-                title = service.getString(R.string.picker_title)
+                title = ui.getString(R.string.picker_title)
                 if (Build.VERSION.SDK_INT >= 30) {
                     setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 }
@@ -81,11 +84,12 @@ internal class RulePicker(private val service: PageRulesService) {
     }
 
     private inner class PickerWindow(
+        private val ui: Context,
         private val targets: Map<String, List<Target>>,
         private val required: Set<String>,
         private val onDone: (Map<String, String>) -> Unit,
         private val onCancel: () -> Unit,
-    ) : FrameLayout(service) {
+    ) : FrameLayout(ui) {
         private val selected = mutableMapOf<String, Target>()
         private var active = "amount"
         private var atTop = false
@@ -106,7 +110,7 @@ internal class RulePicker(private val service: PageRulesService) {
             setTextColor(muted)
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        private val strip = HorizontalScrollView(service).apply {
+        private val strip = HorizontalScrollView(ui).apply {
             isFillViewport = true
             isHorizontalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
@@ -118,7 +122,7 @@ internal class RulePicker(private val service: PageRulesService) {
         private val move = action(R.string.picker_move_up) { moveCard() }
 
         // Either edge must leave the other half of the sample accessible. Oversized text can scroll.
-        private val card = object : ScrollView(service) {
+        private val card = object : ScrollView(ui) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val w = minOf(MeasureSpec.getSize(widthMeasureSpec), dp(560))
                 val h = MeasureSpec.getSize(heightMeasureSpec) / 2
@@ -177,8 +181,8 @@ internal class RulePicker(private val service: PageRulesService) {
             })
             // Wallet labels are optional selectors. The ledger, expense category and account
             // are local choices in the editor, never tap targets on the payment page.
-            content.addView(View(service).apply { setBackgroundColor(soft) }, MATCH_PARENT, dp(1))
-            content.addView(LinearLayout(service).apply {
+            content.addView(View(ui).apply { setBackgroundColor(soft) }, MATCH_PARENT, dp(1))
+            content.addView(LinearLayout(ui).apply {
                 orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(4), dp(5), dp(4), 0)
@@ -233,9 +237,9 @@ internal class RulePicker(private val service: PageRulesService) {
         private fun refresh() {
             buttons.values.forEach { it.update() }
             val current = selected[active]
-            val field = service.getString(names.getValue(active))
-            hint.text = if (current == null) service.getString(R.string.picker_hint, field)
-                else service.getString(R.string.picker_selected, field, current.preview)
+            val field = ui.getString(names.getValue(active))
+            hint.text = if (current == null) ui.getString(R.string.picker_hint, field)
+                else ui.getString(R.string.picker_selected, field, current.preview)
             clear.visibility = if (current == null) GONE else VISIBLE
             done.isEnabled = selected.keys.containsAll(required)
             done.background = ripple(if (done.isEnabled) accent else soft)
@@ -248,7 +252,7 @@ internal class RulePicker(private val service: PageRulesService) {
             }
         }
 
-        private inner class FieldButton(val field: String, name: Int) : LinearLayout(service) {
+        private inner class FieldButton(val field: String, name: Int) : LinearLayout(ui) {
             private val title = label(13, true).apply { setText(name) }
             private val value = label(11)
             init {
@@ -256,7 +260,7 @@ internal class RulePicker(private val service: PageRulesService) {
                 gravity = Gravity.CENTER
                 minimumHeight = dp(48)
                 minimumWidth = maxOf(dp(48), dp(8) + maxOf(title.paint.measureText(title.text.toString()),
-                    value.paint.measureText(service.getString(R.string.picker_required))).roundToInt())
+                    value.paint.measureText(ui.getString(R.string.picker_required))).roundToInt())
                 setPadding(dp(4), dp(5), dp(4), dp(5))
                 addView(title, MATCH_PARENT, WRAP_CONTENT)
                 addView(value, MATCH_PARENT, WRAP_CONTENT)
@@ -278,18 +282,18 @@ internal class RulePicker(private val service: PageRulesService) {
                 value.text = when {
                     choice != null && field == "time" -> choice.preview.substringAfterLast(' ')
                     choice != null -> choice.preview
-                    !isEnabled -> service.getString(R.string.picker_unavailable)
-                    field in required -> service.getString(R.string.picker_required)
-                    else -> service.getString(R.string.picker_optional)
+                    !isEnabled -> ui.getString(R.string.picker_unavailable)
+                    field in required -> ui.getString(R.string.picker_required)
+                    else -> ui.getString(R.string.picker_optional)
                 }
                 contentDescription = if (choice == null) {
-                    service.getString(R.string.picker_target, title.text, value.text)
-                } else service.getString(R.string.picker_selected, title.text, choice.preview)
+                    ui.getString(R.string.picker_target, title.text, value.text)
+                } else ui.getString(R.string.picker_selected, title.text, choice.preview)
             }
         }
 
         /** Real touch targets, not synthesized gestures. The transparent gaps consume touches too. */
-        private inner class Highlights : FrameLayout(service) {
+        private inner class Highlights : FrameLayout(ui) {
             private val origin = IntArray(2)
             private val areas = mutableListOf<Rect>()
             init { isClickable = true }
@@ -299,12 +303,12 @@ internal class RulePicker(private val service: PageRulesService) {
                 areas.clear()
                 for (target in entries) {
                     for (rect in target.areas) {
-                        if (areas.size == 8) return
+                        if (areas.size == 32) return
                         areas.add(rect)
-                        addView(View(service).apply {
+                        addView(View(ui).apply {
                             tag = target.selector
-                            contentDescription = service.getString(R.string.picker_target,
-                                service.getString(names.getValue(target.field)), target.preview)
+                            contentDescription = ui.getString(R.string.picker_target,
+                                ui.getString(names.getValue(target.field)), target.preview)
                             background = rounded(0x1affc400, 6).apply { setStroke(dp(2), 0xffffac00.toInt()) }
                             setOnClickListener { choose(target) }
                         }, rect.width(), rect.height())
@@ -335,8 +339,8 @@ internal class RulePicker(private val service: PageRulesService) {
         }
         private fun ripple(color: Int) = RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x2616333a), rounded(color, 12), null)
-        private fun column() = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
-        private fun row() = LinearLayout(service).apply { gravity = Gravity.CENTER_VERTICAL }
+        private fun column() = LinearLayout(ui).apply { orientation = LinearLayout.VERTICAL }
+        private fun row() = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
         private fun weighted() = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         private fun caption(name: Int, bold: Boolean = false) = label(12, bold).apply {
             setText(name)
@@ -345,7 +349,7 @@ internal class RulePicker(private val service: PageRulesService) {
             maxLines = Integer.MAX_VALUE
             ellipsize = null
         }
-        private fun label(sp: Int, bold: Boolean = false) = TextView(service).apply {
+        private fun label(sp: Int, bold: Boolean = false) = TextView(ui).apply {
             textSize = sp.toFloat()
             setTextColor(ink)
             if (bold) setTypeface(null, Typeface.BOLD)

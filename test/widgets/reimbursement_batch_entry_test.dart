@@ -130,6 +130,7 @@ void main() {
       return;
     }
     expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNull);
+    await tap(t, key('batch-account'));
     await tap(t, find.text('收款卡'));
     await t.pump(const Duration(seconds: 2)); // account preference debounce
   }
@@ -147,6 +148,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('超额到账 ¥0.50'), findsOneWidget);
     expect(find.textContaining('合计 ¥119.00'), findsOneWidget);
+    await t.enterText(key('batch-note'), '差旅报销');
+    await t.pumpAndSettle();
     await tap(t, key('batch-confirm'));
     expect(find.byType(ReimbursementBatchTile), findsOneWidget);
     final activity = ProviderScope.containerOf(
@@ -155,6 +158,7 @@ void main() {
         .read(reimbursementActivityProvider(1))
         .requireValue;
     expect(activity.receipts, hasLength(2));
+    expect(activity.receipts.every((r) => r.t.note == '差旅报销'), isTrue);
     expect(activity.batches.values.toSet().single.totalMinor, 11900);
     expect(activity.balances[first]!.closed, isTrue);
     expect(activity.balances[second]!.closed, isTrue);
@@ -191,24 +195,22 @@ void main() {
     expect(find.text('修改报销到账'), findsOneWidget);
     expect(field(t, first).controller!.text, '90.00');
     expect(field(t, second).controller!.text, '18.00');
+    expect(find.descendant(of: key('batch-account'), matching: find.text('收款卡')),
+        findsOneWidget);
     expect(
-        t
-            .widget<AccountSelector>(find.byType(AccountSelector))
-            .selectedAccountId,
-        before.first.accountId);
-    expect(
-        find.text(TimeOfDay.fromDateTime(previous)
-            .format(t.element(key('batch-time')))),
+        find.descendant(
+            of: key('batch-date'),
+            matching: find.textContaining(
+                '${previous.hour.toString().padLeft(2, '0')}:${previous.minute.toString().padLeft(2, '0')}')),
         findsOneWidget);
     expect(t.widget<BeeButton>(key('batch-confirm')).onPressed, isNull);
+    await tap(t, key('batch-account'));
     await tap(t, find.text('备用卡'));
     await tap(t, key('batch-date'));
-    Navigator.of(t.element(find.byType(DatePickerDialog)))
-        .pop(DateTime(2026, 8, 23));
+    Navigator.of(t.element(key('recording-datetime-confirm')))
+        .pop(DateTime(2026, 8, 23, 13, 46));
     await t.pumpAndSettle();
-    await tap(t, key('batch-time'));
-    Navigator.of(t.element(find.byType(TimePickerDialog)))
-        .pop(const TimeOfDay(hour: 13, minute: 46));
+    await t.enterText(key('batch-note'), '修改后的备注');
     await t.pumpAndSettle();
     await t.enterText(key('batch-amount-$second'), '');
     await t.pumpAndSettle();
@@ -237,11 +239,9 @@ void main() {
     expect((await remembered())?.name, '收款卡');
     await tap(t, key('edit-reimbursement-batch'));
     expect(field(t, second).controller!.text, '12.50');
-    expect(
-        t
-            .widget<AccountSelector>(find.byType(AccountSelector))
-            .selectedAccountId,
-        newId);
+    expect(find.descendant(of: key('batch-account'), matching: find.text('备用卡')),
+        findsOneWidget);
+    expect(t.widget<TextField>(key('batch-note')).controller!.text, '修改后的备注');
     await t.enterText(key('batch-amount-$second'), '99');
     await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
@@ -355,6 +355,7 @@ void main() {
         .remember(account);
     await mount(t);
     await choose(t, restored: true);
+    await tap(t, key('batch-account'));
     await tap(t, find.text('另一张卡'));
     await t.pump(const Duration(seconds: 2));
     await repo.setAccountHidden(replacementId, true);

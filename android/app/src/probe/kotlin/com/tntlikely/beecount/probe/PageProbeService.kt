@@ -100,6 +100,10 @@ abstract class PageProbeService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
     }
 
+    internal fun dismissNotificationShade(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+
     internal fun sampleOnce(
         delay: Long, fromTile: Boolean,
         analyze: (String, List<ProbeNode>) -> Map<String, Any>,

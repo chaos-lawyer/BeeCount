@@ -273,6 +273,21 @@ class PageRuleLedger {
     final now = _now();
     final stamp = now.millisecondsSinceEpoch;
     final merchant = _string(input['merchant']);
+    final pickedNote = _string(input['note']);
+    final defaultNote = rule is Map ? _string(rule['defaultNote']) : '';
+    final effectiveNote = () {
+      if (pickedNote.isNotEmpty) {
+        return merchant.isNotEmpty && merchant != pickedNote
+            ? '$merchant · $pickedNote'
+            : pickedNote;
+      }
+      if (defaultNote.isNotEmpty) {
+        return merchant.isNotEmpty && merchant != defaultNote
+            ? '$merchant · $defaultNote'
+            : defaultNote;
+      }
+      return merchant;
+    }();
     final isCustom = page == 'custom';
     if (rule is! Map ||
         app.isEmpty ||
@@ -288,6 +303,7 @@ class PageRuleLedger {
         cents <= 0 ||
         cents > 999999999999 ||
         merchant.length > 256 ||
+        effectiveNote.length > 256 ||
         captured <= 0 ||
         (stamp - captured).abs() > _freshMs) {
       return _reject('invalid');
@@ -388,7 +404,7 @@ class PageRuleLedger {
       currencyCode: const Value('CNY'),
       happenedAt: DateTime.fromMillisecondsSinceEpoch(
           happened > 0 ? happened : captured),
-      note: Value(merchant.isEmpty ? null : merchant),
+      note: Value(effectiveNote.isEmpty ? null : effectiveNote),
       accountId: Value(account?.id),
       accountName: Value(account?.name),
       categoryId: Value(category?.id),

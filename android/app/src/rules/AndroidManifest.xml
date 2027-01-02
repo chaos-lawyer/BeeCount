@@ -16,6 +16,13 @@
             <meta-data android:name="android.accessibilityservice"
                 android:resource="@xml/page_rules_service" />
         </service>
+        <activity
+            android:name=".probe.TileCollapseActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <service
             android:name=".probe.PageProbeTile"
             android:label="@string/rule_tile"

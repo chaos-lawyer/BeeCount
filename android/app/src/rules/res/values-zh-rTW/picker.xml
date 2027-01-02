@@ -7,6 +7,7 @@
     <string name="picker_clear">清除</string>
     <string name="picker_amount">金額</string>
     <string name="picker_merchant">商家</string>
+    <string name="picker_note">備註</string>
     <string name="picker_channel">付款方式</string>
     <string name="picker_category">收據分類</string>
     <string name="picker_time">時間</string>

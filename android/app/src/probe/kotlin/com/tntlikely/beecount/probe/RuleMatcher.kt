@@ -136,6 +136,7 @@ internal object RuleMatcher {
         val selected = receipt.bound(rule, "amount")
         val amount = selected.singleOrNull()
         val merchant = receipt.bound(rule, "merchant").singleOrNull()
+        val note = receipt.bound(rule, "note").singleOrNull()
         val channel = receipt.bound(rule, "channel").singleOrNull()
         val time = receipt.bound(rule, "time").singleOrNull()
         val order = receipt.bound(rule, "order").singleOrNull()
@@ -172,6 +173,7 @@ internal object RuleMatcher {
             "ruleId" to rule.getValue("id"), "app" to app, "page" to receipt.page,
             "amountCents" to if (valid) amount?.cents ?: 0L else 0L,
             "merchant" to if (valid) merchant?.value.orEmpty() else "",
+            "note" to if (valid) note?.value.orEmpty() else "",
             "channel" to if (valid) channel?.value.orEmpty() else "",
             "occurredAt" to if (valid) time?.instant ?: 0L else 0L,
             "orderHash" to if (valid) order?.orderHash.orEmpty() else "",

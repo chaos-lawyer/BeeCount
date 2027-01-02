@@ -595,6 +595,7 @@ void main() {
       'mode': 'auto',
       'amountCents': 5200,
       'merchant': '便利店晚餐',
+      'note': '冰美式',
       'channel': '',
       'occurredAt': 0,
       'capturedAt': stamp,
@@ -606,7 +607,7 @@ void main() {
     expect(answer['status'], 'booked');
     final tx = (await booked()).single;
     expect(tx.amount, 52.0);
-    expect(tx.note, '便利店晚餐');
+    expect(tx.note, '便利店晚餐 · 冰美式');
     expect(tx.accountId, accountId);
     expect(tx.categoryId, categoryId);
   });
