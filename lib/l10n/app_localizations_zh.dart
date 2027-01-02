@@ -11518,6 +11518,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditStatementActualRemaining => '本期待还';
 
   @override
+  String get creditStatementPreviousRemaining => '上期待还';
+
+  @override
   String get creditStatementAdjustmentScope => '仅对本机本期账单生效，不修改流水或账户余额。';
 
   @override
@@ -25119,6 +25122,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get creditStatementActualRemaining => '本期待還';
+
+  @override
+  String get creditStatementPreviousRemaining => '上期待還';
 
   @override
   String get creditStatementAdjustmentScope => '僅對本機本期帳單生效，不修改交易或帳戶餘額。';

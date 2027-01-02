@@ -11592,6 +11592,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditStatementActualRemaining => 'Still due';
 
   @override
+  String get creditStatementPreviousRemaining => 'Previous statement due';
+
+  @override
   String get creditStatementAdjustmentScope => 'Applies only to this statement on this device. Transactions and balances stay unchanged.';
 
   @override

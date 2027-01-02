@@ -4457,6 +4457,7 @@
     "creditStatementUndoPaid": "撤銷還清確認",
     "creditStatementConfirmedPaid": "已確認還清",
     "creditStatementActualRemaining": "本期待還",
+    "creditStatementPreviousRemaining": "上期待還",
     "creditStatementAdjustmentScope": "僅對本機本期帳單生效，不修改交易或帳戶餘額。",
     "creditStatementAmountHelp": "請填銀行出帳時的總額。已歸屬本期的還款會自動抵扣。",
     "creditStatementPaidHelp": "確認銀行帳單已結清後，本期待還將顯示為 0，並停止本期提醒。不會新增還款紀錄。",

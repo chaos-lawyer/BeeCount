@@ -6335,6 +6335,7 @@
   "creditStatementUndoPaid": "Undo paid status",
   "creditStatementConfirmedPaid": "Marked paid",
   "creditStatementActualRemaining": "Still due",
+  "creditStatementPreviousRemaining": "Previous statement due",
   "creditStatementAdjustmentScope": "Applies only to this statement on this device. Transactions and balances stay unchanged.",
   "creditStatementAmountHelp": "Enter the original total from your bank. Payments applied to this statement are deducted automatically.",
   "creditStatementPaidHelp": "If you have settled this statement with your bank, set the amount still due to zero and stop reminders for this cycle. No payment will be recorded.",

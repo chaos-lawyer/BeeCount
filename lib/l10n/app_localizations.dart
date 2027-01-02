@@ -21480,6 +21480,12 @@ abstract class AppLocalizations {
   /// **'Still due'**
   String get creditStatementActualRemaining;
 
+  /// No description provided for @creditStatementPreviousRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous statement due'**
+  String get creditStatementPreviousRemaining;
+
   /// No description provided for @creditStatementAdjustmentScope.
   ///
   /// In en, this message translates to:
