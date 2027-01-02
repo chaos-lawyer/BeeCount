@@ -784,6 +784,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         return ReimbursementBatchTile(
                             batch: batch,
                             accountName: accountName,
+                            allowDelete: true,
                             horizontalInset: widget.flatSurface ? 0 : 4,
                             hide: widget.hideAmounts,
                             beforeOpen: switchToStreamMode);

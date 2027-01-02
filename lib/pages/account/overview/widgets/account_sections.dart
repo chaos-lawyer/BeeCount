@@ -278,25 +278,30 @@ class _AccountGroupSectionState
                     const SizedBox(width: 8),
                     Flexible(
                       flex: android ? 1 : 0,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: widget.onSubtotalTap,
-                        child: Text(
-                          subtotalText,
-                          key: ValueKey(
-                              'account-group-subtotal-${widget.group.widgetId}'),
-                          textAlign: TextAlign.end,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: android ? 13 : 11,
-                            fontWeight: FontWeight.w600,
-                            color: widget.accounts
-                                        .any((a) => isLiabilityType(a.type)) &&
-                                    !display.hidden &&
-                                    subtotalByCurrency.values.any((v) => v < 0)
-                                ? BeeTokens.error(context)
-                                : theme.colorScheme.onSurface,
+                      fit: android ? FlexFit.tight : FlexFit.loose,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onSubtotalTap,
+                          child: Text(
+                            subtotalText,
+                            key: ValueKey(
+                                'account-group-subtotal-${widget.group.widgetId}'),
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: android ? 13 : 11,
+                              fontWeight: FontWeight.w600,
+                              color: widget.accounts.any(
+                                          (a) => isLiabilityType(a.type)) &&
+                                      !display.hidden &&
+                                      subtotalByCurrency.values
+                                          .any((v) => v < 0)
+                                  ? BeeTokens.error(context)
+                                  : theme.colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ),

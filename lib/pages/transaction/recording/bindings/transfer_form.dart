@@ -446,7 +446,9 @@ class TransferFormState extends ConsumerState<TransferForm> {
                   : l.transferUpdateSuccess,
               tone: BeeTone.success);
           widget.onTransferComplete();
-          if (mounted && widget.editingTransactionId == null) {
+          if (mounted &&
+              widget.editingTransactionId == null &&
+              ModalRoute.of(context)?.isCurrent != false) {
             setState(() {
               _reset = true;
               _switchedCurrency = null;

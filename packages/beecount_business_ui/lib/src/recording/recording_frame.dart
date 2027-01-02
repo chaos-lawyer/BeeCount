@@ -163,7 +163,7 @@ class RecordingFrame extends StatelessWidget {
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               fields,
-              Flexible(child: dock),
+              if (!keyboardVisible) Flexible(child: dock),
             ]),
           ),
       ]);

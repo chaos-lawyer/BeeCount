@@ -65,6 +65,7 @@ class TransactionListItem extends ConsumerWidget {
   final bool transferToCreditCard;
   final bool? hide; // 改为可选,null时使用全局状态
   final VoidCallback? onTap;
+  final Future<void> Function()? onDeleteRequested;
   final db.Transaction? gestureTransaction, reimbursementTransaction;
   final VoidCallback? beforeGestureAction, afterGestureAction;
   final bool gestureAllLedgers;
@@ -113,6 +114,7 @@ class TransactionListItem extends ConsumerWidget {
     this.transferToCreditCard = false,
     this.hide,
     this.onTap,
+    this.onDeleteRequested,
     this.gestureTransaction,
     this.reimbursementTransaction,
     this.beforeGestureAction,
@@ -512,6 +514,7 @@ class TransactionListItem extends ConsumerWidget {
       ],
       onTap: tapAction,
       onCategoryTap: onCategoryTap ?? tapAction,
+      onDeleteRequested: isSelectionMode ? null : onDeleteRequested,
       shortSwipeLeft:
           isSelectionMode ? null : swipe(TransactionGesture.shortSwipeLeft),
       shortSwipeRight:

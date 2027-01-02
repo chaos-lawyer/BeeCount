@@ -1,16 +1,23 @@
+import 'dart:async';
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../data/repositories/local/local_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../models/financial_amounts.dart';
 import '../../../models/home_transaction_preview.dart';
 import '../../../models/reimbursement_batch.dart';
+import '../../../providers/budget_providers.dart';
 import '../../../providers/database_providers.dart';
 import '../../../providers/reimbursement_provider.dart';
+import '../../../providers/statistics_providers.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../providers/ui_state_providers.dart';
+import '../../../services/billing/post_processor.dart';
+import '../../../services/system/logger_service.dart';
 import '../../../utils/category_utils.dart';
 import '../../../utils/currencies.dart';
 import '../../../utils/format_money.dart';
@@ -31,6 +38,7 @@ class ReimbursementBatchTile extends ConsumerWidget {
     this.ledgerName,
     this.fullDate = false,
     this.alwaysShowCurrency = false,
+    this.allowDelete = false,
     this.horizontalInset,
     this.hide,
     this.beforeOpen,
@@ -39,10 +47,99 @@ class ReimbursementBatchTile extends ConsumerWidget {
 
   final ReimbursementBatch batch;
   final String? baseCurrency, accountName, ledgerName;
-  final bool fullDate, alwaysShowCurrency;
+  final bool fullDate, alwaysShowCurrency, allowDelete;
   final bool? hide;
   final double? horizontalInset;
   final VoidCallback? beforeOpen, onReturned;
+
+  Future<void> _deleteBatch(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final ledgerId = batch.receipts.first.ledgerId;
+    final repo = ref.read(repositoryProvider);
+    final ledger = await repo.getLedgerById(ledgerId);
+    if (!context.mounted || ledger == null || !canRecordInLedger(ledger)) {
+      return;
+    }
+    final confirmed = await showBeeConfirm(
+      context,
+      title: l.commonDelete,
+      message: l.reimbursementBatchTitle(batch.receipts.length),
+      confirmLabel: l.commonDelete,
+      cancelLabel: l.commonCancel,
+      danger: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    beforeOpen?.call();
+    try {
+      Future<void> removeAll() async {
+        final latestLedger = await repo.getLedgerById(ledgerId);
+        if (latestLedger == null || !canRecordInLedger(latestLedger)) {
+          throw StateError('Ledger is no longer writable');
+        }
+        for (final tx in batch.receipts) {
+          final current = await repo.getTransactionById(tx.id);
+          if (current != null) {
+            await repo.deleteTransaction(tx.id);
+          }
+        }
+      }
+
+      if (repo is LocalRepository) {
+        await repo.db.transaction(removeAll);
+      } else {
+        await removeAll();
+      }
+      ref.invalidate(countsForLedgerProvider(ledgerId));
+      ref.invalidate(reimbursementActivityProvider(ledgerId));
+      ref.read(budgetRefreshProvider.notifier).state++;
+      unawaited(PostProcessor.run(ref,
+          ledgerId: ledgerId, tags: true, attachments: true));
+      if (context.mounted) onReturned?.call();
+    } catch (error, stack) {
+      logger.error('ReimbursementBatchTile', '删除合并报销到账失败', error, stack);
+      if (context.mounted) {
+        showBeeToast(context, l.ledgersDeleteFailed, tone: BeeTone.error);
+      }
+    }
+  }
+
+  Future<void> _showBatchActions(
+      BuildContext context, WidgetRef ref, Offset anchor) async {
+    final l = AppLocalizations.of(context);
+    final ledgerId = batch.receipts.first.ledgerId;
+    final ledger = await ref.read(repositoryProvider).getLedgerById(ledgerId);
+    if (!context.mounted) return;
+    final canWrite = ledger != null && canRecordInLedger(ledger);
+    final action = await showBeeContextMenu<String>(
+      context,
+      anchor: anchor,
+      items: [
+        BeeMenuAction(
+          value: 'detail',
+          label: l.v4TransactionDetailTitle,
+          icon: const BeeLineIcon('FileText', size: 18),
+        ),
+        if (canWrite)
+          BeeMenuAction(
+            value: 'delete',
+            label: l.commonDelete,
+            danger: true,
+            icon: Icon(Icons.delete_outline,
+                size: 18, color: Theme.of(context).colorScheme.error),
+          ),
+      ],
+    );
+    if (!context.mounted || action == null) return;
+    if (action == 'detail') {
+      beforeOpen?.call();
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ReimbursementBatchPage(batch: batch),
+      ));
+      if (context.mounted) onReturned?.call();
+    } else if (action == 'delete') {
+      await _deleteBatch(context, ref);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,6 +165,11 @@ class ReimbursementBatchTile extends ConsumerWidget {
       showFullDate: fullDate,
       horizontalInset: horizontalInset,
       hide: hide,
+      onDeleteRequested: allowDelete ? () => _deleteBatch(context, ref) : null,
+      onLongPressStart: allowDelete
+          ? (details) =>
+              _showBatchActions(context, ref, details.globalPosition)
+          : null,
       onTap: () async {
         beforeOpen?.call();
         await Navigator.of(context).push(MaterialPageRoute<void>(

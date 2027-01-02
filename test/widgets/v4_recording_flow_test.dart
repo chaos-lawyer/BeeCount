@@ -540,8 +540,8 @@ void main() {
         initialCategoryId: lunchId, initialAmount: 12));
     expect(tester.widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
         .categoryId, isNull);
-    expect(tester.widget<FilledButton>(
-        find.byKey(const ValueKey('recording-save'))).onPressed, isNull);
+    expect(tester.widget<BeePressable>(
+        find.byKey(const ValueKey('recording-save'))).onTap, isNull);
   });
 
   int? draftCategory(WidgetTester tester) =>
@@ -676,7 +676,7 @@ void main() {
     expectFlatEditor(tester);
     await key(tester, '1');
     final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    expect(tester.widget<BeePressable>(save).onTap, isNull);
     final id = await repo.createCategory(name: '年终奖', kind: 'income');
     final editor = find.byType(AmountEditorSheet);
     final container = ProviderScope.containerOf(tester.element(editor));
@@ -684,7 +684,7 @@ void main() {
     await tester.pumpAndSettle();
     expectFlatEditor(tester);
     expect(tester.widget<AmountEditorSheet>(editor).categoryId, id);
-    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(tester.widget<BeePressable>(save).onTap, isNotNull);
   });
 
   for (final kind in ['expense', 'income']) {
@@ -708,9 +708,9 @@ void main() {
       expect(parentChip, findsNothing);
       expect(
           tester
-              .widget<FilledButton>(
+              .widget<BeePressable>(
                   find.byKey(const ValueKey('recording-save')))
-              .onPressed,
+              .onTap,
           isNotNull);
       await category(tester, parent);
       expect(selected(), parent);
@@ -983,8 +983,8 @@ void main() {
     await open(tester);
     expect(
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
-            .onPressed,
+            .widget<BeePressable>(find.byKey(const ValueKey('recording-save')))
+            .onTap,
         isNull);
     await key(tester, '1');
     await key(tester, '2');
@@ -2584,8 +2584,8 @@ void main() {
     expect(failing.started.isCompleted, isTrue);
     expect(
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
-            .onPressed,
+            .widget<BeePressable>(find.byKey(const ValueKey('recording-save')))
+            .onTap,
         isNull);
     await tester.tap(find.byKey(const ValueKey('recording-save')),
         warnIfMissed: false);
@@ -3012,8 +3012,8 @@ void main() {
     expect(find.textContaining('实际入账'), findsNothing);
     expect(
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
-            .onPressed,
+            .widget<BeePressable>(find.byKey(const ValueKey('recording-save')))
+            .onTap,
         isNull);
 
     // 清空后输入 9007199254740993，临界 436px 高度触发紧缩零溢出
@@ -3078,12 +3078,12 @@ void main() {
     await category(tester, foodId);
     await category(tester, lunchId);
     final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(tester.widget<BeePressable>(save).onTap, isNotNull);
     await key(tester, '×');
     await key(tester, '9');
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    expect(tester.widget<BeePressable>(save).onTap, isNull);
     await key(tester, '⌫');
-    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(tester.widget<BeePressable>(save).onTap, isNotNull);
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
@@ -3109,8 +3109,8 @@ void main() {
         .data!;
     bool saveEnabled() =>
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
-            .onPressed !=
+            .widget<BeePressable>(find.byKey(const ValueKey('recording-save')))
+            .onTap !=
         null;
 
     await open(tester);
@@ -3648,9 +3648,9 @@ void main() {
     void enabled(String action, bool value) {
       expect(
           tester
-                  .widget<FilledButton>(
+                  .widget<BeePressable>(
                       find.byKey(ValueKey('adjustment-$action')))
-                  .onPressed !=
+                  .onTap !=
               null,
           value);
     }
@@ -4240,5 +4240,54 @@ void main() {
     await adjustmentTap(tester, 'recording-discount');
     expect(find.byType(TextFormField), findsOneWidget);
     expect(find.byKey(const ValueKey('adjustment-amount')), findsNothing);
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    recordingTest('备注回车直接保存账单且不再显示本应用键盘 ($platform)', (tester) async {
+      await open(tester,
+          platform: platform,
+          page: TransactionEditorPage(
+              initialKind: 'expense',
+              quickAdd: true,
+              initialCategoryId: foodId));
+      await key(tester, '2');
+      await key(tester, '5');
+      final note = find.byKey(const ValueKey('recording-note'));
+      await tester.tap(note);
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.enterText(note, '回车直接保存');
+      await tester.pump();
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      tester.view.resetViewInsets();
+      await tester.pump();
+      // 保存过程中以及收起系统键盘时不再显示本应用键盘
+      expect(find.byType(RecordingKeypad), findsNothing);
+      await tester.pumpAndSettle();
+
+      expect(find.text('打开记账'), findsOneWidget);
+      final saved = (await db.select(db.transactions).get()).single;
+      expect(saved.amount, 25);
+      expect(saved.note, '回车直接保存');
+      expect(saved.categoryId, foodId);
+    });
+  }
+
+  recordingTest('未输入金额时备注回车不保存，保留应用键盘继续输金额', (tester) async {
+    await open(tester, platform: TargetPlatform.android);
+    final note = find.byKey(const ValueKey('recording-note'));
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    await tester.enterText(note, '先写备注');
+    await tester.pump();
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecordingKeypad), findsOneWidget);
+    expect(await db.select(db.transactions).get(), isEmpty);
   });
 }

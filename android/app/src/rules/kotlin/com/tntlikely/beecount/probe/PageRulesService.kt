@@ -125,7 +125,7 @@ class PageRulesService : PageProbeService() {
         val rule = active.singleOrNull { it["id"] == match["ruleId"] } ?: return
         val reason = match["reason"] as? String ?: ""
         val now = SystemClock.elapsedRealtime()
-        val fingerprint = ruleDigest(*listOf("ruleId","orderHash","amountCents","merchant","channel","occurredAt","reason")
+        val fingerprint = ruleDigest(*listOf("ruleId","orderHash","amountCents","merchant","note","channel","occurredAt","reason")
             .map { match[it].toString() }.toTypedArray())
         recent.entries.removeAll { now - it.value > 8000 }
         if (recent.put(fingerprint, now) != null) return
@@ -400,5 +400,6 @@ class PageRulesService : PageProbeService() {
         }
     }
 
-    private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    private fun toast(message: Int) =
+        Toast.makeText(this, appLocalized().getString(message), Toast.LENGTH_SHORT).show()
 }

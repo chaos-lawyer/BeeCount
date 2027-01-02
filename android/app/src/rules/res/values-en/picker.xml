@@ -7,6 +7,7 @@
     <string name="picker_clear">Clear</string>
     <string name="picker_amount">Amount</string>
     <string name="picker_merchant">Merchant</string>
+    <string name="picker_note">Note</string>
     <string name="picker_channel">Payment method</string>
     <string name="picker_category">Receipt category</string>
     <string name="picker_time">Time</string>

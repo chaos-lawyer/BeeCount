@@ -1,6 +1,8 @@
 package com.tntlikely.beecount.probe
 
 import android.annotation.TargetApi
+import android.app.PendingIntent
+import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -42,9 +44,36 @@ class PageProbeTile : TileService() {
         val service = PageProbeService.connected as? PageRulesService
         if (isLocked) {
             Toast.makeText(this, R.string.rule_capture_locked, Toast.LENGTH_SHORT).show()
-        } else if (service?.handleRuleTile() != true) {
-            Toast.makeText(this, R.string.rule_setup, Toast.LENGTH_SHORT).show()
+        } else {
+            if (service?.handleRuleTile() != true) {
+                Toast.makeText(this, R.string.rule_setup, Toast.LENGTH_SHORT).show()
+            }
+            collapseShade(service)
         }
         update()
+    }
+
+    private fun collapseShade(service: PageRulesService?) {
+        if (service?.dismissNotificationShade() == true) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
+            return
+        }
+        val intent = Intent(this, TileCollapseActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pending = PendingIntent.getActivity(
+                this,
+                0,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            startActivityAndCollapse(pending)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
     }
 }

@@ -1,16 +1,21 @@
 import 'dart:convert';
 
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/db.dart';
 import '../../../data/repositories/local/local_repository.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../models/financial_amounts.dart';
 import '../../../providers/account_groups_provider.dart';
 import '../../../providers/sync_providers.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
+import '../../shared/selectors/account_selector.dart';
+import '../recording/bindings/recording_input_sheets.dart';
 
 /// Refunds apply only against prior refunds. Reimbursement covers the
 /// outstanding advance after both refunds and earlier receipts.
@@ -162,4 +167,62 @@ class ReimbursementAccountPreference {
       // an apparent failure that could prompt a second payment.
     }
   }
+}
+
+/// Shared recording-style date & time picker for refunds and reimbursements.
+Future<DateTime?> pickSettlementDateTime(
+  BuildContext context, {
+  required DateTime initial,
+  bool hadTime = true,
+}) {
+  final l = AppLocalizations.of(context);
+  final now = DateTime.now();
+  return showRecordingDateTimeSheet(
+    context,
+    original: initial,
+    now: now,
+    hadTime: hadTime,
+    firstDate: DateTime(1900),
+    lastDate: DateTime(2200),
+    relativeDateLabel: (date, today) => switch (date) {
+      _ when DateUtils.isSameDay(date, today) => l.calendarToday,
+      _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(today, 1)) =>
+        l.v4RecurringPreviewTomorrow,
+      _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(today, -1)) =>
+        l.commonYesterday,
+      _ when DateUtils.isSameDay(date, DateUtils.addDaysToDate(today, -2)) =>
+        l.recordingDayBeforeYesterday,
+      _ => DateFormat.MMMd(l.localeName).format(date),
+    },
+  );
+}
+
+/// Shared recording-style grouped account picker sheet for refunds and
+/// reimbursements (matches the bookkeeping page's Android grid / grouped sheet).
+Future<({bool picked, int? id})> pickSettlementAccount(
+  BuildContext context, {
+  required int ledgerId,
+  required String currency,
+  int? selectedAccountId,
+  int? leadingAccountId,
+  int? pinnedAccountId,
+}) async {
+  const unsetSentinel = -999999999;
+  final l = AppLocalizations.of(context);
+  final result = await showBeeSheet<int>(
+    context,
+    title: l.accountSelectTitle,
+    child: AccountSelector(
+      ledgerId: ledgerId,
+      filterCurrency: currency,
+      selectedAccountId: selectedAccountId,
+      leadingAccountId: leadingAccountId,
+      pinnedAccountId: pinnedAccountId,
+      expandedPicker: true,
+      onAccountSelected: (id) =>
+          Navigator.pop<int>(context, id ?? unsetSentinel),
+    ),
+  );
+  if (result == null) return (picked: false, id: selectedAccountId);
+  return (picked: true, id: result == unsetSentinel ? null : result);
 }

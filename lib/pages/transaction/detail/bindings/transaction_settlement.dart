@@ -1,3 +1,4 @@
+import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -8,13 +9,13 @@ import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../models/financial_amounts.dart';
 import '../../../../providers/theme_providers.dart';
+import '../../../../utils/account_type_utils.dart';
 import '../../../../utils/format_money.dart';
 import '../../../../utils/transfer_label.dart';
 import '../../../../providers/database_providers.dart';
 import '../../../../providers/recording_preferences.dart';
 import '../../../../services/billing/post_processor.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
-import '../../../shared/selectors/account_selector.dart';
 import '../../reimbursement/settlement_defaults.dart';
 import 'transaction_detail_data.dart';
 
@@ -72,65 +73,116 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
   if (!context.mounted) return;
   final hidden = ref.read(hideAmountsProvider);
   var input = '';
-  int? accountId = debtPayment
-      ? (kind == 'repay' ? data.row.toAccount : data.row.account)?.id
-      : initial?.id;
+  var note = '';
+  Account? selectedAccount = debtPayment
+      ? (kind == 'repay' ? data.row.toAccount : data.row.account)
+      : initial;
+  int? accountId = selectedAccount?.id;
   var date = DateTime.now();
-  final draft = await showDialog<({int amount, int accountId, DateTime date})>(
+  final draft = await showDialog<
+      ({int amount, int accountId, DateTime date, String note})>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) {
         final amount = debtPayment
             ? _debtAmount(input.trim())
             : settlementInputMinor(input, remaining);
+        final hasTime = date.hour != 0 || date.minute != 0;
+        final locale = Localizations.localeOf(context).toString();
+        final dateLabel = hasTime
+            ? '${DateFormat.yMd(locale).format(date)} ${DateFormat.Hm(locale).format(date)}'
+            : DateFormat.yMd(locale).format(date);
         return AlertDialog(
           title: Text(transactionDebtLabel(l, kind) ??
               (refund ? l.recordingRefund : l.recordingReimbursementReceipt)),
           content: SizedBox(
             width: 360,
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (refund) ...[
-                  Text(
-                      '${l.settlementRefundable} ${hidden ? "•••" : formatMoneyCompact(remaining / 100, trimZeros: false)} ${data.currency}'),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  autofocus: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  obscureText: hidden && !debtPayment,
-                  decoration: settlementDecoration(context,
-                          label: l.importFieldAmount,
-                          suggestion: remaining,
-                          hidden: hidden)
-                      .copyWith(suffixText: data.currency),
-                  onChanged: (value) => setDialogState(() => input = value),
-                ),
-                const SizedBox(height: 12),
-                AccountSelector(
-                  selectedAccountId: accountId,
-                  leadingAccountId: initial?.id,
-                  ledgerId: tx.ledgerId,
-                  filterCurrency: data.currency,
-                  onAccountSelected: (id) =>
-                      setDialogState(() => accountId = id),
-                ),
-                TextButton(
-                  child: Text(DateFormat.yMd().format(date)),
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: date,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime(2200),
-                    );
-                    if (picked != null && context.mounted) {
-                      setDialogState(() => date = picked);
-                    }
-                  },
-                ),
-              ]),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (refund) ...[
+                      Text(
+                          '${l.settlementRefundable} ${hidden ? "•••" : formatMoneyCompact(remaining / 100, trimZeros: false)} ${data.currency}'),
+                      const SizedBox(height: 12),
+                    ],
+                    TextField(
+                      autofocus: true,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      obscureText: hidden && !debtPayment,
+                      decoration: settlementDecoration(context,
+                              label: l.importFieldAmount,
+                              suggestion: remaining,
+                              hidden: hidden)
+                          .copyWith(suffixText: data.currency),
+                      onChanged: (value) => setDialogState(() => input = value),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                        child: RecordingAccountControl(
+                          key: const ValueKey('settlement-account'),
+                          pill: true,
+                          label: selectedAccount?.name ?? l.accountNone,
+                          icon: selectedAccount == null
+                              ? null
+                              : AccountTypeIcon.forAccount(selectedAccount!,
+                                  size: 18),
+                          onTap: () async {
+                            final res = await pickSettlementAccount(
+                              context,
+                              ledgerId: tx.ledgerId,
+                              currency: data.currency,
+                              selectedAccountId: accountId,
+                              leadingAccountId: initial?.id,
+                            );
+                            if (!res.picked || !context.mounted) return;
+                            final pickedId = res.id;
+                            final pickedAccount = pickedId == null
+                                ? null
+                                : await repo.db.findAccountBySyntheticId(
+                                    pickedId,
+                                    ledgerSyncId: data.ledger.syncId);
+                            if (!context.mounted) return;
+                            setDialogState(() {
+                              accountId = pickedId;
+                              selectedAccount = pickedAccount;
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        key: const ValueKey('settlement-datetime'),
+                        icon: const Icon(Icons.schedule, size: 16),
+                        label: Text(dateLabel),
+                        onPressed: () async {
+                          final picked = await pickSettlementDateTime(
+                            context,
+                            initial: date,
+                            hadTime: hasTime,
+                          );
+                          if (picked != null && context.mounted) {
+                            setDialogState(() => date = picked);
+                          }
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const ValueKey('settlement-note'),
+                      maxLength: 200,
+                      decoration: InputDecoration(
+                        labelText: l.importFieldNote,
+                        hintText: l.commonNoteHint,
+                        counterText: '',
+                        isDense: true,
+                      ),
+                      onChanged: (value) => note = value,
+                    ),
+                  ]),
             ),
           ),
           actions: [
@@ -144,8 +196,12 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
                           (amount > principalRemaining ||
                               accountId == debtAccount?.id))
                   ? null
-                  : () => Navigator.pop(dialogContext,
-                      (amount: amount, accountId: accountId!, date: date)),
+                  : () => Navigator.pop(dialogContext, (
+                        amount: amount,
+                        accountId: accountId!,
+                        date: date,
+                        note: note.trim(),
+                      )),
               child: Text(l.commonConfirm),
             ),
           ],
@@ -225,6 +281,7 @@ Future<void> recordTransactionSettlement(BuildContext context, WidgetRef ref,
       toAccountSyncIdOverride: debtPayment ? to.override : null,
       currencyCode: data.currency,
       happenedAt: draft.date,
+      note: draft.note.isEmpty ? null : draft.note,
       excludeFromStats: !debtPayment,
       excludeFromBudget: !debtPayment,
       financialDetailsJson: (debtPayment
