@@ -794,6 +794,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reportThisPeriod => '只看本期';
 
   @override
+  String get homePeriodOnlyDescription => '首页只显示所选账期的账单，进入新账期时自动切换';
+
+  @override
   String get reportCalendarMonth => '自然月';
 
   @override
@@ -11515,6 +11518,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditStatementActualRemaining => '本期待还';
 
   @override
+  String get creditStatementPreviousRemaining => '上期待还';
+
+  @override
   String get creditStatementAdjustmentScope => '仅对本机本期账单生效，不修改流水或账户余额。';
 
   @override
@@ -14392,6 +14398,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reportThisPeriod => '只看本期';
+
+  @override
+  String get homePeriodOnlyDescription => '首頁只顯示所選帳期的帳單，進入新帳期時自動切換';
 
   @override
   String get reportCalendarMonth => '自然月';
@@ -25113,6 +25122,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get creditStatementActualRemaining => '本期待還';
+
+  @override
+  String get creditStatementPreviousRemaining => '上期待還';
 
   @override
   String get creditStatementAdjustmentScope => '僅對本機本期帳單生效，不修改交易或帳戶餘額。';

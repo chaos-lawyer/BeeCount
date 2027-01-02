@@ -23,6 +23,7 @@ import 'package:beecount/pages/main/home/widgets/home_journal.dart';
 import 'package:beecount/pages/main/home/widgets/home_overview.dart';
 import 'package:beecount/pages/main/home/widgets/ledger_cover_editor.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/local_day_provider.dart';
 import 'package:beecount/providers/transaction_gesture_preferences.dart';
 import 'package:beecount/providers/budget_providers.dart';
 import 'package:beecount/providers/ledger_cover.dart';
@@ -75,6 +76,7 @@ void main() {
   late _HomeCoverStore covers;
   late ProviderContainer container;
   late bool disposed;
+  final today = StateProvider((_) => DateUtils.dateOnly(DateTime.now()));
   final events = <String>[];
   final contract = jsonDecode(
           File('test/fixtures/v4-home-design-geometry.json').readAsStringSync())
@@ -99,6 +101,7 @@ void main() {
         amount: 3286.5,
         happenedAt: DateTime(2026, 10, 20));
     container = ProviderContainer(overrides: [
+      localDayProvider.overrideWith((ref) => ref.watch(today)),
       headerSkinsEnabledProvider.overrideWith((_) => true),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
@@ -275,14 +278,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('明细滚动收起卡片后，顶部月份仍可滑动，空月份也保留选中', (tester) async {
-    for (var i = 0; i < 25; i++) {
-      await repo.addTransaction(
-          ledgerId: 1,
-          type: 'expense',
-          amount: 1,
-          happenedAt: DateTime(2024, 6, 25 - i));
-    }
+  Future<void> openAndroidHome(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -301,6 +297,17 @@ void main() {
           home: const HomePage(),
         )));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('明细滚动收起卡片后，顶部月份仍可滑动，空月份也保留选中', (tester) async {
+    for (var i = 0; i < 25; i++) {
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 1,
+          happenedAt: DateTime(2024, 6, 25 - i));
+    }
+    await openAndroidHome(tester);
     await tester.drag(find.byType(FlutterListView), const Offset(0, -630));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 150));
@@ -316,28 +323,24 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('顶部下拉进入搜索并聚焦，保留当前月份范围，返回后仍是首页', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final interval = VisibilityDetectorController.instance.updateInterval;
-    VisibilityDetectorController.instance.updateInterval = Duration.zero;
-    addTearDown(
-        () => VisibilityDetectorController.instance.updateInterval = interval);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: beeTheme().copyWith(platform: TargetPlatform.android),
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const HomePage(),
-        )));
-    await tester.pumpAndSettle();
+  Future<void> openJournalSettings(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('home-journal-tools')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-period-toggle')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('home-tool-journal-settings')));
+    await tester.pumpAndSettle();
+    final page = tester.widget<AppearanceSettingsPage>(
+        find.byType(AppearanceSettingsPage));
+    expect(page.section, PreferenceSection.journal);
+  }
+
+  testWidgets('顶部下拉进入搜索并聚焦，保留当前月份范围，返回后仍是首页', (tester) async {
+    container.read(today.notifier).state = DateTime(2026, 10, 20);
+    await openAndroidHome(tester);
+    await openJournalSettings(tester);
     await tester.tap(find.byKey(const ValueKey('home-period-toggle')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     final list = find.byType(FlutterListView);
     final gesture = await tester.startGesture(tester.getCenter(list));
@@ -374,28 +377,8 @@ void main() {
   });
 
   testWidgets('安卓三种汇总样式按月上下滑，跨年、取消和点选不干扰本期明细', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final interval = VisibilityDetectorController.instance.updateInterval;
-    VisibilityDetectorController.instance.updateInterval = Duration.zero;
-    addTearDown(
-        () => VisibilityDetectorController.instance.updateInterval = interval);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: beeTheme().copyWith(platform: TargetPlatform.android),
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const HomePage(),
-        )));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-journal-tools')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-period-toggle'),
-        skipOffstage: false));
+    await openAndroidHome(tester);
+    await container.read(homePeriodOnlyProvider.notifier).setEnabled(true);
     await tester.pumpAndSettle();
     final month = find.byKey(const ValueKey('home-month-stepper'),
         skipOffstage: false);
@@ -451,25 +434,70 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Android 首页将本期和统计移至右上角，日历、批量和预算可达', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final interval = VisibilityDetectorController.instance.updateInterval;
-    VisibilityDetectorController.instance.updateInterval = Duration.zero;
-    addTearDown(
-        () => VisibilityDetectorController.instance.updateInterval = interval);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: beeTheme().copyWith(platform: TargetPlatform.android),
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const HomePage(),
-        )));
-    await tester.pumpAndSettle();
+  for (final startDay in [1, 10]) {
+    testWidgets('只看本期按账本起始日 $startDay 跨年，空月不回退，允许临时查看历史', (tester) async {
+      await db.customStatement(
+          'UPDATE ledgers SET month_start_day = ? WHERE id = 1', [startDay]);
+      for (var day = 10; day <= 31; day++) {
+        await repo.addTransaction(
+            ledgerId: 1,
+            type: 'expense',
+            amount: 2,
+            happenedAt: DateTime(2026, 12, day));
+      }
+      container.read(today.notifier).state = DateTime(2026, 12, 31);
+      await openAndroidHome(tester);
+      final journal = find.byType(FlutterListView);
+      final scroll = tester.widget<FlutterListView>(journal).controller!;
+      DateTime selected() => container.read(selectedMonthProvider);
+      DateTime start() => tester
+          .widget<TransactionList>(find.byType(TransactionList))
+          .visiblePeriod!.start;
+      await container.read(homePeriodOnlyProvider.notifier).setEnabled(true);
+      await tester.pumpAndSettle();
+      expect(start(), DateTime(2026, 12, startDay));
+      scroll.jumpTo(500);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(0));
+      if (startDay > 1) {
+        container.read(today.notifier).state = DateTime(2027, 1, 1);
+        await tester.pumpAndSettle();
+        expect(selected(), DateTime(2026, 12));
+        expect(scroll.offset, greaterThan(0));
+      }
+      container.read(today.notifier).state = DateTime(2027, 1, startDay);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(selected(), DateTime(2027, 1));
+      expect(start(), DateTime(2027, 1, startDay));
+      expect(scroll.offset, 0);
+      expect(find.byType(TransactionListItem, skipOffstage: false), findsNothing);
+      expect(find.text('还没有记账', skipOffstage: false), findsOneWidget);
+      final summary = tester.widget<BeeSummaryCard>(
+          find.byType(BeeSummaryCard, skipOffstage: false));
+      expect(summary.amount, '0.00');
+
+      final month = find.byKey(const ValueKey('home-month-stepper'),
+          skipOffstage: false);
+      await tester.drag(month, const Offset(0, 90));
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2026, 12));
+      scroll.jumpTo(500);
+      container.read(today.notifier).state = DateTime(2027, 1, startDay + 1);
+      await tester.pumpAndSettle();
+      expect(selected(), DateTime(2026, 12), reason: '同一账期内可以继续查看上月');
+      expect(scroll.offset, greaterThan(0));
+      container.read(homeExitProvider.notifier).state++;
+      await tester.pumpAndSettle();
+      expect(start(), DateTime(2027, 1, startDay));
+      expect(scroll.offset, 0);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+  }
+
+  testWidgets('Android 首页通过账单显示设置保存本期偏好，保留总笔数、日历、批量和预算', (tester) async {
+    await openAndroidHome(tester);
     final l = AppLocalizations.of(tester.element(find.byType(HomePage)));
     final summary = find.byType(BeeSummaryCard, skipOffstage: false);
     expect(tester.widget<BeeSummaryCard>(summary).prominent, isTrue);
@@ -480,6 +508,8 @@ void main() {
             .ledgerFirst,
         isTrue);
     expect(find.text(l.homeAppTitle), findsNothing);
+    final feed =
+        tester.state<TransactionListState>(find.byType(TransactionList));
     final tools = find.byKey(const ValueKey('home-journal-tools'));
     final toggle = find.byKey(const ValueKey('home-period-toggle'));
     final heading = find.byType(BeeTransactionDayHeader, skipOffstage: false).first;
@@ -490,10 +520,17 @@ void main() {
     await tester.tap(tools);
     await tester.pumpAndSettle();
     expect(find.text('全部明细 · 2笔'), findsOneWidget);
+    expect(toggle, findsNothing);
+    await tester.tap(find.text(l.mineJournalSettings));
+    await tester.pumpAndSettle();
     expect(tester.widget<BeeToggleRow>(toggle).value, isFalse);
-    final feed =
-        tester.state<TransactionListState>(find.byType(TransactionList));
     await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeToggleRow>(toggle).value, isTrue);
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    expect(await restored.read(homePeriodOnlyProvider.future), isTrue);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
         tester
@@ -501,11 +538,14 @@ void main() {
             .visiblePeriod,
         isNotNull);
     expect(tester.widget<BeeIconButton>(tools).selected, isTrue);
-    await tester.tap(tools);
-    await tester.pumpAndSettle();
+    await openJournalSettings(tester);
     expect(tester.widget<BeeToggleRow>(toggle).value, isTrue);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    restored.invalidate(homePeriodOnlyProvider);
+    expect(await restored.read(homePeriodOnlyProvider.future), isFalse);
     expect(
         tester
             .widget<TransactionList>(find.byType(TransactionList))

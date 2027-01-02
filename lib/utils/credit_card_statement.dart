@@ -81,7 +81,7 @@ class CreditCardStatement {
     this.payments = const [],
     this.lastRepaymentAt,
     this.adjustment = noStatementAdjustment,
-    this.previousAdjustedRemaining,
+    this.previousUnpaid,
   });
 
   final int accountId;
@@ -135,8 +135,11 @@ class CreditCardStatement {
   double get statementDue =>
       hasActualAmount ? adjustment.amountMinor! / 100 : estimatedDue;
 
-  /// 仅用于跨出账日的上期逾期提醒，不带入本期余额。
-  final double? previousAdjustedRemaining;
+  /// 仅保留手填且仍有待还的上期。确认还清时须保留原出账额，不能用剩余金额覆盖。
+  final ({
+    CreditStatementAdjustment adjustment,
+    double remaining
+  })? previousUnpaid;
 
   /// Kept separate from statementDue: repayments never rewrite the
   /// closing snapshot or the next cycle's opening balance.
@@ -432,8 +435,9 @@ CreditCardStatement? computeCreditCardStatementFromRows({
     totalTransactionCount: totalCount,
     lastRepaymentAt: lastRepaymentAt,
     adjustment: adjustment,
-    previousAdjustedRemaining:
-        previousMinor == null ? null : previousMinor / 100,
+    previousUnpaid: previousMinor != null && previousMinor > 0
+        ? (adjustment: previous, remaining: previousMinor / 100)
+        : null,
     payments: List.unmodifiable(payments),
   );
 }

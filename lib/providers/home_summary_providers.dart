@@ -2,6 +2,31 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+final homePeriodOnlyProvider =
+    AsyncNotifierProvider<HomePeriodOnly, bool>(HomePeriodOnly.new);
+
+/// Persist the display mode only. The selected month belongs to this session.
+class HomePeriodOnly extends AsyncNotifier<bool> {
+  static const preferenceKey = 'home.periodOnly';
+
+  @override
+  Future<bool> build() async =>
+      (await SharedPreferences.getInstance()).get(preferenceKey) == true;
+
+  Future<void> setEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      if (!await prefs.setBool(preferenceKey, enabled)) {
+        throw StateError('Could not save the home period preference');
+      }
+    } catch (_) {
+      await prefs.reload();
+      rethrow;
+    }
+    state = AsyncData(enabled);
+  }
+}
+
 const homeCompactSummaryKey = 'v4_home_compact_summary';
 const homeSummaryStyleKey = 'v4_home_summary_style';
 final homeSummaryStyleProvider =

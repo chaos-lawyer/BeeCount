@@ -181,16 +181,15 @@ class HomeJournalToolsButton extends ConsumerWidget {
               onTap: () => Navigator.pop(sheet, action),
             );
         return ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-          BeeToggleRow(
-            key: const ValueKey('home-period-toggle'),
-            title: l.reportThisPeriod,
+          BeeMenuRow(
+            key: const ValueKey('home-tool-journal-settings'),
+            title: l.mineJournalSettings,
             subtitle: count == null
                 ? l.v4HomeAllTransactions
                 : [l.v4HomeAllTransactions, l.tagTransactionCount(count)]
                     .join(' · '),
-            leading: const BeeLineIcon('CalendarDays', size: 20),
-            value: periodOnly,
-            onChanged: (_) => Navigator.pop(sheet, 'period'),
+            leading: const BeeLineIcon('ReceiptText', size: 20),
+            onTap: () => Navigator.pop(sheet, 'journal-settings'),
           ),
           const Divider(height: 12),
           tool('filter', l.searchFilterTitle, 'SlidersHorizontal'),

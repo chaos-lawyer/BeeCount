@@ -17,6 +17,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:async';
 import '../budget/budget_page.dart';
 import '../../providers.dart';
+import '../../providers/local_day_provider.dart';
 import '../../models/home_transaction_preview.dart';
 import 'home/widgets/home_header.dart';
 import '../shared/pickers/wheel_date_picker.dart';
@@ -31,6 +32,7 @@ import '../../utils/month_range.dart';
 import '../report/annual_report_page.dart';
 import '../calendar/calendar_page.dart';
 import '../cloud/beecount_cloud_sync_page.dart';
+import '../settings/appearance_settings_page.dart';
 import '../shared/selectors/ledger_picker_sheet.dart';
 import 'ledgers_page_new.dart';
 import '../../providers/shared_ledger_providers.dart';
@@ -39,6 +41,15 @@ import '../../providers/home_startup_preview_provider.dart';
 // A double tap can animate locally. Save and ledger-change signals must jump
 // immediately, even if the journal is currently hidden by another route.
 final homeTabReselectProvider = StateProvider<int>((ref) => 0);
+final homeExitProvider = StateProvider<int>((ref) => 0);
+
+// Follow the real ledger period, independently of the month being browsed.
+// A resume within the same period must not move the list.
+final _androidHomePeriod = Provider.autoDispose<DateTime?>((ref) {
+  if (ref.watch(homePeriodOnlyProvider).valueOrNull != true) return null;
+  return labelForDate(
+      ref.watch(localDayProvider), ref.watch(currentMonthStartDayProvider));
+});
 
 // 优化版首页 - 使用FlutterListView实现精准定位和丝滑跳转
 class HomePage extends ConsumerStatefulWidget {
@@ -50,12 +61,16 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   late FlutterListViewController _listController;
+  final _summaryScroll = ScrollController();
   HomeStartupPreview? _startupPreview;
   final _overviewKey = GlobalKey();
   final _headerProgress = ValueNotifier<double>(0);
   bool _headerUpdateScheduled = false;
   bool _isJumping = false;
-  bool _periodOnly = false;
+  bool _sessionPeriodOnly = false;
+  bool get _android => Theme.of(context).platform == TargetPlatform.android;
+  bool get _periodOnly =>
+      _android ? ref.read(_androidHomePeriod) != null : _sessionPeriodOnly;
   final GlobalKey<TransactionListState> _transactionListKey =
       GlobalKey<TransactionListState>();
 
@@ -90,6 +105,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _debounceTimer?.cancel();
     _headerProgress.dispose();
     _listController.dispose();
+    _summaryScroll.dispose();
     super.dispose();
   }
 
@@ -159,7 +175,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   // 更新当前月份
   void _updateCurrentMonth() {
-    if (_periodOnly || _isJumping || !mounted || _visibleHeaders.isEmpty) {
+    if (!mounted || _periodOnly || _isJumping || _visibleHeaders.isEmpty) {
       return;
     }
 
@@ -227,11 +243,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _togglePeriod() {
+  void _resetJournal({DateTime? month}) {
     _visibleHeaders.clear();
     _debounceTimer?.cancel();
-    setState(() => _periodOnly = !_periodOnly);
+    if (month != null && month != ref.read(selectedMonthProvider)) {
+      ref.read(selectedMonthProvider.notifier).state = month;
+    }
     _transactionListKey.currentState?.jumpToTop();
+    if (_summaryScroll.hasClients) _summaryScroll.jumpTo(0);
+    _headerProgress.value = 0;
+  }
+
+  void _togglePeriod() {
+    setState(() => _sessionPeriodOnly = !_sessionPeriodOnly);
+    _resetJournal();
   }
 
   void _openJournalSearch(
@@ -278,8 +303,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openHomeTool(String value) {
     switch (value) {
-      case 'period':
-        _togglePeriod();
+      case 'journal-settings':
+        Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+                builder: (_) => const AppearanceSettingsPage(
+                    section: PreferenceSection.journal)));
       case 'filter':
         _openJournalSearch(filters: true);
       case 'reimbursement':
@@ -316,6 +345,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final ledgerId = ref.watch(currentLedgerIdProvider);
+    final android = _android;
+    final currentPeriod = android ? ref.watch(_androidHomePeriod) : null;
+    final periodOnly = android ? currentPeriod != null : _sessionPeriodOnly;
     final hide = ref.watch(hideAmountsProvider);
     final initialPreview =
         _startupPreview?.matches(ref.watch(repositoryProvider), ledgerId) ==
@@ -323,10 +355,18 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? _startupPreview
             : null;
 
+    if (android) {
+      ref.listen(_androidHomePeriod, (previous, next) {
+        if (previous != next) _resetJournal(month: next);
+      });
+      ref.listen(homeExitProvider, (_, __) {
+        _resetJournal(
+            month: labelForDate(ref.read(localDayProvider),
+                ref.read(currentMonthStartDayProvider)));
+      });
+    }
     ref.listen<int>(currentLedgerIdProvider, (_, __) {
-      _visibleHeaders.clear();
-      _debounceTimer?.cancel();
-      _transactionListKey.currentState?.jumpToTop();
+      _resetJournal(month: android ? ref.read(_androidHomePeriod) : null);
     });
 
     // 监听滚动到顶部的信号
@@ -373,12 +413,11 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     }
 
-    final periodMonth = _periodOnly ? ref.watch(selectedMonthProvider) : null;
+    final periodMonth = periodOnly ? ref.watch(selectedMonthProvider) : null;
     final visiblePeriod = periodMonth == null
         ? null
         : periodForLabel(periodMonth.year, periodMonth.month,
             ref.watch(currentMonthStartDayProvider));
-    final android = Theme.of(context).platform == TargetPlatform.android;
     final overview = NotificationListener<SizeChangedLayoutNotification>(
         onNotification: (_) {
           _scheduleHeaderUpdate();
@@ -453,7 +492,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ref.invalidate(countsForLedgerProvider(preview.ledgerId)))
             : HomeJournalFrame(
                 initialPreview: initialPreview?.preview,
-                periodOnly: _periodOnly,
+                periodOnly: periodOnly,
                 onTogglePeriod: _togglePeriod,
                 onCalendar: () => _openHomeTool('calendar'),
                 onFilter: () => _openJournalSearch(filters: true),
@@ -478,7 +517,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             builder: (context, progress, _) => HomeHeaderBinding(
                 collapseProgress: split ? 0 : progress,
                 jumping: _isJumping,
-                periodOnly: _periodOnly,
+                periodOnly: periodOnly,
                 onMonth: _handleDateSelection,
                 onMonthStep: android ? _stepMonth : null,
                 onAI: _openAIChat,
@@ -495,6 +534,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       width: JournalDetailRegion.summaryWidth(
                           constraints.maxWidth),
                       child: SingleChildScrollView(
+                          controller: _summaryScroll,
                           primary: false, child: overview)),
                 Expanded(
                     key: const ValueKey('home-journal'),

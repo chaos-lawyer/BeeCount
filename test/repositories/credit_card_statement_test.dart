@@ -149,7 +149,58 @@ void main() {
     expect(next(28, DateTime(2026, 12, 28, 11)), DateTime(2027, 1, 28, 10));
   });
 
-  test('跨年提醒只认本卡已经发生的转入，跨出账日保留逾期提醒', () async {
+  test('本期提醒开始前不把初始欠款或上期结转推算为逾期，进入提醒期后使用本期金额', () async {
+    final today = DateTime(2027, 1, 2);
+    for (final example in [
+      (billing: 8, due: 3, lead: 0, opening: 125.15, total: 206.75),
+      (billing: 22, due: 10, lead: 3, opening: 384.42, total: 501.27),
+    ]) {
+      final id = await repo.createAccount(
+          ledgerId: 1,
+          name: '跨月卡${example.billing}',
+          type: 'credit_card',
+          billingDay: example.billing,
+          paymentDueDay: example.due,
+          initialBalance: -example.opening);
+      final card = (await repo.getAccount(id))!
+          .copyWith(createdAt: Value(DateTime(2026, 10, 1)));
+      Future<CreditCardNotice?> notice(DateTime now) async => creditCardNotice(
+          card: card,
+          today: now,
+          daysBefore: example.lead,
+          statement: await repo.getCreditCardStatement(id, now: now));
+
+      // 无流水时，初始欠款只能在本期提醒窗口内使用。
+      final firstDay = DateTime(2027, 1, example.due - example.lead);
+      expect(await notice(today), isNull);
+      expect((await notice(firstDay))?.amount, example.opening);
+
+      await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          accountId: id,
+          amount: example.total - example.opening,
+          happenedAt: DateTime(2026, 12, 1));
+      final statement =
+          (await repo.getAllCreditCardStatements(now: today))[id]!;
+      expect(
+          statement.cycle.statementDate, DateTime(2026, 12, example.billing));
+      expect(statement.previousUnpaid, isNull);
+      expect(statement.carryoverDebt - statement.refund, example.opening);
+      expect(statement.remainingDue, closeTo(example.total, .001));
+      expect(await notice(today), isNull);
+      expect(await notice(DateTime(2027, 1, firstDay.day - 1)), isNull);
+
+      final due = DateTime(2027, 1, example.due);
+      for (final day in [firstDay, DateTime(2027, 1, example.due + 1)]) {
+        final reminder = await notice(day);
+        expect(reminder?.due, due);
+        expect(reminder?.amount, closeTo(example.total, .001));
+      }
+    }
+  });
+
+  test('跨年提醒只认本卡已经发生的转入，新账期不沿用上期估算逾期', () async {
     final id = await repo.createAccount(
         ledgerId: 1,
         name: '跨年卡',
@@ -176,7 +227,8 @@ void main() {
         DateTime(2027, 1, 1));
     expect(await notice(DateTime(2026, 12, 31)), isNull);
     expect((await notice(DateTime(2027, 1, 1)))?.amount, 120);
-    expect((await notice(DateTime(2027, 1, 25)))?.due, DateTime(2027, 1, 1));
+    expect((await notice(DateTime(2027, 1, 24)))?.due, DateTime(2027, 1, 1));
+    expect(await notice(DateTime(2027, 1, 25)), isNull);
     await repo.addTransaction(
         ledgerId: 1,
         type: 'transfer',

@@ -211,6 +211,7 @@ class _AppearanceSettingsPageState
 
   List<List<Widget>> _journal(AppLocalizations l) => [
         [
+          if (_android) _homePeriodRow(l),
           BeeToggleRow(
               title: l.appearanceShowTransactionTime,
               leading: const BeeLineIcon('Clock'),
@@ -302,6 +303,27 @@ class _AppearanceSettingsPageState
               () => showTransactionGestureSettings(context)),
         ],
       ];
+
+  Widget _homePeriodRow(AppLocalizations l) {
+    final enabled = ref.watch(homePeriodOnlyProvider).valueOrNull;
+    return BeeToggleRow(
+        key: const ValueKey('home-period-toggle'),
+        title: l.reportThisPeriod,
+        subtitle: l.homePeriodOnlyDescription,
+        leading: const BeeLineIcon('CalendarDays'),
+        value: enabled ?? false,
+        onChanged: enabled == null
+            ? null
+            : (value) async {
+                try {
+                  await ref.read(homePeriodOnlyProvider.notifier).setEnabled(value);
+                } catch (_) {
+                  if (mounted) {
+                    showBeeToast(context, l.commonError, tone: BeeTone.error);
+                  }
+                }
+              });
+  }
 
   Widget _insightsDefaultScopeRow(AppLocalizations l) {
     final scope = ref.watch(insightsDefaultScopeProvider).valueOrNull;

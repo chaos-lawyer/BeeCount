@@ -7,14 +7,23 @@ import '../../../../providers/credit_card_reminder_providers.dart';
 import '../../../../providers/local_day_provider.dart';
 import '../../../../utils/credit_card_statement.dart';
 
-/// 同一张卡只展示一条提醒，按本期待还预填还款金额。
-typedef CreditCardNotice = ({Account card, DateTime due, double amount});
+/// 一张卡只展示一条提醒。还款日可能跨月，确认还清必须使用原账单日。
+typedef CreditCardNotice = ({
+  Account card,
+  DateTime statementDate,
+  DateTime due,
+  double amount,
+  CreditBillingDayRule rule,
+  CreditStatementAdjustment adjustment,
+  bool isPrevious,
+});
 
 CreditCardNotice? creditCardNotice({
   required Account card,
   required CreditCardStatement? statement,
   required DateTime today,
   required int daysBefore,
+  CreditBillingDayRule fallbackRule = CreditBillingDayRule.nextCycle,
 }) {
   final billingDay = card.billingDay;
   final dueDay = card.paymentDueDay;
@@ -24,47 +33,49 @@ CreditCardNotice? creditCardNotice({
       card.type != 'credit_card') {
     return null;
   }
-  // 既无流水也未填写实际出账的卡，首次还款仍可用初始欠款。
-  final amount = statement?.remainingDue ?? -card.initialBalance;
-  final skipCurrent = statement?.skipReminder == true || amount <= .005;
+  final rule = statement?.rule ?? fallbackRule;
   final cycle = statement?.cycle ??
       resolveLatestCreditBillingCycle(
           billingDay: billingDay,
           paymentDueDay: dueDay,
-          rule: CreditBillingDayRule.nextCycle,
+          rule: rule,
           now: today);
   final due = cycle.dueDate;
   if (due == null) return null;
   if (!today.isBefore(DateTime(due.year, due.month, due.day - daysBefore))) {
-    if (skipCurrent) return null;
-    return (card: card, due: due, amount: amount);
+    // 无流水也未填写实际出账时，首次还款可使用初始欠款。
+    final amount = statement?.remainingDue ?? -card.initialBalance;
+    if (statement?.skipReminder == true || amount <= .005) return null;
+    return (
+      card: card,
+      statementDate: cycle.statementDate,
+      due: due,
+      amount: amount,
+      rule: rule,
+      adjustment: statement?.adjustment ?? noStatementAdjustment,
+      isPrevious: false,
+    );
   }
 
-  // 新一期尚未到提醒时间，上期有银行金额或还清标记时优先使用。
-  final adjusted = statement?.previousAdjustedRemaining;
-  if (adjusted == null && skipCurrent) return null;
+  // 期初余额和退款无法证明上期逾期。只延续有实际出账额的上期提醒。
+  if (statement == null || statement.hasRepaymentSinceStatement) return null;
+  final unpaid = statement.previousUnpaid;
+  if (unpaid == null) return null;
   final previous = resolveLatestCreditBillingCycle(
       billingDay: billingDay,
       paymentDueDay: dueDay,
-      rule: statement?.rule ?? CreditBillingDayRule.nextCycle,
+      rule: rule,
       now: DateTime(cycle.statementDate.year, cycle.statementDate.month,
           cycle.statementDate.day - 1));
-  final lastPayment = statement?.lastRepaymentAt;
-  final previousDue = previous.dueDate!;
-  if (adjusted != null) {
-    if (adjusted <= .005 || statement!.hasRepaymentSinceStatement) return null;
-    return (card: card, due: previousDue, amount: adjusted);
-  }
-  if ((lastPayment != null && !lastPayment.isBefore(previous.statementDate)) ||
-      (card.createdAt != null &&
-          !card.createdAt!.isBefore(DateTime(
-              previousDue.year, previousDue.month, previousDue.day + 1)))) {
-    return null;
-  }
-  final unpaid =
-      statement == null ? amount : statement.carryoverDebt - statement.refund;
-  if (unpaid <= .005) return null;
-  return (card: card, due: previousDue, amount: unpaid);
+  return (
+    card: card,
+    statementDate: previous.statementDate,
+    due: previous.dueDate!,
+    amount: unpaid.remaining,
+    rule: rule,
+    adjustment: unpaid.adjustment,
+    isPrevious: true,
+  );
 }
 
 /// 个人信用卡跨自有账本汇总，不在他人的共享账本暴露卡名或发起转账。
@@ -90,6 +101,8 @@ final homeCreditCardRemindersProvider = Provider.autoDispose
     final notice = creditCardNotice(
       card: card,
       statement: statements[card.id],
+      fallbackRule: CreditBillingDayRule.fromStorage(
+          prefs.getString(CreditBillingDayRule.prefKey(card.id))),
       today: today,
       daysBefore: prefs.getInt('cc_reminder_days_${card.id}') ?? 3,
     );

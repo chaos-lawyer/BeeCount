@@ -870,6 +870,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
     try {
       final record = ref.read(openRecordingOnLaunchProvider).valueOrNull == true;
       if (await _taskChannel.invokeMethod<bool>('background', record) == true) {
+        // Android keeps the task alive. Only a successful root Back ends
+        // this browsing session, independently of the recording preference.
+        if (mounted) ref.read(homeExitProvider.notifier).state++;
         return;
       }
     } on PlatformException catch (error) {

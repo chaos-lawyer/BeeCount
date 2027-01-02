@@ -168,6 +168,36 @@ void main() {
     logger.disposeForTesting();
   }
 
+  testWidgets('冷启动的首帧就按已保存的本期偏好过滤上月预览，完整流水加载后仍为空',
+      (tester) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(HomePeriodOnly.preferenceKey, true);
+    final current = DateTime(day.year, day.month);
+    final previous = DateTime(day.year, day.month, 0, 12);
+    await db.customStatement(
+        'UPDATE transactions SET happened_at = ? WHERE ledger_id = 1',
+        [previous.millisecondsSinceEpoch ~/ 1000]);
+    repo.fullGate = Completer<void>();
+    await mount(tester,
+        const AppStartupGate(child: HomeStartupGate(child: HomePage())));
+    await waitForHome(tester);
+    void checkMonth() {
+      expect(container.read(selectedMonthProvider), current);
+      final list = tester.widget<TransactionList>(find.byType(TransactionList));
+      expect(list.visiblePeriod?.start, current);
+      expect(find.byType(TransactionListItem, skipOffstage: false), findsNothing);
+    }
+
+    expect(repo.preparedCounts, [42]);
+    checkMonth();
+    repo.fullGate!.complete();
+    await tick(tester, 20);
+    checkMonth();
+    expect(find.text('还没有记账', skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   for (final style in BeeHomeSummaryStyle.values) {
     testWidgets(
         'startup stays on Splash; its first Home frame consumes complete '

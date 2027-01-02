@@ -794,6 +794,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportThisPeriod => 'This period only';
 
   @override
+  String get homePeriodOnlyDescription => 'Show only the selected period on Home. Switch automatically when a new period starts.';
+
+  @override
   String get reportCalendarMonth => 'Calendar month';
 
   @override
@@ -11587,6 +11590,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creditStatementActualRemaining => 'Still due';
+
+  @override
+  String get creditStatementPreviousRemaining => 'Previous statement due';
 
   @override
   String get creditStatementAdjustmentScope => 'Applies only to this statement on this device. Transactions and balances stay unchanged.';
